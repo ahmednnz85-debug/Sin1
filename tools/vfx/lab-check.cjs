@@ -34,7 +34,7 @@ async function open(browser, extra = '') {
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') log.console.push(m.type() + ': ' + m.text().slice(0, 300)); });
   if (THREE_DIR) await page.route(/cdn\.jsdelivr\.net\/npm\/three@0\.187\.0\/(.*)$/, r => r.fulfill({ path: path.join(THREE_DIR, r.request().url().replace(/^.*three@0\.187\.0\//, '').split('?')[0]), contentType: 'text/javascript' }));
   const t0 = Date.now();
-  await page.goto(BASE + '?auto=1&clean=1&quality=' + QUALITY + extra, { waitUntil: 'load' });
+  await page.goto(BASE + '?auto=1&clean=1&quality=' + QUALITY + (opt('extra', '') || extra), { waitUntil: 'load' });
   await page.waitForFunction(() => window.__vfxLab && (window.__vfxLab.ready || window.__vfxLab.error), null, { timeout: 240000 });
   const err = await page.evaluate(() => window.__vfxLab.error);
   if (err) throw new Error('lab error: ' + err);

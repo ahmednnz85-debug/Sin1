@@ -17,34 +17,32 @@
   const shock = (from, socket, damage, wave) => strike(from, from + (socket === 'ground_impact' ? .22 : .01), socket, damage, 0, {
     wave, type: 'spirit', blockable: false
   });
+  // Curated moveset (real-game structure): readable light strikes, one delayed two-hit string, a gap closer,
+  // one unparryable heavy, an area slam and a counter. Each move has a recovery (`recover`, s) in which the
+  // Guardian stands open: the punish window. The enraged phase adds a leap, a three-hit string and the seal.
+  // Removed as redundant or unreadable at this scale: Sweep, Spin_360, Kick, Special_Charge, Special_Energy_Release.
   const ATTACKS = [
-    attack('Attack_Staff_Swing_Left', [1.5, 3.05], [strike(.48, 1.06, 'blade', 13, 24)], { cooldown: 4 }),
-    attack('Attack_Staff_Swing_Right', [1.5, 2.45], [strike(.56, 1.2, 'crown', 14, 27)], { cooldown: 5, yawOffset: -.38 }),
-    attack('Attack_Staff_Overhead', [1.85, 3.15], [strike(1.1, 1.44, 'blade', 23, 52, { type: 'heavy', parryable: false })],
-      { cooldown: 6, armor: true }),
-    attack('Attack_Staff_Thrust', [2, 3.25], [strike(.29, .59, 'blade', 17, 31)], { cooldown: 5 }),
-    attack('Attack_Staff_Sweep', [1.45, 2.8], [strike(.65, 1.32, 'blade', 17, 31)], { cooldown: 6 }),
-    attack('Attack_Staff_Spin_360', [2.75, 3.62], [strike(.82, 1.62, 'blade', 21, 39, { type: 'heavy' })],
-      { cooldown: 8, angle: 2.8 }),
-    attack('Attack_Claw_Left', [1.12, 1.95], [strike(.64, .96, 'claw_l', 11, 20)], { cooldown: 4, yawOffset: .48 }),
-    attack('Attack_Kick', [1.1, 1.82], [strike(.55, .82, 'foot_l', 13, 35)], { cooldown: 6, yawOffset: .43 }),
+    attack('Attack_Staff_Swing_Left', [1.5, 3.05], [strike(.48, 1.06, 'blade', 13, 24)], { cooldown: 4, recover: .55 }),
+    attack('Attack_Staff_Swing_Right', [1.5, 2.45], [strike(.56, 1.2, 'crown', 14, 27)], { cooldown: 5, yawOffset: -.38, recover: .55 }),
+    attack('Attack_Staff_Thrust', [2, 3.25], [strike(.29, .59, 'blade', 17, 31)], { cooldown: 5, recover: .75 }),
+    attack('Attack_Claw_Left', [1.12, 1.95], [strike(.64, .96, 'claw_l', 11, 20)], { cooldown: 4, yawOffset: .48, recover: .45 }),
     attack('Attack_Combo_01', [1.55, 2.95],
-      [strike(.49, .9, 'blade', 10, 20), strike(1.89, 2.27, 'blade', 15, 27)], { cooldown: 9 }),
-    attack('Special_Ground_Slam', [1.5, 3.6], [shock(1.62, 'ground_impact', 19, 3.15)], { cooldown: 9, armor: true }),
+      [strike(.49, .9, 'blade', 10, 20), strike(1.89, 2.27, 'blade', 15, 27)], { cooldown: 9, recover: .85 }),
+    attack('Attack_Staff_Overhead', [1.85, 3.15], [strike(1.1, 1.44, 'blade', 23, 52, { type: 'heavy', parryable: false })],
+      { cooldown: 6, armor: true, recover: 1.25 }),
+    attack('Special_Ground_Slam', [1.5, 3.6], [shock(1.62, 'ground_impact', 19, 3.15)], { cooldown: 9, armor: true, recover: 1.5 }),
     attack('Counter_Attack', [1.25, 2.45], [strike(.5, .87, 'crown', 15, 27)],
-      { cooldown: 6, counter: true, yawOffset: -.34 }),
-    attack('Special_Charge', [3.4, 7.4], [strike(.56, 2.29, 'blade', 20, 38, { type: 'heavy' })],
-      { cooldown: 8, phase: 2, armor: true, advance: [.62, 1.55, 3.7] }),
+      { cooldown: 6, counter: true, yawOffset: -.34, recover: .6 }),
     attack('Special_Leap_Slam', [2.7, 5.5], [shock(1.84, 'ground_impact', 24, 4.25)],
-      { cooldown: 10, phase: 2, armor: true, advance: [.77, 1.85, 1.65] }),
+      { cooldown: 10, phase: 2, armor: true, advance: [.77, 1.85, 1.65], recover: 1.4 }),
     attack('Special_Enraged_Combo', [1.45, 3.15],
       [strike(.63, 1.13, 'blade', 13, 24), strike(1.69, 2.01, 'crown', 13, 25),
-        strike(3.03, 3.47, 'blade', 22, 43, { type: 'heavy' })], { cooldown: 11, phase: 2, armor: true }),
+        strike(3.03, 3.47, 'blade', 22, 43, { type: 'heavy' })], { cooldown: 11, phase: 2, armor: true, recover: 1.2 }),
     attack('Special_Seal_Activation', [2.5, 5.5], [shock(2.26, 'chest_seal', 18, 5.25)],
-      { cooldown: 12, phase: 2 }),
-    attack('Special_Energy_Release', [2.2, 6.2], [shock(1.07, 'chest_seal', 22, 6.5)],
-      { cooldown: 10, phase: 2 })
+      { cooldown: 12, phase: 2, recover: 1.9 })
   ];
+  // Sîn's damage bonuses: charged heavy (hold), dodge counter, critical blow on a broken guard.
+  const BONUS = { charge: .75, chargePosture: 1, guardBreakAt: .95, counter: 1.25, critical: 2, perfectDodge: .2, slow: .32, slowTime: .9 };
   const LOCKED = new Set(['awakening', 'intro', 'heroFalling', 'lost', 'deathKneel', 'deathFinal', 'opening', 'return']);
   const BODILESS = new Set(['deathKneel', 'deathFinal', 'opening', 'return', 'won']);
   const LOOPS = new Set(['Idle', 'Combat_Idle', 'Enraged_Idle', 'Walk_Forward', 'Run_Forward',
@@ -116,7 +114,7 @@
     };
   }
 
-  function mount({ T, model, animations, world, arena, checkpoint, hero, gate, architecture }) {
+  function mount({ T, model, animations, world, arena, checkpoint, hero, gate, architecture, renderer }) {
     const C = root.SinCombat, vitals = C.createVitals(VITALS);
     const actor = new T.Group();
     actor.name = 'U1_Guardian_of_the_Covenant';
@@ -163,6 +161,7 @@
     let attackTime = 0, timer = 0, now = 0, cooldown = 0, staggerUntil = 0, lockOn = false;
     let selected, hitStop = 0, impulse = 0, flash = 0, strikeBody = 'watch', lastAttacks = [], decision = 0;
     let motionTotal = 0, guardUntil = 0, pendingCounter = false, retryPolicy = false;
+    let recoverUntil = 0, heroStreak = 0, lastHeroHit = -9, slowTime = 0, guardHold = 0;
     const nextReady = new Map(), log = [], seenStrikes = new Set(), vector = () => new T.Vector3();
     const [heroLocal, playerWorld, bossWorld, contact, contactLocal, desired, direction, chest, gateGlow] = Array.from({ length: 9 }, vector);
     const velocity = vector(), localVelocity = vector(), normal = vector(), axeLast = vector(), axePoint = vector();
@@ -175,7 +174,10 @@
     const staffRest = new T.Quaternion().setFromAxisAngle(new T.Vector3(.4, 0, 1).normalize(), Math.PI / 2);
     const restTip = vector(), restBlade = vector();
     const wave = { position: vector(), variant: 'spirit', age: 0, maximum: 0, old: 0, radius: 0, strike: null, hit: false };
-    const fx = root.SinCombatVFX.create(T, space, () => root.SinGfx?.tier() || 'high');
+    // Sîn Advanced VFX Engine (vfx/sin-vfx-combat.js) when it is loaded; the original layer otherwise.
+    const gfxTier = () => root.SinGfx?.tier() || 'high';
+    const fx = root.SinVFXCombat && renderer ? root.SinVFXCombat.create(T, space, gfxTier, { renderer }) : root.SinCombatVFX.create(T, space, gfxTier);
+    fx.guardian?.(actor, nodes);
     fx.bindWeapon(staff, ['blade', 'crown']);
     const axe = root.SinHero?.resolveRig(hero).axe;
     if (axe) fx.bindWeapon(axe, ['axe']);
@@ -308,6 +310,8 @@
       wave.radius = wave.old = 0;
       phaseNumber = 1;
       now = cooldown = staggerUntil = hitStop = impulse = flash = guardUntil = 0;
+      recoverUntil = heroStreak = slowTime = guardHold = 0; lastHeroHit = -9;
+      fx.cancelMove?.();
       physicalContacts.heroHits = physicalContacts.guardianHits = physicalContacts.heightAdjusted = 0;
       physicalContacts.lastWeaponHeight = null;
       revealed = cameraBlend = 0;
@@ -454,21 +458,36 @@
       const broken = vitals.state.broken;
       const dx = heroLocal.x - actor.position.x, dz = heroLocal.z - actor.position.z;
       const alignment = (Math.sin(actor.rotation.y) * dx + Math.cos(actor.rotation.y) * dz) / (Math.hypot(dx, dz) || 1);
-      const guarded = strikeBody === 'guard' || strikeBody === 'guardImpact';
-      const result = C.resolveDamage(vitals, { damage, pressure: now < staggerUntil ? 0 : pressure,
-        posture: now < staggerUntil ? 0 : pressure * 1.2, type: info.heavy ? 'heavy' : 'normal', parryable: false }, {
-        invulnerable: false, blocking: guarded, alignment, multiplier: broken && info.region === 'seal' ? 1.65 : 1
+      const charge = info.charge || 0, guardBreak = charge >= BONUS.guardBreakAt;
+      const critical = broken && info.heavy;                   // a heavy blow into a broken guard
+      const guarded = (strikeBody === 'guard' || strikeBody === 'guardImpact') && !guardBreak;
+      const multiplier = (1 + BONUS.charge * charge) * (info.counter ? BONUS.counter : 1) *
+        (critical ? BONUS.critical : broken && info.region === 'seal' ? 1.65 : 1);
+      const push = pressure * (1 + BONUS.chargePosture * charge) * (guardBreak && (strikeBody === 'guard' || strikeBody === 'guardImpact') ? 2.2 : 1);
+      const result = C.resolveDamage(vitals, { damage, pressure: now < staggerUntil ? 0 : push,
+        posture: now < staggerUntil ? 0 : push * 1.2, type: info.heavy ? 'heavy' : 'normal', parryable: false }, {
+        invulnerable: false, blocking: guarded, alignment, multiplier
       }, info.point);
       if (!result) return null;
       result.region = info.region;
+      result.critical = critical; result.charge = +charge.toFixed(2); result.counter = !!info.counter;
       physicalContacts.heroHits++;
+      heroStreak = now - lastHeroHit < 1.6 ? heroStreak + 1 : 1;
+      lastHeroHit = now;
       const surface = result.kind === 'block' ? 'metal' : info.region === 'seal' ? 'spirit' :
         /torso|head|Arm/.test(info.region) ? 'armor' : 'flesh';
       localDirection(localVelocity, info.weaponVelocity || info.dir);
       fx.impact(space.worldToLocal(contactLocal.copy(info.point)), {
         surface, velocity: localVelocity, normal: localDirection(normal, info.dir),
-        strength: info.attack === 'finJ' ? 1.52 : info.heavy ? 1.28 : .85, moon: true, floor: stand.y
+        strength: (info.attack === 'finJ' ? 1.52 : info.heavy ? 1.28 : .85) * (1 + .4 * charge), moon: true, floor: stand.y,
+        kind: critical ? 'critical' : charge > .6 ? 'charged' : info.counter ? 'counter' : undefined
       });
+      if (critical) {
+        // the critical blow ends the break: the Guardian recovers from it, the window is spent
+        emit('critical', result, info.attack);
+        staggerUntil = Math.min(staggerUntil, now + .35);
+        vitals.recover(.2);
+      }
       contactImpulse(info.point, info.heavy ? .135 : .055);
       hitStop = info.heavy ? .062 : .031;
       flash = .22;
@@ -486,6 +505,7 @@
         if (selected) {
           selected = null;
           cooldown = .8;
+          fx.cancelMove?.();
         }
         const loc = wrap(Math.atan2(dx, dz) - actor.rotation.y);
         const name = info.heavy ? 'Hit_Heavy' : Math.abs(loc) < .85 ? 'Hit_Light_Front' :
@@ -498,6 +518,7 @@
     }
     function stagger() {
       selected = wave.strike = null;
+      fx.cancelMove?.();
 
       strikeBody = 'stagger';
       sampleAttack('Stagger', .1);
@@ -520,7 +541,17 @@
         invulnerable: fighter.combat.invulnerable(), blocking: fighter.combat.blocking(), alignment,
         guardAge: fighter.combat.guardAge()
       }, point);
-      if (!result) { emit('evaded'); return; }
+      if (!result) {
+        // a dodge whose invulnerable frames had only just begun: perfect dodge, the Guardian slows briefly
+        const tl = fighter.combat.timeline();
+        if (tl.dodge && fighter.combat.invulnerable() && (tl.time ?? 9) <= tl.dodge[0] + BONUS.perfectDodge && slowTime <= 0) {
+          slowTime = BONUS.slowTime;
+          fx.perfectDodge?.(at('chest_seal', vector()).lerp(fighter.root.getWorldPosition(vector()).setY(fighter.root.position.y + 1.1), .85));
+          emit('perfect-dodge');
+        }
+        emit('evaded');
+        return;
+      }
       if (!hit.wave) physicalContacts.guardianHits++;
       const impactType = result.kind === 'parry' ? 'parry' : result.kind === 'block' ? 'metal' :
         hit.type === 'spirit' ? 'spirit' : hit.socket === 'crown' ? 'armor' : 'flesh';
@@ -570,14 +601,15 @@
       wave.hit = false;
       wave.variant = earth ? 'ground' : 'spirit';
       if (earth) {
-        fx.impact(wave.position,{surface:'stone',velocity:groundVelocity,strength:hit.wave>4?1.52:1.27,fracture:true});
+        if (fx.groundStrike) fx.groundStrike(wave.position, { strength: hit.wave > 4 ? 1.52 : 1.27, waveRadius: hit.wave, leap: selected?.name === 'Special_Leap_Slam', floor: stand.y });
+        else fx.impact(wave.position,{surface:'stone',velocity:groundVelocity,strength:hit.wave>4?1.52:1.27,fracture:true});
         world.localToWorld(contact.copy(wave.position));
         contactImpulse(contact,hit.wave>4?.21:.17);
         hitStop = hit.wave>4?.055:.04;
         emit('ground-impact');
         if (selected?.name === 'Special_Leap_Slam') emit('leap_land');
       } else {
-        fx.impact(contactLocal,{surface:'spirit',strength:1.36});
+        fx.impact(contactLocal,{surface:'spirit',strength:1.36,floor:stand.y});
         emit('seal-release');
       }
     }
@@ -610,6 +642,7 @@
       lastAttacks.unshift(move);
       lastAttacks.length = Math.min(3, lastAttacks.length);
       sampleAttack(move.name, .15);
+      fx.attack?.(move, phaseNumber);
       emit('telegraph');
     }
     function pickMove(distance, angle, grounded) {
@@ -729,7 +762,9 @@
       }
       if (attackTime >= action.getClip().duration - .012) {
         selected = null;
-        cooldown = phaseNumber === 1 ? TUNING.pause : TUNING.enragedPause;
+        const recover = (move.recover || 0) * (phaseNumber === 2 ? .8 : 1);
+        cooldown = Math.max(phaseNumber === 1 ? TUNING.pause : TUNING.enragedPause, recover);
+        recoverUntil = now + recover;                          // punish window: the Guardian stays open
         strikeBody = 'recover';
         sampleAttack(phaseNumber === 1 ? 'Combat_Idle' : 'Enraged_Idle');
       }
@@ -740,10 +775,16 @@
       const distance = Math.hypot(dx,dz), yaw = Math.atan2(dx,dz);
       const angle = wrap(yaw - actor.rotation.y);
       if (selected) { attacksStep(dt, p, yaw); return; }
+      if (now < recoverUntil && strikeBody !== 'stagger' && strikeBody !== 'recoil' && strikeBody !== 'guardImpact') {
+        strikeBody = 'recover';
+        sampleAttack(phaseNumber === 1 ? 'Combat_Idle' : 'Enraged_Idle');
+        return;
+      }
       if (vitals.state.health <= VITALS.health * TUNING.phaseAt && phaseNumber === 1 && strikeBody !== 'stagger') {
         phaseNumber = 2;
         wave.strike = null;
         transition('phase', 'Phase_Transition');
+        fx.phase?.(actions.get('Phase_Transition').getClip().duration);
         emit('phase');
         return;
       }
@@ -783,11 +824,15 @@
           return;
         }
       }
-      if (distance < 3.4 && cooldown > .45 && lastAttacks.length >= 2 && decision % 3 === 1) {
+      // repeated hits raise the guard (then a block leads into the counter); otherwise an occasional guard
+      const pressed = heroStreak >= 2 && now - lastHeroHit < 1.3;
+      if (distance < 3.4 && (pressed && guardHold < 1.1 || cooldown > .45 && lastAttacks.length >= 2 && decision % 3 === 1)) {
+        guardHold += dt;
         strikeBody = 'guard';
         sampleAttack('Block_Idle');
         return;
       }
+      guardHold = 0;
       if (distance > 1.8 && distance < 3.9 && cooldown > .32 && lastAttacks.length && decision % 2 === 0) {
         const side = decision % 4 ? 1 : -1;
         if (shift(dz / distance * side * dt * .9, -dx / distance * side * dt * .9, p)) {
@@ -827,6 +872,7 @@
       const heavy = /Finisher/.test(heroAttack.clip);
       const active = drawn && time >= window[0] - .09 && time <= window[1] + .12;
       fx.weapon('axe', active ? heavy ? 1.32 : .82 : 0, dt);
+      fx.heroCharge?.(heroAttack.charge || 0, !!heroAttack.charging && phase === 'active');
       const tip = drawn && fx.lowest('axe',floorTip);
       if (tip) {
         space.worldToLocal(axePoint.copy(tip));
@@ -836,7 +882,7 @@
           bladeEvent = heroAttack.started;
           const delta = localVelocity.subVectors(axePoint,axeLast);
           axePoint.y = stand.y + .02;
-          fx.impact(axePoint,{surface:'stone',velocity:delta,strength:1.15,moon:true,fracture:true});
+          fx.impact(axePoint,{surface:'stone',velocity:delta,strength:1.15,moon:true,fracture:true,clip:heroAttack.clip,floor:stand.y});
           contactImpulse(tip,.105);
           emit('axe-ground-contact',null,heroAttack.clip);
         }
@@ -961,6 +1007,7 @@
       return LOCKED.has(phase);
     }
     function frameCamera(camera, hero, dt, manual, follow, clipCamera) {
+      fx.camera?.(camera);
       if (!fighter || phase === 'lost') return false;
       const shot = locked() && phase !== 'heroFalling' && phase !== 'return';
       const active = phase === 'active' || phase === 'phase';
@@ -1040,7 +1087,10 @@
         fx.frame(dt);
         const distance = actor.position.distanceTo(heroLocal);
         if (phase === 'dormant' && distance > 24) return;
-        if (!paused) time.advance(dt);
+        // perfect dodge: the Guardian's world runs slower for a moment (Sîn keeps full speed)
+        const slow = slowTime > 0 ? (slowTime > .3 ? BONUS.slow : mix(1, BONUS.slow, slowTime / .3)) : 1;
+        slowTime = Math.max(0, slowTime - dt);
+        if (!paused) time.advance(dt * slow);
         const view = phase === 'active' && distance > TUNING.hearingRadius ? 'dormant' : phase;
         hud.update(dt, view, fighter.vitals, vitals, selected, objective, lockOn);
       },
@@ -1066,7 +1116,7 @@
           invulnerable: fighter?.combat.invulnerable(), blocking: fighter?.combat.blocking(), saved: defeated,
           staffDetached: staff.parent !== grip, heroPosition: fighter?.root.position.toArray(),
           guardianPosition: actor.getWorldPosition(bossWorld).toArray(),
-          vfx: fx.stats(), physicalContacts: { ...physicalContacts }, hits: log.slice(), clips: [...actions.keys()], attacks: ATTACKS.map(a => a.name) };
+          vfx: fx.stats(), physicalContacts: { ...physicalContacts }, recoverUntil, heroStreak, slowTime, hits: log.slice(), clips: [...actions.keys()], attacks: ATTACKS.map(a => a.name) };
       },
       toggleLock,
       dispose() { exitTarget?.(); fighter?.combat.fight(null); hud?.remove(); mixer.stopAllAction(); fx.dispose(); },

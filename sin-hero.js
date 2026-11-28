@@ -44,10 +44,14 @@
   const ATTACKS = {
     atkR: { clip: 'atkR', ts: 1, wind: 0.26, act: [0.27, 0.39], impact: 0.33, open: 0.22, cancel: 0.55, move: 0.66, end: 1.02, blendIn: 0.07, dmg: 10, push: 0.45 },
     atkL: { clip: 'atkL', ts: 1, wind: 0.15, act: [0.16, 0.42], impact: 0.33, open: 0.22, cancel: 0.55, move: 0.66, end: 1.02, blendIn: 0.08, dmg: 10, push: 0.4 },
-    finH: { clip: 'finH', ts: 1, wind: 0.68, act: [0.70, 0.88], impact: 0.79, open: 1.0, cancel: 1.25, move: 1.22, end: 1.70, blendIn: 0.09, dmg: 26, push: 0.7, heavy: true },
+    finH: { clip: 'finH', ts: 1, wind: 0.68, act: [0.70, 0.88], impact: 0.79, open: 1.0, cancel: 1.25, move: 1.22, end: 1.70, blendIn: 0.09, dmg: 26, push: 0.7, heavy: true, charge: { at: 0.5, full: 0.85, max: 1.6 } },
     finJ: { clip: 'finJ', ts: 1, wind: 0.74, act: [0.74, 0.87], impact: 0.81, open: 1.0, cancel: 1.25, move: 1.22, end: 1.74, blendIn: 0.09, dmg: 32, push: 0.9, heavy: true, landing: 0.84 }
   };
   const COMBO = { light: ['atkR', 'atkL', 'finH'], heavyAfterLight: 'finJ', heavy: 'finH', sprintLight: 'atkR', sprintHeavy: 'finJ' };
+  // Charged heavy: holding heavy freezes the raised axe at charge.at (clip time) and builds charge over `full`
+  // seconds (released automatically after `max`). Dodge counter: a light press late in a dodge (after its
+  // invulnerable frames) cancels straight into a counter-slash.
+  const COUNTER = { after: 0.9, damage: 1.25 };
   // Dodge: km_dodge_back from the end of its idle lead-in; its own root motion (extracted from the planted feet) moves the hero.
   const DODGE = { from: 0.50, to: 1.75, iframes: [0.58, 0.95], cancel: 1.40, blendIn: 0.06 };
   const GUARD_T = 0.02;                           // guard pose: km_dodge_back frame 0 (axe raised across the head)
@@ -681,7 +685,8 @@
       const chain = !!combat.act;
       if (combat.dodge) { combat.dodge = null; combat.iframes = false; }
       s.time = 0; s.prev = 0;
-      combat.act = { key, A, st: s, queued: null, impactFired: false, landFired: false, yaw, started: tNow };
+      combat.act = { key, A, st: s, queued: null, impactFired: false, landFired: false, yaw, started: tNow,
+        charge: 0, chargeT: 0, chargeDone: !A.charge, chargeHeld: !!(A.charge && cfg.input && cfg.input.st.held.heavy), counter: false };
       beginAction({ kind: 'attack', st: s, adv: true }, chain ? XF.chain : A.blendIn);
       combat.hits.clear();
       events.emit('combat:attack', { key });
@@ -733,7 +738,8 @@
             dir.y = 0;
             dir.normalize();
             const info = { attack: act.key, damage: A.dmg, heavy: !!A.heavy, point: segA,
-              dir, push: A.push, time: t, region: hit.name, weaponVelocity: bladeVelocity.subVectors(axeHead,axeHeadPrev).divideScalar(lastDt) };
+              dir, push: A.push, time: t, region: hit.name, weaponVelocity: bladeVelocity.subVectors(axeHead,axeHeadPrev).divideScalar(lastDt),
+              charge: act.charge, counter: act.counter };
             const result = tg.onHit?.(info);
             if (result) {
               combat.hitstop = A.heavy ? .075 : .035;
@@ -912,6 +918,11 @@
           if (canD) startDodge(hasDir ? (inDir.x * Math.cos(facing) - inDir.z * Math.sin(facing)) : 0, hasDir ? inDir : null); else used = false;
         } else if (n === 'light' || n === 'heavy') {
           if (weapon.state !== 'Equipped') { if (!combat.react && !combat.dodge) { requestEquip(); combat.pending = { name: n, t: tNow }; } }   // draw, then swing
+          else if (n === 'light' && combat.dodge && !combat.react && combat.dodge.st.time >= COUNTER.after) {
+            startAttack(COMBO.light[0], hasDir ? inDir : null);             // dodge counter-slash
+            combat.act.counter = true;
+            events.emit('combat:counter', { key: combat.act.key });
+          }
           else if (!combat.react && !combat.dodge) {
             if (!act) startAttack(n === 'light' ? COMBO.light[0] : COMBO.heavy, hasDir ? inDir : null);
             else if (act.st.time >= A.open) { const nk = nextAttack(n, act); if (nk && !act.queued) act.queued = nk; else used = false; }
@@ -955,7 +966,20 @@
         if (D.st.time >= DODGE.to || cancel) { combat.dodge = null; combat.iframes = false; endAction(cancel ? XF.actionToMove : XF.actionToIdle); }
       } else if (combat.act) {
         const act = combat.act, A = act.A;
-        act.st.time = Math.min(act.st.dur - 1e-4, act.st.time + dt * A.ts);
+        let ts = A.ts;
+        if (!act.chargeDone && act.st.time >= A.charge.at) {
+          const held = act.chargeHeld && IN && IN.st.held.heavy && allowAct;
+          if (held && act.chargeT < A.charge.max) {
+            ts = 0;                                                     // the raised axe holds while the charge builds
+            act.chargeT += dt0;
+            act.charge = Math.min(1, act.chargeT / A.charge.full);
+            events.emit('combat:charge', { key: act.key, level: act.charge });
+          } else {
+            act.chargeDone = true;
+            if (act.charge > 0) events.emit('combat:charge-release', { key: act.key, level: act.charge });
+          }
+        }
+        act.st.time = Math.min(act.st.dur - 1e-4, act.st.time + dt * ts);
         const tt = act.st.time;
         // attacks are in place: the body only turns toward the stick while the swing blends in (feet not yet planted)
         if (act.yaw != null && action.cur && action.cur.w < 1) facing += wrapA(act.yaw - facing) * damp(TURN_K * 1.6, dt0);
@@ -1079,7 +1103,8 @@
         hit: hitReaction, guardImpact: () => { guardRecoil = .98; }, blocking: () => combat.blocking, guardAge: () => tNow - guardSince,
         invulnerable: () => combat.iframes, fight(target) { opponent = target; }, reset: resetCombat, die,
         timeline: () => ({ clip: action.cur?.st.clip.name ?? LOCO_KEYS.find(k => loco.w[k] > .5),
-          time: action.cur?.st.time, window: combat.act?.A.act, started: combat.act?.started, dodge: combat.dodge ? DODGE.iframes : null }),
+          time: action.cur?.st.time, window: combat.act?.A.act, started: combat.act?.started, dodge: combat.dodge ? DODGE.iframes : null,
+          key: combat.act?.key, charge: combat.act?.charge || 0, charging: !!(combat.act && !combat.act.chargeDone && combat.act.chargeT > 0), counter: !!combat.act?.counter }),
         axeContact: () => [edge[0].current, edge[2].current]
       },
       interact: { register: registerInteractable, available: availableInteract },
@@ -1112,5 +1137,5 @@
     return hero;
   }
 
-  window.SinHero = { create, resolveRig, InputController, buildHUD, hudSync, CONFIG: { STICK, XF, TURN_K, TURN_MAX, MAX_STEP, BUFFER, ATTACKS, COMBO, DODGE, STAGGER, CLIPS, HERO_SCALE } };
+  window.SinHero = { create, resolveRig, InputController, buildHUD, hudSync, CONFIG: { STICK, XF, TURN_K, TURN_MAX, MAX_STEP, BUFFER, ATTACKS, COMBO, COUNTER, DODGE, STAGGER, CLIPS, HERO_SCALE } };
 })();

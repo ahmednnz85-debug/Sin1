@@ -45,6 +45,7 @@ try {
 async function main() {
   setMsg('engine…');
   await loadScript('vfx/sin-vfx.js?v=1');
+  await loadScript('vfx/sin-vfx-weapons.js?v=1');
   await loadScript('sin-hero.js?v=vfxlab');          // read-only: the game's own attack hit windows (SinHero.CONFIG)
 
   // ------------------------------------------------------------------ renderer / world
@@ -89,7 +90,7 @@ async function main() {
   const ktx2 = new KTX2Loader().setTranscoderPath('vendor/basis/').detectSupport(renderer);
   gl.setKTX2Loader(ktx2); gl.setMeshoptDecoder(MeshoptDecoder);
   const [sinG, gdnG] = await Promise.all([
-    gl.loadAsync('assets/Sin_hero_runtime.glb'),
+    gl.loadAsync('assets/' + (qs.get('hero') || 'Sin_hero_runtime') + '.glb'),
     gl.loadAsync('assets/Guardian_of_the_Covenant.glb', ev => { if (ev.total) setMsg('Guardian… ' + Math.round(ev.loaded / ev.total * 100) + '%'); })
   ]);
 
@@ -216,65 +217,11 @@ async function main() {
     ch.idle(0); mixer.update(0);
     return ch;
   }
-  // ---- weapons: energy shaped by their real geometry (profiles measured from the meshes at load)
-  function profile(points, key, val, binW) {          // per-bin extreme of val(p) along key(p)
-    const m = new Map();
-    for (const p of points) { const b = Math.round(key(p) / binW); const x = val(p); if (!m.has(b) || x > m.get(b)) m.set(b, x); }
-    const keys = [...m.keys()].sort((a, b) => a - b);
-    return k => { const b = k / binW, i0 = Math.floor(b), f = b - i0; const a = m.get(i0), c = m.get(i0 + 1); if (a == null && c == null) { let best = null, d = 1e9; for (const kk of keys) if (Math.abs(kk - b) < d) { d = Math.abs(kk - b); best = m.get(kk); } return best; } if (a == null) return c; if (c == null) return a; return a + (c - a) * f; };
-  }
-  function localPoints(root) {
-    root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(), out = [], v = new THREE.Vector3();
-    root.traverse(o => { if (!o.isMesh || o.userData.sinVfx) return; const rel = inv.clone().multiply(o.matrixWorld), P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) out.push(v.fromBufferAttribute(P, i).applyMatrix4(rel).clone()); });
-    return out;
-  }
-  function ss(a, b, x) { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+  // ---- weapons: energy shaped by their real geometry (vfx/sin-vfx-weapons.js, shared with the game)
   function registerWeapons() {
-    // Sîn's axe: handle along local +y, main crescent edge on +z, small rear blade on -z
-    const axeMesh = sin.axe.isMesh ? sin.axe : sin.axe.getObjectByProperty('isMesh', true);
-    const ap = localPoints(axeMesh);
-    const HEAD = 0.185;
-    const head = ap.filter(p => p.y > HEAD);
-    const zMax = profile(head, p => p.y, p => p.z, 0.01), zMin = profile(head, p => p.y, p => -p.z, 0.01);
-    const yTop = Math.max(...head.filter(p => p.z > 0.05).map(p => p.y)), yBot = Math.min(...head.filter(p => p.z > 0.05).map(p => p.y));
-    const curve = (y0, y1, n, f, sign) => Array.from({ length: n }, (_, i) => { const y = y0 + (y1 - y0) * i / (n - 1); return new THREE.Vector3(0, y, sign * f(y)); });
-    const backPts = head.filter(p => p.z < -0.04); const bTop = Math.max(...backPts.map(p => p.y)), bBot = Math.min(...backPts.map(p => p.y));
-    const axeInfo = vfx.registerWeapon('axe', {
-      root: axeMesh, rig: 'sin', parts: ['edge', 'back', 'head', 'handle'], energy: 'moon_wave', ramp: 'moon', push: 0.0035, scale: 9,
-      classify(p) {
-        const h = ss(HEAD - 0.01, HEAD + 0.02, p.y);
-        const ef = p.z > 0 ? (1 - ss(0.0, 0.02, zMax(p.y) - p.z)) * ss(0.04, 0.08, p.z) * h : 0;
-        const eb = p.z < 0 ? (1 - ss(0.0, 0.022, zMin(p.y) + p.z)) * ss(0.025, 0.05, -p.z) * h : 0;
-        return { mask: [ef, eb, h, 1 - h], edge: Math.max(ef, eb) };
-      },
-      curves: { axe_edge: { choose: [curve(yBot + 0.004, yTop - 0.004, 7, zMax, 1), curve(bBot + 0.003, bTop - 0.003, 5, zMin, -1)], center: new THREE.Vector3(0, (yTop + yBot) / 2, 0) } }
-    });
-    // Guardian's staff (Guardian_Staff node space, y up): flat lower blade (wide in x), shaft, round crown disc in the XY plane
-    const sp = localPoints(gdn.staff);
-    const BLADE = -1.15, CROWN = 0.05;
-    const blade = sp.filter(p => p.y < BLADE), crown = sp.filter(p => p.y > CROWN);
-    const xr = profile(blade, p => p.y, p => Math.abs(p.x), 0.04);
-    const cy = crown.reduce((a, p) => a + p.y, 0) / crown.length, cx = crown.reduce((a, p) => a + p.x, 0) / crown.length;
-    const ang = p => Math.atan2(p.y - cy, p.x - cx), rad = p => Math.hypot(p.x - cx, p.y - cy);
-    const rimR = profile(crown, ang, rad, 0.12);
-    const bMin = Math.min(...blade.map(p => p.y));
-    const bladeCurve = sign => Array.from({ length: 7 }, (_, i) => { const y = bMin + 0.04 + (BLADE - 0.1 - bMin - 0.04) * i / 6; return new THREE.Vector3(sign * xr(y), y, 0); });
-    const rim = (a0, a1) => Array.from({ length: 7 }, (_, i) => { const a = a0 + (a1 - a0) * i / 6; const r = rimR(a); return new THREE.Vector3(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 0); });
-    const staffInfo = vfx.registerWeapon('staff', {
-      root: gdn.staff, rig: 'guardian', parts: ['crown', 'blade', 'shaft', 'rim'], energy: 'gold_wave', ramp: 'gold', push: 0.006, scale: 2.2,
-      sigilMaterial: 'Covenant_Staff_Sigil_Emission',
-      classify(p) {
-        const c = ss(CROWN - 0.05, CROWN + 0.08, p.y), b = 1 - ss(BLADE - 0.06, BLADE + 0.06, p.y), sh = Math.max(0, 1 - c - b);
-        const rimE = c * (1 - ss(0, 0.07, rimR(ang(p)) - rad(p)));
-        const bladeE = b * (1 - ss(0, 0.04, xr(p.y) - Math.abs(p.x)));
-        return { mask: [c, b, sh, rimE], edge: Math.max(rimE, bladeE) };
-      },
-      curves: {
-        blade_curve: { choose: [bladeCurve(1), bladeCurve(-1)], center: new THREE.Vector3(0, (bMin + BLADE) / 2, 0) },
-        crown_curve: { choose: [0, 1, 2, 3, 4, 5].map(k => rim(k * Math.PI / 3 - Math.PI / 3, k * Math.PI / 3 + Math.PI / 3)), center: new THREE.Vector3(cx, cy, 0) }
-      }
-    });
-    lab.weaponInfo = { axe: axeInfo, staff: staffInfo, crownCenter: [cx, cy] };
+    const axeInfo = SinVFXWeapons.axe(vfx, sin.axe, 'sin');
+    const staffInfo = SinVFXWeapons.staff(vfx, gdn.staff, 'guardian');
+    lab.weaponInfo = { axe: axeInfo, staff: staffInfo, crownCenter: staffInfo && staffInfo.crownCenter };
     // the left-claw rig shares the staff rails
     const gl2 = vfx.rigs.get('guardian_l'); gl2.rails = Object.assign({}, vfx.rigs.get('guardian').rails, gdn.railsL);
   }
