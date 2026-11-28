@@ -144,6 +144,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       return { attackShare: +(attacking / total).toFixed(2), sequence: seen, chains: ev.filter(h => h.type === 'chain').length,
         telegraphs: ev.filter(h => h.type === 'telegraph').length, sinHits: ev.filter(h => h.type === 'sin-hit').length };
     });
+    // CPU cost of the Guardian's pose layer (height correction + additive reactions), real clock
+    report.poseLayer = await page.evaluate(() => { const b = window.PalaceInterior.encounter().debug().body; return { avgMs: b.poseMs, maxMs: b.poseMaxMs }; });
+    console.log('pose-layer', JSON.stringify(report.poseLayer));
   } catch (e) { report.fatal = String(e).slice(0, 500); }
   report.errors = errors;
   save();

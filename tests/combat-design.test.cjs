@@ -57,7 +57,7 @@ test('target-aware full-body height correction: pelvis + leg IK, spine chain, ar
 
 test('Sîn: moveset, buffer, reactions, charged heavy, counters', () => {
   assert.ok(/atkD: 'km_attack_slash_sword'/.test(hero) && !/'Attack_Left'/.test(hero), 'the punch is replaced by the diagonal cut');
-  assert.ok(/const COMBO = \{ light: \['atkR', 'atkD', 'finH'\]/.test(hero));
+  assert.ok(/const COMBO = \{ grace: 0\.3, light: \['atkR', 'atkD', 'finH'\]/.test(hero), 'light string + a short grace after its last cut');
   assert.ok(/const BUFFER = 0\.16;/.test(hero));
   assert.ok(/const FLINCH = \{ lock: 0\.2/.test(hero) && /function applyFlinch\(\)/.test(hero), 'additive light reaction');
   assert.ok(/finH: \{[^}]*charge: \{ at: 0\.5, full: 0\.85, max: 1\.6 \}/.test(hero), 'finH is chargeable');

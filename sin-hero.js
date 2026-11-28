@@ -60,7 +60,8 @@
   // `step` m, through the normal collision steps: no teleport, no sliding into the target.
   const WARP = { atkR: { reach: 1.85, step: 0.45 }, atkD: { reach: 1.9, step: 0.55 }, finH: { reach: 1.9, step: 0.6 }, finJ: { reach: 1.95, step: 1.1 } };
   const rateAt = (A, t) => { let r = 1; for (const [at, v] of A.tempo || []) if (t >= at) r = v; return r; };
-  const COMBO = { light: ['atkR', 'atkD', 'finH'], heavyAfterLight: 'finJ', heavy: 'finH', sprintLight: 'atkR', sprintHeavy: 'finJ' };
+  // grace: a press this soon after a string's last cut ended (back in the stance) still continues the string
+  const COMBO = { grace: 0.3, light: ['atkR', 'atkD', 'finH'], heavyAfterLight: 'finJ', heavy: 'finH', sprintLight: 'atkR', sprintHeavy: 'finJ' };
   // Charged heavy: holding heavy freezes the raised axe at charge.at (clip time) and builds charge over `full`
   // seconds (released automatically after `max`). Dodge counter: a light press late in a dodge (after its
   // invulnerable frames) cancels straight into a counter-slash.
@@ -800,7 +801,7 @@
       });
     }
     function startDodge(dirLocalX, direction) {
-      combat.act = null;
+      combat.act = null; combat.recent = null;
       const s = dirLocalX < -0.25 ? S.dodgeM : S.dodge;
       const dodgeYaw = opponent && direction ? wrapA(Math.atan2(direction.x, direction.z) + Math.PI) : facing;
       facing = dodgeYaw;
@@ -833,6 +834,7 @@
         flinch.t = 0;
         if (combat.act || combat.dodge) { combat.act = null; combat.dodge = null; endAction(0.1); }
         combat.stun = tNow + FLINCH.lock;
+        combat.recent = null;
         events.emit('hero:hit', { ...info, light: true });
         return true;
       }
@@ -980,7 +982,10 @@
             events.emit('combat:counter', { key: combat.act.key });
           }
           else if (!combat.react && !combat.dodge) {
-            if (!act) startAttack(n === 'light' ? COMBO.light[0] : COMBO.heavy, hasDir ? inDir : null);
+            if (!act) {
+              const recent = combat.recent && tNow - combat.recent.t < COMBO.grace ? nextAttack(n, combat.recent) : null;
+              startAttack(recent || (n === 'light' ? COMBO.light[0] : COMBO.heavy), hasDir ? inDir : null);
+            }
             else if (act.st.time >= A.open) { const nk = nextAttack(n, act); if (nk && !act.queued) act.queued = nk; else used = false; }
             else used = false;                                             // stays buffered until the combo window opens
           } else used = false;
@@ -1052,7 +1057,7 @@
         if (A.landing && !act.landFired && tt >= A.landing) { act.landFired = true; events.emit('combat:land', { key: act.key }); }
         if (act.queued && tt >= A.cancel) startAttack(act.queued, hasDir ? inDir : null);
         else if (blockHeld && tt >= A.cancel) { combat.act = null; endAction(XF.chain); }       // guard cancels the follow-through
-        else if ((hasDir && tt >= A.move) || tt >= A.end) { combat.act = null; endAction(hasDir ? XF.actionToMove : XF.actionToIdle); }
+        else if ((hasDir && tt >= A.move) || tt >= A.end) { combat.recent = { key: act.key, t: tNow }; combat.act = null; endAction(hasDir ? XF.actionToMove : XF.actionToIdle); }
       }
       actionWeights(dt);
       let aw = action.cur ? action.cur.w : 0; for (const f of action.fading) aw += f.w;
