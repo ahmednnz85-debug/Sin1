@@ -18,7 +18,7 @@
      "strength": 0.9
     }
    ],
-   "Attack_Left": [
+   "km_attack_slash_sword": [
     {
      "type": "trail",
      "effect": "SIN_AXE_LIGHT_TRAIL",
@@ -79,7 +79,7 @@
   "combo": {
    "clips": [
     "Attack_Right",
-    "Attack_Left",
+    "km_attack_slash_sword",
     "Finisher_Heavy"
    ],
    "trail": [

@@ -34,7 +34,7 @@ async function open(browser, extra = '') {
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') log.console.push(m.type() + ': ' + m.text().slice(0, 300)); });
   if (THREE_DIR) await page.route(/cdn\.jsdelivr\.net\/npm\/three@0\.187\.0\/(.*)$/, r => r.fulfill({ path: path.join(THREE_DIR, r.request().url().replace(/^.*three@0\.187\.0\//, '').split('?')[0]), contentType: 'text/javascript' }));
   const t0 = Date.now();
-  await page.goto(BASE + '?auto=1&clean=1&quality=' + QUALITY + extra, { waitUntil: 'load' });
+  await page.goto(BASE + '?auto=1&clean=1&quality=' + QUALITY + (opt('extra', '') || extra), { waitUntil: 'load' });
   await page.waitForFunction(() => window.__vfxLab && (window.__vfxLab.ready || window.__vfxLab.error), null, { timeout: 240000 });
   const err = await page.evaluate(() => window.__vfxLab.error);
   if (err) throw new Error('lab error: ' + err);
@@ -161,7 +161,7 @@ const cam = (page, pos, tgt) => page.evaluate(([p, t]) => { const L = window.__v
         'seal-enraged': [['clip', 'guardian', 'Special_Seal_Activation'], ['clip', 'guardian', 'Phase_Transition'], ['clip', 'guardian', 'Enraged_Idle', 1, 3.0]],
         'bursts': [['effect', 'SIN_AXE_LUNAR_BURST', 'stone'], ['effect', 'GUARDIAN_SPIRITUAL_BURST', 'stone'], ['effect', 'GUARDIAN_GOLDEN_SHOCKWAVE', 'stone']],
         'weapons-motion': [['weapon', 'sin', 'Axe_CombatIdle', 1, 2.5], ['weapon', 'sin', 'walk_casual', 1, 3.0], ['weapon', 'sin', 'sprint_loop_quaternius', 1, 2.5], ['effect', 'SIN_AXE_CHARGE', 'stone'],
-          ['weapon', 'guardian', 'Combat_Idle', 1, 3.0], ['weapon', 'guardian', 'Walk_Forward', 1, 3.0], ['clip', 'guardian', 'Attack_Staff_Swing_Right', 0.3], ['clip', 'sin', 'Attack_Left', 0.25]],
+          ['weapon', 'guardian', 'Combat_Idle', 1, 3.0], ['weapon', 'guardian', 'Walk_Forward', 1, 3.0], ['clip', 'guardian', 'Attack_Staff_Swing_Right', 0.3], ['clip', 'sin', 'km_attack_slash_sword', 0.25]],
         'duel': [['duel']]
       };
       const only = opt('only', '');

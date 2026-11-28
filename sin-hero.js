@@ -29,29 +29,50 @@
   const TURN_K = 10.94;
   const TURN_MAX = [9.0, 6.0];                   // rad/s cap on the turn: walking, running
   const MAX_STEP = 0.25;                         // collision sub-step (m): no tunnelling at run speed or low FPS
-  const BUFFER = 0.22;                           // input buffer (s)
+  const BUFFER = 0.16;                           // input buffer (s): a press 160 ms early still lands on the next window
 
   // Clips used (everything else in the file is dropped after load).
   const CLIPS = {
     idle: 'idle_impatient', cidle: 'Axe_CombatIdle', walk: 'walk_casual', run: 'sprint_loop_quaternius',
-    atkR: 'Attack_Right', atkL: 'Attack_Left', finH: 'Finisher_Heavy', finJ: 'Finisher_Jump',
+    atkR: 'Attack_Right', atkD: 'km_attack_slash_sword', finH: 'Finisher_Heavy', finJ: 'Finisher_Jump',
     dodge: 'km_dodge_back', dodgeM: 'km_dodge_back_mirror', stagger: 'fall', knock: 'km_knockdown_getup_mirror',
     push: 'push_object', pushEnter: 'push_enter_quaternius', equip: 'Axe_Equip', unequip: 'Axe_Unequip'
   };
-  // Attack data, from the axe-head trajectory of each clip (speed peaks) + the file's combat metadata.
-  //   wind = windup end, act = active (hit) window, cancel = earliest chain point, move = locomotion cancel,
-  //   end = blend back to the base pose, open = combo input accepted from. Every clip plays at its authored rate.
+  // Attack data, from the axe-head trajectory of each clip (60 Hz edge-speed peaks) + the file's combat metadata.
+  //   from = first clip frame used, wind = windup end, act = active (hit) window, cancel = earliest chain point,
+  //   move = locomotion cancel, end = blend back to the base pose, open = combo input accepted from.
+  //   tempo = playback-rate curve in CLIP time ([clipTime, rate] breakpoints, rate held until the next one): the
+  //   anticipation is compressed, the swing keeps its authored speed, the follow-through settles fast. Every
+  //   window above stays in clip time, so retiming never moves a hit, an effect or a cancel point off its pose.
   const ATTACKS = {
-    atkR: { clip: 'atkR', ts: 1, wind: 0.26, act: [0.27, 0.39], impact: 0.33, open: 0.22, cancel: 0.55, move: 0.66, end: 1.02, blendIn: 0.07, dmg: 10, push: 0.45 },
-    atkL: { clip: 'atkL', ts: 1, wind: 0.15, act: [0.16, 0.42], impact: 0.33, open: 0.22, cancel: 0.55, move: 0.66, end: 1.02, blendIn: 0.08, dmg: 10, push: 0.4 },
-    finH: { clip: 'finH', ts: 1, wind: 0.68, act: [0.70, 0.88], impact: 0.79, open: 1.0, cancel: 1.25, move: 1.22, end: 1.70, blendIn: 0.09, dmg: 26, push: 0.7, heavy: true },
-    finJ: { clip: 'finJ', ts: 1, wind: 0.74, act: [0.74, 0.87], impact: 0.81, open: 1.0, cancel: 1.25, move: 1.22, end: 1.74, blendIn: 0.09, dmg: 32, push: 0.9, heavy: true, landing: 0.84 }
+    // right-to-left horizontal cut: 0.27 s anticipation, edge peak 29 m/s at 0.32 s
+    atkR: { clip: 'atkR', tempo: [[0, 1.2], [0.25, 1.0], [0.42, 1.7]], wind: 0.26, act: [0.27, 0.40], impact: 0.33, open: 0.12, cancel: 0.47, move: 0.56, end: 0.86, blendIn: 0.06, dmg: 10, push: 0.45 },
+    // diagonal cut from above (km_attack_slash_sword): wide stance, axe raised over the right shoulder, edge peak
+    // 19 m/s at 1.02 s descending from 1.7 m to the knee; the mocap lead-in before 0.35 s is never played
+    // the cut lands on the right of the clip's root (-106 deg at contact): against a target the body pivots by
+    // `pivot` rad through the anticipation (side-on cleave, right shoulder to the target) so the edge meets it
+    atkD: { clip: 'atkD', from: 0.35, pivot: 1.85, tempo: [[0, 1.9], [0.9, 1.15], [1.12, 1.75]], wind: 0.92, act: [0.94, 1.11], impact: 1.02, open: 0.62, cancel: 1.2, move: 1.34, end: 1.68, blendIn: 0.07, dmg: 12, push: 0.55 },
+    finH: { clip: 'finH', tempo: [[0, 1.3], [0.6, 1.0], [0.92, 1.5]], wind: 0.68, act: [0.70, 0.88], impact: 0.79, open: 0.95, cancel: 1.12, move: 1.18, end: 1.62, blendIn: 0.08, dmg: 26, push: 0.7, heavy: true, charge: { at: 0.5, full: 0.85, max: 1.6 } },
+    finJ: { clip: 'finJ', tempo: [[0, 1.25], [0.66, 1.0], [0.92, 1.5]], wind: 0.74, act: [0.74, 0.87], impact: 0.81, open: 0.95, cancel: 1.12, move: 1.18, end: 1.66, blendIn: 0.08, dmg: 32, push: 0.9, heavy: true, landing: 0.84 }
   };
-  const COMBO = { light: ['atkR', 'atkL', 'finH'], heavyAfterLight: 'finJ', heavy: 'finH', sprintLight: 'atkR', sprintHeavy: 'finJ' };
+  // Step-in (limited motion warping): from the first frame to the start of the active window an attack closes the
+  // distance to the fight's target until the edge reaches it (`reach`, m from the target's centre), by at most
+  // `step` m, through the normal collision steps: no teleport, no sliding into the target.
+  const WARP = { atkR: { reach: 1.85, step: 0.45 }, atkD: { reach: 1.9, step: 0.55 }, finH: { reach: 1.9, step: 0.6 }, finJ: { reach: 1.95, step: 1.1 } };
+  const rateAt = (A, t) => { let r = 1; for (const [at, v] of A.tempo || []) if (t >= at) r = v; return r; };
+  // grace: a press this soon after a string's last cut ended (back in the stance) still continues the string
+  const COMBO = { grace: 0.3, light: ['atkR', 'atkD', 'finH'], heavyAfterLight: 'finJ', heavy: 'finH', sprintLight: 'atkR', sprintHeavy: 'finJ' };
+  // Charged heavy: holding heavy freezes the raised axe at charge.at (clip time) and builds charge over `full`
+  // seconds (released automatically after `max`). Dodge counter: a light press late in a dodge (after its
+  // invulnerable frames) cancels straight into a counter-slash.
+  const COUNTER = { after: 0.9, damage: 1.25, parry: 0.75 };   // parry: a perfect parry leaves a counter-ready guard (s)
   // Dodge: km_dodge_back from the end of its idle lead-in; its own root motion (extracted from the planted feet) moves the hero.
   const DODGE = { from: 0.50, to: 1.75, iframes: [0.58, 0.95], cancel: 1.40, blendIn: 0.06 };
   const GUARD_T = 0.02;                           // guard pose: km_dodge_back frame 0 (axe raised across the head)
-  const STAGGER = { to: 0.72 };                  // light hit: first stumble of `fall`
+  const STAGGER = { to: 0.72 };                  // medium hit: first stumble of `fall`
+  // Light hit: no clip. A directional, additive flinch of the spine chain and head on top of whatever the body
+  // plays (bone-masked, procedural), starting on the contact frame; the action is interrupted for `lock` s.
+  const FLINCH = { lock: 0.2, time: 0.34, amp: 0.3, push: 0.16 };
 
   // ------------------------------------------------------------------ masks
   const RFING = /^(index|middle|ring|pinky|thumb)_0[123]_r$/;
@@ -247,7 +268,7 @@
     }
     addState('idle', lib.idle, true); addState('cidle', lib.cidle, true);
     addState('walk', lib.walk, true); addState('run', lib.run, true);
-    for (const k of ['atkR', 'atkL', 'finH', 'finJ']) addState(k, lib[k], false);
+    for (const k of ['atkR', 'atkD', 'finH', 'finJ']) addState(k, lib[k], false);
     addState('dodge', lib.dodge, false); addState('dodgeM', lib.dodgeM, false);
     addState('guard', lib.dodge, false, { time: GUARD_T });
     addState('grip', lib.cidle, false, { time: 0 });
@@ -570,7 +591,7 @@
     const loco = { target: 'idle', dur: XF.idleWalk, w: { idle: 1, cidle: 0, walk: 0, run: 0 }, run: false, settle: false, hold: 0, extSpeed: 0, speed: 0 };
     // action layer: one owner of the body (attack / dodge / reaction); the previous owner fades out linearly
     const action = { cur: null, fading: [] };
-    const combat = { act: null, hits: new Set(), hitstop: 0, block: 0, blocking: false, dodge: null, react: null, iframes: false, pending: null };
+    const combat = { act: null, hits: new Set(), hitstop: 0, block: 0, blocking: false, dodge: null, react: null, iframes: false, pending: null, stun: 0 };
     const push = { mode: null, w: 0, blend: 0, scale: 0.52 };
     const targets = new Set();
     const vitals = window.SinCombat?.createVitals(window.SinCombat.RULES.hero);
@@ -670,18 +691,32 @@
     // ================================================================== CombatController
     function startAttack(key, inDir) {
       const A = ATTACKS[key], s = S[key];
-      let yaw = inDir ? Math.atan2(inDir.x, inDir.z) : null;
+      let yaw = inDir ? Math.atan2(inDir.x, inDir.z) : null, realign = false;
       const target = opponent?.aim();
       if (target) {
         const tx = target.x - root.position.x, tz = target.z - root.position.z;
         const bearing = Math.atan2(tx, tz), base = yaw ?? facing;
         const delta = wrapA(bearing - base);
         if (Math.hypot(tx, tz) < 5 && Math.abs(delta) < 1.05) yaw = base + clamp(delta, -.65, .65);
+        if (A.pivot && Math.hypot(tx, tz) < 5) yaw = bearing + A.pivot;
+        // out of a side-on cleave the next cut squares up to the target again, through its anticipation
+        else if (combat.act?.A.pivot && Math.hypot(tx, tz) < 5) { yaw = bearing; realign = true; }
       }
       const chain = !!combat.act;
       if (combat.dodge) { combat.dodge = null; combat.iframes = false; }
-      s.time = 0; s.prev = 0;
-      combat.act = { key, A, st: s, queued: null, impactFired: false, landFired: false, yaw, started: tNow };
+      s.time = A.from || 0; s.prev = s.time;
+      // step-in toward the target, along the attack's own facing
+      let warp = null;
+      if (target && WARP[key]) {
+        const tx = target.x - root.position.x, tz = target.z - root.position.z, d = Math.hypot(tx, tz);
+        const need = clamp(d - WARP[key].reach, 0, WARP[key].step);
+        if (need > 0.02 && d < 4.5) warp = { x: tx / d * need, z: tz / d * need, done: 0, from: A.from || 0, to: A.act[0] };
+      }
+      const riposte = tNow < (combat.counterUntil || 0);                  // first cut after a perfect parry
+      combat.counterUntil = 0;
+      combat.act = { key, A, st: s, queued: null, impactFired: false, landFired: false, yaw, started: tNow,
+        charge: 0, chargeT: 0, chargeDone: !A.charge, chargeHeld: !!(A.charge && cfg.input && cfg.input.st.held.heavy), counter: riposte, warp, realign };
+      if (riposte) events.emit('combat:counter', { key, parry: true });
       beginAction({ kind: 'attack', st: s, adv: true }, chain ? XF.chain : A.blendIn);
       combat.hits.clear();
       events.emit('combat:attack', { key });
@@ -733,7 +768,8 @@
             dir.y = 0;
             dir.normalize();
             const info = { attack: act.key, damage: A.dmg, heavy: !!A.heavy, point: segA,
-              dir, push: A.push, time: t, region: hit.name, weaponVelocity: bladeVelocity.subVectors(axeHead,axeHeadPrev).divideScalar(lastDt) };
+              dir, push: A.push, time: t, region: hit.name, weaponVelocity: bladeVelocity.subVectors(axeHead,axeHeadPrev).divideScalar(lastDt),
+              charge: act.charge, counter: act.counter };
             const result = tg.onHit?.(info);
             if (result) {
               combat.hitstop = A.heavy ? .075 : .035;
@@ -765,7 +801,7 @@
       });
     }
     function startDodge(dirLocalX, direction) {
-      combat.act = null;
+      combat.act = null; combat.recent = null;
       const s = dirLocalX < -0.25 ? S.dodgeM : S.dodge;
       const dodgeYaw = opponent && direction ? wrapA(Math.atan2(direction.x, direction.z) + Math.PI) : facing;
       facing = dodgeYaw;
@@ -774,8 +810,34 @@
       beginAction({ kind: 'dodge', st: s, adv: true }, DODGE.blendIn);
       events.emit('combat:dodge');
     }
-    function hitReaction(info) {
+    // light hit: procedural additive flinch (see FLINCH); medium: the first stumble of `fall`; heavy: knockdown + get-up
+    const flinch = { t: 9, axis: new T.Vector3(), dir: new T.Vector3(), amp: 0 };
+    const FLINCH_BONES = [['spine_01', .22], ['spine_02', .3], ['spine_03', .26], ['neck_01', .12], ['head', .1]].map(([n, w]) => [model.getObjectByName(n), w]).filter(b => b[0]);
+    const flinchQ = new T.Quaternion(), flinchP = new T.Quaternion(), flinchA = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
+    function applyFlinch() {
+      if (flinch.t >= FLINCH.time) return;
+      const t = flinch.t, e = Math.sin(Math.min(1, t / 0.06) * Math.PI / 2) * Math.exp(-Math.max(0, t - 0.06) * 8.5) * (1 - sstep((t - FLINCH.time + .08) / .08));
+      for (const [bone, w] of FLINCH_BONES) {
+        bone.parent.getWorldQuaternion(flinchP).invert();
+        flinchA.copy(flinch.axis).applyQuaternion(flinchP);
+        bone.quaternion.premultiply(flinchQ.setFromAxisAngle(flinchA, flinch.amp * w * e));
+        bone.updateMatrixWorld(true);
+      }
+    }
+    function hitReaction(info, full) {
       if (combat.iframes) return false;
+      if (!full && info && !info.heavy && !info.medium) {
+        // the blow bends the upper body along its travel; an attack in progress is interrupted on the contact frame
+        flinch.dir.set(info.dir ? info.dir.x : -Math.sin(facing), 0, info.dir ? info.dir.z : -Math.cos(facing)).normalize();
+        flinch.axis.crossVectors(UP, flinch.dir).normalize();
+        flinch.amp = FLINCH.amp * (info.strength || 1);
+        flinch.t = 0;
+        if (combat.act || combat.dodge) { combat.act = null; combat.dodge = null; endAction(0.1); }
+        combat.stun = tNow + FLINCH.lock;
+        combat.recent = null;
+        events.emit('hero:hit', { ...info, light: true });
+        return true;
+      }
       combat.act = null; combat.dodge = null;
       const heavy = !!(info && info.heavy), s = heavy ? S.knock : S.stagger;
       if (info && info.dir) facing = Math.atan2(-info.dir.x, -info.dir.z);       // face the blow; the clip carries the stumble
@@ -790,6 +852,7 @@
       dead = false;
       combat.act = combat.dodge = combat.react = combat.pending = null;
       combat.iframes = combat.blocking = guardHeld = false;
+      combat.stun = 0; flinch.t = 9;
       guardSince = -Infinity;
       guardRecoil = 0;
       combat.hitstop = 0;
@@ -800,7 +863,7 @@
     }
     function die(direction) {
       combat.iframes = false;
-      hitReaction({ dir: direction, heavy: false });
+      hitReaction({ dir: direction, heavy: false }, true);
       dead = true;
       combat.pending = null;
       combat.blocking = false;
@@ -892,14 +955,15 @@
       // hit-stop: the pose holds for a few frames after a hit (nothing moves meanwhile: attacks are in place)
       let dt = dt0;
       if (combat.hitstop > 0) { combat.hitstop -= dt0; dt = dt0 * 0.05; }
+      const stunned = tNow < combat.stun;
       const allowAct = !!ctx.allowAct && !push.mode && !dead;
-      const mag = ctx.allowMove && !dead ? ctx.mag : 0;
+      const mag = ctx.allowMove && !dead && !stunned ? ctx.mag : 0;
       const hasDir = mag >= STICK.dead;
       if (hasDir) inDir.set(ctx.dirX, 0, ctx.dirZ).normalize(); else inDir.set(0, 0, 0);
 
       // ---------- 1. inputs -> actions (buffered)
       const IN = cfg.input;
-      const press = IN && allowAct ? IN.take(tNow, BUFFER) : null;
+      const press = IN && allowAct && !stunned ? IN.take(tNow, BUFFER) : null;   // a press during a flinch stays buffered
       if (!allowAct && IN) IN.take(tNow + 1, 0);   // presses made during cinematics are dropped, never replayed later
       const blockHeld = !!(IN && IN.st.held.block) && allowAct;
       if (press) {
@@ -912,8 +976,16 @@
           if (canD) startDodge(hasDir ? (inDir.x * Math.cos(facing) - inDir.z * Math.sin(facing)) : 0, hasDir ? inDir : null); else used = false;
         } else if (n === 'light' || n === 'heavy') {
           if (weapon.state !== 'Equipped') { if (!combat.react && !combat.dodge) { requestEquip(); combat.pending = { name: n, t: tNow }; } }   // draw, then swing
+          else if (n === 'light' && combat.dodge && !combat.react && combat.dodge.st.time >= COUNTER.after) {
+            startAttack(COMBO.light[0], hasDir ? inDir : null);             // dodge counter-slash
+            combat.act.counter = true;
+            events.emit('combat:counter', { key: combat.act.key });
+          }
           else if (!combat.react && !combat.dodge) {
-            if (!act) startAttack(n === 'light' ? COMBO.light[0] : COMBO.heavy, hasDir ? inDir : null);
+            if (!act) {
+              const recent = combat.recent && tNow - combat.recent.t < COMBO.grace ? nextAttack(n, combat.recent) : null;
+              startAttack(recent || (n === 'light' ? COMBO.light[0] : COMBO.heavy), hasDir ? inDir : null);
+            }
             else if (act.st.time >= A.open) { const nk = nextAttack(n, act); if (nk && !act.queued) act.queued = nk; else used = false; }
             else used = false;                                             // stays buffered until the combo window opens
           } else used = false;
@@ -943,6 +1015,11 @@
         const dx = (rmB.x - rmA.x) * hs * w, dz = (rmB.z - rmA.z) * hs * w, c = Math.cos(yaw), s = Math.sin(yaw);
         rmX += dx * c + dz * s; rmZ += -dx * s + dz * c;               // model space -> world (rotation about +Y by yaw)
       }
+      if (flinch.t < FLINCH.time) {
+        const t0 = flinch.t; flinch.t += dt;
+        const k = (sstep(flinch.t / 0.14) - sstep(t0 / 0.14)) * FLINCH.push * Math.min(1.6, flinch.amp / FLINCH.amp);
+        rmX += flinch.dir.x * k; rmZ += flinch.dir.z * k;
+      }
       if (combat.react) {
         const R = combat.react, t0 = R.st.time; R.st.time = Math.min(R.st.dur - 1e-4, t0 + dt);
         if (!dead) rootMotion(R.curve, R.yaw, t0, R.st.time, action.cur ? action.cur.w : 1);
@@ -955,14 +1032,32 @@
         if (D.st.time >= DODGE.to || cancel) { combat.dodge = null; combat.iframes = false; endAction(cancel ? XF.actionToMove : XF.actionToIdle); }
       } else if (combat.act) {
         const act = combat.act, A = act.A;
-        act.st.time = Math.min(act.st.dur - 1e-4, act.st.time + dt * A.ts);
+        let ts = rateAt(A, act.st.time);
+        if (!act.chargeDone && act.st.time >= A.charge.at) {
+          const held = act.chargeHeld && IN && IN.st.held.heavy && allowAct;
+          if (held && act.chargeT < A.charge.max) {
+            ts = 0;                                                     // the raised axe holds while the charge builds
+            act.chargeT += dt0;
+            act.charge = Math.min(1, act.chargeT / A.charge.full);
+            events.emit('combat:charge', { key: act.key, level: act.charge });
+          } else {
+            act.chargeDone = true;
+            if (act.charge > 0) events.emit('combat:charge-release', { key: act.key, level: act.charge });
+          }
+        }
+        act.st.time = Math.min(act.st.dur - 1e-4, act.st.time + dt * ts);
         const tt = act.st.time;
+        if (act.warp) {
+          const W = act.warp, f = sstep((tt - W.from) / Math.max(0.05, W.to - W.from)), k = f - W.done;
+          W.done = f; rmX += W.x * k; rmZ += W.z * k;
+        }
         // attacks are in place: the body only turns toward the stick while the swing blends in (feet not yet planted)
-        if (act.yaw != null && action.cur && action.cur.w < 1) facing += wrapA(act.yaw - facing) * damp(TURN_K * 1.6, dt0);
+        if (act.yaw != null && action.cur && (action.cur.w < 1 || ((A.pivot || act.realign) && tt < A.wind))) facing += wrapA(act.yaw - facing) * damp(TURN_K * (A.pivot || act.realign ? 1.1 : 1.6), dt0);
         if (!act.impactFired && tt >= A.impact) { act.impactFired = true; events.emit('combat:impact', { key: act.key, heavy: !!A.heavy }); }
         if (A.landing && !act.landFired && tt >= A.landing) { act.landFired = true; events.emit('combat:land', { key: act.key }); }
         if (act.queued && tt >= A.cancel) startAttack(act.queued, hasDir ? inDir : null);
-        else if ((hasDir && tt >= A.move) || tt >= A.end) { combat.act = null; endAction(hasDir ? XF.actionToMove : XF.actionToIdle); }
+        else if (blockHeld && tt >= A.cancel) { combat.act = null; endAction(XF.chain); }       // guard cancels the follow-through
+        else if ((hasDir && tt >= A.move) || tt >= A.end) { combat.recent = { key: act.key, t: tNow }; combat.act = null; endAction(hasDir ? XF.actionToMove : XF.actionToIdle); }
       }
       actionWeights(dt);
       let aw = action.cur ? action.cur.w : 0; for (const f of action.fading) aw += f.w;
@@ -1053,6 +1148,7 @@
       // ---------- 7. root transform, then IK on the final pose
       model.position.y = modelBaseY;
       root.rotation.y = facing; root.updateMatrixWorld(true);
+      applyFlinch();
       const idleNow = loco.target === 'idle' || loco.target === 'cidle';
       const stanceSwap = idleNow && loco.target !== lastIdleKey; lastIdleKey = idleNow ? loco.target : lastIdleKey;
       const footMode = owned || !idleNow || ctx.paced || stanceSwap || loco.w.idle * loco.w.cidle > 0 ? 'move' : (!wasIdle ? 'stop-begin' : 'hold');
@@ -1074,12 +1170,13 @@
       speeds: () => ({ walk: V.walk, run: V.run }),
       weapon: { state: () => weapon.state, equip: requestEquip, unequip: requestUnequip, seat: () => weapon.seat, canThrow: () => false },
       combat: {
-        state: () => combat.act ? combat.act.key : combat.dodge ? 'dodge' : combat.react ? (combat.react.heavy ? 'knockdown' : 'stagger') : combat.blocking ? 'block' : 'none',
+        state: () => combat.act ? combat.act.key : combat.dodge ? 'dodge' : combat.react ? (combat.react.heavy ? 'knockdown' : 'stagger') : tNow < combat.stun ? 'flinch' : combat.blocking ? 'block' : 'none',
         registerTarget(t) { targets.add(t); return () => targets.delete(t); }, targets: () => targets.size,
-        hit: hitReaction, guardImpact: () => { guardRecoil = .98; }, blocking: () => combat.blocking, guardAge: () => tNow - guardSince,
+        hit: hitReaction, guardImpact: () => { guardRecoil = .98; }, parried: () => { guardRecoil = 1; combat.counterUntil = tNow + COUNTER.parry; }, blocking: () => combat.blocking, guardAge: () => tNow - guardSince,
         invulnerable: () => combat.iframes, fight(target) { opponent = target; }, reset: resetCombat, die,
         timeline: () => ({ clip: action.cur?.st.clip.name ?? LOCO_KEYS.find(k => loco.w[k] > .5),
-          time: action.cur?.st.time, window: combat.act?.A.act, started: combat.act?.started, dodge: combat.dodge ? DODGE.iframes : null }),
+          time: action.cur?.st.time, window: combat.act?.A.act, started: combat.act?.started, dodge: combat.dodge ? DODGE.iframes : null,
+          key: combat.act?.key, charge: combat.act?.charge || 0, charging: !!(combat.act && !combat.act.chargeDone && combat.act.chargeT > 0), counter: !!combat.act?.counter }),
         axeContact: () => [edge[0].current, edge[2].current]
       },
       interact: { register: registerInteractable, available: availableInteract },
@@ -1112,5 +1209,5 @@
     return hero;
   }
 
-  window.SinHero = { create, resolveRig, InputController, buildHUD, hudSync, CONFIG: { STICK, XF, TURN_K, TURN_MAX, MAX_STEP, BUFFER, ATTACKS, COMBO, DODGE, STAGGER, CLIPS, HERO_SCALE } };
+  window.SinHero = { create, resolveRig, InputController, buildHUD, hudSync, CONFIG: { STICK, XF, TURN_K, TURN_MAX, MAX_STEP, BUFFER, ATTACKS, COMBO, COUNTER, DODGE, STAGGER, FLINCH, CLIPS, HERO_SCALE } };
 })();

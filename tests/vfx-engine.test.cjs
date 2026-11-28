@@ -83,10 +83,18 @@ test('surface impact table points at real effects; every surface is described', 
   assert.ok(distinct.size >= 5, 'the axe does not use one effect for every hit');
 });
 
-test('combat bindings reference real effects and only the lab uses them', () => {
+test('combat bindings reference real effects; the game reaches the engine only through the combat adapter', () => {
   for (const who of ['sin', 'guardian']) for (const clip in bindings[who].clips) for (const b of bindings[who].clips[clip]) if (b.effect) assert.ok(byId.has(b.effect), `${who}/${clip} → ${b.effect}`);
-  const game = ['index.html', 'sin-hero.js', 'palaceInterior.js', 'r3-sealed-zone.js', 'r3-underworld.js'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
-  assert.ok(!/SinVFX|sin-vfx\.js|vfx-lab/.test(game), 'the VFX engine is not wired into the game before approval');
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const order = ['vfx/sin-vfx.js', 'vfx/sin-vfx-weapons.js', 'vfx/sin-vfx-combat.js', 'guardian-encounter.js'].map(f => html.indexOf(f));
+  assert.ok(order.every(i => i > 0) && order.every((v, i) => !i || v > order[i - 1]), 'engine, weapons and adapter load before the encounter');
+  const enc = fs.readFileSync(path.join(ROOT, 'guardian-encounter.js'), 'utf8');
+  assert.ok(/root\.SinVFXCombat && renderer \? root\.SinVFXCombat\.create\(/.test(enc) && /: root\.SinCombatVFX\.create\(/.test(enc), 'adapter with the original layer as fallback');
+  const game = ['sin-hero.js', 'palaceInterior.js', 'r3-sealed-zone.js', 'r3-underworld.js'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
+  assert.ok(!/SinVFX\b|sin-vfx\.js|vfx-lab/.test(game), 'no other game module calls the engine directly');
+  const adapter = fs.readFileSync(path.join(ROOT, 'vfx/sin-vfx-combat.js'), 'utf8');
+  for (const m of ['impact', 'weapon', 'shockwave', 'beam', 'update', 'clear', 'lowest', 'surface', 'stats', 'enable', 'setTier', 'preview', 'dispose', 'prepare', 'bindWeapon'])
+    assert.ok(new RegExp('\\b' + m + '\\b').test(adapter), 'adapter keeps the encounter interface: ' + m);
 });
 
 test('atlas regions are inside their textures with padding and a half-texel inset', () => {

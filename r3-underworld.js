@@ -1057,7 +1057,7 @@
           T, model: guardian.scene, animations: guardian.animations, world, hero,
           arena: new T.Vector3().fromArray(L(x, y, z)),
           checkpoint: new T.Vector3().fromArray(L(...SPAWNS['U1-03'])),
-          gate: () => gate, architecture
+          gate: () => gate, architecture, renderer
         });
       }
       const stamp = new T.Object3D();

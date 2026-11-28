@@ -70,9 +70,13 @@
     const base = cfg.base || '';
     const want = cfg.quality || 'auto';
     const detected = detectTier(renderer);
+    // embedded: the game keeps its own renderer.render(scene, camera); the effects live in a group of the game
+    // scene, depth-tested by the hardware, tone-mapped like every game material, with no extra passes or lights.
+    const embedded = !!cfg.embedded;
     let tierName = want === 'auto' ? detected : (TIERS[want] ? want : 'high');
-    if (tierName !== 'low' && detected === 'low' && !cfg.forceTier) tierName = 'low';   // no half-float targets
-    let tier = TIERS[tierName];
+    if (!embedded && tierName !== 'low' && detected === 'low' && !cfg.forceTier) tierName = 'low';   // no half-float targets
+    let tier = Object.assign({}, TIERS[tierName]);
+    if (embedded) Object.assign(tier, { pipeline: 'forward', distortion: false, bloom: 0, msaa: 0, lights: cfg.lights || 0, capDist: 1 });
     const pipeline = tier.pipeline;                 // fixed for the session: materials are compiled for it once
 
     // ---- data
@@ -120,12 +124,18 @@
     };
     const SOFT = pipeline === 'composite';
     const defs = extra => Object.assign(SOFT ? { SOFT: 1 } : {}, extra || {});
-    const frag = src => S.common + '\n' + src;
+    const frag = src => {
+      const body = S.common + '\n' + src;
+      if (SOFT) return body;
+      const end = body.lastIndexOf('}');
+      return body.slice(0, end) + '\n  #include <tonemapping_fragment>\n  #include <colorspace_fragment>\n' + body.slice(end);
+    };
     const ADD = { blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor };
     const PRE = { blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor };
     const depthState = { depthTest: !SOFT, depthWrite: false, transparent: true };
 
-    const vfxScene = new T.Scene(); vfxScene.name = 'SinVFX';
+    const vfxScene = embedded ? new T.Group() : new T.Scene(); vfxScene.name = 'SinVFX';
+    if (embedded) { (cfg.parent || scene).add(vfxScene); vfxScene.userData.keepDuringPalace = true; }
     const distScene = new T.Scene(); distScene.name = 'SinVFX-distortion';
     vfxScene.matrixWorldAutoUpdate = true;
 
@@ -642,7 +652,8 @@
       const rnd = inst.rnd;
       s.busy = true; s.t = 0; s.L = L; s.inst = inst;
       s.life = rv(L.life || 0.8, rnd) * settings.duration * (inst.opts.duration || 1);
-      s.r0 = rv(L.radius0 || 0.2, rnd) * inst.scale; s.r1 = rv(L.radius || 4, rnd) * inst.scale * Math.pow(inst.strength, 0.35);
+      s.r0 = rv(L.radius0 || 0.2, rnd) * inst.scale;
+      s.r1 = inst.opts.waveRadius ? inst.opts.waveRadius * (L.radius || 4) / (inst.def.waveRef || L.radius || 4) : rv(L.radius || 4, rnd) * inst.scale * Math.pow(inst.strength, 0.35);
       s.h = rv(L.height || 0.6, rnd) * inst.scale;
       s.mesh.position.copy(inst.pos).addScaledVector(inst.N, 0.03);
       s.mesh.quaternion.setFromUnitVectors(UP, inst.N);
@@ -796,7 +807,7 @@
       const v = new T.Vector3(), n = new T.Vector3(), nm = new T.Matrix3();
       let sigilMap = null;
       root.traverse(o => {
-        if (!o.isMesh || o.userData.sinVfx) return;
+        if (!o.isMesh || o.userData.sinVfx || (o.material && (o.material.isShaderMaterial || o.material.isRawShaderMaterial))) return;   // only the authored surface, never another effect's shell
         const g = o.geometry, P = g.attributes.position, Nn = g.attributes.normal, U2 = g.attributes.uv;
         const rel = inv.clone().multiply(o.matrixWorld); nm.getNormalMatrix(rel);
         const isSigil = !!(wcfg.sigilMaterial && o.material && o.material.name === wcfg.sigilMaterial);
@@ -871,8 +882,10 @@
       });
       const mat = new T.ShaderMaterial(Object.assign({ name: 'SinVFX-weapon-' + name, uniforms: uni, vertexShader: S['weapon.vert'], fragmentShader: frag(S['weapon.frag']),
         defines: defs(), side: T.FrontSide, depthTest: !SOFT, depthWrite: false, transparent: true, polygonOffset: !SOFT, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, ADD));
-      const mesh = new T.Mesh(geo, mat); mesh.name = 'SinVFX-weapon-' + name; mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 5;
-      vfxScene.add(mesh);
+      const mesh = new T.Mesh(geo, mat); mesh.name = 'SinVFX-weapon-' + name; mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 5;
+      // embedded: a child of the weapon itself (identity transform), so it can never lag or separate from it
+      if (embedded) { mesh.userData.sinVfx = true; mesh.userData.keepDuringPalace = true; root.add(mesh); }
+      else { mesh.matrixAutoUpdate = false; vfxScene.add(mesh); }
       const w = { name, root, parts, mesh, uni, samples, base: new T.Vector4(0, 0, 0, 0), req: new T.Vector4(0, 0, 0, 0), level: new T.Vector4(0, 0, 0, 0), sigilBase: 0, sigilReq: 0,
         prev: new T.Matrix4(), prevValid: false, dt: 1 / 60, verts: pos.length / 3, tris: idx.length / 3, enabled: true };
       weapons.set(name, w);
@@ -884,7 +897,7 @@
         const on = w.enabled && !muted.has('type:weaponGlow') && (Math.max(w.level.x, w.level.y, w.level.z, w.level.w) > 0.002 || w.sigilLevel > 0.002);
         w.mesh.visible = on;
         if (!on) continue;
-        w.mesh.matrix.copy(w.root.matrixWorld); w.mesh.matrixWorldNeedsUpdate = true;
+        if (!embedded) { w.mesh.matrix.copy(w.root.matrixWorld); w.mesh.matrixWorldNeedsUpdate = true; }
         w.uni.uParts.value.copy(w.level); w.uni.uSigilAmt.value = w.sigilLevel || 0;
         const tint = settings.tint;
         if (tint && settings.tintAmount > 0) { w.uni.uTint.value.setRGB(tint[0], tint[1], tint[2]); w.uni.uRecolor.value = settings.tintAmount; } else w.uni.uRecolor.value = 0;
@@ -914,6 +927,8 @@
         followers: [], vel: opts.velocity ? toVec(opts.velocity, new T.Vector3()) : null, done: false
       };
       if (inst.socket && !opts.position) inst.socket.getWorldPosition(inst.pos);
+      // part of the timeline only: opts.from starts mid-effect (layers before it are skipped), opts.until drops later layers
+      if (opts.from) { inst.t = opts.from; def.layers.forEach((L, li) => { if ((L.start || 0) < opts.from - 1e-6 && L.type !== 'stream' && L.type !== 'trail' && L.type !== 'glow' && L.type !== 'weaponGlow') inst.fired.add(li); }); }
       instances.push(inst);
       stats.instances++;
       tickInstance(inst, 0);
@@ -927,6 +942,9 @@
       };
     }
     function layerActive(inst, L) {
+      if (inst.opts.skip && inst.opts.skip.indexOf(L.name) >= 0) return false;
+      if (inst.opts.until != null && (L.start || 0) >= inst.opts.until) return false;
+      if (inst.opts.from && (L.end != null ? L.end : (L.start || 0) + 1e9) <= inst.opts.from && (L.type === 'stream' || L.type === 'glow' || L.type === 'weaponGlow' || L.type === 'trail')) return false;
       if (muted.has(inst.id + '/' + L.name) || muted.has('type:' + L.type)) return false;
       if (L.surfaces && L.surfaces.indexOf(inst.surface) < 0) return false;
       if (L.notSurfaces && L.notSurfaces.indexOf(inst.surface) >= 0) return false;
@@ -1048,7 +1066,7 @@
         buildTrail(tr);
         tr.uni.uIntensity.value = (tr.def.intensity == null ? 1 : tr.def.intensity) * tr.inst.intensity;
       }
-      for (const s of shockPool) if (s.busy) updateShock(s, dt);
+      for (const s of shockPool) if (s.busy && !s.manual) updateShock(s, dt);
       for (const d of decalPool) if (d.busy) updateDecal(d, dt);
       updateDebris(dt);
       updateLights(dt);
@@ -1060,6 +1078,11 @@
       shake.offset.set(Math.sin(f * 1.13) + Math.sin(f * 2.71) * 0.4, Math.sin(f * 1.37 + 1.7) + Math.sin(f * 3.1) * 0.35, Math.sin(f * 0.91 + 4.1)).multiplyScalar(a * 0.06);
       shake.rot = Math.sin(f * 1.7 + 2.3) * a * 0.012;
       U.uGlow.value = settings.glow; U.uOpacity.value = settings.opacity; U.uSizeMul.value = 1;
+      if (embedded) {
+        if (renderer.getDrawingBufferSize) { renderer.getDrawingBufferSize(_dbs); H = _dbs.y; }
+        if (camera) { U.uNear.value = camera.near; U.uFar.value = camera.far; U.uPxScale.value = 2 / (camera.projectionMatrix.elements[5] * Math.max(1, H)); }
+        syncWeapons();
+      }
       // weapon motion of this frame (point velocities for mesh emission)
       for (const w of weapons.values()) { w.prev.copy(w.root.matrixWorld); w.prevValid = true; w.dt = dt || w.dt; }
     }
@@ -1120,14 +1143,21 @@
       vfxScene.traverse(show); distScene.traverse(show);
       debris.forEach(b => { b.im.count = 1; });
       const lightsOn = lights.map(s => s.l.intensity);
-      const comps = [vfxScene, distScene, scene];
-      if (pipeline === 'composite') comps.push(comp.blur.sc, comp.out.sc);
-      for (const sc of comps) {
-        const cam = sc === comp.blur?.sc || sc === comp.out?.sc ? fsCam : camera;
-        if (renderer.compileAsync) await renderer.compileAsync(sc, cam); else renderer.compile(sc, cam);
+      if (embedded) {
+        // compiled against the game scene's own lights and fog: the first strike does not stall on a shader link
+        const targets = [vfxScene, ...[...weapons.values()].map(w => w.mesh)];
+        for (const o of targets) { const was = o.visible; o.visible = true; if (renderer.compileAsync) await renderer.compileAsync(o, camera, scene); else renderer.compile(o, camera, scene); o.visible = was; }
+        for (const b of debris) { if (renderer.compileAsync) await renderer.compileAsync(b.im, camera, scene); else renderer.compile(b.im, camera, scene); }
+      } else {
+        const comps = [vfxScene, distScene, scene];
+        if (pipeline === 'composite') comps.push(comp.blur.sc, comp.out.sc);
+        for (const sc of comps) {
+          const cam = sc === comp.blur?.sc || sc === comp.out?.sc ? fsCam : camera;
+          if (renderer.compileAsync) await renderer.compileAsync(sc, cam); else renderer.compile(sc, cam);
+        }
+        // one real frame through every pass so the driver links and allocates now, not on the first hit
+        render();
       }
-      // one real frame through every pass so the driver links and allocates now, not on the first hit
-      render();
       hidden.forEach(o => { o.visible = false; });
       debris.forEach(b => { b.im.count = 0; });
       lights.forEach((s, i) => { s.l.intensity = lightsOn[i]; });
@@ -1149,6 +1179,32 @@
     }
 
     function registerRig(name, rig) { rigs.set(name, rig); return rig; }
+    // A shockwave whose radius is driven every frame by game logic (the damage front), so the visible
+    // front and the hit test are the same circle. key: any id; pass radius <= 0 / null to release.
+    const driven = new Map();
+    const _dbs = new T.Vector2();
+    function driveWave(key, position, radius, maximum, variant) {
+      let d = driven.get(key);
+      if (!position || !(radius > 0)) { if (d) { d.parts.forEach(s => { s.busy = false; s.mesh.visible = false; }); driven.delete(key); } return; }
+      if (!d) {
+        const parts = [shockPool.find(x => !x.busy && x.kind === 0), shockPool.find(x => !x.busy && x.kind === 1 && x !== undefined)].filter(Boolean);
+        parts.forEach(s => { s.busy = true; s.manual = true; s.mesh.visible = true; s.mesh.quaternion.identity(); s.mesh.rotateY(Math.random() * 6.28); });
+        d = { parts }; driven.set(key, d);
+        const gold = variant !== 'moon';
+        for (const s of parts) {
+          const u = s.uni;
+          if (s.kind === 1) { const r = region(variant === 'spirit' ? 'gold_ground_ring' : 'gold_ground_wave'); u.uRegion.value.set(r.uv[0], r.uv[1], r.uv[2], r.uv[3]); u.uRepeat.value = 7; }
+          u.uRampRow.value = rampV(variant === 'spirit' ? 'seal' : gold ? 'gold' : 'moon'); u.uSeed.value = Math.random() * 10; u.uRecolor.value = 0;
+          u.uIntensity.value = s.kind === 1 ? 1.0 : 1.7;
+        }
+      }
+      const age = clamp(radius / Math.max(0.01, maximum), 0, 1);
+      for (const s of d.parts) {
+        s.mesh.position.copy(position);
+        s.mesh.scale.set(radius, s.kind === 1 ? (variant === 'spirit' ? 1.6 : 1.1) * (1 - age * 0.55) : 1, radius);
+        s.uni.uAge.value = Math.min(0.92, age);
+      }
+    }
     function setCamera(c) { camera = c; }
     function setLighting(l) {
       if (l.dir) U.uLightDir.value.copy(l.dir).normalize();
@@ -1159,7 +1215,8 @@
       instances.slice().forEach(i => finish(i, true));
       pools.add.clear(); pools.alpha.clear(); if (pools.dist) pools.dist.clear();
       trailPool.forEach(t => { t.busy = false; t.mesh.visible = false; t.samples.length = 0; });
-      shockPool.forEach(s => { s.busy = false; s.mesh.visible = false; });
+      shockPool.forEach(s => { s.busy = false; s.manual = false; s.mesh.visible = false; });
+      driven.clear();
       decalPool.forEach(d => { d.busy = false; d.mesh.visible = false; });
       debris.forEach(b => { b.items.length = 0; b.im.count = 0; });
       lights.forEach(s => { s.busy = false; s.l.intensity = 0; });
@@ -1208,13 +1265,15 @@
       debris.forEach(b => { scene.remove(b.im); b.im.geometry.dispose(); b.im.dispose(); });
       debrisMat.dispose(); if (debrisMat.map) debrisMat.map.dispose();
       lights.forEach(s => scene.remove(s.l));
+      weapons.forEach(w => { w.mesh.removeFromParent(); w.mesh.geometry.dispose(); w.mesh.material.dispose(); });
+      if (embedded) vfxScene.removeFromParent();
       Object.values(textures).forEach(t => t.dispose());
       if (pipeline === 'composite') { comp.scene.depthTexture.dispose(); comp.scene.dispose(); comp.vfx.dispose(); comp.dist.dispose(); comp.b.forEach(r => r.dispose()); comp.blur.m.dispose(); comp.out.m.dispose(); }
     }
 
     return {
       VERSION, tier: tierName, pipeline, effects, surfaces, atlas, settings, muted, shake, rigs, vfxScene, distScene,
-      play, impact, update, render, prewarm, registerRig, registerWeapon, weapons, setCamera, setLighting, setSize, clearAll, frameTime, dispose,
+      play, impact, update, render, prewarm, registerRig, registerWeapon, weapons, setCamera, driveWave, embedded, setLighting, setSize, clearAll, frameTime, dispose,
       stats: getStats, time: () => time, list: () => [...effects.values()],
       setDensityFloor(v) { adapt.floor = v; },
       debugInstances: () => instances.map(i => ({ id: i.id, t: +i.t.toFixed(3), part: i.opts.part, weapon: i.opts.weapon, glows: i.glows.map(g => g && (g.wg ? +g.lv.toFixed(2) : 'mat')) }))
