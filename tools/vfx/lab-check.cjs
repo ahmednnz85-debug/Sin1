@@ -161,7 +161,7 @@ const cam = (page, pos, tgt) => page.evaluate(([p, t]) => { const L = window.__v
         'seal-enraged': [['clip', 'guardian', 'Special_Seal_Activation'], ['clip', 'guardian', 'Phase_Transition'], ['clip', 'guardian', 'Enraged_Idle', 1, 3.0]],
         'bursts': [['effect', 'SIN_AXE_LUNAR_BURST', 'stone'], ['effect', 'GUARDIAN_SPIRITUAL_BURST', 'stone'], ['effect', 'GUARDIAN_GOLDEN_SHOCKWAVE', 'stone']],
         'weapons-motion': [['weapon', 'sin', 'Axe_CombatIdle', 1, 2.5], ['weapon', 'sin', 'walk_casual', 1, 3.0], ['weapon', 'sin', 'sprint_loop_quaternius', 1, 2.5], ['effect', 'SIN_AXE_CHARGE', 'stone'],
-          ['weapon', 'guardian', 'Combat_Idle', 1, 3.0], ['weapon', 'guardian', 'Walk_Forward', 1, 3.0], ['clip', 'guardian', 'Attack_Staff_Swing_Right', 0.3], ['clip', 'sin', 'Attack_Left', 0.25]],
+          ['weapon', 'guardian', 'Combat_Idle', 1, 3.0], ['weapon', 'guardian', 'Walk_Forward', 1, 3.0], ['clip', 'guardian', 'Attack_Staff_Swing_Right', 0.3], ['clip', 'sin', 'km_attack_slash_sword', 0.25]],
         'duel': [['duel']]
       };
       const only = opt('only', '');

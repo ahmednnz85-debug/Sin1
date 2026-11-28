@@ -635,7 +635,7 @@ async function main() {
         };
         // 1. light combo: blocked by the staff (clash), then on the armour
         sinHit('Attack_Right', 'staff', 'Block_Impact', 0.08, { impactEffect: 'IMPACT_WEAPON_CLASH' });
-        sinHit('Attack_Left', 'armor', 'Hit_Light_Front', 0.02);
+        sinHit('km_attack_slash_sword', 'armor', 'Hit_Light_Front', 0.02);
         sinHit('Finisher_Heavy', 'armor', 'Stagger', 0.02, { impactEffect: 'SIN_AXE_METAL_IMPACT' });
         t += 0.3;
         // 2. Guardian swing parried by Sîn's right chop (the two impacts meet)
@@ -745,7 +745,7 @@ async function main() {
     if (i.dataset.type) { if (i.checked) vfx.muted.delete('type:' + i.dataset.type); else vfx.muted.add('type:' + i.dataset.type); }
   });
 
-  const SIN_COMBAT = ['Axe_CombatIdle', 'Attack_Right', 'Attack_Left', 'Finisher_Heavy', 'Finisher_Jump', 'km_dodge_back', 'km_dodge_back_mirror', 'fall', 'km_knockdown_getup_mirror', 'Axe_Equip', 'Axe_Unequip'];
+  const SIN_COMBAT = ['Axe_CombatIdle', 'Attack_Right', 'km_attack_slash_sword', 'Finisher_Heavy', 'Finisher_Jump', 'km_dodge_back', 'km_dodge_back_mirror', 'fall', 'km_knockdown_getup_mirror', 'Axe_Equip', 'Axe_Unequip'];
   function renderChars() {
     const evTxt = (ev) => ev && ev.active ? `<small>hit ${ev.active.start.toFixed(2)}–${ev.active.end.toFixed(2)} · impact ${(ev.impact ?? 0).toFixed(2)}${ev.contact ? ' · ground ' + ev.contact.socket + ' ' + ev.contact.t.toFixed(2) : ''}</small>` : '<small>&nbsp;</small>';
     let h = `<label class="chk"><input type="checkbox" id="bind" ${S.bind ? 'checked' : ''}>ربط المؤثرات بالحركات ونوافذ الإصابة</label>

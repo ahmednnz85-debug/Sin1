@@ -469,6 +469,9 @@ html.sin-dev-clean #sin-dev-tool>button{opacity:.25}
     statusBox.innerHTML = `<div><strong>مختبر القتال</strong> <button data-lab="close">إغلاق</button></div>
       <label><input type="checkbox" data-lab="volumes"> حجم الإصابة ونقاط السلاح</label>
       <label><input type="checkbox" data-lab="pause"> إيقاف الحارس</label>
+      <label><input type="checkbox" data-lab="chains" checked> سلاسل الضربات</label>
+      <label><input type="checkbox" data-lab="trace"> مسار السلاح ونقطة الاستهداف</label>
+      <label>السرعة <select data-lab="speed"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option><option value=".1">0.1×</option></select></label>
       <div><button data-lab="step">خطوة 1/120 ثانية</button><button data-lab="reset">إعادة المواجهة</button></div>
       <div><label>سين <input data-health="hero" type="number" min="1" max="100" value="100"></label>
       <label>الحارس <input data-health="boss" type="number" min="1" max="1500" value="1500"></label></div>
@@ -501,10 +504,31 @@ html.sin-dev-clean #sin-dev-tool>button{opacity:.25}
       pool[i].scale.setScalar(radius);
     }
     const midpoint = new T.Vector3(), socket = new T.Vector3();
+    // weapon path of the current strike (yellow) and the body point it is shaped toward (red ring)
+    const pathGeometry = new T.BufferGeometry();
+    pathGeometry.setAttribute('position', new T.BufferAttribute(new Float32Array(160 * 3), 3));
+    const pathLine = new T.Line(pathGeometry, new T.LineBasicMaterial({ color: 0xffd34d, depthTest: false }));
+    const aimMark = new T.Mesh(new T.TorusGeometry(.22, .02, 6, 24), new T.MeshBasicMaterial({ color: 0xff4444, depthTest: false }));
+    aimMark.rotation.x = Math.PI / 2;
+    pathLine.renderOrder = aimMark.renderOrder = 9;
+    pathLine.frustumCulled = false;
+    const traceRoot = new T.Group();
+    traceRoot.name = 'DevCombatTrace';
+    traceRoot.add(pathLine, aimMark);
+    game.scene.add(traceRoot);
+    function drawTrace() {
+      const tr = encounter.lab.trace();
+      const arr = pathGeometry.attributes.position.array;
+      tr.path.forEach((p, i) => arr.set(p, i * 3));
+      pathGeometry.setDrawRange(0, tr.path.length);
+      pathGeometry.attributes.position.needsUpdate = true;
+      aimMark.visible = !!tr.aim;
+      if (tr.aim) aimMark.position.fromArray(tr.aim);
+    }
     function drawVolumes() {
       const data = encounter.lab.volumes();
       data.forEach((v, i) => {
-        const mat = i < data.length / 2 ? bossMat : heroMat;
+        const mat = v.boss ? bossMat : heroMat;
         mark(helpers.volumes, i * 3, mat, v.a, v.radius);
         mark(helpers.volumes, i * 3 + 1, mat, midpoint.lerpVectors(v.a, v.b, .5), v.radius);
         mark(helpers.volumes, i * 3 + 2, mat, v.b, v.radius);
@@ -517,6 +541,8 @@ html.sin-dev-clean #sin-dev-tool>button{opacity:.25}
       frameDelta = frameDelta ? .86 * frameDelta + .14 * (ts - start) : ts - start;
       start = ts;
       if (diagnostic.visible) drawVolumes();
+      traceRoot.visible = !!encounter.lab.trace?.().on;
+      if (traceRoot.visible) drawTrace();
       rAF = requestAnimationFrame(refresh);
     }
     const timer = setInterval(() => {
@@ -527,6 +553,7 @@ html.sin-dev-clean #sin-dev-tool>button{opacity:.25}
         s.clip + ' ' + (s.time || 0).toFixed(3), s.sinClip?.clip || '—',
         'HP ' + Math.ceil(s.hero?.health || 0) + ' / ' + Math.ceil(s.guardian.health),
         'Hit ' + (s.windows || []).map(h => h.from + '–' + h.to).join(', '),
+        s.body ? 'Aim ' + s.body.aim + ' · pelvis −' + s.body.pelvisDrop.toFixed(2) + ' m · rate ' + s.body.rate + '× · chain ' + s.body.chainDepth : '',
         'Parry ' + (Number.isFinite(s.parryAge) ? s.parryAge.toFixed(2) : '—') + ' Dodge ' + Boolean(s.invulnerable),
         (1000 / Math.max(1, frameDelta)).toFixed(1) + ' FPS / ' + frame + ' ms',
         g.render.calls + ' calls / ' + g.memory.geometries + ' meshes / ' + g.memory.textures + ' textures',
@@ -540,6 +567,9 @@ html.sin-dev-clean #sin-dev-tool>button{opacity:.25}
       const input = ev.target;
       if (input.dataset.lab === 'volumes') diagnostic.visible = input.checked;
       if (input.dataset.lab === 'pause') encounter.lab.pause(input.checked);
+      if (input.dataset.lab === 'chains') encounter.lab.chains?.(input.checked);
+      if (input.dataset.lab === 'trace') encounter.lab.trace?.(input.checked);
+      if (input.dataset.lab === 'speed') root.__sinTimeScale = Number(input.value) || 1;
       if (input.dataset.lab === 'effects') encounter.lab.effects(input.checked);
       if (input.dataset.lab === 'weapon') encounter.lab.preview(input.value);
       if (input.dataset.lab === 'fx-quality') encounter.lab.vfxQuality(input.value);
@@ -569,6 +599,11 @@ html.sin-dev-clean #sin-dev-tool>button{opacity:.25}
         }
         cancelAnimationFrame(rAF);
         clearInterval(timer);
+        root.__sinTimeScale = 1;
+        encounter.lab.trace?.(false);
+        encounter.lab.chains?.(true);
+        traceRoot.removeFromParent();
+        pathGeometry.dispose(); aimMark.geometry.dispose(); pathLine.material.dispose(); aimMark.material.dispose();
         diagnostic.removeFromParent();
         sphere.dispose();
         for (const mat of [heroMat, bossMat, jointMat]) mat.dispose();

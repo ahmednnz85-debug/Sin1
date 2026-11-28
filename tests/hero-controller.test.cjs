@@ -70,7 +70,12 @@ test('attack windows lie inside their clips and chain points follow the active f
     assert.ok(A.impact >= A.act[0] && A.impact <= A.act[1], k);
     assert.ok(A.cancel > A.act[1] && A.end <= d, k);
     assert.ok(A.blendIn >= 0.05 && A.blendIn <= 0.09, k + ' blend in 50-90 ms');
-    assert.equal(A.ts, 1, k + ' plays at its authored rate');
+    assert.ok(!A.from || A.from < A.wind, k + ' the skipped lead-in ends before the windup');
+    // phase retiming, never a global speed-up: bounded rates, the strike itself keeps (almost) its authored speed
+    assert.ok(Array.isArray(A.tempo) && A.tempo.length >= 2, k + ' has a tempo curve');
+    for (const [t, r] of A.tempo) assert.ok(t >= 0 && t < d && r >= 1 && r <= 2, k + ' tempo point ' + t + ' / ' + r);
+    const rateAt = t => A.tempo.reduce((r, [at, v]) => t >= at ? v : r, 1);
+    assert.ok(rateAt(A.impact) <= 1.2, k + ' the active window plays at ~ authored speed');
   }
   assert.ok(CONFIG.BUFFER >= 0.15 && CONFIG.BUFFER <= 0.25);
   assert.ok(CONFIG.DODGE.blendIn >= 0.04 && CONFIG.DODGE.blendIn <= 0.08);
