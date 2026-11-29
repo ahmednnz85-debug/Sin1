@@ -1370,8 +1370,8 @@
         setLocoTarget(loco.run ? 'run' : 'walk');
       }
       // The ground motor and the authored forward gait share a heading.
-      // A large reversal first rotates the body, then resumes the stride as its
-      // heading lines up with the input. Steering never strafes a forward gait.
+      // Input steers that heading along a bounded arc without blending in a
+      // second pose or shortening an already planted step during a turn.
       const steering = !owned && !ctx.paced;
       const targetYaw = hasDir ? desiredYaw : loco.speed < .05 ? lockYaw : null;
       if (steering && targetYaw !== null) {
@@ -1380,8 +1380,6 @@
         facing += clamp(error * damp(TURN_K, dt), -limit, limit);
       }
       facing = wrapA(facing);
-      const alignment = steering && hasDir ? Math.cos(wrapA(desiredYaw - facing)) : 1;
-      const stride = sstep(clamp(alignment, 0, 1));
       locoWeights(dt);
       if (ctx.paced) { const k = clamp(loco.extSpeed / V.walk, 0, 1); if (loco.w.walk > k) { loco.w[idleKey] += loco.w.walk - k; loco.w.walk = k; } }
 
@@ -1389,7 +1387,7 @@
       let lw = 0; for (const k of LOCO_KEYS) lw += loco.w[k];
       const lk = (1 - aw) / Math.max(1e-6, lw);
       loco.speed = (loco.w.walk * V.walk + loco.w.run * V.run) * lk;
-      loco.speed = Math.min(cap, loco.speed) * stride;
+      loco.speed = Math.min(cap, loco.speed);
       const p = root.position;
       let sx = 0, sz = 0;
       if (!ctx.paced) {
@@ -1429,11 +1427,6 @@
       // ---------- 6. animation: base weights from locomotion x (1 - action), then one mixer evaluation
       for (const s of anim.list) s.b = 0;
       for (const k of LOCO_KEYS) S[k].b = loco.w[k] * lk;
-      // Attenuate both travel and gait weight while the body is turning into
-      // direction. The clip clocks keep their authored cadence.
-      S[idleKey].b += (1 - stride) * (S.walk.b + S.run.b);
-      S.walk.b *= stride;
-      S.run.b *= stride;
       if (action.cur) S[action.cur.st.key].b += action.cur.w;
       for (const f of action.fading) S[f.st.key].b += Math.max(0, f.w);
       if (pushing) { S.push.b = push.w * (push.mode === 'enter' ? 0 : push.mode === 'blend' ? 1 - push.blend : 1); S.pushEnter.b = push.w - S.push.b; }
