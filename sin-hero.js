@@ -98,20 +98,23 @@
     parryCut: { from: .22, act: [.77, 1.00], impact: .933, open: .94, cancel: 1.10, end: 1.53, tempo: [[0, 1.32], [.77, 1], [1, 1.25]], dmg: 25, heavy: true }
   };
   // Unarmed set (axe on the back): windows cut at load from the boxing / kick mocap of Sin_Final_Enhanced.glb
-  // (mx_boxing #75, mx_roundhouse_kick #80, mx_big_front_kick #74; mx_shadow_boxing #81 hops between punches). The performer squares up to a
+  // (mx_boxing #75, mx_big_front_kick #74; mx_shadow_boxing #81 hops between punches, mx_roundhouse_kick #80 is a
+  // jumping spin kick that starts facing away). The performer squares up to a
   // different bearing in every exchange, so each window is turned about the vertical (`yaw`, deg) until the striking
   // limb at full extension points along the hero's forward; the pelvis keeps its authored weight shift but starts
   // centred (no drift). src = [clip, from, to] in authored seconds; every window below is in subclip time, bracketing
   // the measured limb-speed peak (hand / ball of the foot relative to the pelvis, 60 Hz) and the full extension.
   //   limb = striking contact chain (hl / hr: forearm -> fist, fl / fr: foot -> ball)
+  //   yaw = turn baked into the window so its starting hips match the ready stance (the take stays continuous from
+  //   one window to the next); aim = bearing of the fist at full extension relative to the hips (deg, + = left):
+  //   the boxer stands bladed, so through the anticipation the root turns until the fist line meets the target
   const UNARMED = {
-    uJab: { src: ['mx_boxing', 13.0, 13.52], yaw: -37, limb: 'hl', act: [.22, .37], impact: .35, open: .12, cancel: .42, end: .5, tempo: [[0, 1.2], [.22, 1.05], [.38, 1.3]], dmg: 6, push: .25 },
-    uCross: { src: ['mx_boxing', 5.5, 6.45], yaw: 53, limb: 'hr', act: [.34, .52], impact: .5, open: .22, cancel: .62, end: .93, tempo: [[0, 1.25], [.34, 1.05], [.53, 1.3]], dmg: 9, push: .4 },
-    uDouble: { src: ['mx_boxing', 9.25, 10.0], yaw: -34, limb: 'hl', act: [.28, .44], impact: .4, open: .2, cancel: .56, end: .73, tempo: [[0, 1.2], [.28, 1.05], [.45, 1.3]], dmg: 10, push: .45 },
-    uRound: { src: ['mx_roundhouse_kick', 6.9, 8.7], yaw: -70, limb: 'fr', act: [.76, 1.03], impact: .98, open: .98, cancel: 1.25, end: 1.76, tempo: [[0, 1.3], [.7, 1.0], [1.04, 1.3]], dmg: 18, push: .8, heavy: true },
-    uFront: { src: ['mx_big_front_kick', 3.2, 4.9], yaw: 31, limb: 'fr', act: [.5, .82], impact: .78, open: .85, cancel: 1.05, end: 1.35, tempo: [[0, 1.3], [.5, 1.0], [.83, 1.3]], dmg: 16, push: .9, heavy: true }
+    uJab: { src: ['mx_boxing', 13.0, 13.52], yaw: 12, aim: 45, limb: 'hl', act: [.22, .37], impact: .35, open: .12, cancel: .42, end: .5, tempo: [[0, 1.2], [.22, 1.05], [.38, 1.3]], dmg: 6, push: .25 },
+    uDouble: { src: ['mx_boxing', 9.2, 9.8], yaw: 12, aim: 45, limb: 'hl', act: [.12, .48], impact: .45, open: .2, cancel: .54, end: .6, tempo: [[0, 1.15], [.32, 1.05]], dmg: 8, push: .3 },
+    uCross: { src: ['mx_boxing', 9.8, 10.6], yaw: 12, aim: 45, limb: 'hr', act: [.17, .52], impact: .25, open: .3, cancel: .6, end: .78, tempo: [[0, 1.1], [.53, 1.3]], dmg: 10, push: .45 },
+    uFront: { src: ['mx_big_front_kick', 3.2, 4.9], yaw: 31, aim: 0, limb: 'fr', act: [.5, .82], impact: .78, open: .85, cancel: 1.05, end: 1.35, tempo: [[0, 1.3], [.5, 1.0], [.83, 1.3]], dmg: 16, push: .9, heavy: true }
   };
-  const UNARMED_GRAPH = { uJab: { light: 'uCross', heavy: 'uFront' }, uCross: { light: 'uDouble', heavy: 'uFront' }, uDouble: { light: 'uFront', heavy: 'uRound' } };
+  const UNARMED_GRAPH = { uJab: { light: 'uDouble', heavy: 'uFront' }, uDouble: { light: 'uCross', heavy: 'uFront' }, uCross: { light: 'uFront', heavy: 'uFront' } };
   const UNARMED_OPEN = { light: 'uJab', heavy: 'uFront' };
   const AXE_GRAPH = {
     atkR: { light: 'sweep', heavy: 'riseSlash' }, sweep: { light: 'triple', heavy: 'spin' },
@@ -121,7 +124,7 @@
   // Step-in (limited motion warping): from the first frame to the start of the active window an attack closes the
   // distance to the fight's target until the edge reaches it (`reach`, m from the target's centre), by at most
   // `step` m, through the normal collision steps: no teleport, no sliding into the target.
-  const WARP = { uJab: { reach: 1.0, step: 0.5 }, uCross: { reach: 1.05, step: 0.5 }, uDouble: { reach: 1.0, step: 0.4 }, uRound: { reach: 1.2, step: 0.5 }, uFront: { reach: 1.45, step: 0.6 },
+  const WARP = { uJab: { reach: 1.0, step: 0.5 }, uCross: { reach: 1.05, step: 0.5 }, uDouble: { reach: 1.0, step: 0.4 }, uFront: { reach: 1.45, step: 0.6 },
     atkR: { reach: 1.85, step: 0.45 }, atkD: { reach: 1.9, step: 0.55 }, finH: { reach: 1.9, step: 0.6 }, finJ: { reach: 1.95, step: 1.1 } };
   const rateAt = (A, t) => { let r = 1; for (const [at, v] of A.tempo || []) if (t >= at) r = v; return r; };
   // grace: a press this soon after a string's last cut ended (back in the stance) still continues the string
@@ -1139,6 +1142,22 @@
           target = point;
         }
       }
+      let aimDir = null;
+      if (A.aim != null) {
+        // fists and feet: the string keeps one line of attack (the target, the stick, or the line it started on)
+        let near = 3.2;
+        for (const candidate of targets) {
+          if (candidate.alive && !candidate.alive()) continue;
+          const point = candidate.position(); if (!point) continue;
+          const dx = point.x - root.position.x, dz = point.z - root.position.z, d = Math.hypot(dx, dz);
+          const base = yaw ?? (combat.act?.aimDir ?? facing);
+          if (d > near || Math.abs(wrapA(Math.atan2(dx, dz) - base)) > 1.2) continue;
+          near = d; aimDir = Math.atan2(dx, dz);
+        }
+        if (aimDir == null) aimDir = yaw ?? (combat.act?.aimDir ?? (tNow - (combat.recent?.t ?? -9) < COMBO.grace ? combat.recentAim ?? facing : facing));
+        yaw = aimDir - A.aim * Math.PI / 180;
+        target = null;
+      }
       if (target) {
         const tx = target.x - root.position.x, tz = target.z - root.position.z;
         const bearing = Math.atan2(tx, tz), base = yaw ?? facing;
@@ -1155,7 +1174,7 @@
       // step-in toward the target, along the attack's own facing
       let warp = null;
       if (opponentTarget && WARP[key]) {
-        const tx = target.x - root.position.x, tz = target.z - root.position.z, d = Math.hypot(tx, tz);
+        const tx = opponentTarget.x - root.position.x, tz = opponentTarget.z - root.position.z, d = Math.hypot(tx, tz);
         const need = clamp(d - WARP[key].reach, 0, WARP[key].step);
         if (need > 0.02 && d < 4.5) warp = { x: tx / d * need, z: tz / d * need, done: 0, from: A.from || 0, to: A.act[0] };
       }
@@ -1177,7 +1196,7 @@
         }
       }
       combat.act = { key, A, st: s, queued: null, impactFired: false, landFired: false, yaw, started: tNow, sampleTime: s.time, stop,
-        charge: 0, chargeT: 0, chargeDone: !A.charge, chargeHeld: !!(A.charge && input?.st.held.heavy), counter: riposte, warp, realign };
+        aimDir, charge: 0, chargeT: 0, chargeDone: !A.charge, chargeHeld: !!(A.charge && input?.st.held.heavy), counter: riposte, warp, realign };
       if (riposte) events.emit('combat:counter', { key, parry: true });
       if (!continuing) beginAction({ kind: 'attack', st: s, adv: true }, chain ? XF.chain : A.blendIn);
       combat.hits.clear();
@@ -1571,7 +1590,7 @@
           const bare = weapon.state === 'Holstered' && !!S[UNARMED_OPEN[n]];
           if (weapon.state !== 'Equipped' && !bare) { if (!combat.react && !combat.dodge) { requestEquip(); combat.pending = { name: n, t: tNow }; } }   // draw, then swing
           else if (n === 'light' && combat.dodge && !combat.react && combat.dodge.st.time >= (combat.dodge.spec.rate ? combat.dodge.spec.cancel : COUNTER.after)) {
-            startAttack(COMBO.light[0], hasDir ? inDir : null);             // dodge counter-slash
+            startAttack(bare ? UNARMED_OPEN.light : COMBO.light[0], hasDir ? inDir : null);   // dodge counter (slash, or a jab bare-handed)
             combat.act.counter = true;
             events.emit('combat:counter', { key: combat.act.key });
           }
@@ -1693,12 +1712,12 @@
           W.done = f; rmX += W.x * k; rmZ += W.z * k;
         }
         // attacks are in place: the body only turns toward the stick while the swing blends in (feet not yet planted)
-        if (act.yaw != null && action.cur && (action.cur.w < 1 || ((A.pivot || act.realign) && tt < A.wind))) facing += wrapA(act.yaw - facing) * damp(TURN_K * (A.pivot || act.realign ? 1.1 : 1.6), dt0);
+        if (act.yaw != null && action.cur && (action.cur.w < 1 || ((A.pivot || act.realign || A.aim != null) && tt < A.wind))) facing += wrapA(act.yaw - facing) * damp(TURN_K * (A.pivot || act.realign || A.aim != null ? 1.1 : 1.6), dt0);
         if (!act.impactFired && tt >= A.impact) { act.impactFired = true; events.emit('combat:impact', { key: act.key, heavy: !!A.heavy }); }
         if (A.landing && !act.landFired && tt >= A.landing) { act.landFired = true; events.emit('combat:land', { key: act.key }); }
         if (act.queued && tt >= A.cancel) startAttack(act.queued, hasDir ? inDir : null);
         else if (blockHeld && tt >= A.cancel) { combat.act = null; endAction(XF.chain); }       // guard cancels the follow-through
-        else if ((hasDir && tt >= A.move) || tt >= A.end) { combat.recent = { key: act.key, t: tNow }; combat.act = null; endAction(hasDir ? XF.actionToMove : XF.actionToIdle); }
+        else if ((hasDir && tt >= A.move) || tt >= A.end) { combat.recent = { key: act.key, t: tNow }; combat.recentAim = act.aimDir; combat.act = null; endAction(hasDir ? XF.actionToMove : XF.actionToIdle); }
       }
       actionWeights(dt);
       let aw = action.cur ? action.cur.w : 0; for (const f of action.fading) aw += f.w;
