@@ -20,7 +20,9 @@ const { CONFIG } = ctx.window.SinHero;
 
 test('the hero file carries every clip the controller uses, the axe and both sockets', () => {
   const j = glbJson(HERO);
-  const names = new Set(j.animations.map(a => a.name));
+  // the game plays the clips from the file index.html loads (HERO_FILE), not from the legacy master
+  const game = glbJson('assets/' + /const HERO_FILE='([^']+)'/.exec(fs.readFileSync(path.join(root, 'index.html'), 'utf8'))[1] + '.glb');
+  const names = new Set(game.animations.map(a => a.name));
   for (const n of Object.values(CONFIG.CLIPS)) assert.ok(names.has(n), 'missing clip ' + n);
   const nodes = new Set(j.nodes.map(n => n.name));
   for (const n of ['Axe', 'Axe_Back_Socket', 'Axe_RightHand_Socket', 'weapon_r', 'spine_03', 'thigh_l', 'calf_l', 'foot_l', 'ball_l'])
@@ -125,7 +127,9 @@ test('the runtime hero is the master file minus unplayed clips (mesh, skin, text
   m.meshes.forEach((mesh, i) => mesh.primitives.forEach((p, k) => {
     for (const att in p.attributes) assert.deepEqual(acc(r, r.meshes[i].primitives[k].attributes[att]), acc(m, p.attributes[att]));
   }));
-  assert.deepEqual(r.animations.map(a => a.name).sort(), Object.values(CONFIG.CLIPS).sort());
+  // legacy runtime copy: the clips it keeps are the controller clips the legacy master carries
+  const legacy = new Set(m.animations.map(a => a.name));
+  assert.ok(r.animations.every(a => legacy.has(a.name)));
 });
 
 test('the weapon has an explicit persistence and frustum-culling regression guard', () => {

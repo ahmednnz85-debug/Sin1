@@ -32,7 +32,7 @@
 
   // Clips used (everything else in the file is dropped after load).
   const CLIPS = {
-    idle: 'idle_impatient', cidle: 'Axe_CombatIdle', walk: 'walk_casual', run: 'sprint_loop_quaternius',
+    idle: 'kbs_ready_idle', cidle: 'Axe_CombatIdle', walk: 'walk_casual', run: 'sprint_loop_quaternius',
     atkR: 'Attack_Right', atkD: 'km_attack_slash_sword', finH: 'Finisher_Heavy', finJ: 'Finisher_Jump',
     dodge: 'km_dodge_back', dodgeM: 'km_dodge_back_mirror', stagger: 'fall', knock: 'km_knockdown_getup_mirror',
     push: 'push_object', pushEnter: 'push_enter_quaternius', equip: 'Axe_Equip', unequip: 'Axe_Unequip'
@@ -140,6 +140,12 @@
   //   from = first frame (last run stride), take / land = foot contacts, out = hand back to locomotion
   const LEAP = { from: 2.12, take: 2.27, land: 2.90, out: 3.02, blendIn: 0.08, blendOut: 0.14, walkSpeed: 3.0 };   // a leap out of a walk carries a short run-up (3 m/s)
   const JUMP = { entry: .38, takeoff: .6333, prepareRate: 2.1, lift: 4.15, gravity: 11.5, recovery: .35 };
+  // Armed, out of combat: after RELAX.after s standing still with the axe drawn (no target, no fight), Sîn rests the
+  // axe on his shoulder (Idle_AxeShoulder Enter -> Loop); any stick, press, guard or target brings him back
+  // (Exit when he stays put, a direct blend into the walk when he moves). The crouched Axe_CombatIdle stays the stance
+  // whenever a fight is on.
+  const RELAX_CLIPS = { relaxEnter: 'Idle_AxeShoulder_Enter', relaxLoop: 'Idle_AxeShoulder_Loop', relaxExit: 'Idle_AxeShoulder_Exit' };
+  const RELAX = { after: 3.5, quiet: 4.0, blendIn: 0.4, toLoop: 0.12, toMove: 0.22, exitRate: 1.35, exitOut: 0.2 };
   const GUARD_CLIPS = { guardEnter: 'Axe_Block_Enter', guardLoop: 'Axe_Block_Loop',
     guardHit: 'Axe_Block_Impact', guardParry: 'Axe_Perfect_Parry',
     guardStepUp: 'Axe_Guard_StepFwdR_High', guardStepBack: 'Axe_Guard_StepBackL_Overhead',
@@ -265,7 +271,7 @@
     if (missing.length) throw new Error('SinHero: حركات ناقصة ' + missing.join(', '));
     const lib = {};
     const selected = { ...CLIPS };
-    for (const [key, name] of Object.entries({ ...HIT_REACTIONS, ...JUMP_CLIPS, ...GUARD_CLIPS, ...AXE_ATTACK_CLIPS })) {
+    for (const [key, name] of Object.entries({ ...HIT_REACTIONS, ...JUMP_CLIPS, ...GUARD_CLIPS, ...AXE_ATTACK_CLIPS, ...RELAX_CLIPS })) {
       if (byName.has(name)) selected[key] = name;
     }
     const model = gltf.scene;
@@ -525,8 +531,8 @@
     for (const k of ['atkR', 'atkD', 'finH', 'finJ']) addState(k, lib[k], false);
     addState('dodge', lib.dodge, false); addState('dodgeM', lib.dodgeM, false);
     const extras = [...Object.keys(ENHANCED_DODGE), ...Object.keys(ENHANCED_REACTIONS),
-      ...Object.keys(HIT_REACTIONS), ...Object.keys(JUMP_CLIPS), ...Object.keys(GUARD_CLIPS), ...Object.keys(AXE_ATTACK_CLIPS)];
-    const loops = new Set(['jumpAir', 'guardLoop']);
+      ...Object.keys(HIT_REACTIONS), ...Object.keys(JUMP_CLIPS), ...Object.keys(GUARD_CLIPS), ...Object.keys(AXE_ATTACK_CLIPS), ...Object.keys(RELAX_CLIPS)];
+    const loops = new Set(['jumpAir', 'guardLoop', 'relaxLoop']);
     for (const key of extras) if (lib[key]) addState(key, lib[key], loops.has(key), { lazy: true });
     addState('guard', lib.dodge, false, { time: GUARD_T });
     addState('grip', lib.cidle, false, { time: 0 });
@@ -952,7 +958,7 @@
     const push = { mode: null, w: 0, blend: 0, scale: 0.52 };
     const targets = new Set();
     const vitals = window.SinCombat?.createVitals(window.SinCombat.RULES.hero);
-    let jump = null, guardPose = null;
+    let jump = null, guardPose = null, relax = null, relaxT = 0, lastFight = -99;
     let guardTravel = 0;
     const guardParts = Object.keys(GUARD_CLIPS).map(key => S[key]).filter(Boolean);
     function setGuardPose(key) {
@@ -1301,7 +1307,7 @@
     function resetCombat() {
       cancelJump();
       dead = false;
-      combat.act = combat.dodge = combat.react = combat.pending = null;
+      combat.act = combat.dodge = combat.react = combat.pending = null; relax = null; relaxT = 0;
       combat.iframes = combat.blocking = guardHeld = false;
       combat.stun = 0; combat.recent = null; combat.counterUntil = 0; flinch.t = 9;
       guardSince = -Infinity;
@@ -1434,8 +1440,32 @@
       const wantsRun = hasDir && !!ctx.run;
       if (hasDir) inDir.set(ctx.dirX, 0, ctx.dirZ).normalize(); else inDir.set(0, 0, 0);
 
-      // ---------- 1. inputs -> actions (buffered)
+      // ---------- 0. relaxed armed idle (axe on the shoulder): leave it on any intent before the input is handled
       const IN = input;
+      const fighting = !!(combat.act || combat.dodge || combat.react || combat.blocking || (opponent?.locked?.()));
+      if (fighting) lastFight = tNow;
+      if (relax) {
+        const pending = IN && IN.st.presses && IN.st.presses.length > 0;
+        const wake = hasDir || pending || !!(IN && IN.st.held.block) || fighting || !allowAct || weapon.state !== 'Equipped' || dead || stunned;
+        if (relax.phase === 'exit') {
+          relax.st.time += dt0 * RELAX.exitRate;
+          if (hasDir || pending || relax.st.time >= relax.st.dur) { relax = null; endAction(hasDir ? RELAX.toMove : RELAX.exitOut); }
+        } else if (wake) {
+          if (hasDir || pending || !allowAct || dead || stunned || weapon.state !== 'Equipped') { relax = null; endAction(RELAX.toMove); }
+          else { relax.phase = 'exit'; S.relaxExit.time = 0; relax.st = S.relaxExit; beginAction({ kind: 'relax', st: S.relaxExit }, 0.12); }
+        } else {
+          relax.st.time += dt0;
+          if (relax.phase === 'enter' && relax.st.time >= relax.st.dur - 0.02) { relax.phase = 'loop'; S.relaxLoop.time = 0; relax.st = S.relaxLoop; beginAction({ kind: 'relax', st: S.relaxLoop }, RELAX.toLoop); }
+        }
+      }
+      const calm = !relax && !action.cur && !push.mode && !ctx.paced && !hasDir && allowAct && weapon.state === 'Equipped' && loco.target === 'cidle' && loco.w.cidle > 0.95 && !fighting && tNow - lastFight > RELAX.quiet;
+      relaxT = calm ? relaxT + dt0 : 0;
+      if (calm && relaxT >= RELAX.after && S.relaxEnter && S.relaxLoop && S.relaxExit) {
+        relaxT = 0; S.relaxEnter.time = 0; relax = { phase: 'enter', st: S.relaxEnter };
+        beginAction({ kind: 'relax', st: S.relaxEnter }, RELAX.blendIn);
+      }
+
+      // ---------- 1. inputs -> actions (buffered)
       const press = IN && allowAct && !stunned ? IN.take(tNow, BUFFER) : null;   // a press during a flinch stays buffered
       if (!allowAct && IN) IN.take(tNow + 1, 0);   // presses made during cinematics are dropped, never replayed later
       const blockHeld = !!(IN && IN.st.held.block) && allowAct;
