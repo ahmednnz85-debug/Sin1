@@ -666,8 +666,8 @@
       "spark_star",
       "spark_burst_b"
      ],
-     "size": 0.55,
-     "sizeEnd": 0.8,
+     "size": 0.4,
+     "sizeEnd": 0.6,
      "life": 0.1,
      "fadeIn": 0.01,
      "fadeOut": 0.8,
@@ -684,12 +684,12 @@
       "spark_burst_f",
       "spark_burst_c"
      ],
-     "size": 0.95,
-     "sizeEnd": 1.35,
-     "life": 0.16,
+     "size": 0.5,
+     "sizeEnd": 0.75,
+     "life": 0.12,
      "fadeIn": 0.01,
      "fadeOut": 0.75,
-     "intensity": 1.5,
+     "intensity": 1.15,
      "soft": 0.15
     },
     {
@@ -722,7 +722,7 @@
      "type": "burst",
      "sprite": "spark_dot",
      "ramp": "spark",
-     "count": 35,
+     "count": 28,
      "surfaceKey": "sparks",
      "life": [
       0.215,
@@ -741,7 +741,7 @@
       0.0086,
       0.0216
      ],
-     "stretch": 0.0429,
+     "stretch": 0.024,
      "aspect": 4,
      "intensity": 2.8,
      "fadeOut": 0.45,
@@ -770,7 +770,7 @@
       0.0151,
       0.0281
      ],
-     "stretch": 0.0234,
+     "stretch": 0.016,
      "aspect": 3,
      "intensity": 2.2,
      "fadeOut": 0.6,

@@ -124,8 +124,12 @@
   // Step-in (limited motion warping): from the first frame to the start of the active window an attack closes the
   // distance to the fight's target until the edge reaches it (`reach`, m from the target's centre), by at most
   // `step` m, through the normal collision steps: no teleport, no sliding into the target.
-  const WARP = { uJab: { reach: 1.0, step: 0.5 }, uCross: { reach: 1.05, step: 0.5 }, uDouble: { reach: 1.0, step: 0.4 }, uFront: { reach: 1.45, step: 0.6 },
-    atkR: { reach: 1.85, step: 0.45 }, atkD: { reach: 1.9, step: 0.55 }, finH: { reach: 1.9, step: 0.6 }, finJ: { reach: 1.95, step: 1.1 } };
+  // The fight's target is the Guardian (body radius ~1 m), so the bare-handed reaches sit outside his body and every
+  // cut of the axe strings closes in, not only the opener (a GoW-style lunge of up to ~0.9 m through the wind-up).
+  const WARP = { uJab: { reach: 1.55, step: 0.7 }, uCross: { reach: 1.6, step: 0.7 }, uDouble: { reach: 1.55, step: 0.6 }, uFront: { reach: 1.9, step: 0.8 },
+    atkR: { reach: 1.85, step: 0.9 }, atkD: { reach: 1.9, step: 0.55 }, finH: { reach: 1.9, step: 0.9 }, finJ: { reach: 1.95, step: 1.1 },
+    sweep: { reach: 1.9, step: 0.8 }, triple: { reach: 1.85, step: 0.8 }, tripleTwo: { reach: 1.85, step: 0.7 }, tripleThree: { reach: 1.9, step: 0.8 },
+    spin: { reach: 1.9, step: 0.6 }, riseSlash: { reach: 1.85, step: 0.8 }, spinKick: { reach: 1.7, step: 0.6 }, parryCut: { reach: 1.85, step: 0.9 } };
   const rateAt = (A, t) => { let r = 1; for (const [at, v] of A.tempo || []) if (t >= at) r = v; return r; };
   // grace: a press this soon after a string's last cut ended (back in the stance) still continues the string
   const COMBO = { grace: 0.3, light: ['atkR', 'atkD', 'finH'], heavyAfterLight: 'finJ', heavy: 'finH', sprintLight: 'atkR', sprintHeavy: 'finJ' };
@@ -1996,7 +2000,7 @@
         state: () => dead ? 'death' : combat.act ? combat.act.key : combat.dodge ? 'dodge' : combat.react ? (combat.react.heavy ? 'knockdown' : 'stagger') : tNow < combat.stun ? 'flinch' : combat.blocking ? 'block' : 'none',
         registerTarget(t) { targets.add(t); return () => targets.delete(t); }, targets: () => targets.size,
         hit: hitReaction, guardImpact: () => { guardRecoil = .98; setGuardPose('guardHit'); }, parried: () => { guardRecoil = 1; setGuardPose('guardParry'); combat.counterUntil = tNow + COUNTER.parry; }, blocking: () => combat.blocking, guardAge: () => tNow - guardSince,
-        invulnerable: () => combat.iframes, fight(target) { opponent = target; }, reset: resetCombat, die,
+        invulnerable: () => combat.iframes, fight(target) { opponent = target; }, opponentAim: () => (opponent && opponent.aim ? opponent.aim() : null), reset: resetCombat, die,
         timeline: () => ({ clip: action.cur?.st.clip.name ?? LOCO_KEYS.find(k => loco.w[k] > .5),
           time: action.cur?.st.time, window: combat.act?.A.act, heavy: !!combat.act?.A.heavy, groundStrike: !!combat.act?.A.landing, foot: !!combat.act?.A.foot, started: combat.act?.started, dodge: combat.dodge?.spec.iframes,
           key: combat.act?.key, charge: combat.act?.charge || 0, charging: !!(combat.act && !combat.act.chargeDone && combat.act.chargeT > 0), counter: !!combat.act?.counter }),
