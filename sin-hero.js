@@ -927,6 +927,48 @@
       hand: { translation: [0.0159736704, 0.0025291829, 0.0006476183], rotation: [0.1958154589, 0.7226944566, -0.0331940479, 0.6620175243] }
     };
     const SW = { equip: (holster && holster.clips && holster.clips.Axe_Equip.switch.time) || 0.0668, unequip: (holster && holster.clips && holster.clips.Axe_Unequip.switch.time) || 0.2168 };
+    // Off hand on the haft. The guard loop holds the axe in both hands; Axe_Perfect_Parry and Axe_Block_Impact throw
+    // the left hand ~0.9 m off the handle for 0.15 s. While those two play, a two-bone arm IK keeps the left hand at the
+    // grip the guard loop itself uses (sampled from the animated guard, relative to the axe), with the elbow in its
+    // animated bend plane.
+    const arm = { up: model.getObjectByName('upperarm_l'), low: model.getObjectByName('lowerarm_l'), hand: model.getObjectByName('hand_l') };
+    const grip = { ok: false, pos: new T.Vector3(), q: new T.Quaternion(), w: 0 };
+    const gA = new T.Vector3(), gB = new T.Vector3(), gC = new T.Vector3(), gT = new T.Vector3(), gD = new T.Vector3(), gN = new T.Vector3(), gX = new T.Vector3();
+    const gQ = new T.Quaternion(), gQ2 = new T.Quaternion(), gQ3 = new T.Quaternion(), gM = new T.Matrix4();
+    function gAim(bone, from, to) { bone.getWorldQuaternion(gQ); gQ2.setFromUnitVectors(from.normalize(), to.normalize()).multiply(gQ); bone.parent.getWorldQuaternion(gQ3).invert(); bone.quaternion.copy(gQ3.multiply(gQ2)); bone.updateMatrixWorld(true); }
+    function offHandGrip(dt) {
+      if (!arm.up || !arm.low || !arm.hand || weapon.seat !== 'hand') { grip.w = 0; return; }
+      const steady = S.guardLoop && S.guardLoop.w[2] + (S.guardEnter?.w[2] || 0) > 0.9 && S.guardLoop.w[2] > 0.25;   // arm part
+      const throwOff = (S.guardParry?.w[2] || 0) + (S.guardHit?.w[2] || 0);
+      axe.updateMatrixWorld(true);
+      if (steady && throwOff < 0.02) {
+        // learn the guard grip in the axe's frame
+        gM.copy(axe.matrixWorld).invert();
+        arm.hand.getWorldPosition(grip.pos).applyMatrix4(gM);
+        arm.hand.getWorldQuaternion(grip.q).premultiply(axe.getWorldQuaternion(gQ).invert());
+        grip.ok = true;
+      }
+      const want = grip.ok ? clamp(throwOff * 3, 0, 1) : 0;
+      grip.w += (want - grip.w) * damp(want > grip.w ? 70 : 12, dt);
+      if (grip.w < 0.01) return;
+      gT.copy(grip.pos).applyMatrix4(axe.matrixWorld);                   // grip target, world
+      arm.hand.getWorldPosition(gX); gT.lerp(gX, 1 - grip.w);
+      arm.up.getWorldPosition(gA); arm.low.getWorldPosition(gB); arm.hand.getWorldPosition(gC);
+      const L1 = gA.distanceTo(gB), L2 = gB.distanceTo(gC);
+      gD.subVectors(gT, gA); const d = clamp(gD.length(), Math.abs(L1 - L2) + 0.002, L1 + L2 - 0.004); gD.normalize();
+      gN.subVectors(gB, gA); gN.addScaledVector(gD, -gN.dot(gD)); if (gN.lengthSq() < 1e-8) gN.set(0, -1, 0); gN.normalize();
+      const along = (L1 * L1 - L2 * L2 + d * d) / (2 * d), side = Math.sqrt(Math.max(0, L1 * L1 - along * along));
+      gX.copy(gA).addScaledVector(gD, along).addScaledVector(gN, side);        // new elbow
+      gAim(arm.up, gN.subVectors(gB, gA), gX.sub(gA));
+      arm.low.getWorldPosition(gB); arm.hand.getWorldPosition(gC);
+      gX.copy(gA).addScaledVector(gD, d);
+      gAim(arm.low, gN.subVectors(gC, gB), gX.sub(gB));
+      // hand rotation: the guard grip around the haft, blended by the same weight
+      arm.hand.getWorldQuaternion(gQ2);
+      gQ.copy(axe.getWorldQuaternion(gQ3)).multiply(grip.q);
+      gQ2.slerp(gQ, grip.w);
+      arm.hand.parent.getWorldQuaternion(gQ3).invert(); arm.hand.quaternion.copy(gQ3.multiply(gQ2)); arm.hand.updateMatrixWorld(true);
+    }
     function seat(where) {
       const p = where === 'hand' ? handSock : backSock, a = ATT[where];
       if (axe.parent !== p) p.add(axe);
@@ -1307,8 +1349,10 @@
       combat.act = null; combat.recent = null;
       const x = direction ? direction.x * Math.cos(facing) - direction.z * Math.sin(facing) : 0;
       const z = direction ? direction.x * Math.sin(facing) + direction.z * Math.cos(facing) : 0;
-      const key = x > Math.abs(z) ? 'sideL' : -x > Math.abs(z) ? 'sideR'
-        : z > 0 && runInput ? 'evadeRoll' : 'evadeBack';
+      // no stick or stick back: the quick back-step evade (1.4 m); any other stick direction: the combat roll toward it
+      // (the body turns into the roll). Dodge_Left / Dodge_Right are 0.6 m weight shifts that do not leave a blow's path.
+      const back = !direction || z < -.35 && Math.abs(x) < -z * 1.2;
+      const key = back ? 'evadeBack' : S.evadeRoll ? 'evadeRoll' : x > Math.abs(z) ? 'sideL' : -x > Math.abs(z) ? 'sideR' : 'evadeBack';
       const enhanced = S[key];
       const legacy = x < -.25 ? 'dodgeM' : 'dodge';
       const st = enhanced || S[legacy];
@@ -1896,6 +1940,7 @@
       // its stop keep their tuned behaviour
       const dirLift = loco.strafe && !owned && !!DW && loco.w.run < 0.05 && loco.w.walk > 0.5 ? (dirW.walk < 0.95 ? 2 : 1) : 0;
       if (ctx.ik !== false) ik.apply(root, ctx.ground, dt0, !owned || !!combat.react, footMode, dirLift); else ik.apply(root, null, dt0, false, 'move');
+      offHandGrip(dt0);
       if (combat.act && dt > 0) { updateAxeSamples(false); sweepHits(combat.act); }
       else updateAxeSamples(true);
 
@@ -1953,7 +1998,7 @@
           speeds: { walk: +V.walk.toFixed(3), run: +V.run.toFixed(3) }, cycle: { walk: +G.walk.cycle.toFixed(3), run: +G.run.cycle.toFixed(3) },
           combat: hero.combat.state(), action: action.cur ? action.cur.kind : null, actionWeight: action.cur ? +action.cur.w.toFixed(3) : 0, fading: action.fading.length,
           attackTime: combat.act ? +combat.act.st.time.toFixed(3) : null, queued: combat.act ? combat.act.queued : null,
-          push: pushState(), weights: w, activeActions: anim.activeActions(), totalActions: anim.totalActions(), listeners: events.count(), ik: ik.state()
+          push: pushState(), offHand: +grip.w.toFixed(2), weights: w, activeActions: anim.activeActions(), totalActions: anim.totalActions(), listeners: events.count(), ik: ik.state()
         };
       },
       dispose() {
