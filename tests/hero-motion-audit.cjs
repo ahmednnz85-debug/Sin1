@@ -93,7 +93,7 @@ const LIMITS = {
     L.setYaw(0);
     // ---- steady locomotion: root speed, clip rate, planted foot drift
     function steady(mag, label) {
-      L.place(0, -6, 0); L.setYaw(0); L.set(1, 0, mag, true); adv(90, dt);
+      L.place(0, -6, 0); L.setYaw(0); L.set(1, 0, mag, true, label === 'run'); adv(90, dt);
       const rows = [], d0 = H.debug(); travelled = 0;
       adv(150, dt, rows);
       const d1 = H.debug();
@@ -114,7 +114,7 @@ const LIMITS = {
     out.walk = steady(0.40, 'walk'); out.run = steady(1.0, 'run');
     // ---- release: travel after stick release, time to rest, drift during the stop, drift once at rest
     function stop(mag, label) {
-      L.place(0, -6, 0); L.setYaw(0); L.set(1, 0, mag, true); adv(100, dt);
+      L.place(0, -6, 0); L.setYaw(0); L.set(1, 0, mag, true, label === 'run'); adv(100, dt);
       L.set(0, 0, 0, true);
       const rows = []; let tRest = null; travelled = 0;
       for (let i = 0; i < 90; i++) {
@@ -126,22 +126,22 @@ const LIMITS = {
     }
     out.stopWalk = stop(0.40, 'walk'); out.stopRun = stop(1.0, 'run');
     // ---- turns while moving: lateral offset of the path (arc) and drift during the turn
-    function turn(mag, deg) {
-      L.place(0, -6, 0); L.setYaw(0); L.set(1, 0, mag, true); L.step(90);
+    function turn(mag, deg, run) {
+      L.place(0, -6, 0); L.setYaw(0); L.set(1, 0, mag, true, run); L.step(90);
       const a = deg * Math.PI / 180, p0 = H.root.position.clone(), rows = [];
-      L.set(Math.cos(a), -Math.sin(a), mag, true);      // stick to the new direction (camera fixed at yaw 0)
+      L.set(Math.cos(a), -Math.sin(a), mag, true, run);      // stick to the new direction (camera fixed at yaw 0)
       let t90 = null;
       for (let i = 0; i < 120; i++) { L.step(1); rows.push(sample()); const f = Math.abs(Math.atan2(Math.sin(L.facing() - a), Math.cos(L.facing() - a))); if (t90 == null && f < 0.05) t90 = i * dt; }
       const p1 = H.root.position;
       return { mag, deg, tFace: t90 == null ? null : +t90.toFixed(3), drift: plantedDrift(rows.slice(0, 40), dt), moved: +p0.distanceTo(p1).toFixed(2) };
     }
     out.turns = [];
-    for (const m of [0.4, 1.0]) for (const d of [45, 90, 180]) out.turns.push(turn(m, d));
+    for (const m of [0.4, 1.0]) for (const d of [45, 90, 180]) out.turns.push(turn(m, d, m === 1));
     // ---- turn in place from idle (stick tap to the side)
     L.place(0, 0, 0); L.set(0, 0, 0, true); L.step(30);
     { const rows = []; const p0 = H.root.position.clone(); L.set(0, 1, 0.2, true); for (let i = 0; i < 20; i++) { L.step(1); rows.push(sample()); } L.set(0, 0, 0, true); L.step(40); out.turnInPlace = { moved: +p0.distanceTo(H.root.position).toFixed(3), drift: plantedDrift(rows, dt) }; }
     // ---- attack started from a run: root displacement while the clip plays (clips are in-place)
-    L.place(0, -12, 0); L.setYaw(0); L.set(1, 0, 1, true); L.step(90); H.weapon.equip(); L.step(40);
+    L.place(0, -12, 0); L.setYaw(0); L.set(1, 0, 1, true, true); L.step(90); H.weapon.equip(); L.step(40);
     L.set(0, 0, 0, true); L.press('light'); L.step(2);
     { const z0 = H.root.position.z, rows = []; for (let i = 0; i < 8; i++) { L.step(1); rows.push(sample()); }
       const z1 = H.root.position.z; for (let i = 0; i < 52; i++) { L.step(1); rows.push(sample()); }
@@ -152,7 +152,7 @@ const LIMITS = {
     { const p0 = H.root.position.clone(), rows = []; for (let i = 0; i < 100; i++) { L.step(1); rows.push(sample()); } out.dodge = { travel: +p0.distanceTo(H.root.position).toFixed(3), feet: plantedDrift(rows, dt) }; }
     // ---- frame-rate independence: distance in 2.0 s of running and stop travel at 30/60/120 FPS
     out.fps = [30, 60, 120].map(fps => {
-      const h = 1 / fps; L.place(0, -6, 0); L.setYaw(0); L.set(1, 0, 1, true); adv(Math.round(1.5 * fps), h);
+      const h = 1 / fps; L.place(0, -6, 0); L.setYaw(0); L.set(1, 0, 1, true, true); adv(Math.round(1.5 * fps), h);
       travelled = 0; adv(Math.round(2 * fps), h); const run = travelled;
       L.set(0, 0, 0, true); travelled = 0; adv(Math.round(1 * fps), h); const st = travelled;
       travelled = 0; L.set(1, 0, 0.4, true); adv(Math.round(2 * fps), h); const walk = travelled; L.set(0, 0, 0, true); adv(fps, h);

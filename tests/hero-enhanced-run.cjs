@@ -23,7 +23,7 @@ const { chromium } = require('playwright');
       const place = (x = 0, z = -4) => { H.combat.reset(); L.set(0, 0, 0, true); L.place(x, z, 0); L.advance(15); };
       for (const [name, input] of [['back',[0,0,0]], ['left',[0,-1,.5]], ['right',[0,1,.5]], ['roll',[1,0,1]]]) {
         place();
-        L.set(...input, true);
+        L.set(...input, true, name === 'roll');
         L.press('dodge'); L.advance(1);
         const clip = H.combat.timeline().clip;
         L.set(0,0,0,true);
@@ -61,17 +61,16 @@ const { chromium } = require('playwright');
       tests.death = { clip: death.clip, frozen: death.time === H.combat.timeline().time, state: H.combat.state() };
       H.combat.reset(); L.set(0,0,0,true); L.advance(1); tests.retry = H.combat.state();
       tests.walk = [];
-      H.combat.fight({ aim: () => new THREE.Vector3(H.root.position.x, 0, H.root.position.z + 4), locked: () => true });
       for (let i = 0; i < 8; i++) {
         place();
-        L.advance(24); L.place(0, -4, 0);
+        L.advance(30);
+        L.place(0, -4, 0);
         const angle = i * Math.PI / 4;
         L.set(Math.cos(angle), -Math.sin(angle), .42, true);
-        L.advance(40);
-        const weights = H.debug().weights;
-        tests.walk.push({ dominant: Object.keys(weights).filter(key => key.startsWith('walkDir'))
-          .sort((a, b) => weights[b][0] - weights[a][0])[0], facing: L.facing(),
-          progress: H.root.position.x * Math.sin(angle) + (H.root.position.z + 4) * Math.cos(angle) });
+        L.advance(80);
+        const Hpos = H.root.position;
+        tests.walk.push({ weight: H.debug().weights.walk?.[0], alignment: Math.cos(L.facing() - angle),
+          progress: Hpos.x * Math.sin(angle) + (Hpos.z + 4) * Math.cos(angle) });
       }
       place();
       L.set(1, 0, .42, true);
@@ -79,19 +78,22 @@ const { chromium } = require('playwright');
       for (const degrees of [0, 90, 180, 360]) {
         const yaw = degrees * Math.PI / 180;
         L.setYaw(yaw);
+        L.advance(65);
         const origin = H.root.position.clone();
-        L.advance(24);
+        L.advance(14);
         const change = H.root.position.clone().sub(origin);
-        tests.camera.push({ progress: change.x * Math.sin(yaw) + change.z * Math.cos(yaw), facing: L.facing() });
+        tests.camera.push({ progress: change.x * Math.sin(yaw) + change.z * Math.cos(yaw), alignment: Math.cos(L.facing() - yaw) });
       }
-      H.combat.fight(null);
       place();
       L.set(1, 0, 1, true);
-      L.advance(12); tests.runEntry = H.debug().weights.runEntry?.[0];
-      L.advance(30); tests.runLoop = H.debug().weights.run?.[0];
+      L.advance(30);
+      tests.fullStick = H.debug().target;
+      L.set(1, 0, 1, true, true);
+      L.advance(42);
+      tests.run = { weight: H.debug().weights.run?.[0], clip: H.lib.run.name, speed: H.debug().speed };
       L.set(0, 0, 0, true);
-      L.advance(12); tests.runExit = H.debug().weights.runExit?.[0];
-      L.advance(40);
+      L.advance(52);
+      tests.stop = { speed: H.debug().speed, weight: H.debug().weights.cidle?.[0] };
       tests.jump = [];
       for (const hz of [30, 60, 120]) {
         place();
@@ -140,7 +142,7 @@ const { chromium } = require('playwright');
       tests.chain = chargeSequence;
       place();
       L.set(0,-1,.42,true);
-      L.advance(10); tests.turn = H.debug().weights.turnLeft?.[0];
+      L.advance(10); tests.turn = L.facing();
       L.advance(45); tests.turnEnd = L.facing();
       return tests;
     });
@@ -161,12 +163,12 @@ const { chromium } = require('playwright');
     for (const [key, clip] of Object.entries(result.directional)) assert.equal(clip, 'Hit_' + key);
     assert.deepEqual(result.reaction, { down: 'Combat_Knockdown', rise: 'Combat_Get_Up', after: 'none' });
     assert.deepEqual(result.death, { clip: 'Combat_Death', frozen: true, state: 'death' });
-    for (const view of result.camera) assert.ok(view.progress > .3 && Math.abs(view.facing) < .02);
-    for (const [i, walk] of result.walk.entries()) {
-      assert.equal(walk.dominant, 'walkDir' + i);
-      assert.ok(Math.abs(walk.facing) < .02 && walk.progress > .65);
-    }
-    assert.ok(result.runEntry > .7 && result.runLoop > .95 && result.runExit > .7);
+    for (const view of result.camera) assert.ok(view.progress > .22 && view.alignment > .999);
+    for (const walk of result.walk) assert.ok(walk.weight > .95 && walk.alignment > .999 && walk.progress > 1);
+    assert.equal(result.fullStick, 'walk');
+    assert.equal(result.run.clip, 'sprint_loop_quaternius');
+    assert.ok(result.run.weight > .95 && result.run.speed > 1.5);
+    assert.deepEqual(result.stop, { speed: 0, weight: 1 });
     for (const jump of result.jump) {
       assert.ok(jump.takeoff > .08 && jump.takeoff <= .2);
       assert.ok(jump.max > .65 && jump.max < .88);
@@ -176,7 +178,7 @@ const { chromium } = require('playwright');
     for (const phase of ['guardEnter', 'guardLoop', 'guardHit', 'guardParry']) assert.ok(result[phase] > .7, phase);
     assert.equal(result.counter, 'Axe_Parry_Counter');
     assert.deepEqual(result.chain, ['atkR', 'sweep', 'triple', 'tripleTwo', 'tripleThree']);
-    assert.ok(result.turn > .7 && Math.abs(result.turnEnd - Math.PI / 2) < .04);
+    assert.ok(result.turn > .25 && result.turn < 1.5 && Math.abs(result.turnEnd - Math.PI / 2) < .04);
     assert.equal(result.retry, 'none');
     await page.evaluate(() => {
       const L = __lab;
@@ -193,5 +195,29 @@ const { chromium } = require('playwright');
       return __lab.hero.combat.timeline().clip;
     });
     assert.equal(touchJump, 'Jump_Start');
+    await page.evaluate(() => {
+      __lab.hero.combat.reset();
+      __lab.set(0, 0, null);
+      __lab.place(0, -8, 0);
+      __lab.advance(40);
+    });
+    const runButton = await page.locator('#b-run').boundingBox();
+    assert.ok(runButton && runButton.width > 0);
+    const touch = await page.context().newCDPSession(page);
+    const touchPoint = { x: runButton.x + runButton.width / 2, y: runButton.y + runButton.height / 2 };
+    await page.keyboard.down('KeyW');
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touchPoint] });
+    const touchRun = await page.evaluate(() => {
+      __lab.advance(42);
+      return __lab.hero.debug().target;
+    });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const releaseRun = await page.evaluate(() => {
+      __lab.advance(42);
+      return __lab.hero.debug().target;
+    });
+    await page.keyboard.up('KeyW');
+    assert.equal(touchRun, 'run');
+    assert.equal(releaseRun, 'walk');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

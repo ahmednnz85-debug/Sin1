@@ -81,10 +81,10 @@ test('attack windows lie inside their clips and chain points follow the active f
   assert.ok(CONFIG.DODGE.blendIn >= 0.04 && CONFIG.DODGE.blendIn <= 0.08);
 });
 
-test('one stick selects idle, walk or run; speeds come from the clips, never from typed numbers', () => {
+test('the direction stick and run input select the gait; speeds come from the clips, never from typed numbers', () => {
   const src = fs.readFileSync(path.join(root, 'sin-hero.js'), 'utf8');
-  assert.deepEqual({ ...CONFIG.STICK }, { dead: 0.10, runIn: 0.58, runOut: 0.52 });   // hysteresis only at the walk/run edge
-  assert.ok(CONFIG.STICK.runIn - CONFIG.STICK.runOut > 0 && CONFIG.STICK.runIn - CONFIG.STICK.runOut < 0.1);
+  assert.deepEqual({ ...CONFIG.STICK }, { dead: 0.10 });
+  assert.match(src, /const wantsRun = hasDir && !!ctx\.run/);
   assert.match(src, /const V = \{ walk: motion\.walk\.speed, run: motion\.run\.speed \}/);
   assert.match(src, /loco\.speed = \(loco\.w\.walk \* V\.walk \+ loco\.w\.run \* V\.run\) \* lk/);   // root speed follows the blend weights
   assert.doesNotMatch(src, /setEffectiveTimeScale|timeScale = [^0]/);                       // no playback-rate warping
@@ -98,7 +98,7 @@ test('one stick selects idle, walk or run; speeds come from the clips, never fro
   assert.ok(CONFIG.TURN_MAX[0] > CONFIG.TURN_MAX[1]);
 });
 
-test('the game loads only the new hero through SinHero and has no sprint button', () => {
+test('the game loads only the new hero through SinHero with a dedicated run input', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.match(html, /data-src="sin-hero\.js\?v=/);
   assert.match(html, /HERO_FILE='Sin_Final_Enhanced'/);
