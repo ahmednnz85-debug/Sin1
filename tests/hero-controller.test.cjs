@@ -86,7 +86,10 @@ test('the direction stick and run input select the gait; speeds come from the cl
   assert.deepEqual({ ...CONFIG.STICK }, { dead: 0.10 });
   assert.match(src, /const wantsRun = hasDir && !!ctx\.run/);
   assert.match(src, /const V = \{ walk: motion\.walk\.speed, run: motion\.run\.speed \}/);
-  assert.match(src, /loco\.speed = \(loco\.w\.walk \* V\.walk \+ loco\.w\.run \* V\.run\) \* lk/);   // root speed follows the blend weights
+  // root speed follows the blend weights: run = measured run speed, walk = measured directional strides (or V.walk without them)
+  assert.match(src, /lvz \+= loco\.w\.run \* V\.run;/);
+  assert.match(src, /else lvz = loco\.w\.walk \* V\.walk;/);
+  assert.match(src, /lvx \*= lk; lvz \*= lk;/);
   assert.doesNotMatch(src, /setEffectiveTimeScale|timeScale = [^0]/);                       // no playback-rate warping
   assert.doesNotMatch(src, /addState\(['"](jog|sprint)/);
   assert.doesNotMatch(src, /inertialize|ik\.lean|camera: cam|shake\(/);                       // removed layers stay removed
@@ -140,4 +143,27 @@ test('main and lab cameras retain the pre-PR63 framing and have no combat camera
   assert.doesNotMatch(index, /dEff=dist|camShake|hero\.camera\.shake|hero\.camera\.out|hero\.camera\.roll/);
   assert.doesNotMatch(lab, /hero\.camera\.combat|hero\.camera\.out|hero\.camera\.roll/);
   assert.match(fs.readFileSync(path.join(root, 'sin-hero.js'), 'utf8'), /innerWidth \* 0\.48/);
+});
+
+test('directional walk: the body keeps the camera heading, the clip and the root follow the stick (no 180 degree turn into a forward walk)', () => {
+  const src = fs.readFileSync(path.join(root, 'sin-hero.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  // the hero file the game loads carries the directional clips the controller blends
+  const names = new Set(glbJson('assets/Sin_Final_Enhanced.glb').animations.map(a => a.name));
+  for (const n of ['walk_casual', 'Loco_Walk_R', 'Loco_Walk_B']) assert.ok(names.has(n), 'missing clip ' + n);
+  assert.match(src, /wB: \{ clip: 'Loco_Walk_B' \}, wR: \{ clip: 'Loco_Walk_R' \}, wL: \{ mirror: 'wR'/);
+  // walking strafes: facing target is the camera (or lock-on) yaw, not the stick
+  assert.match(src, /loco\.strafe = !!DW && !loco\.run && !ctx\.paced/);
+  assert.match(src, /strafeYaw = lockYaw \?\? \(Number\.isFinite\(ctx\.viewYaw\) \? ctx\.viewYaw : desiredYaw\)/);
+  assert.match(src, /targetYaw = hasDir \? \(loco\.strafe \? strafeYaw : desiredYaw\)/);
+  // the root moves along the blended body-space velocity rotated by the facing, not along the facing alone
+  assert.match(src, /loco\.vx = lvx \* fc \+ lvz \* fs; loco\.vz = -lvx \* fs \+ lvz \* fc;/);
+  assert.match(src, /sx = loco\.vx \* dt \+ rmX;/);
+  // the game passes the live camera yaw; auto-follow only while running, never while strafing, so the input frame is stable
+  assert.match(html, /viewYaw:yaw/);
+  assert.match(html, /if\(rigOn&&run&&!camManual\)/);
+  assert.match(html, /else if\(!rigOn&&!camManual&&!hr\.strafe\)/);
+  // debug HUD is opt-in (?debugLoco=1) and never runs otherwise
+  const dbg = fs.readFileSync(path.join(root, 'loco-debug.js'), 'utf8');
+  assert.match(dbg, /debugLoco/);
 });

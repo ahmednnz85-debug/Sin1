@@ -79,10 +79,10 @@ function step(dt) {
   else { const r = input.read(); fw = r.fw; st = r.st; mag = r.mag; run = r.run; }
   const sy = Math.sin(yaw), cy = Math.cos(yaw);
   const dx = sy * fw - cy * st, dz = cy * fw + sy * st;
-  const res = hero.update({ dt, dirX: dx, dirZ: dz, mag, run, allowMove: true, allowAct: true, collide, ground: (x, z) => ground(x, z), facing, cap: 99 });
+  const res = hero.update({ dt, dirX: dx, dirZ: dz, mag, run, allowMove: true, allowAct: true, collide, ground: (x, z) => ground(x, z), facing, viewYaw: yaw, cap: 99 });
   facing = res.facing;
   const p = hero.root.position; if (!res.vertical) p.y += (ground(p.x, p.z) - p.y) * Math.min(1, dt * 14);
-  if (!input.cameraActive() && !lab.override?.camFixed) { let d = facing - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (res.moving) yaw += d * (1 - Math.exp(-dt * 2.6)); }
+  if (!input.cameraActive() && !lab.override?.camFixed) { let d = facing - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (res.moving && !res.strafe) yaw += d * (1 - Math.exp(-dt * 2.6)); }
   const dd = dist, cp = Math.cos(pitch), sh = .32;
   const hx = p.x - Math.cos(yaw) * sh, hy = p.y + 1.18, hz = p.z + Math.sin(yaw) * sh;
   camWant.set(hx - Math.sin(yaw) * cp * dd, hy + Math.sin(pitch) * dd, hz - Math.cos(yaw) * cp * dd);

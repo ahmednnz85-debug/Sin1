@@ -37,6 +37,17 @@
     dodge: 'km_dodge_back', dodgeM: 'km_dodge_back_mirror', stagger: 'fall', knock: 'km_knockdown_getup_mirror',
     push: 'push_object', pushEnter: 'push_enter_quaternius', equip: 'Axe_Equip', unequip: 'Axe_Unequip'
   };
+  // Directional walk (strafe) set. Forward is CLIPS.walk; the other cardinal directions are the real authored strafe /
+  // backpedal clips of Sin_Final_Enhanced.glb. Diagonals are a phase-synchronised blend of the two neighbouring cardinals,
+  // weighted so the blended stance-foot travel points exactly along the requested direction (the dedicated diagonal clips
+  // Loco_Walk_FL/FR/BL/BR are 2 cm shuffle steps at ~0.17 m/s and would slide at walking pace).
+  //   loop = [from, to] loop window in clip seconds (km_walk_left does not close on its own: 3 strides end at 3.2 s).
+  //   The left strafe is Loco_Walk_R mirrored on the rig at load. Loco_Walk_R is itself the cleaned mirror of the authored
+  //   km_walk_left (loop closed, feet on the floor); km_walk_left as stored hovers ~4 cm and its loop jumps 28 deg, so it is
+  //   only the fallback when the mirror cannot be built.
+  const DIR_WALK = { wB: { clip: 'Loco_Walk_B' }, wR: { clip: 'Loco_Walk_R' }, wL: { mirror: 'wR', name: 'Loco_Walk_L_mirror', clip: 'km_walk_left', loop: [0, 3.2], seam: 0.25 } };
+  const DIR_KEYS = ['walk', 'wR', 'wB', 'wL'];
+  const DIR_BLEND_K = 12;                        // 1/s: directional weights follow a stick change in ~0.1 s
   // Attack data, from the axe-head trajectory of each clip (60 Hz edge-speed peaks) + the file's combat metadata.
   //   from = first clip frame used, wind = windup end, act = active (hit) window, cancel = earliest chain point,
   //   move = locomotion cancel, end = blend back to the base pose, open = combo input accepted from.
@@ -172,6 +183,66 @@
       }
     }
   }
+  // Left/right mirror of a clip on this rig: every bone takes its partner's rotation relative to the rest pose, reflected
+  // across the model's sagittal plane (model x = left), then re-expressed in its own parent's frame. Fingers and the axe
+  // joint keep their own keys (the right hand keeps its grip). Pelvis translation is reflected in model space.
+  function mirrorClip(model, clip, name) {
+    const bones = []; model.traverse(o => { if (o.isBone) bones.push(o); });
+    const byName = new Map(bones.map(b => [b.name, b]));
+    const partner = n => {
+      let m = n.match(/^fauld_([fsb])([lr])$/); if (m) return 'fauld_' + m[1] + (m[2] === 'l' ? 'r' : 'l');
+      m = n.match(/^(.*)_([lr])$/); if (m && !/^(index|middle|ring|pinky|thumb)_0[123]$/.test(m[1])) { const p = m[1] + '_' + (m[2] === 'l' ? 'r' : 'l'); if (byName.has(p)) return p; }
+      return null;
+    };
+    const qTracks = new Map(), pTrack = clip.tracks.find(t => t.name === 'pelvis.position');
+    for (const t of clip.tracks) if (t.name.endsWith('.quaternion') && byName.has(nodeOf(t.name))) qTracks.set(nodeOf(t.name), t.createInterpolant());
+    const pI = pTrack && pTrack.createInterpolant();
+    const times = (clip.tracks.find(t => t.name === 'pelvis.quaternion') || clip.tracks[0]).times;
+    const saved = bones.map(b => [b.position.clone(), b.quaternion.clone()]);
+    model.updateMatrixWorld(true);
+    const qModelInv = model.getWorldQuaternion(new T.Quaternion()).invert();
+    const rel = (o, out) => o.getWorldQuaternion(out).premultiply(qModelInv);
+    const Q0 = new Map(bones.map(b => [b, rel(b, new T.Quaternion())]));
+    const Q0inv = new Map(bones.map(b => [b, Q0.get(b).clone().invert()]));
+    const parentRest = new Map(bones.filter(b => !b.parent.isBone).map(b => [b, rel(b.parent, new T.Quaternion())]));
+    const Q = new Map(bones.map(b => [b, new T.Quaternion()])), Qm = new Map(bones.map(b => [b, new T.Quaternion()]));
+    const out = new Map([...qTracks.keys()].map(n => [n, new Float32Array(times.length * 4)]));
+    const pos = pI ? new Float32Array(times.length * 3) : null;
+    const d = new T.Quaternion(), l = new T.Quaternion(), v = new T.Vector3(), inv = new T.Matrix4(), m4 = new T.Matrix4();
+    for (let i = 0; i < times.length; i++) {
+      const t = times[i];
+      bones.forEach((b, k) => { b.position.copy(saved[k][0]); b.quaternion.copy(saved[k][1]); });
+      for (const [n, I] of qTracks) byName.get(n).quaternion.fromArray(I.evaluate(t)).normalize();
+      if (pI) byName.get('pelvis').position.fromArray(pI.evaluate(t));
+      model.updateMatrixWorld(true);
+      for (const b of bones) rel(b, Q.get(b));
+      for (const b of bones) {
+        const src = byName.get(partner(b.name)) || b;
+        d.copy(Q.get(src)).multiply(Q0inv.get(src));               // partner's rotation relative to its rest, model space
+        d.set(d.x, -d.y, -d.z, d.w);                                // reflected across the x = 0 plane
+        Qm.get(b).copy(d).multiply(Q0.get(b));
+      }
+      for (const [n, arr] of out) {
+        const b = byName.get(n);
+        if (/^(index|middle|ring|pinky|thumb)_0[123]_[lr]$|^weapon_r$/.test(n)) l.copy(b.quaternion);
+        else l.copy(b.parent.isBone ? Qm.get(b.parent) : parentRest.get(b)).invert().multiply(Qm.get(b));
+        l.toArray(arr, i * 4);
+      }
+      if (pos) {
+        const pel = byName.get('pelvis'), root = pel.parent;
+        inv.copy(model.matrixWorld).invert();
+        pel.getWorldPosition(v).applyMatrix4(inv); v.x = -v.x; v.applyMatrix4(model.matrixWorld);
+        l.copy(root.parent.isBone ? Qm.get(root.parent) : parentRest.get(root)).invert().multiply(Qm.get(root));
+        m4.compose(root.position, l, root.scale).premultiply(root.parent.matrixWorld);
+        v.applyMatrix4(inv.copy(m4).invert()).toArray(pos, i * 3);
+      }
+    }
+    bones.forEach((b, k) => { b.position.copy(saved[k][0]); b.quaternion.copy(saved[k][1]); });
+    model.updateMatrixWorld(true);
+    const tracks = [...out].map(([n, arr]) => new T.QuaternionKeyframeTrack(n + '.quaternion', times, arr));
+    if (pos) tracks.push(new T.VectorKeyframeTrack('pelvis.position', times, pos));
+    return new T.AnimationClip(name, clip.duration, tracks);
+  }
   function buildLibrary(gltf) {
     const byName = new Map(gltf.animations.map(c => [c.name, c]));
     const need = Object.values(CLIPS), missing = need.filter(n => !byName.has(n));
@@ -203,11 +274,26 @@
       const tracks = c.tracks.filter(t => { const n = nodeOf(t.name); return n !== 'Axe' && n !== 'Axe_Back_Socket' && n !== 'Axe_Back_Hook' && (keepSocket || n !== 'Axe_RightHand_Socket'); });
       lib[k] = new T.AnimationClip(c.name, c.duration, tracks, c.blendMode);
     }
+    for (const [key, D] of Object.entries(DIR_WALK)) {
+      if (D.mirror) {
+        try { if (lib[D.mirror]) { lib[key] = mirrorClip(model, lib[D.mirror], D.name); continue; } }
+        catch (e) { console.warn('[SinHero] mirror ' + D.name + ' failed, using ' + D.clip, e); }
+      }
+      const c = byName.get(D.clip); if (!c) continue;
+      // in place: the root bone is never keyed (its constant rest key is dropped), so the controller alone turns and moves the body
+      const tracks = c.tracks.filter(t => { const n = nodeOf(t.name); return n !== 'root' && n !== 'Axe' && n !== 'Axe_Back_Socket' && n !== 'Axe_Back_Hook' && n !== 'Axe_RightHand_Socket'; }).map(t => t.clone());
+      let dur = c.duration;
+      if (D.loop) { for (const t of tracks) t.trim(D.loop[0], D.loop[1]).shift(-D.loop[0]); dur = D.loop[1] - D.loop[0]; }
+      lib[key] = new T.AnimationClip(c.name, dur, tracks, c.blendMode);
+      if (D.seam) closeLoop(lib[key], D.seam);
+    }
+    lib.dirWalk = DIR_KEYS.every(k => lib[k]);
     lib.run = lib.run.clone();
     closeLoop(lib.run, 0.06);   // the authored last frame does not meet the first one; blend only the final 60 ms
     // Drop every other clip: one hero, one set of clips in memory.
     gltf.animations.length = 0;
     for (const k in selected) gltf.animations.push(lib[k]);
+    for (const k of DIR_KEYS) if (k !== 'walk' && lib[k]) gltf.animations.push(lib[k]);
     return lib;
   }
 
@@ -308,8 +394,62 @@
       }
       return { t, x, z, t0, t1 };
     }
+    // Directional walk clip: stride vector (travel of the body per gait cycle, model x = left, z = forward, metres),
+    // gait cycle and the phase origin (left-foot touchdown), from the planted balls of the feet (stance = within 12 mm of
+    // the foot's lowest point; the body travels opposite to the planted foot's motion).
+    function stride(clip) {
+      const hz = 240, rows = sample(clip, 0, clip.duration, hz), dt = clip.duration / (rows.length - 1);
+      const vx = [], vz = [], stL = [];
+      for (const k of [0, 1]) {
+        const y = i => rows[i][2 + k * 3];
+        let mn = 1e9; for (let i = 0; i < rows.length; i++) mn = Math.min(mn, y(i));
+        let open = -1;
+        for (let i = 0; i < rows.length; i++) {
+          const low = y(i) < mn + 0.012;
+          if (low && i > 0 && i < rows.length - 1 && y(i - 1) < mn + 0.012 && y(i + 1) < mn + 0.012) {
+            vx.push(-(rows[i + 1][1 + k * 3] - rows[i - 1][1 + k * 3]) / (2 * dt));
+            vz.push(-(rows[i + 1][3 + k * 3] - rows[i - 1][3 + k * 3]) / (2 * dt));
+          }
+          if (low && open < 0) open = i;
+          else if (!low && open >= 0) { if (k === 0) stL.push([rows[open][0], rows[i - 1][0]]); open = -1; }
+        }
+        if (k === 0 && open >= 0) stL.push([rows[open][0], rows[rows.length - 1][0]]);
+      }
+      // left-foot stances: a stance running through the loop seam is one step; brief toe taps (shorter than 45 % of the
+      // longest stance) are not steps
+      if (stL.length > 1 && stL[0][0] < 1e-6 && stL[stL.length - 1][1] > clip.duration - 2 / hz) { const a = stL.pop(), b = stL.shift(); stL.push([a[0] - clip.duration, b[1]]); }
+      const longest = Math.max(0, ...stL.map(w => w[1] - w[0]));
+      const touch = stL.filter(w => w[1] - w[0] >= 0.45 * longest).map(w => ((w[0] % clip.duration) + clip.duration) % clip.duration).sort((a, b) => a - b);
+      const gaps = []; for (let i = 1; i < touch.length; i++) gaps.push(touch[i] - touch[i - 1]);
+      const cycles = gaps.length ? Math.max(1, Math.round(clip.duration / median(gaps))) : 1, cycle = clip.duration / cycles;
+      const first = touch[0] ?? 0;
+      const x = median(vx) * hs * cycle, z = median(vz) * hs * cycle, len = Math.hypot(x, z), ux = x / (len || 1), uz = z / (len || 1);
+      // speed profile over the gait phase: the planted foot's travel along the stride (the in-place clips carry the body
+      // faster mid-stance than at contact). The motor follows it, so the planted foot stays put through the whole step.
+      // bins cover the whole loop (every stride of the clip), indexed from the first left touchdown
+      const BINS = 48 * cycles, acc = new Float64Array(BINS), cnt = new Float64Array(BINS);
+      const mins = [0, 1].map(k => Math.min(...rows.map(r => r[2 + k * 3])));
+      for (let i = 1; i < rows.length - 1; i++) {
+        const h0 = rows[i][2] - mins[0], h1 = rows[i][5] - mins[1], k = h0 <= h1 ? 0 : 1;   // the lower ball carries the weight
+        if (Math.min(h0, h1) > 0.012) continue;
+        const sv = -((rows[i + 1][1 + k * 3] - rows[i - 1][1 + k * 3]) * ux + (rows[i + 1][3 + k * 3] - rows[i - 1][3 + k * 3]) * uz) / (2 * dt);
+        const b = Math.min(BINS - 1, Math.floor((((rows[i][0] - first) / clip.duration) % 1 + 1) % 1 * BINS));
+        acc[b] += sv; cnt[b]++;
+      }
+      let prof = Array.from(acc, (a, b) => cnt[b] ? a / cnt[b] : NaN);
+      for (let b = 0; b < BINS; b++) if (Number.isNaN(prof[b])) {           // flight / no contact: bridge the neighbours
+        let l = 1, r = 1; while (l < BINS && Number.isNaN(prof[(b - l + BINS) % BINS])) l++; while (r < BINS && Number.isNaN(prof[(b + r) % BINS])) r++;
+        const a = prof[(b - l + BINS) % BINS], c = prof[(b + r) % BINS];
+        prof[b] = Number.isNaN(a) || Number.isNaN(c) ? 1 : a + (c - a) * l / (l + r);
+      }
+      prof = prof.map((_, b) => (prof[(b + BINS - 1) % BINS] + 2 * prof[b] + prof[(b + 1) % BINS]) / 4);
+      const mean = prof.reduce((a, b) => a + b, 0) / BINS || 1;
+      prof = Float32Array.from(prof, p => clamp(p / mean, 0.35, 1.8));
+      return { x, z, len, angle: Math.atan2(x, z), cycle, cycles, t0: first, speed: len / cycle, prof };
+    }
     const out = {
       walk: gait(lib.walk), run: gait(lib.run),
+      dir: lib.dirWalk ? Object.fromEntries(DIR_KEYS.map(k => [k, stride(lib[k])])) : null,
       root: { dodge: rootCurve(lib.dodge, DODGE.from, DODGE.to), dodgeM: rootCurve(lib.dodgeM, DODGE.from, DODGE.to),
               stagger: rootCurve(lib.stagger, 0, STAGGER.to), knock: rootCurve(lib.knock, 0, lib.knock.duration - 1e-3) }
     };
@@ -365,6 +505,7 @@
     }
     addState('idle', lib.idle, true); addState('cidle', lib.cidle, true);
     addState('walk', lib.walk, true); addState('run', lib.run, true);
+    for (const k of DIR_KEYS) if (k !== 'walk' && lib[k]) addState(k, lib[k], true);
     for (const k of ['atkR', 'atkD', 'finH', 'finJ']) addState(k, lib[k], false);
     addState('dodge', lib.dodge, false); addState('dodgeM', lib.dodgeM, false);
     const extras = [...Object.keys(ENHANCED_DODGE), ...Object.keys(ENHANCED_REACTIONS),
@@ -412,7 +553,7 @@
     const v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3(), tgt = new T.Vector3(), dir = new T.Vector3(), bend = new T.Vector3(), nj = new T.Vector3();
     const qa = new T.Quaternion(), qb = new T.Quaternion(), qp = new T.Quaternion(), qf = new T.Quaternion(), ax = new T.Vector3();
     const ankle = [new T.Vector3(), new T.Vector3()], ball = [new T.Vector3(), new T.Vector3()], goal = [new T.Vector3(), new T.Vector3()];
-    let pelvisOff = 0; const footOff = [0, 0];
+    let pelvisOff = 0; const footOff = [0, 0], pen = [0, 0];
     // foot locking: a planted foot keeps its world position while the hero stops and stands
     const pins = [0, 1].map(() => ({ on: false, w: 0, x: 0, z: 0, ball: false, slow: false }));
     const flat = { ball: 0.035, ankle: 0.14 };                 // standing heights (set from the idle pose at load)
@@ -435,7 +576,7 @@
     function planted(i, floor, tol) { return ball[i].y - floor < flat.ball + tol || ankle[i].y - floor < flat.ankle + tol; }
     /* mode: 'move' (locomotion / action drives the feet), 'stop-begin' (pin the feet that are on the floor now),
              'hold' (keep existing pins: stopping or standing). ground(x,z,y) -> floor height; uneven floors lift / drop. */
-    function apply(root, ground, dt, enabled, mode) {
+    function apply(root, ground, dt, enabled, mode, lift) {
       const base = root.position.y;
       for (let i = 0; i < 2; i++) { legs[i].foot.getWorldPosition(ankle[i]); legs[i].ball.getWorldPosition(ball[i]); }
       // 1) uneven floor: pelvis drop + per-foot lift (no-op on flat ground)
@@ -449,6 +590,9 @@
         }
         drop = Math.min(0, want0, want1);
       }
+      // 1b) floor contact: a blended locomotion pose (two leg chains interpolated joint by joint) can reach a few cm
+      // further than either clip; a sole below its standing height is lifted back onto the floor this frame (directional walk only)
+      for (let i = 0; i < 2; i++) pen[i] = enabled && lift && mode === 'move' ? Math.max(0, flat.ball - (ball[i].y - base) - 0.004, flat.ankle - (ankle[i].y - base) - 0.004) : 0;
       const k = damp(14, dt);
       pelvisOff += (drop - pelvisOff) * k; footOff[0] += (want0 - pelvisOff - footOff[0]) * k; footOff[1] += (want1 - pelvisOff - footOff[1]) * k;
       // 2) foot locking
@@ -469,12 +613,12 @@
         P.w = P.on ? 1 : Math.max(0, P.w - dt / (P.slow ? 0.25 : 0.15));
         if (P.w <= 0) P.slow = false;
       }
-      const lifting = Math.abs(pelvisOff) > 1e-4 || Math.abs(footOff[0]) > 2e-3 || Math.abs(footOff[1]) > 2e-3;
+      const lifting = Math.abs(pelvisOff) > 1e-4 || Math.abs(footOff[0]) > 2e-3 || Math.abs(footOff[1]) > 2e-3 || pen[0] > 1e-3 || pen[1] > 1e-3;
       if (!lifting && pins[0].w <= 0 && pins[1].w <= 0) return;
       if (Math.abs(pelvisOff) > 1e-4) { model.position.y += pelvisOff; model.updateMatrixWorld(true); }
       for (let i = 0; i < 2; i++) {
         const P = pins[i];
-        legs[i].foot.getWorldPosition(goal[i]); goal[i].y += footOff[i];
+        legs[i].foot.getWorldPosition(goal[i]); goal[i].y += footOff[i] + pen[i];
         if (P.w > 0) {
           // horizontal lock of the contact point; height and foot roll stay animated (the foot settles flat with the idle pose)
           let ox = 0, oz = 0;
@@ -700,7 +844,49 @@
     const V = { walk: motion.walk.speed, run: motion.run.speed };       // m/s, from the clips' stance feet
     const G = { walk: motion.walk, run: motion.run };
     const LOCO_KEYS = ['idle', 'cidle', 'walk', 'run'];
-    const loco = { target: 'idle', dur: XF.idleWalk, w: { idle: 1, cidle: 0, walk: 0, run: 0 }, run: false, settle: false, hold: 0, extSpeed: 0, speed: 0 };
+    const loco = { target: 'idle', dur: XF.idleWalk, w: { idle: 1, cidle: 0, walk: 0, run: 0 }, run: false, settle: false, hold: 0, extSpeed: 0, speed: 0,
+      ph: 0, stride: 0, vx: 0, vz: 0, local: 0, strafe: false };
+    // ---------------- directional walk: one gait phase drives the four cardinal clips (left touchdown = phase 0 in each),
+    // weights from the requested travel direction in body space. The body keeps the camera heading; nothing here turns it.
+    const DW = motion.dir;
+    const dirW = { walk: 1, wR: 0, wB: 0, wL: 0 }, dirT = { walk: 1, wR: 0, wB: 0, wL: 0 };
+    const ring = DW ? DIR_KEYS.slice().sort((a, b) => DW[a].angle - DW[b].angle) : null;
+    const wrapP = a => { a %= 2 * Math.PI; return a < 0 ? a + 2 * Math.PI : a; };
+    // theta: travel direction relative to the body (0 = forward, +pi/2 = left). The two neighbouring clips are weighted so
+    // that their blended stride vector points exactly along theta: the animated feet travel where the root travels.
+    function dirTarget(theta) {
+      for (const k of DIR_KEYS) dirT[k] = 0;
+      for (let i = 0; i < ring.length; i++) {
+        const a = DW[ring[i]], b = DW[ring[(i + 1) % ring.length]], span = wrapP(b.angle - a.angle), off = wrapP(theta - a.angle);
+        if (off > span + 1e-9) continue;
+        const tx = Math.sin(theta), tz = Math.cos(theta), ca = tx * a.z - tz * a.x, cb = tx * b.z - tz * b.x;
+        const w = Math.abs(ca - cb) > 1e-9 ? clamp(ca / (ca - cb), 0, 1) : off / span;
+        dirT[ring[i]] = 1 - w; dirT[ring[(i + 1) % ring.length]] += w;
+        return;
+      }
+      dirT.walk = 1;
+    }
+    function dirStep(dt) {
+      if (!DW) return;
+      const snap = loco.w.walk < 0.02, k = damp(DIR_BLEND_K, dt);
+      let sum = 0;
+      for (const key of DIR_KEYS) { dirW[key] = snap ? dirT[key] : dirW[key] + (dirT[key] - dirW[key]) * k; if (dirW[key] < 1e-4) dirW[key] = 0; sum += dirW[key]; }
+      for (const key of DIR_KEYS) dirW[key] /= sum || 1;
+    }
+    // blended gait cycle (s) and walk velocity in body space (m/s): sum(weight x measured stride) / blended cycle
+    const dirCycle = () => { let c = 0; for (const k of DIR_KEYS) c += dirW[k] * DW[k].cycle; return c || DW.walk.cycle; };
+    // each clip plays stride after stride of its own loop: clip time = first touchdown + (stride index + phase) x cycle
+    const loopPos = k => ((loco.stride % DW[k].cycles) + loco.ph) / DW[k].cycles;     // 0..1 through the clip's loop
+    function dirTimes() { for (const k of DIR_KEYS) S[k].time = (DW[k].t0 + loopPos(k) * S[k].dur) % S[k].dur; }
+    // speed of the walk at the current phase relative to its stride average (1 = mean): blended stance-speed profiles
+    function dirPulse() {
+      let m = 0;
+      for (const k of DIR_KEYS) if (dirW[k]) {
+        const P = DW[k].prof, f = loopPos(k) * P.length, i = Math.floor(f) % P.length, j = (i + 1) % P.length, a = f - Math.floor(f);
+        m += dirW[k] * (P[i] + (P[j] - P[i]) * a);
+      }
+      return m || 1;
+    }
     // action layer: one owner of the body (attack / dodge / reaction); the previous owner fades out linearly
     const action = { cur: null, fading: [] };
     const combat = { act: null, hits: new Set(), hitstop: 0, block: 0, blocking: false, dodge: null, react: null, iframes: false, pending: null, stun: 0 };
@@ -1124,7 +1310,7 @@
 
     // ================================================================== LocomotionController
     // normalized phase of a locomotion clip (0 = left-foot contact)
-    const phaseOf = k => ((S[k].time - G[k].ph0) / G[k].cycle % 1 + 1) % 1;
+    const phaseOf = k => k === 'walk' && DW ? loco.ph : ((S[k].time - G[k].ph0) / G[k].cycle % 1 + 1) % 1;
     const timeAt = (k, ph) => G[k].ph0 + ((ph % 1) + 1) % 1 * G[k].cycle;
     function xfDur(from, to) {
       const mv = k => k === 'walk' || k === 'run';
@@ -1140,8 +1326,9 @@
       if ((key === 'walk' || key === 'run') && loco.w[key] < 1e-3) {
         // a step that starts from a moving clip keeps its foot phase; from idle it starts at left mid-stance
         const other = key === 'walk' ? 'run' : 'walk';
-        S[key].time = loco.w[other] > 0.05 ? timeAt(key, phaseOf(other)) : timeAt(key, G[key].start);
-        S[key].prev = S[key].time;
+        const ph = loco.w[other] > 0.05 ? phaseOf(other) : G[key].start;
+        if (key === 'walk' && DW) { loco.ph = ph; dirTimes(); for (const k of DIR_KEYS) S[k].prev = S[k].time; }
+        else { S[key].time = timeAt(key, ph); S[key].prev = S[key].time; }
       }
       loco.target = key;
     }
@@ -1149,7 +1336,13 @@
       const r = dt / loco.dur;
       for (const k of LOCO_KEYS) { const g = k === loco.target ? 1 : 0, w = loco.w[k]; loco.w[k] = g > w ? Math.min(g, w + r) : Math.max(g, w - r); }
       for (const k of ['walk', 'run']) if (loco.w[k] > 0) {
-        const s = S[k], t0 = s.time; s.time = (s.time + dt) % s.dur;
+        const s = S[k], t0 = s.time;
+        if (k === 'walk' && DW) {
+          // one phase for the whole set at the blended cadence: every clip plays at its authored rate when it is alone
+          loco.ph += dt / dirCycle();
+          if (loco.ph >= 1) { loco.ph -= Math.floor(loco.ph); loco.stride++; }
+          dirTimes();
+        } else s.time = (s.time + dt) % s.dur;
         const cl = G[k].contactL, cr = G[k].contactR;
         if (loco.w[k] > 0.5) {
           const crossed = c => (t0 < c && s.time >= c) || (s.time < t0 && (c >= t0 || c < s.time));
@@ -1369,30 +1562,56 @@
         if (cap < V.run || lockYaw !== null) loco.run = false;
         setLocoTarget(loco.run ? 'run' : 'walk');
       }
-      // The ground motor and the authored forward gait share a heading.
-      // Input steers that heading along a bounded arc without blending in a
-      // second pose or shortening an already planted step during a turn.
+      // Facing. Run: the body turns toward the travel direction (forward sprint clip, unchanged).
+      // Walk with the directional set: the body holds the camera heading (or the locked target) and the travel direction
+      // picks the clip (forward / strafe / backpedal / blended diagonal); a backward stick never turns the body around.
+      // The camera heading comes in as ctx.viewYaw; the travel direction itself never depends on the body or the camera
+      // follow (the caller converts the stick with its own latched camera basis).
       const steering = !owned && !ctx.paced;
-      const targetYaw = hasDir ? desiredYaw : loco.speed < .05 ? lockYaw : null;
+      loco.strafe = !!DW && !loco.run && !ctx.paced;
+      const strafeYaw = lockYaw ?? (Number.isFinite(ctx.viewYaw) ? ctx.viewYaw : desiredYaw);
+      const targetYaw = hasDir ? (loco.strafe ? strafeYaw : desiredYaw) : loco.speed < .05 ? lockYaw : null;
       if (steering && targetYaw !== null) {
         const error = wrapA(targetYaw - facing);
         const limit = T.MathUtils.lerp(TURN_MAX[0], TURN_MAX[1], loco.w.run) * dt;
         facing += clamp(error * damp(TURN_K, dt), -limit, limit);
       }
       facing = wrapA(facing);
+      if (DW) {
+        // travel direction in body space (0 = forward, + = left); the run and external movers use the forward clip
+        if (ctx.paced || loco.run) dirTarget(0);
+        else if (hasDir) {
+          const c = Math.cos(facing), s = Math.sin(facing);
+          loco.local = Math.atan2(inDir.x * c - inDir.z * s, inDir.x * s + inDir.z * c);
+          dirTarget(loco.local);
+        }
+        dirStep(dt);
+      }
       locoWeights(dt);
       if (ctx.paced) { const k = clamp(loco.extSpeed / V.walk, 0, 1); if (loco.w.walk > k) { loco.w[idleKey] += loco.w.walk - k; loco.w.walk = k; } }
 
       // ---------- 5. motor: root speed = sum(weight x measured clip speed), scaled by what locomotion still owns
       let lw = 0; for (const k of LOCO_KEYS) lw += loco.w[k];
       const lk = (1 - aw) / Math.max(1e-6, lw);
-      loco.speed = (loco.w.walk * V.walk + loco.w.run * V.run) * lk;
-      loco.speed = Math.min(cap, loco.speed);
+      // body-space velocity (x = left, z = forward): walk = blended stride / blended cycle, run = forward
+      let lvx = 0, lvz = 0;
+      if (DW) {
+        const cyc = dirCycle(), m = loco.w.walk * dirPulse() / cyc;
+        for (const k of DIR_KEYS) { lvx += dirW[k] * DW[k].x; lvz += dirW[k] * DW[k].z; }
+        lvx *= m; lvz *= m;
+      }
+      else lvz = loco.w.walk * V.walk;
+      lvz += loco.w.run * V.run;
+      lvx *= lk; lvz *= lk;
+      loco.speed = Math.hypot(lvx, lvz);
+      if (loco.speed > cap) { lvx *= cap / loco.speed; lvz *= cap / loco.speed; loco.speed = cap; }
+      const fc = Math.cos(facing), fs = Math.sin(facing);
+      loco.vx = lvx * fc + lvz * fs; loco.vz = -lvx * fs + lvz * fc;   // body -> world (rotation about +Y by facing)
       const p = root.position;
       let sx = 0, sz = 0;
       if (!ctx.paced) {
-        sx = Math.sin(facing) * loco.speed * dt + rmX;
-        sz = Math.cos(facing) * loco.speed * dt + rmZ;
+        sx = loco.vx * dt + rmX;
+        sz = loco.vz * dt + rmZ;
         if (jump) {
           const travel = jump.phase === 'land' ? jump.speed * Math.max(0, 1 - S.jumpLand.time / JUMP.recovery) : jump.speed;
           sx = jump.vx * travel * dt; sz = jump.vz * travel * dt;
@@ -1421,12 +1640,14 @@
       // external movers: the walk weight follows their measured ground speed
       let measured = 0;
       if (hasLast) { measured = Math.hypot(p.x - lastPos.x, p.z - lastPos.z) / Math.max(1e-4, dt0); if (measured > 12) measured = 0; }
+      if (hasLast && measured > 0) { loco.mx = (p.x - lastPos.x) / Math.max(1e-4, dt0); loco.mz = (p.z - lastPos.z) / Math.max(1e-4, dt0); } else loco.mx = loco.mz = 0;
       lastPos.copy(p); hasLast = true;
       loco.extSpeed += (measured - loco.extSpeed) * damp(12, dt0);
 
       // ---------- 6. animation: base weights from locomotion x (1 - action), then one mixer evaluation
       for (const s of anim.list) s.b = 0;
       for (const k of LOCO_KEYS) S[k].b = loco.w[k] * lk;
+      if (DW) { const wb = S.walk.b; for (const k of DIR_KEYS) S[k].b = wb * dirW[k]; }
       if (action.cur) S[action.cur.st.key].b += action.cur.w;
       for (const f of action.fading) S[f.st.key].b += Math.max(0, f.w);
       if (pushing) { S.push.b = push.w * (push.mode === 'enter' ? 0 : push.mode === 'blend' ? 1 - push.blend : 1); S.pushEnter.b = push.w - S.push.b; }
@@ -1465,7 +1686,7 @@
       const stanceSwap = idleNow && loco.target !== lastIdleKey; lastIdleKey = idleNow ? loco.target : lastIdleKey;
       const footMode = owned || !idleNow || ctx.paced || stanceSwap || loco.w.idle * loco.w.cidle > 0 ? 'move' : (!wasIdle ? 'stop-begin' : 'hold');
       wasIdle = idleNow && !owned;
-      if (ctx.ik !== false) ik.apply(root, ctx.ground, dt0, !owned || !!combat.react, footMode); else ik.apply(root, null, dt0, false, 'move');
+      if (ctx.ik !== false) ik.apply(root, ctx.ground, dt0, !owned || !!combat.react, footMode, loco.strafe && !owned); else ik.apply(root, null, dt0, false, 'move');
       if (combat.act && dt > 0) { updateAxeSamples(false); sweepHits(combat.act); }
       else updateAxeSamples(true);
 
@@ -1473,6 +1694,7 @@
       result.vertical = jump?.phase === 'air';
       result.speed = loco.speed; result.gait = moving ? (loco.target === 'run' ? 2 : 1) : 0;
       result.moving = moving; result.running = moving && loco.target === 'run'; result.facing = facing;
+      result.strafe = moving && loco.strafe;
       return result;
     }
     function hitStopFrozen() { return combat.hitstop > 0 && !!combat.act; }
@@ -1501,6 +1723,16 @@
         locked: () => !!(combat.act || combat.dodge || combat.react) && !(combat.act && combat.act.st.time >= combat.act.A.move),
         state: () => push.mode ? 'push' : combat.act ? combat.act.key : combat.dodge ? 'dodge' : loco.target === 'cidle' ? 'idle' : loco.target,
         pushClipRef: () => lib.push, setWalkScale() {}, runSample: () => ({ time: S.run.time, dur: S.run.dur, loop: T.LoopRepeat, w: S.run.w[0] })
+      },
+      // locomotion probe (debug HUD and tests): clips with their final base weights, travel request and result
+      loco() {
+        const clips = [];
+        for (const s of anim.list) if (s.w[0] > 0.01) clips.push({ key: s.key, name: s.clip.name, w: +s.w[0].toFixed(3) });
+        clips.sort((a, b) => b.w - a.w);
+        return { clips, target: loco.target, strafe: loco.strafe, directional: !!DW, local: loco.local, facing,
+          dirWeights: DW ? Object.fromEntries(DIR_KEYS.map(k => [k, +dirW[k].toFixed(3)])) : null, phase: loco.ph,
+          vel: { x: loco.vx, z: loco.vz }, moved: { x: loco.mx || 0, z: loco.mz || 0 }, speed: loco.speed,
+          strides: DW ? Object.fromEntries(DIR_KEYS.map(k => [k, { name: lib[k].name, deg: +(DW[k].angle * 180 / Math.PI).toFixed(1), speed: +DW[k].speed.toFixed(3), cycle: +DW[k].cycle.toFixed(3) }])) : null };
       },
       debug() {
         const w = {}; for (const s of anim.list) if (s.w[0] + s.w[1] + s.w[2] + s.w[3] > 1e-3) w[s.key] = s.w.map(x => +x.toFixed(3));
