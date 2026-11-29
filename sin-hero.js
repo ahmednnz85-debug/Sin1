@@ -29,6 +29,7 @@
   const TURN_MAX = [9.0, 6.0];                   // rad/s cap on the turn: walking, running
   const MAX_STEP = 0.25;                         // collision sub-step (m): no tunnelling at run speed or low FPS
   const BUFFER = 0.16;                           // input buffer (s): a press 160 ms early still lands on the next window
+  const STRING_BUFFER = 0.38;                    // inside a swing a press is held this long for the next cut (fast mashing chains instead of dropping)
 
   // Clips used (everything else in the file is dropped after load).
   const CLIPS = {
@@ -1635,7 +1636,7 @@
       }
 
       // ---------- 1. inputs -> actions (buffered)
-      const press = IN && allowAct && !stunned ? IN.take(tNow, BUFFER) : null;   // a press during a flinch stays buffered
+      const press = IN && allowAct && !stunned ? IN.take(tNow, combat.act ? STRING_BUFFER : BUFFER) : null;   // a press during a flinch stays buffered
       if (!allowAct && IN) IN.take(tNow + 1, 0);   // presses made during cinematics are dropped, never replayed later
       const blockHeld = !!(IN && IN.st.held.block) && allowAct;
       const lockTarget = allowAct && opponent?.locked?.() ? opponent.aim() : null;
@@ -1677,7 +1678,12 @@
               const recent = combat.recent && !combat.recent.key.startsWith('triple') && tNow - combat.recent.t < COMBO.grace ? nextAttack(n, combat.recent) : null;
               startAttack(recent || openingAttack(n, loco.run, hasDir), hasDir ? inDir : null);
             }
-            else if (act.st.time >= A.open) { const nk = nextAttack(n, act); if (nk && !act.queued) act.queued = nk; else used = false; }
+            else if (act.st.time >= A.open) {
+              // one cut queued, plus one more behind it: three quick taps give three strikes, not two
+              if (!act.queued) { const nk = nextAttack(n, act); if (nk) act.queued = nk; else used = false; }
+              else if (!act.queued2) { const nk = nextAttack(n, { key: act.queued }); if (nk) act.queued2 = nk; else used = false; }
+              else used = false;
+            }
             else used = false;                                             // stays buffered until the combo window opens
           } else used = false;
         } else if (n === 'interact') {
@@ -1795,7 +1801,7 @@
         if (act.yaw != null && action.cur && (action.cur.w < 1 || ((A.pivot || act.realign || A.aim != null) && tt < A.wind))) facing += wrapA(act.yaw - facing) * damp(TURN_K * (A.pivot || act.realign || A.aim != null ? 1.1 : 1.6), dt0);
         if (!act.impactFired && tt >= A.impact) { act.impactFired = true; events.emit('combat:impact', { key: act.key, heavy: !!A.heavy }); }
         if (A.landing && !act.landFired && tt >= A.landing) { act.landFired = true; events.emit('combat:land', { key: act.key }); }
-        if (act.queued && tt >= A.cancel) startAttack(act.queued, hasDir ? inDir : null);
+        if (act.queued && tt >= A.cancel) { const q2 = act.queued2; startAttack(act.queued, hasDir ? inDir : null); if (q2 && combat.act && combat.act !== act) combat.act.queued = q2; }
         else if (blockHeld && tt >= A.cancel) { combat.act = null; endAction(XF.chain); }       // guard cancels the follow-through
         else if ((hasDir && tt >= A.move) || tt >= A.end) { combat.recent = { key: act.key, t: tNow }; combat.recentAim = act.aimDir; combat.act = null; endAction(hasDir ? XF.actionToMove : XF.actionToIdle); }
       }
