@@ -3,7 +3,7 @@
 import json, os, re, sys, pathlib
 site = pathlib.Path(sys.argv[1])
 html = (site / 'index.html').read_text(encoding='utf-8')
-need = {'index.html', 'build.json', 'three-compat.js', 'sin-hero.js', 'sin-hud.css', 'assets/Sin_hero_runtime.glb'}
+need = {'index.html', 'build.json', 'three-compat.js', 'sin-hero.js', 'sin-hud.css', 'assets/Sin_hero_runtime.glb', 'assets/Sin_Final_Animation_Data.json'}
 need |= {m.split('?')[0] for m in re.findall(r'data-src="([^"]+)"', html)}
 need |= {m.split('?')[0] for m in re.findall(r'<script type="module" src="([^"]+)"', html)}
 need |= {m.split('?')[0] for m in re.findall(r'<link rel="stylesheet" href="([^"]+)"', html)}

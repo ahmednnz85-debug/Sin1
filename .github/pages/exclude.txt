@@ -8,5 +8,8 @@
 /*.md
 /ASSET_MAPPING.csv
 /static-server.mjs
-# Master hero file: the game loads assets/Sin_hero_runtime.glb (built from it by tools/trim-hero-clips.py).
+# Source archive and local generated files. The build extracts directly into staging.
 /assets/Sin_combat_FINAL3_axe.glb
+/assets/Sin_Final_Enhanced.zip
+/assets/Sin_Final_Enhanced.glb
+/assets/Sin_Final_Animation_Data.json

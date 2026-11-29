@@ -101,7 +101,7 @@ test('one stick selects idle, walk or run; speeds come from the clips, never fro
 test('the game loads only the new hero through SinHero and has no sprint button', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.match(html, /data-src="sin-hero\.js\?v=/);
-  assert.match(html, /HERO_FILE='Sin_hero_runtime'/);
+  assert.match(html, /HERO_FILE='Sin_Final_Enhanced'/);
   assert.match(html, /SinHero\.create\(\{gltf:hg/);
   assert.doesNotMatch(html, /id="run"/);
   assert.doesNotMatch(html, /id="fight"|id="fmenu"/);

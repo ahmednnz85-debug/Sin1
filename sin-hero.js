@@ -1,5 +1,5 @@
 /* Sîn — character, locomotion and combat controller.
-   Hero: assets/Sin_hero_runtime.glb (runtime copy of Sin_combat_FINAL3_axe.glb: 70-bone rig, axe with back / hand sockets).
+   Hero: assets/Sin_Final_Enhanced.glb (70-bone rig, axe with back / hand sockets).
 
    Update order each frame (deterministic, one writer per bone):
      1 InputController        stick (idle / walk / run zones), buttons, keyboard -> buffered presses
@@ -68,6 +68,23 @@
   const COUNTER = { after: 0.9, damage: 1.25, parry: 0.75 };   // parry: a perfect parry leaves a counter-ready guard (s)
   // Dodge: km_dodge_back from the end of its idle lead-in; its own root motion (extracted from the planted feet) moves the hero.
   const DODGE = { from: 0.50, to: 1.75, iframes: [0.58, 0.95], cancel: 1.40, blendIn: 0.06 };
+  // Gameplay windows in authored clip seconds, independent of the pelvis-speed markers.
+  const ENHANCED_DODGE = {
+    sideL: { clip: 'Dodge_Left', rate: 1.5, iframes: [0.28, 0.57], cancel: 0.74 },
+    sideR: { clip: 'Dodge_Right', rate: 1.5, iframes: [0.28, 0.57], cancel: 0.74 },
+    evadeBack: { clip: 'Axe_Dodge_Back', rate: 1, iframes: [0.10, 0.37], cancel: 0.51 },
+    evadeRoll: { clip: 'Axe_Dodge_Roll', rate: 1, iframes: [0.16, 0.55], cancel: 0.79 }
+  };
+  const ENHANCED_REACTIONS = {
+    down: 'Combat_Knockdown', rise: 'Combat_Get_Up',
+    deathFall: 'Combat_Death', deathCollapse: 'Combat_Death_Collapse'
+  };
+  // Model forward is +Z and model left is +X. Hit direction is the
+  // incoming strike's travel, so the source lies in the opposite direction.
+  const HIT_SIDES = ['Front', 'Left', 'Back', 'Right'];
+  const HIT_REACTIONS = Object.fromEntries(['Light', 'Heavy'].flatMap(weight =>
+    HIT_SIDES.map(side => [weight + side, 'Hit_' + weight + '_' + side])
+  ));
   const GUARD_T = 0.02;                           // guard pose: km_dodge_back frame 0 (axe raised across the head)
   const STAGGER = { to: 0.72 };                  // medium hit: first stumble of `fall`
   // Light hit: no clip. A directional, additive flinch of the spine chain and head on top of whatever the body
@@ -126,20 +143,60 @@
   function buildLibrary(gltf) {
     const byName = new Map(gltf.animations.map(c => [c.name, c]));
     const need = Object.values(CLIPS), missing = need.filter(n => !byName.has(n));
-    if (missing.length) throw new Error('Sin_combat_FINAL3_axe.glb: حركات ناقصة ' + missing.join(', '));
+    if (missing.length) throw new Error('SinHero: حركات ناقصة ' + missing.join(', '));
     const lib = {};
-    for (const k in CLIPS) {
-      const c = byName.get(CLIPS[k]);
+    const selected = { ...CLIPS };
+    for (const [key, name] of Object.entries(HIT_REACTIONS)) {
+      if (byName.has(name)) selected[key] = name;
+    }
+    const model = gltf.scene;
+    const pelvisParent = model.getObjectByName('pelvis')?.parent;
+    model.updateMatrixWorld(true);
+    const pelvisBasis = pelvisParent && new T.Matrix3().setFromMatrix4(
+      new T.Matrix4().copy(model.matrixWorld).invert().multiply(pelvisParent.matrixWorld)
+    );
+    const pairs = { ...ENHANCED_REACTIONS };
+    for (const [key, { clip }] of Object.entries(ENHANCED_DODGE)) pairs[key] = clip;
+    for (const [key, name] of Object.entries(pairs)) {
+      const rm = byName.get(name + '_RM');
+      if (byName.has(name) && rm) {
+        selected[key] = name;
+        lib[key + 'Motion'] = pelvisMotion(byName.get(name), rm, pelvisBasis);
+      }
+    }
+    for (const k in selected) {
+      const c = byName.get(selected[k]);
       const keepSocket = k === 'equip' || k === 'unequip';
       // The axe is moved by re-parenting between the two sockets; tracks that key the Axe node itself would fight that.
-      c.tracks = c.tracks.filter(t => { const n = nodeOf(t.name); return n !== 'Axe' && n !== 'Axe_Back_Socket' && n !== 'Axe_Back_Hook' && (keepSocket || n !== 'Axe_RightHand_Socket'); });
-      lib[k] = c;
+      const tracks = c.tracks.filter(t => { const n = nodeOf(t.name); return n !== 'Axe' && n !== 'Axe_Back_Socket' && n !== 'Axe_Back_Hook' && (keepSocket || n !== 'Axe_RightHand_Socket'); });
+      lib[k] = new T.AnimationClip(c.name, c.duration, tracks, c.blendMode);
     }
     closeLoop(lib.run, 0.06);   // the authored last frame does not meet the first one; blend only the final 60 ms
     // Drop every other clip: one hero, one set of clips in memory.
     gltf.animations.length = 0;
-    for (const k in lib) gltf.animations.push(lib[k]);
+    for (const k in selected) gltf.animations.push(lib[k]);
     return lib;
+  }
+
+  // Paired clips share the same pose. Subtract the in-place pelvis track
+  // before measuring travel so residual breathing and weight shifts stay visual.
+  function pelvisMotion(inPlace, withMotion, basis) {
+    const track = clip => clip.tracks.find(t => t.name === 'pelvis.position');
+    const base = track(inPlace), moving = track(withMotion);
+    if (!basis || !base || !moving || Math.abs(inPlace.duration - withMotion.duration) > 1e-4) {
+      throw new Error('SinHero: invalid root-motion pair ' + inPlace.name);
+    }
+    const stationary = base.createInterpolant();
+    const t = moving.times, x = new Float32Array(t.length), z = new Float32Array(t.length);
+    const delta = new T.Vector3();
+    for (let i = 0; i < t.length; i++) {
+      const p = stationary.evaluate(t[i]), offset = i * 3;
+      delta.set(moving.values[offset] - p[0], moving.values[offset + 1] - p[1],
+        moving.values[offset + 2] - p[2]).applyMatrix3(basis);
+      x[i] = delta.x;
+      z[i] = delta.z;
+    }
+    return { t, x, z, t0: t[0], t1: t[t.length - 1] };
   }
 
   // ================================================================== MotionAnalysis
@@ -270,6 +327,9 @@
     addState('walk', lib.walk, true); addState('run', lib.run, true);
     for (const k of ['atkR', 'atkD', 'finH', 'finJ']) addState(k, lib[k], false);
     addState('dodge', lib.dodge, false); addState('dodgeM', lib.dodgeM, false);
+    for (const key of [...Object.keys(ENHANCED_DODGE), ...Object.keys(ENHANCED_REACTIONS), ...Object.keys(HIT_REACTIONS)]) {
+      if (lib[key]) addState(key, lib[key], false);
+    }
     addState('guard', lib.dodge, false, { time: GUARD_T });
     addState('grip', lib.cidle, false, { time: 0 });
     addState('stagger', lib.stagger, false); addState('knock', lib.knock, false);
@@ -286,7 +346,7 @@
         const b = s.b * ib, w1 = b * (1 - U) + s.u;
         s.w[0] = b; s.w[1] = w1; s.w[2] = w1 * (1 - A) + s.a; s.w[3] = (w1 * (1 - G) + s.g) * (1 - A) + s.a;
         const on = s.w[0] + s.w[1] + s.w[2] + s.w[3] > 1e-4;
-        const tt = s.loop ? ((s.time % s.dur) + s.dur) % s.dur : clamp(s.time, 0, s.dur - 1e-4);
+        const tt = s.loop ? ((s.time % s.dur) + s.dur) % s.dur : clamp(s.time, 0, s.dur);
         for (let p = 0; p < 4; p++) {
           const a = s.acts[p]; if (!a) continue;
           if (on) { a.enabled = true; a.time = tt; a.setEffectiveWeight(s.w[p]); }
@@ -655,7 +715,7 @@
       } else { S.equip.a = 0; S.unequip.a = 0; }
       // the locomotion clips have an open right hand: while the axe is held (and no attack drives the fingers)
       // the fingers take the Axe_CombatIdle grip, so the handle never floats in an open palm
-      const gw = W.seat === 'hand' && !combat.act ? 1 : 0;
+      const gw = W.seat === 'hand' && !combat.act && !combat.react ? 1 : 0;
       S.grip.g += (gw - S.grip.g) * damp(gw ? 30 : 18, dt); if (!gw && S.grip.g < 1e-3) S.grip.g = 0;
     }
     // The axe lives under exactly one socket. If anything re-parented it, put it back (never a second axe).
@@ -800,14 +860,22 @@
         }
       });
     }
-    function startDodge(dirLocalX, direction) {
+    function startDodge(direction, runInput) {
       combat.act = null; combat.recent = null;
-      const s = dirLocalX < -0.25 ? S.dodgeM : S.dodge;
-      const dodgeYaw = opponent && direction ? wrapA(Math.atan2(direction.x, direction.z) + Math.PI) : facing;
-      facing = dodgeYaw;
-      s.time = DODGE.from; s.prev = s.time;
-      combat.dodge = { st: s, curve: dirLocalX < -0.25 ? motion.root.dodgeM : motion.root.dodge, yaw: dodgeYaw };
-      beginAction({ kind: 'dodge', st: s, adv: true }, DODGE.blendIn);
+      const x = direction ? direction.x * Math.cos(facing) - direction.z * Math.sin(facing) : 0;
+      const z = direction ? direction.x * Math.sin(facing) + direction.z * Math.cos(facing) : 0;
+      const key = x > Math.abs(z) ? 'sideL' : -x > Math.abs(z) ? 'sideR'
+        : z > 0 && runInput ? 'evadeRoll' : 'evadeBack';
+      const enhanced = S[key];
+      const legacy = x < -.25 ? 'dodgeM' : 'dodge';
+      const st = enhanced || S[legacy];
+      const spec = enhanced ? { from: 0, to: st.dur, ...ENHANCED_DODGE[key] } : DODGE;
+      const yaw = direction && (key === 'evadeRoll' || !enhanced && opponent)
+        ? wrapA(Math.atan2(direction.x, direction.z) + (enhanced ? 0 : Math.PI)) : facing;
+      facing = yaw;
+      st.time = spec.from; st.prev = st.time;
+      combat.dodge = { st, spec, curve: enhanced ? lib[key + 'Motion'] : motion.root[legacy], yaw };
+      beginAction({ kind: 'dodge', st, adv: true }, enhanced ? 0.08 : DODGE.blendIn);
       events.emit('combat:dodge');
     }
     // light hit: procedural additive flinch (see FLINCH); medium: the first stumble of `fall`; heavy: knockdown + get-up
@@ -824,8 +892,30 @@
         bone.updateMatrixWorld(true);
       }
     }
+    function startReaction(key, { yaw = facing, rate = 1, hold = 0, heavy = true, blend = .05 } = {}) {
+      const st = S[key];
+      st.time = st.prev = 0;
+      combat.react = { st, curve: lib[key + 'Motion'], yaw, rate, hold, heavy, end: st.dur };
+      beginAction({ kind: 'react', st, adv: false }, blend);
+    }
+
     function hitReaction(info, full) {
-      if (combat.iframes) return false;
+      if (dead || combat.iframes || (combat.react && [S.down, S.rise].includes(combat.react.st))) return false;
+      if (!full && info && !info.heavy && weapon.state === 'Equipped') {
+        const source = info.dir ? Math.atan2(-info.dir.x, -info.dir.z) : facing;
+        const side = HIT_SIDES[(Math.round(wrapA(source - facing) / (Math.PI / 2)) + 4) % 4];
+        const key = (info.medium ? 'Heavy' : 'Light') + side;
+        // These clips contain the full pose. They replace the base animation
+        // for the reaction, using the existing action blend.
+        if (S[key]) {
+          if (combat.react && (!info.medium || combat.react.st.key.startsWith('Heavy'))) return false;
+          combat.act = combat.dodge = combat.pending = combat.recent = null;
+          flinch.t = 9;
+          startReaction(key, { heavy: false, blend: .035 });
+          events.emit('hero:hit', { ...info, light: !info.medium });
+          return true;
+        }
+      }
       if (!full && info && !info.heavy && !info.medium) {
         // the blow bends the upper body along its travel; an attack in progress is interrupted on the contact frame
         flinch.dir.set(info.dir ? info.dir.x : -Math.sin(facing), 0, info.dir ? info.dir.z : -Math.cos(facing)).normalize();
@@ -839,7 +929,14 @@
         return true;
       }
       combat.act = null; combat.dodge = null;
-      const heavy = !!(info && info.heavy), s = heavy ? S.knock : S.stagger;
+      const heavy = !!info?.heavy;
+      if (heavy && S.down && S.rise) {
+        const yaw = info.dir ? Math.atan2(-info.dir.x, -info.dir.z) : facing;
+        startReaction('down', { yaw, hold: .18 });
+        events.emit('hero:hit', info);
+        return true;
+      }
+      const s = heavy ? S.knock : S.stagger;
       if (info && info.dir) facing = Math.atan2(-info.dir.x, -info.dir.z);       // face the blow; the clip carries the stumble
       s.time = 0; s.prev = 0;
       combat.react = { st: s, heavy, end: heavy ? s.dur - 0.05 : STAGGER.to, curve: heavy ? motion.root.knock : motion.root.stagger, yaw: facing };
@@ -852,7 +949,7 @@
       dead = false;
       combat.act = combat.dodge = combat.react = combat.pending = null;
       combat.iframes = combat.blocking = guardHeld = false;
-      combat.stun = 0; flinch.t = 9;
+      combat.stun = 0; combat.recent = null; combat.counterUntil = 0; flinch.t = 9;
       guardSince = -Infinity;
       guardRecoil = 0;
       combat.hitstop = 0;
@@ -862,11 +959,21 @@
       hasLast = false;
     }
     function die(direction) {
+      if (dead) return;
       combat.iframes = false;
-      hitReaction({ dir: direction, heavy: false }, true);
+      if (S.deathFall && S.deathCollapse) {
+        const front = !direction || direction.x * Math.sin(facing) + direction.z * Math.cos(facing) <= 0;
+        const key = front ? 'deathFall' : 'deathCollapse';
+        combat.act = combat.dodge = null;
+        flinch.t = 9;
+        startReaction(key);
+      } else {
+        hitReaction({ dir: direction, heavy: false }, true);
+      }
       dead = true;
       combat.pending = null;
       combat.blocking = false;
+      weapon.queued = null;
     }
 
     // ================================================================== push (door cinematics) — same contract as before
@@ -973,10 +1080,10 @@
           if (!act && !combat.dodge && !combat.react) (weapon.state === 'Holstered' || weapon.state === 'Unequipping') ? requestEquip() : requestUnequip();
         } else if (n === 'dodge') {
           const canD = !combat.react && !combat.dodge && (!act || act.st.time < A.act[0] || act.st.time >= A.impact);
-          if (canD) startDodge(hasDir ? (inDir.x * Math.cos(facing) - inDir.z * Math.sin(facing)) : 0, hasDir ? inDir : null); else used = false;
+          if (canD) startDodge(hasDir ? inDir : null, mag >= STICK.runIn); else used = false;
         } else if (n === 'light' || n === 'heavy') {
           if (weapon.state !== 'Equipped') { if (!combat.react && !combat.dodge) { requestEquip(); combat.pending = { name: n, t: tNow }; } }   // draw, then swing
-          else if (n === 'light' && combat.dodge && !combat.react && combat.dodge.st.time >= COUNTER.after) {
+          else if (n === 'light' && combat.dodge && !combat.react && combat.dodge.st.time >= (combat.dodge.spec.rate ? combat.dodge.spec.cancel : COUNTER.after)) {
             startAttack(COMBO.light[0], hasDir ? inDir : null);             // dodge counter-slash
             combat.act.counter = true;
             events.emit('combat:counter', { key: combat.act.key });
@@ -996,7 +1103,8 @@
       }
 
       // ---------- 2. weapon
-      weaponStep(dt);
+      if (!dead) weaponStep(dt);
+      else { S.equip.a = 0; S.unequip.a = 0; }
       if (combat.pending) {
         const P = combat.pending;
         if (tNow - P.t > 1.0 || combat.react || combat.dodge || !allowAct) combat.pending = null;
@@ -1021,15 +1129,26 @@
         rmX += flinch.dir.x * k; rmZ += flinch.dir.z * k;
       }
       if (combat.react) {
-        const R = combat.react, t0 = R.st.time; R.st.time = Math.min(R.st.dur - 1e-4, t0 + dt);
-        if (!dead) rootMotion(R.curve, R.yaw, t0, R.st.time, action.cur ? action.cur.w : 1);
-        if (!dead && R.st.time >= R.end) { combat.react = null; endAction(XF.actionToIdle); }
+        const R = combat.react, t0 = R.st.time;
+        R.st.time = Math.min(R.st.dur, t0 + dt * (R.rate || 1));
+        if (R.rate) facing = R.yaw;
+        if (R.curve && (R.rate || !dead)) rootMotion(R.curve, R.yaw, t0, R.st.time, R.rate ? 1 : (action.cur?.w ?? 1));
+        if (!dead && R.st.time >= R.end) {
+          if (R.st === S.down) {
+            R.hold -= dt;
+            if (R.hold <= 0) startReaction('rise', { yaw: R.yaw, rate: 1.5 });
+          } else {
+            combat.react = null;
+            endAction(XF.actionToIdle);
+          }
+        }
       } else if (combat.dodge) {
-        const D = combat.dodge, t0 = D.st.time; D.st.time = Math.min(DODGE.to, t0 + dt);
-        rootMotion(D.curve, D.yaw, t0, D.st.time, action.cur ? action.cur.w : 1);
-        combat.iframes = D.st.time >= DODGE.iframes[0] && D.st.time <= DODGE.iframes[1];
-        const cancel = D.st.time >= DODGE.cancel && hasDir;
-        if (D.st.time >= DODGE.to || cancel) { combat.dodge = null; combat.iframes = false; endAction(cancel ? XF.actionToMove : XF.actionToIdle); }
+        const D = combat.dodge, t0 = D.st.time;
+        D.st.time = Math.min(D.spec.to, t0 + dt * (D.spec.rate || 1));
+        rootMotion(D.curve, D.yaw, t0, D.st.time, D.spec.rate ? 1 : (action.cur?.w ?? 1));
+        combat.iframes = D.st.time >= D.spec.iframes[0] && D.st.time <= D.spec.iframes[1];
+        const cancel = D.st.time >= D.spec.cancel && hasDir;
+        if (D.st.time >= D.spec.to || cancel) { combat.dodge = null; combat.iframes = false; endAction(cancel ? XF.actionToMove : XF.actionToIdle); }
       } else if (combat.act) {
         const act = combat.act, A = act.A;
         let ts = rateAt(A, act.st.time);
@@ -1170,12 +1289,12 @@
       speeds: () => ({ walk: V.walk, run: V.run }),
       weapon: { state: () => weapon.state, equip: requestEquip, unequip: requestUnequip, seat: () => weapon.seat, canThrow: () => false },
       combat: {
-        state: () => combat.act ? combat.act.key : combat.dodge ? 'dodge' : combat.react ? (combat.react.heavy ? 'knockdown' : 'stagger') : tNow < combat.stun ? 'flinch' : combat.blocking ? 'block' : 'none',
+        state: () => dead ? 'death' : combat.act ? combat.act.key : combat.dodge ? 'dodge' : combat.react ? (combat.react.heavy ? 'knockdown' : 'stagger') : tNow < combat.stun ? 'flinch' : combat.blocking ? 'block' : 'none',
         registerTarget(t) { targets.add(t); return () => targets.delete(t); }, targets: () => targets.size,
         hit: hitReaction, guardImpact: () => { guardRecoil = .98; }, parried: () => { guardRecoil = 1; combat.counterUntil = tNow + COUNTER.parry; }, blocking: () => combat.blocking, guardAge: () => tNow - guardSince,
         invulnerable: () => combat.iframes, fight(target) { opponent = target; }, reset: resetCombat, die,
         timeline: () => ({ clip: action.cur?.st.clip.name ?? LOCO_KEYS.find(k => loco.w[k] > .5),
-          time: action.cur?.st.time, window: combat.act?.A.act, started: combat.act?.started, dodge: combat.dodge ? DODGE.iframes : null,
+          time: action.cur?.st.time, window: combat.act?.A.act, started: combat.act?.started, dodge: combat.dodge?.spec.iframes,
           key: combat.act?.key, charge: combat.act?.charge || 0, charging: !!(combat.act && !combat.act.chargeDone && combat.act.chargeT > 0), counter: !!combat.act?.counter }),
         axeContact: () => [edge[0].current, edge[2].current]
       },
