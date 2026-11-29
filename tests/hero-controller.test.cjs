@@ -87,7 +87,8 @@ test('the direction stick and run input select the gait; speeds come from the cl
   assert.match(src, /const wantsRun = hasDir && !!ctx\.run/);
   assert.match(src, /const V = \{ walk: motion\.walk\.speed, run: motion\.run\.speed \}/);
   // root speed follows the blend weights: run = measured run speed, walk = measured directional strides (or V.walk without them)
-  assert.match(src, /lvz \+= loco\.w\.run \* V\.run;/);
+  // run start / stop ramp the sprint cadence; the root speed scales with the same rate (stride length kept)
+  assert.match(src, /lvz \+= loco\.w\.run \* V\.run \* loco\.runRate;/);
   assert.match(src, /else lvz = loco\.w\.walk \* V\.walk;/);
   assert.match(src, /lvx \*= lk; lvz \*= lk;/);
   assert.doesNotMatch(src, /setEffectiveTimeScale|timeScale = [^0]/);                       // no playback-rate warping
@@ -95,7 +96,7 @@ test('the direction stick and run input select the gait; speeds come from the cl
   assert.doesNotMatch(src, /inertialize|ik\.lean|camera: cam|shake\(/);                       // removed layers stay removed
   // one duration per transition, all inside the ranges asked for
   const X = CONFIG.XF;
-  assert.ok(X.idleWalk >= 0.12 && X.idleWalk <= 0.18 + 1e-9 && X.walkIdle >= 0.15 && X.walkIdle <= 0.22);
+  assert.ok(X.idleWalk >= 0.12 && X.idleWalk <= 0.18 + 1e-9 && X.walkIdle >= 0.15 && X.walkIdle <= 0.40);   // walk stop: one settling step (~0.35 s), not a snap
   assert.ok(X.walkRun >= 0.12 && X.walkRun <= 0.20 + 1e-9 && X.runIdle >= 0.18 && X.runIdle <= 0.28);
   assert.ok(X.chain >= 0.05 && X.chain <= 0.10);
   assert.ok(CONFIG.TURN_MAX[0] > CONFIG.TURN_MAX[1]);

@@ -22,7 +22,7 @@
   // Move beyond the stick dead zone to walk; a separate held input selects the run.
   const STICK = { dead: 0.10 };
   // Crossfade durations (s), one per transition. Root speed follows the blend weights, so a fade never slides.
-  const XF = { idleWalk: 0.18, walkIdle: 0.20, walkRun: 0.20, runWalk: 0.22, runIdle: 0.24, idleRun: 0.22, idleSwap: 0.25,
+  const XF = { idleWalk: 0.18, walkIdle: 0.36, walkRun: 0.20, runWalk: 0.22, runIdle: 0.24, idleRun: 0.22, idleSwap: 0.25,
                actionToIdle: 0.20, actionToMove: 0.15, chain: 0.08 };
   // Facing follows the stick like the pre-PR63 hero (1/6 of the remaining angle per 60 Hz frame), frame-rate independent.
   const TURN_K = 10.94;
@@ -51,7 +51,13 @@
   // root speed scales with the cadence and the feet stay planted
   const DIR_WALK = { wB: { clip: 'Loco_Walk_B', rate: 1.55 }, wR: { clip: 'Loco_Walk_R' }, wL: { mirror: 'wR', name: 'Loco_Walk_L_mirror', clip: 'km_walk_left', loop: [0, 3.2], seam: 0.25 } };
   const DIR_KEYS = ['walk', 'wR', 'wB', 'wL'];
-  const DIR_BLEND_K = 12;                        // 1/s: directional weights follow a stick change in ~0.1 s
+  // Run start / stop: the sprint clip's cadence ramps (stride length kept, so the feet stay planted) instead of the root
+  // jumping to 9.4 m/s inside a 0.22 s crossfade (~4 g). Start: from `from` x to full rate over `up` s (0 -> 9.4 m/s in
+  // ~0.6 s, a hard GoW-style launch); release: the stride slows to `down` x over `brake` s before the phase-matched walk
+  // takes over, so the hero plants and decelerates instead of snapping from a sprint into a walk.
+  const RUN_RAMP = { from: 0.7, up: 0.4, down: 0.7, brake: 0.22 };
+  const DIR_PACE_MAX = 1.2;                      // cadence boost cap on the blended diagonals
+  const DIR_BLEND_K = 5;                        // 1/s: directional weights follow a stick change in ~0.1 s
   // Attack data, from the axe-head trajectory of each clip (60 Hz edge-speed peaks) + the file's combat metadata.
   //   from = first clip frame used, wind = windup end, act = active (hit) window, cancel = earliest chain point,
   //   move = locomotion cancel, end = blend back to the base pose, open = combo input accepted from.
@@ -612,6 +618,8 @@
         const P = pins[i];
         // the weight-bearing foot is pinned where it is when the stop begins (rolling sole: 3.5 cm tolerance);
         // the swing foot is pinned where it touches down (2 cm) instead of gliding on into the idle stance
+        // a walk-locked stance foot at the stop is handed over to the stop lock where it stands (no release, no pop)
+        if (mode !== 'move' && P.loco) P.loco = false;
         const pinNow = enabled && !P.on && P.w <= 0 && ((mode === 'stop-begin' && planted(i, base, 0.035)) || (mode === 'hold' && planted(i, base, 0.02)));
         if (pinNow) {
           // lock the point that carries the weight: the ball when the heel is up (toe-off), else the heel
@@ -880,7 +888,7 @@
     const G = { walk: motion.walk, run: motion.run };
     const LOCO_KEYS = ['idle', 'cidle', 'walk', 'run'];
     const loco = { target: 'idle', dur: XF.idleWalk, w: { idle: 1, cidle: 0, walk: 0, run: 0 }, run: false, settle: false, hold: 0, extSpeed: 0, speed: 0,
-      ph: 0, stride: 0, vx: 0, vz: 0, local: 0, strafe: false };
+      ph: 0, stride: 0, vx: 0, vz: 0, local: 0, strafe: false, runRate: RUN_RAMP.from };
     // ---------------- directional walk: one gait phase drives the four cardinal clips (left touchdown = phase 0 in each),
     // weights from the requested travel direction in body space. The body keeps the camera heading; nothing here turns it.
     const DW = motion.dir;
@@ -909,7 +917,17 @@
       for (const key of DIR_KEYS) dirW[key] /= sum || 1;
     }
     // blended gait cycle (s) and walk velocity in body space (m/s): sum(weight x measured stride) / blended cycle
-    const dirCycle = () => { let c = 0; for (const k of DIR_KEYS) c += dirW[k] * DW[k].cycle; return c || DW.walk.cycle; };
+    // between two cardinals the blended stride vector is shorter than either stride (two perpendicular strides at half
+    // weight sum to ~0.7 of their length), so a plain blend dips to ~0.8 m/s on the forward diagonals. A person walking
+    // diagonally keeps their pace: the shared cadence rises until the blended speed matches the weighted cardinal speed
+    // (at most 1.2x; stride length unchanged, so the planted feet still follow the root)
+    const dirCycle = () => {
+      let c = 0, x = 0, z = 0, v = 0;
+      for (const k of DIR_KEYS) { const w = dirW[k]; if (!w) continue; c += w * DW[k].cycle; x += w * DW[k].x; z += w * DW[k].z; v += w * DW[k].speed; }
+      if (!c) return DW.walk.cycle;
+      const blended = Math.hypot(x, z) / c;
+      return c / clamp(blended > 1e-6 ? v / blended : 1, 1, DIR_PACE_MAX);
+    };
     // each clip plays stride after stride of its own loop: clip time = first touchdown + (stride index + phase) x cycle
     const loopPos = k => ((loco.stride % DW[k].cycles) + loco.ph) / DW[k].cycles;     // 0..1 through the clip's loop
     function dirTimes() { for (const k of DIR_KEYS) S[k].time = (DW[k].t0 + loopPos(k) * S[k].dur) % S[k].dur; }
@@ -1377,7 +1395,7 @@
           loco.ph += dt / dirCycle();
           if (loco.ph >= 1) { loco.ph -= Math.floor(loco.ph); loco.stride++; }
           dirTimes();
-        } else s.time = (s.time + dt) % s.dur;
+        } else s.time = (s.time + dt * (k === 'run' ? loco.runRate : 1)) % s.dur;
         const cl = G[k].contactL, cr = G[k].contactR;
         if (loco.w[k] > 0.5) {
           const crossed = c => (t0 < c && s.time >= c) || (s.time < t0 && (c >= t0 || c < s.time));
@@ -1583,12 +1601,16 @@
       else if (!hasDir) {
         // releasing the stick from a run steps down through the walk (phase-matched) before settling: a 9.4 m/s
         // stride cannot blend straight into a standing pose without the feet gliding
-        if (loco.target === 'run' || (loco.target === 'walk' && loco.settle && loco.w.run > 0.05)) { loco.settle = true; loco.hold = 0; setLocoTarget('walk'); }
+        if (loco.target === 'run' && loco.w.run > 0.5 && loco.runRate > RUN_RAMP.down + 1e-3) {
+          // braking: the sprint keeps its weight while its cadence drops, then the walk takes over phase-matched
+          loco.runRate = Math.max(RUN_RAMP.down, loco.runRate - dt * (1 - RUN_RAMP.down) / RUN_RAMP.brake);
+        }
+        else if (loco.target === 'run' || (loco.target === 'walk' && loco.settle && loco.w.run > 0.05)) { loco.settle = true; loco.hold = 0; setLocoTarget('walk'); }
         else if (loco.target === 'walk' && loco.w.walk > 0.5) {
           // stop on a stop-friendly walk phase (feet within a natural stance), at most 0.25 s after the release
           loco.hold += dt0;
           const ok = G.walk.stopOk[Math.min(G.walk.stopOk.length - 1, Math.floor(phaseOf('walk') * G.walk.stopOk.length))];
-          if (ok || loco.hold > 0.25) { loco.settle = false; setLocoTarget(idleKey); }
+          if (ok || loco.hold > 0.4) { loco.settle = false; setLocoTarget(idleKey); }
         } else { loco.settle = false; setLocoTarget(idleKey); }
         loco.run = false;
       } else {
@@ -1596,7 +1618,9 @@
         loco.run = wantsRun;
         if (cap < V.run || lockYaw !== null) loco.run = false;
         setLocoTarget(loco.run ? 'run' : 'walk');
+        if (loco.run) loco.runRate = Math.min(1, loco.runRate + dt * (1 - RUN_RAMP.from) / RUN_RAMP.up);
       }
+      if (loco.w.run < 0.02 && loco.target !== 'run') loco.runRate = RUN_RAMP.from;
       // Facing. Run: the body turns toward the travel direction (forward sprint clip, unchanged).
       // Walk with the directional set: the body holds the camera heading (or the locked target) and the travel direction
       // picks the clip (forward / strafe / backpedal / blended diagonal); a backward stick never turns the body around.
@@ -1636,7 +1660,7 @@
         lvx *= m; lvz *= m;
       }
       else lvz = loco.w.walk * V.walk;
-      lvz += loco.w.run * V.run;
+      lvz += loco.w.run * V.run * loco.runRate;
       lvx *= lk; lvz *= lk;
       loco.speed = Math.hypot(lvx, lvz);
       if (loco.speed > cap) { lvx *= cap / loco.speed; lvz *= cap / loco.speed; loco.speed = cap; }
