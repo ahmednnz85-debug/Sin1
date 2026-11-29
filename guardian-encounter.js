@@ -11,6 +11,8 @@
   // Walk_Backward .45, strafes .58 m/s on the unscaled rig).
   const GAIT = { pursue: 3.1, approach: 1.0, retreat: .62, strafe: .78,
     authored: { Run_Forward: 1.72, Walk_Forward: .57, Walk_Backward: .39, Strafe_Left: .5, Strafe_Right: .5 } };
+  // s of spacing between strings (phase 1 / enraged), random part, and extra per chained strike
+  const CADENCE = { space: [.8, .45], vary: .7, perChain: .35, farRate: 2.2 };
   const DIALOG = 'عبرتَ طريق الموتى وأنت تحمل نبض الأحياء… لن تُفتح أبواب إركالا لمن لم يُكتب اسمه بين الموتى.';
   function strike(from, to, socket, damage, posture, options = {}) {
     return { from, to, socket, damage, posture, ...options };
@@ -953,9 +955,15 @@
       if (chainsOn && move.chain && previous < move.chain.at && attackTime >= move.chain.at && chainNext(move, p)) return;
       if (attackTime >= action.getClip().duration - .012) {
         selected = null;
+        const strung = chainDepth;
         chainDepth = 0;
         const recover = (move.recover || 0) * (phaseNumber === 2 ? .8 : 1);
-        cooldown = Math.max(phaseNumber === 1 ? TUNING.pause : TUNING.enragedPause, recover);
+        // tempo: after a string the Guardian sizes Sîn up (circles, guards, steps back) before committing again,
+        // longer after a long string and shorter enraged: without it he attacked again the instant the punish
+        // window closed (~0.5 s between strings, busy ~80% of the time)
+        const vary = Math.abs(Math.sin(decision * 7.31 + strung * 1.7)) * CADENCE.vary;
+        cooldown = Math.max(phaseNumber === 1 ? TUNING.pause : TUNING.enragedPause,
+          recover + CADENCE.space[phaseNumber === 1 ? 0 : 1] + vary + strung * CADENCE.perChain);
         recoverUntil = now + recover;                          // punish window: the Guardian stays open
         strikeBody = 'recover';
         sampleAttack(phaseNumber === 1 ? 'Combat_Idle' : 'Enraged_Idle');
@@ -994,6 +1002,8 @@
         sampleAttack(idle);
         return;
       }
+      // spacing runs faster while Sîn is out of reach: the closing run is part of it
+      if (cooldown > 0 && distance > 4) cooldown -= dt * (CADENCE.farRate - 1);
       if (cooldown <= 0) {
         const candidate = pickMove(distance, angle, lineClear(actor.position, p));
         if (candidate) {
@@ -1029,7 +1039,8 @@
         return;
       }
       guardHold = 0;
-      if (distance > 1.8 && distance < 3.9 && cooldown > .32 && lastAttacks.length && decision % 2 === 0) {
+      // between strings he circles Sîn once the punish window is over (sizing up, not standing idle)
+      if (distance > 1.8 && distance < 3.9 && cooldown > .32 && lastAttacks.length && (decision % 2 === 0 || now > recoverUntil + .2)) {
         const side = decision % 4 ? 1 : -1;
         if (shift(dz / distance * side * dt * GAIT.strafe, -dx / distance * side * dt * GAIT.strafe, p)) {
           strikeBody = 'strafe';
