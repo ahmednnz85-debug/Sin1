@@ -58,6 +58,11 @@
   // takes over, so the hero plants and decelerates instead of snapping from a sprint into a walk.
   const RUN_RAMP = { from: 0.7, up: 0.4, down: 0.7, brake: 0.22 };
   const DIR_PACE_MAX = 1.2;                      // cadence boost cap on the blended diagonals
+  // forward diagonals: a person walking diagonally forward turns the hips and feet toward the travel and keeps the chest
+  // and head on the view (GoW strafe-walk), they do not blend a forward stride with a side-step (the two strides
+  // disagree on which foot is down and the blended sole skated ~2 m/s). Up to `max` the forward walk plays on hips
+  // yawed toward the travel, fading back to the side-step by `end`; the spine takes `counter` of the yaw back.
+  const HIP_TWIST = { max: 50 * Math.PI / 180, full: 45 * Math.PI / 180, end: 88 * Math.PI / 180, k: 7, counter: [['spine_01', .25], ['spine_02', .25], ['spine_03', .2], ['neck_01', .12], ['head', .08]] };
   const DIR_BLEND_K = 5;                        // 1/s: directional weights follow a stick change in ~0.1 s
   // Attack data, from the axe-head trajectory of each clip (60 Hz edge-speed peaks) + the file's combat metadata.
   //   from = first clip frame used, wind = windup end, act = active (hit) window, cancel = earliest chain point,
@@ -346,6 +351,9 @@
     lib.run = lib.run.clone();
     closeLoop(lib.run, 0.06);   // the authored last frame does not meet the first one; blend only the final 60 ms
     // Drop every other clip: one hero, one set of clips in memory.
+    // the standing reference for the floor and the foot heights (sole heights decide walk-lock contact): the neutral
+    // authored stand, not the combat-ready idle (its bent knees / rolled feet put every contact threshold off)
+    lib._calib = byName.get('idle_impatient') || null;
     gltf.animations.length = 0;
     for (const k in selected) gltf.animations.push(lib[k]);
     for (const k of DIR_KEYS) if (k !== 'walk' && lib[k]) gltf.animations.push(lib[k]);
@@ -1114,7 +1122,10 @@
     }
 
     // ---------------- foot placement of the idle pose: sole on the ground, feet centred on the collision point
-    S.idle.b = 1; anim.evaluate(0); model.updateMatrixWorld(true);
+    let calib = null;
+    if (lib._calib) { calib = new T.AnimationMixer(model); calib.clipAction(lib._calib).play(); calib.setTime(0); }
+    else { S.idle.b = 1; anim.evaluate(0); }
+    model.updateMatrixWorld(true);
     {
       const fl = model.getObjectByName('foot_l').getWorldPosition(new T.Vector3()), fr = model.getObjectByName('foot_r').getWorldPosition(new T.Vector3());
       let sk = null; model.traverse(o => { if (o.isSkinnedMesh && !sk) sk = o; });
@@ -1126,13 +1137,14 @@
     const modelBaseY = model.position.y;
     model.updateMatrixWorld(true);
     { const v = new T.Vector3(); ik.setFlat({ ball: model.getObjectByName('ball_l').getWorldPosition(v).y, ankle: model.getObjectByName('foot_l').getWorldPosition(v).y, ballR: model.getObjectByName('ball_r').getWorldPosition(v).y, ankleR: model.getObjectByName('foot_r').getWorldPosition(v).y }); }
+    if (calib) { calib.stopAllAction(); calib.uncacheRoot(model); S.idle.b = 1; anim.evaluate(0); model.updateMatrixWorld(true); }
 
     // ================================================================== controllers' state
     const weapon = { state: 'Holstered', t: 0, queued: null, seat: 'back', canThrow: false };
     const V = { walk: motion.walk.speed, run: motion.run.speed };       // m/s, from the clips' stance feet
     const G = { walk: motion.walk, run: motion.run };
     const LOCO_KEYS = ['idle', 'cidle', 'walk', 'run'];
-    const loco = { target: 'idle', dur: XF.idleWalk, w: { idle: 1, cidle: 0, walk: 0, run: 0 }, run: false, settle: false, hold: 0, extSpeed: 0, speed: 0,
+    const loco = { twist: 0, target: 'idle', dur: XF.idleWalk, w: { idle: 1, cidle: 0, walk: 0, run: 0 }, run: false, settle: false, hold: 0, extSpeed: 0, speed: 0,
       ph: 0, stride: 0, vx: 0, vz: 0, local: 0, strafe: false, runRate: RUN_RAMP.from };
     // ---------------- directional walk: one gait phase drives the four cardinal clips (left touchdown = phase 0 in each),
     // weights from the requested travel direction in body space. The body keeps the camera heading; nothing here turns it.
@@ -1509,6 +1521,18 @@
     }
     // light hit: procedural additive flinch (see FLINCH); medium: the first stumble of `fall`; heavy: knockdown + get-up
     const flinch = { t: 9, axis: new T.Vector3(), dir: new T.Vector3(), amp: 0 };
+    const TWIST_PELVIS = model.getObjectByName('pelvis'), TWIST_SPINE = HIP_TWIST.counter.map(([n, w]) => [model.getObjectByName(n), w]).filter(b => b[0]);
+    const twQ = new T.Quaternion(), twP = new T.Quaternion(), twW = new T.Quaternion(), twUp = new T.Vector3(0, 1, 0);
+    function yawBone(bone, a) {
+      bone.getWorldQuaternion(twW); twQ.setFromAxisAngle(twUp, a).multiply(twW);
+      bone.parent.getWorldQuaternion(twP).invert(); bone.quaternion.copy(twP.multiply(twQ)); bone.updateMatrixWorld(true);
+    }
+    function applyHipTwist() {
+      const a = loco.twist * clamp(loco.w.walk, 0, 1);
+      if (Math.abs(a) < 1e-3 || !TWIST_PELVIS) return;
+      yawBone(TWIST_PELVIS, a);
+      for (const [b, w] of TWIST_SPINE) yawBone(b, -a * w);
+    }
     const FLINCH_BONES = [['spine_01', .22], ['spine_02', .3], ['spine_03', .26], ['neck_01', .12], ['head', .1]].map(([n, w]) => [model.getObjectByName(n), w]).filter(b => b[0]);
     const flinchQ = new T.Quaternion(), flinchP = new T.Quaternion(), flinchA = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
     function applyFlinch() {
@@ -1985,8 +2009,13 @@
         else if (hasDir) {
           const c = Math.cos(facing), s = Math.sin(facing);
           loco.local = Math.atan2(inDir.x * c - inDir.z * s, inDir.x * s + inDir.z * c);
-          dirTarget(loco.local);
         }
+        // (the backpedal diagonals the same way: the hips turn their back toward the travel)
+        const af = Math.abs(loco.local ?? 0), ab = Math.PI - af, sg = Math.sign(loco.local ?? 0);
+        const tw = a => Math.min(a, HIP_TWIST.max) * (1 - sstep((a - HIP_TWIST.full) / (HIP_TWIST.end - HIP_TWIST.full)));
+        const twWant = !(hasDir && loco.strafe) ? 0 : af < HIP_TWIST.end ? sg * tw(af) : ab < HIP_TWIST.end ? -sg * tw(ab) : 0;
+        loco.twist += (twWant - loco.twist) * damp(HIP_TWIST.k, dt);
+        if (!(ctx.paced || loco.run) && hasDir) dirTarget(loco.local - loco.twist);
         dirStep(dt);
       }
       locoWeights(dt);
@@ -2001,6 +2030,7 @@
         const cyc = dirCycle(), m = loco.w.walk * dirPulse() / cyc;
         for (const k of DIR_KEYS) { lvx += dirW[k] * DW[k].x; lvz += dirW[k] * DW[k].z; }
         lvx *= m; lvz *= m;
+        if (loco.twist) { const tc = Math.cos(loco.twist), ts = Math.sin(loco.twist), x0 = lvx; lvx = x0 * tc + lvz * ts; lvz = -x0 * ts + lvz * tc; }
       }
       else lvz = loco.w.walk * V.walk;
       lvz += loco.w.run * V.run * loco.runRate;
@@ -2083,6 +2113,7 @@
       // ---------- 7. root transform, then IK on the final pose
       model.position.y = modelBaseY;
       root.rotation.y = facing; root.updateMatrixWorld(true);
+      applyHipTwist();
       applyFlinch();
       const idleNow = loco.target === 'idle' || loco.target === 'cidle';
       const stanceSwap = idleNow && loco.target !== lastIdleKey; lastIdleKey = idleNow ? loco.target : lastIdleKey;
