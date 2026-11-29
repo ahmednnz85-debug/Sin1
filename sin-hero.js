@@ -132,7 +132,13 @@
   const HIT_REACTIONS = Object.fromEntries(['Light', 'Heavy'].flatMap(weight =>
     HIT_SIDES.map(side => [weight + side, 'Hit_' + weight + '_' + side])
   ));
-  const JUMP_CLIPS = { jumpStart: 'Jump_Start', jumpAir: 'Jump_Air', jumpLand: 'Jump_Land' };
+  const JUMP_CLIPS = { jumpStart: 'Jump_Start', jumpAir: 'Jump_Air', jumpLand: 'Jump_Land', jumpLeap: 'kr_run_jump_obstacle_tk02' };
+  // Moving jump: the running leap of kr_run_jump_obstacle_tk02 (left-foot take-off at 2.27 s, both arms swing out for
+  // balance, right-foot landing at 2.90 s, 0.63 s airborne, pelvis rises 0.59 m in the clip itself). The standing
+  // Jump_Start / Air / Land set reaches both arms overhead, which reads as a basketball jump out of a run; it stays for
+  // the standing jump only. The leap carries its own height, so the root stays on the floor and keeps the entry speed.
+  //   from = first frame (last run stride), take / land = foot contacts, out = hand back to locomotion
+  const LEAP = { from: 2.12, take: 2.27, land: 2.90, out: 3.02, blendIn: 0.08, blendOut: 0.14, walkSpeed: 3.0 };   // a leap out of a walk carries a short run-up (3 m/s)
   const JUMP = { entry: .38, takeoff: .6333, prepareRate: 2.1, lift: 4.15, gravity: 11.5, recovery: .35 };
   const GUARD_CLIPS = { guardEnter: 'Axe_Block_Enter', guardLoop: 'Axe_Block_Loop',
     guardHit: 'Axe_Block_Impact', guardParry: 'Axe_Perfect_Parry',
@@ -1441,7 +1447,11 @@
         const n = press.name, act = combat.act, A = act && act.A;
         let used = true;
         if (n === 'jump') {
-          if (!jump && !action.cur && !ctx.paced && ctx.ground && S.jumpStart && S.jumpAir && S.jumpLand &&
+          if (!jump && !action.cur && !ctx.paced && hasDir && S.jumpLeap) {
+            S.jumpLeap.time = LEAP.from;
+            jump = { phase: 'leap', speed: wantsRun ? V.run * loco.runRate : LEAP.walkSpeed, vx: inDir.x, vz: inDir.z, vy: 0, landed: false };
+            beginAction({ kind: 'jump', st: S.jumpLeap }, LEAP.blendIn);
+          } else if (!jump && !action.cur && !ctx.paced && ctx.ground && S.jumpStart && S.jumpAir && S.jumpLand &&
             Math.abs(root.position.y - ctx.ground(root.position.x, root.position.z, root.position.y)) <= .18) {
             S.jumpStart.time = JUMP.entry;
             jump = { phase: 'prepare', speed: hasDir ? (wantsRun ? V.run : V.walk) : 0,
@@ -1499,7 +1509,11 @@
       }
       if (jump) {
         const st = action.cur.st;
-        if (jump.phase === 'prepare') {
+        if (jump.phase === 'leap') {
+          st.time += dt;
+          if (!jump.landed && st.time >= LEAP.land) { jump.landed = true; events.emit('jump:land', { leap: true }); }
+          if (st.time >= LEAP.out) { jump = null; endAction(LEAP.blendOut); }
+        } else if (jump.phase === 'prepare') {
           st.time = Math.min(JUMP.takeoff, st.time + dt * JUMP.prepareRate);
           if (st.time >= JUMP.takeoff) { jump.phase = 'air'; jump.vy = JUMP.lift; }
         } else if (jump.phase === 'air') {
