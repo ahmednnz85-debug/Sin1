@@ -142,11 +142,12 @@
   const DODGE = { from: 0.50, to: 1.75, iframes: [0.58, 0.95], cancel: 1.40, blendIn: 0.06 };
   // Gameplay windows in authored clip seconds, independent of the pelvis-speed markers.
   const ENHANCED_DODGE = {
-    sideL: { clip: 'Dodge_Left', rate: 1.5, iframes: [0.28, 0.57], cancel: 0.74 },
-    sideR: { clip: 'Dodge_Right', rate: 1.5, iframes: [0.28, 0.57], cancel: 0.74 },
+    sideL: { clip: 'Dodge_Left', from: 0.14, rate: 1.45, iframes: [0.26, 0.56], cancel: 0.72 },
+    sideR: { clip: 'Dodge_Right', from: 0.14, rate: 1.45, iframes: [0.26, 0.56], cancel: 0.72 },
     evadeBack: { clip: 'Axe_Dodge_Back', rate: 1, iframes: [0.10, 0.37], cancel: 0.51 },
     evadeRoll: { clip: 'Axe_Dodge_Roll', rate: 1, iframes: [0.16, 0.55], cancel: 0.79 }
   };
+  const EVADE_STRETCH = 1.55;                    // quick side evade: Dodge_Left/Right root travel x1.55 (0.62 m -> ~0.96 m)
   const RISE_TURN = -79;                         // deg: Combat_Get_Up ends turned this far from its start (hips, measured)
   const ENHANCED_REACTIONS = {
     down: 'Combat_Knockdown', rise: 'Combat_Get_Up',
@@ -336,6 +337,7 @@
       if (D.seam) closeLoop(lib[key], D.seam);
     }
     if (lib.rise && pelvisParent) unturnClip(lib, 'rise', RISE_TURN, pelvisBasis);
+    for (const key of ['sideL', 'sideR']) if (lib[key] && pelvisParent) { try { deriveEvade(model, lib, key, EVADE_STRETCH, pelvisBasis); } catch (e) { console.warn('[SinHero] evade ' + key, e); } }
     for (const [key, U] of Object.entries(UNARMED)) {
       const c = byName.get(U.src[0]);
       if (c && pelvisParent) lib[key] = cutStrike(c, U, key, pelvisBasis);
@@ -349,6 +351,106 @@
     for (const k of DIR_KEYS) if (k !== 'walk' && lib[k]) gltf.animations.push(lib[k]);
     for (const k in UNARMED) if (lib[k]) gltf.animations.push(lib[k]);
     return lib;
+  }
+  // Quick side evade, derived from Dodge_Left / Dodge_Right (a 0.6 m lunge whose trailing foot never leaves the floor):
+  // the root travel is lengthened `k` times; the lead foot lands k times further, the trailing foot stays planted in
+  // the world until it lifts, then hops in (small arc) to close the stance. Legs are re-solved with a two-bone IK on
+  // the real rig at load and baked into the thigh / calf / foot tracks, so the clip still has its own authored body.
+  function deriveEvade(model, lib, key, k, basis) {
+    const clip = lib[key], M = lib[key + 'Motion'];
+    if (!clip || !M) return false;
+    const saved = [];
+    model.traverse(o => { if (o.isBone) saved.push([o, o.position.clone(), o.quaternion.clone()]); });
+    const mx = new T.AnimationMixer(model), act = mx.clipAction(clip); act.play();
+    const legs = ['l', 'r'].map(sd => ({ sd, thigh: model.getObjectByName('thigh_' + sd), calf: model.getObjectByName('calf_' + sd), foot: model.getObjectByName('foot_' + sd) }));
+    if (legs.some(L => !L.thigh || !L.calf || !L.foot)) { act.stop(); mx.uncacheRoot(model); return false; }
+    const ref = clip.tracks.find(t => t.name === 'pelvis.position') || clip.tracks[0];
+    const times = Array.from(ref.times), n = times.length;
+    const mAt = t => { let i = 0; while (i < M.t.length - 2 && M.t[i + 1] < t) i++; const a = M.t[i], b = M.t[i + 1], f = b > a ? clamp((t - a) / (b - a), 0, 1) : 0; return [M.x[i] + (M.x[i + 1] - M.x[i]) * f, M.z[i] + (M.z[i + 1] - M.z[i]) * f]; };
+    const inv = new T.Matrix4(), v = new T.Vector3();
+    // 1) authored feet (model space) and root travel
+    const feet = [[], []], mot = [];
+    for (let i = 0; i < n; i++) {
+      mx.setTime(Math.min(times[i], clip.duration - 1e-4)); model.updateMatrixWorld(true); inv.copy(model.matrixWorld).invert();
+      for (let j = 0; j < 2; j++) feet[j].push(legs[j].foot.getWorldPosition(new T.Vector3()).applyMatrix4(inv));
+      mot.push(mAt(times[i]));
+    }
+    // world (= in place + root travel) displacement decides the lead foot
+    const travel = j => Math.hypot(feet[j][n - 1].x + mot[n - 1][0] - feet[j][0].x, feet[j][n - 1].z + mot[n - 1][1] - feet[j][0].z);
+    const lead = travel(0) >= travel(1) ? 0 : 1, trail = 1 - lead;
+    // trailing foot swing window: first / last frame its world position moves faster than 0.25 m/s (model units)
+    const wx = i => feet[trail][i].x + mot[i][0], wz = i => feet[trail][i].z + mot[i][1];
+    let s0 = -1, s1 = -1;
+    for (let i = 1; i < n; i++) { const sp = Math.hypot(wx(i) - wx(i - 1), wz(i) - wz(i - 1)) / Math.max(1e-4, times[i] - times[i - 1]); if (sp > .25) { if (s0 < 0) s0 = times[i - 1]; s1 = times[i]; } }
+    // the trailing leg cannot stay planted while the body travels k times further: it leaves with the lead foot's landing
+    // (first frame after its fastest one where the lead foot's world speed drops under 0.25 m/s: late settling steps don't count)
+    const lsp = i => { const a = feet[lead][i], b = feet[lead][i - 1]; return Math.hypot(a.x + mot[i][0] - b.x - mot[i - 1][0], a.z + mot[i][1] - b.z - mot[i - 1][1]) / Math.max(1e-4, times[i] - times[i - 1]); };
+    let peak = 1; for (let i = 2; i < n; i++) if (lsp(i) > lsp(peak)) peak = i;
+    let landLead = times[n - 1];
+    for (let i = peak + 1; i < n; i++) if (lsp(i) < .25) { landLead = times[i]; break; }
+    // the trailing foot hops in as the lead foot lands, back to the stance width it started from
+    s0 = landLead - .06; s1 = landLead + .16;
+    // (world = in-place + k x root travel; the lead foot's last world position, plus the starting stance offset)
+    // the stance ends centred under the (stretched) pelvis with the width it started with: the lead foot's authored
+    // world path is scaled by `sl` to land there, the trailing foot hops to the other side
+    const pel = model.getObjectByName('pelvis'), pIn = [];
+    for (let i = 0; i < n; i++) { mx.setTime(Math.min(times[i], clip.duration - 1e-4)); model.updateMatrixWorld(true); inv.copy(model.matrixWorld).invert(); pIn.push(pel.getWorldPosition(new T.Vector3()).applyMatrix4(inv)); }
+    const F0 = feet[lead][0], G0 = feet[trail][0], half = new T.Vector3((F0.x - G0.x) / 2, 0, (F0.z - G0.z) / 2);
+    const pW = new T.Vector3(pIn[n - 1].x + k * mot[n - 1][0], 0, pIn[n - 1].z + k * mot[n - 1][1]);
+    const lEnd = pW.clone().add(half), tEnd = pW.clone().sub(half);
+    const aD = new T.Vector3(feet[lead][n - 1].x + mot[n - 1][0] - F0.x, 0, feet[lead][n - 1].z + mot[n - 1][1] - F0.z);
+    const sl = Math.max(1, new T.Vector3(lEnd.x - F0.x, 0, lEnd.z - F0.z).dot(aD) / Math.max(1e-6, aD.lengthSq()));
+    const midEnd = lEnd.clone().add(tEnd).multiplyScalar(.5), pEnd = new T.Vector3(pIn[n - 1].x + k * mot[n - 1][0], 0, pIn[n - 1].z + k * mot[n - 1][1]);
+    const pCorr = midEnd.sub(pEnd); pCorr.y = 0;
+    const out = legs.map(L => ({ thigh: new Float32Array(n * 4), calf: new Float32Array(n * 4), foot: new Float32Array(n * 4) }));
+    const pelOut = new Float32Array(n * 3), binv = new T.Matrix3().copy(basis).invert();
+    const v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3(), dir = new T.Vector3(), bend = new T.Vector3(), nj = new T.Vector3(), tg = new T.Vector3(), ax = new T.Vector3();
+    const qa = new T.Quaternion(), qb = new T.Quaternion(), qp = new T.Quaternion(), qf = new T.Quaternion();
+    const setW = (bone, q) => { bone.parent.getWorldQuaternion(qp).invert(); bone.quaternion.copy(qp.multiply(q)); bone.updateMatrixWorld(true); };
+    const aim = (bone, from, to) => { bone.getWorldQuaternion(qa); qb.setFromUnitVectors(from.normalize(), to.normalize()).multiply(qa); setW(bone, qb); };
+    function solve(L, target) {
+      L.thigh.getWorldPosition(v1); L.calf.getWorldPosition(v2); L.foot.getWorldPosition(v3); L.foot.getWorldQuaternion(qf);
+      const l1 = v1.distanceTo(v2), l2 = v2.distanceTo(v3);
+      dir.subVectors(target, v1); const d = clamp(dir.length(), Math.abs(l1 - l2) + .002, l1 + l2 - .004); dir.normalize();
+      bend.subVectors(v2, v1); bend.addScaledVector(dir, -bend.dot(dir)); if (bend.lengthSq() < 1e-8) bend.set(0, 0, 1); bend.normalize();
+      const along = (l1 * l1 - l2 * l2 + d * d) / (2 * d), side = Math.sqrt(Math.max(0, l1 * l1 - along * along));
+      nj.copy(v1).addScaledVector(dir, along).addScaledVector(bend, side);
+      aim(L.thigh, ax.subVectors(v2, v1), v3.subVectors(nj, v1));
+      L.calf.getWorldPosition(v2); L.foot.getWorldPosition(v3); tg.copy(v1).addScaledVector(dir, d);
+      aim(L.calf, ax.subVectors(v3, v2), v1.subVectors(tg, v2));
+      setW(L.foot, qf);
+    }
+    // 2) re-solve both legs on every key
+    for (let i = 0; i < n; i++) {
+      const t = times[i];
+      mx.setTime(Math.min(t, clip.duration - 1e-4)); model.updateMatrixWorld(true);
+      const [mxv, mzv] = mot[i];
+      const wc = sstep((t - s0) / Math.max(.05, s1 - s0 + .1));
+      if (pel && wc > 0) { v.copy(pCorr).multiplyScalar(wc).applyMatrix3(binv); pel.position.add(v); pel.updateMatrixWorld(true); }
+      if (pel) pel.position.toArray(pelOut, i * 3);
+      for (const j of [lead, trail]) {
+        const f = feet[j][i], f0 = feet[j][0], goal = new T.Vector3();
+        if (j === lead) goal.set(f0.x + sl * (f.x + mxv - f0.x) - k * mxv, f.y, f0.z + sl * (f.z + mzv - f0.z) - k * mzv);
+        else {
+          // world: planted where it started, then an arc to its new place; back to the in-place frame of the stretched root
+          const w = sstep((t - s0) / Math.max(.05, s1 - s0)), f0t = feet[trail][0];
+          goal.set(f0t.x + (tEnd.x - f0t.x) * w - k * mxv, f.y + .05 * Math.sin(Math.PI * w), f0t.z + (tEnd.z - f0t.z) * w - k * mzv);
+        }
+        solve(legs[j], goal.applyMatrix4(model.matrixWorld));
+      }
+      for (let j = 0; j < 2; j++) { legs[j].thigh.quaternion.toArray(out[j].thigh, i * 4); legs[j].calf.quaternion.toArray(out[j].calf, i * 4); legs[j].foot.quaternion.toArray(out[j].foot, i * 4); }
+    }
+    act.stop(); mx.uncacheRoot(model);
+    for (const [o, p, q] of saved) { o.position.copy(p); o.quaternion.copy(q); }
+    model.updateMatrixWorld(true);
+    const baked = new Map();
+    for (let j = 0; j < 2; j++) for (const part of ['thigh', 'calf', 'foot']) baked.set(part + '_' + legs[j].sd + '.quaternion', out[j][part]);
+    if (pel) baked.set('pelvis.position', pelOut);
+    const tracks = clip.tracks.filter(t => !baked.has(t.name));
+    for (const [name, vals] of baked) tracks.push(name.endsWith('.position') ? new T.VectorKeyframeTrack(name, times.slice(), vals) : new T.QuaternionKeyframeTrack(name, times.slice(), vals));
+    lib[key] = new T.AnimationClip(clip.name + '_Evade', clip.duration, tracks, clip.blendMode);
+    lib[key + 'Motion'] = { ...M, x: M.x.map(x => x * k), z: M.z.map(z => z * k) };
+    return true;
   }
   // Rotational root motion. Combat_Get_Up stands up turned RISE_TURN deg (yaw, measured on the hips: -79 deg) from
   // where the fall started; the in-place clip keeps that turn in the pelvis, so the blend back to the stance spun the
@@ -1380,14 +1482,19 @@
         }
       });
     }
-    function startDodge(direction, runInput) {
+    // the side the current evade travels to (world), for a double-tap roll with the stick released
+    function rollDirOf(D) { const sx = D.key === 'sideL' ? 1 : -1; return new T.Vector3(sx * Math.cos(facing), 0, -sx * Math.sin(facing)); }
+    function startDodge(direction, runInput, roll) {
       combat.act = null; combat.recent = null;
       const x = direction ? direction.x * Math.cos(facing) - direction.z * Math.sin(facing) : 0;
       const z = direction ? direction.x * Math.sin(facing) + direction.z * Math.cos(facing) : 0;
       // no stick or stick back: the quick back-step evade (1.4 m); any other stick direction: the combat roll toward it
       // (the body turns into the roll). Dodge_Left / Dodge_Right are 0.6 m weight shifts that do not leave a blow's path.
+      // stick to a side: the quick side evade (derived from Dodge_Left/Right, ~1 m in 0.45 s, GoW's single-tap evade);
+      // a second tap during it, or a forward / diagonal-forward stick: the combat roll
       const back = !direction || z < -.35 && Math.abs(x) < -z * 1.2;
-      const key = back ? 'evadeBack' : S.evadeRoll ? 'evadeRoll' : x > Math.abs(z) ? 'sideL' : -x > Math.abs(z) ? 'sideR' : 'evadeBack';
+      const side = !roll && direction && Math.abs(x) > Math.abs(z) * .8 && S.sideL && S.sideR;
+      const key = back ? 'evadeBack' : side ? (x > 0 ? 'sideL' : 'sideR') : S.evadeRoll ? 'evadeRoll' : x > Math.abs(z) ? 'sideL' : -x > Math.abs(z) ? 'sideR' : 'evadeBack';
       const enhanced = S[key];
       const legacy = x < -.25 ? 'dodgeM' : 'dodge';
       const st = enhanced || S[legacy];
@@ -1396,7 +1503,7 @@
         ? wrapA(Math.atan2(direction.x, direction.z) + (enhanced ? 0 : Math.PI)) : facing;
       facing = yaw;
       st.time = spec.from; st.prev = st.time;
-      combat.dodge = { st, spec, curve: enhanced ? lib[key + 'Motion'] : motion.root[legacy], yaw };
+      combat.dodge = { st, spec, curve: enhanced ? lib[key + 'Motion'] : motion.root[legacy], yaw, key };
       beginAction({ kind: 'dodge', st, adv: true }, enhanced ? 0.08 : DODGE.blendIn);
       events.emit('combat:dodge');
     }
@@ -1664,7 +1771,10 @@
           if (!act && !combat.dodge && !combat.react) (weapon.state === 'Holstered' || weapon.state === 'Unequipping') ? requestEquip() : requestUnequip();
         } else if (n === 'dodge') {
           const canD = !combat.react && !combat.dodge && (!act || act.st.time < A.act[0] || act.st.time >= A.impact);
-          if (canD) startDodge(hasDir ? inDir : null, wantsRun); else used = false;
+          const D0 = combat.dodge, chain = !combat.react && D0 && (D0.key === 'sideL' || D0.key === 'sideR') && D0.st.time >= D0.spec.iframes[0];
+          if (canD) startDodge(hasDir ? inDir : null, wantsRun);
+          else if (chain) { combat.dodge = null; combat.iframes = false; startDodge(hasDir ? inDir : rollDirOf(D0), wantsRun, true); }   // double tap: roll on
+          else used = false;
         } else if (n === 'light' || n === 'heavy') {
           const bare = weapon.state === 'Holstered' && !!S[UNARMED_OPEN[n]];
           if (weapon.state !== 'Equipped' && !bare) { if (!combat.react && !combat.dodge) { requestEquip(); combat.pending = { name: n, t: tNow }; } }   // draw, then swing
