@@ -45,7 +45,11 @@
   //   The left strafe is Loco_Walk_R mirrored on the rig at load. Loco_Walk_R is itself the cleaned mirror of the authored
   //   km_walk_left (loop closed, feet on the floor); km_walk_left as stored hovers ~4 cm and its loop jumps 28 deg, so it is
   //   only the fallback when the mirror cannot be built.
-  const DIR_WALK = { wB: { clip: 'Loco_Walk_B' }, wR: { clip: 'Loco_Walk_R' }, wL: { mirror: 'wR', name: 'Loco_Walk_L_mirror', clip: 'km_walk_left', loop: [0, 3.2], seam: 0.25 } };
+  // rate: playback rate of the directional loop. Loco_Walk_B is authored as a slow, cautious backpedal (2.07 s stride
+  // cycle, 58 steps/min, 0.45 m/s) that reads sluggish next to the 1.07-1.17 s side / forward cycles; at 1.55x it steps at
+  // ~90 steps/min (1.33 s cycle, ~0.7 m/s, inside the human backward-walk range) with its authored stride length, so the
+  // root speed scales with the cadence and the feet stay planted
+  const DIR_WALK = { wB: { clip: 'Loco_Walk_B', rate: 1.55 }, wR: { clip: 'Loco_Walk_R' }, wL: { mirror: 'wR', name: 'Loco_Walk_L_mirror', clip: 'km_walk_left', loop: [0, 3.2], seam: 0.25 } };
   const DIR_KEYS = ['walk', 'wR', 'wB', 'wL'];
   const DIR_BLEND_K = 12;                        // 1/s: directional weights follow a stick change in ~0.1 s
   // Attack data, from the axe-head trajectory of each clip (60 Hz edge-speed peaks) + the file's combat metadata.
@@ -449,7 +453,7 @@
     }
     const out = {
       walk: gait(lib.walk), run: gait(lib.run),
-      dir: lib.dirWalk ? Object.fromEntries(DIR_KEYS.map(k => [k, stride(lib[k])])) : null,
+      dir: lib.dirWalk ? Object.fromEntries(DIR_KEYS.map(k => { const g = stride(lib[k]), r = DIR_WALK[k]?.rate || 1; g.cycle /= r; g.speed *= r; return [k, g]; })) : null,
       root: { dodge: rootCurve(lib.dodge, DODGE.from, DODGE.to), dodgeM: rootCurve(lib.dodgeM, DODGE.from, DODGE.to),
               stagger: rootCurve(lib.stagger, 0, STAGGER.to), knock: rootCurve(lib.knock, 0, lib.knock.duration - 1e-3) }
     };
@@ -555,8 +559,9 @@
     const ankle = [new T.Vector3(), new T.Vector3()], ball = [new T.Vector3(), new T.Vector3()], goal = [new T.Vector3(), new T.Vector3()];
     let pelvisOff = 0; const footOff = [0, 0], pen = [0, 0];
     // foot locking: a planted foot keeps its world position while the hero stops and stands
-    const pins = [0, 1].map(() => ({ on: false, w: 0, x: 0, z: 0, ball: false, slow: false }));
-    const flat = { ball: 0.035, ankle: 0.14 };                 // standing heights (set from the idle pose at load)
+    const pins = [0, 1].map(() => ({ on: false, w: 0, x: 0, z: 0, ball: false, slow: false, loco: false }));
+    const prevSole = [0, 1].map(() => ({ x: 0, z: 0, ok: false })), LOCK_TOL = +(globalThis.__lockTol || 0.028);
+    const flat = { ball: 0.035, ankle: 0.14 }, flatW = { ball: 0.035, ankle: 0.14 };                 // standing heights (set from the idle pose at load)
     function setWorldQ(bone, q) { bone.parent.getWorldQuaternion(qp).invert(); bone.quaternion.copy(qp.multiply(q)); bone.updateMatrixWorld(true); }
     function aim(bone, from, to) { bone.getWorldQuaternion(qa); qb.setFromUnitVectors(from.normalize(), to.normalize()).multiply(qa); setWorldQ(bone, qb); }
     // two-bone leg IK: ankle to `target` (world), knee stays in the animated bend plane, foot keeps its animated world rotation
@@ -590,9 +595,16 @@
         }
         drop = Math.min(0, want0, want1);
       }
+      // directional walk: the lower foot carries the body; if both soles float (the mirrored strafe / blends sit a little
+      // high) the whole body is set down until the lower one meets the floor
+      if (enabled && lift === 2 && mode === 'move') {
+        let lo = 1;
+        for (let i = 0; i < 2; i++) lo = Math.min(lo, ball[i].y - base - flatW.ball, ankle[i].y - base - flatW.ankle);
+        if (lo > 0.002) { const g = -Math.min(lo, 0.05); want0 += g; want1 += g; drop = Math.min(0, want0, want1); }
+      }
       // 1b) floor contact: a blended locomotion pose (two leg chains interpolated joint by joint) can reach a few cm
       // further than either clip; a sole below its standing height is lifted back onto the floor this frame (directional walk only)
-      for (let i = 0; i < 2; i++) pen[i] = enabled && lift && mode === 'move' ? Math.max(0, flat.ball - (ball[i].y - base) - 0.004, flat.ankle - (ankle[i].y - base) - 0.004) : 0;
+      for (let i = 0; i < 2; i++) pen[i] = enabled && lift && mode === 'move' ? Math.max(0, flatW.ball - (ball[i].y - base) - 0.004, flatW.ankle - (ankle[i].y - base) - 0.004) : 0;
       const k = damp(14, dt);
       pelvisOff += (drop - pelvisOff) * k; footOff[0] += (want0 - pelvisOff - footOff[0]) * k; footOff[1] += (want1 - pelvisOff - footOff[1]) * k;
       // 2) foot locking
@@ -604,13 +616,29 @@
         if (pinNow) {
           // lock the point that carries the weight: the ball when the heel is up (toe-off), else the heel
           P.ball = ankle[i].y - base > flat.ankle + 0.02 && ball[i].y - base < flat.ball + 0.035;
-          const c = P.ball ? ball[i] : ankle[i]; P.on = true; P.x = c.x; P.z = c.z; P.w = 1;
+          const c = P.ball ? ball[i] : ankle[i]; P.on = true; P.x = c.x; P.z = c.z; P.w = 1; P.loco = false;
         }
-        if (!enabled || mode === 'move') P.on = false;
+        // directional walk: the stance foot is locked where it touched down (heel, then the ball through the roll) and
+        // released as it lifts, so blended strides never skate; the lock only absorbs the residual (the root already moves
+        // at the measured stride speed)
+        const walkLock = enabled && lift && mode === 'move';
+        if (walkLock) {
+          const heelDown = ankle[i].y - base < flatW.ankle + LOCK_TOL, ballDown = ball[i].y - base < flatW.ball + LOCK_TOL;
+          const pv = prevSole[i], slow = pv.ok && dt > 0 && Math.hypot(ball[i].x - pv.x, ball[i].z - pv.z) / dt < 0.6;
+          if (!P.on && P.w <= 0 && slow && (heelDown || ballDown)) {
+            P.ball = !heelDown; const c = P.ball ? ball[i] : ankle[i]; P.on = true; P.loco = true; P.x = c.x; P.z = c.z; P.w = 1;
+          } else if (P.on && P.loco) {
+            if (!P.ball && !heelDown && ballDown) { P.x = ball[i].x + (P.x - ankle[i].x); P.z = ball[i].z + (P.z - ankle[i].z); P.ball = true; }  // heel -> ball roll
+            else if (!(P.ball ? ballDown : heelDown || ballDown)) P.on = false;                                                     // lift-off
+          }
+        }
+        prevSole[i].x = ball[i].x; prevSole[i].z = ball[i].z; prevSole[i].ok = true;
+        if (!enabled || (mode === 'move' && !(walkLock && P.loco))) P.on = false;
         const away = P.w > 0 ? Math.hypot(P.x - (P.ball ? ball[i] : ankle[i]).x, P.z - (P.ball ? ball[i] : ankle[i]).z) : 0;
         if (away > 1.0) { P.on = false; P.w = 0; }                       // teleport (palace entry, test placement): drop at once
         else if (P.on && away > 0.45) { P.on = false; P.slow = true; }   // never stretch a leg past a natural stance
-        P.w = P.on ? 1 : Math.max(0, P.w - dt / (P.slow ? 0.25 : 0.15));
+        else if (P.on && P.loco && away > 0.12) P.on = false;              // walk lock: a residual this large is a turn, let go
+        P.w = P.on ? 1 : Math.max(0, P.w - dt / (P.slow ? 0.25 : P.loco ? 0.08 : 0.15));
         if (P.w <= 0) P.slow = false;
       }
       const lifting = Math.abs(pelvisOff) > 1e-4 || Math.abs(footOff[0]) > 2e-3 || Math.abs(footOff[1]) > 2e-3 || pen[0] > 1e-3 || pen[1] > 1e-3;
@@ -618,7 +646,10 @@
       if (Math.abs(pelvisOff) > 1e-4) { model.position.y += pelvisOff; model.updateMatrixWorld(true); }
       for (let i = 0; i < 2; i++) {
         const P = pins[i];
-        legs[i].foot.getWorldPosition(goal[i]); goal[i].y += footOff[i] + pen[i];
+        // a locked walk foot is set down onto the floor (blends / the mirrored strafe can carry the stance sole a few cm up)
+        let plant = 0;
+        if (P.loco && P.w > 0) { const hov = P.ball ? ball[i].y - base - flatW.ball : ankle[i].y - base - flatW.ankle; if (hov > 0 && hov < 0.05) plant = -hov * P.w; }
+        legs[i].foot.getWorldPosition(goal[i]); goal[i].y += footOff[i] + pen[i] + plant;
         if (P.w > 0) {
           // horizontal lock of the contact point; height and foot roll stay animated (the foot settles flat with the idle pose)
           let ox = 0, oz = 0;
@@ -629,7 +660,11 @@
         if (goal[i].distanceToSquared(v3) > 4e-6) solveTo(legs[i], goal[i]);
       }
     }
-    function setFlat(f) { flat.ball = f.ball; flat.ankle = f.ankle; }
+    function setFlat(f) {
+      flat.ball = f.ball; flat.ankle = f.ankle;
+      // walk lock / floor contact: the lower of the two idle feet is the floor (the idle stance is not symmetric)
+      flatW.ball = Math.min(f.ball, f.ballR ?? f.ball); flatW.ankle = Math.min(f.ankle, f.ankleR ?? f.ankle);
+    }
     return { apply, setFlat, state: () => ({ pelvisOff, footOff: footOff.slice(), pins: pins.map(p => +p.w.toFixed(2)) }) };
   }
 
@@ -837,7 +872,7 @@
     }
     const modelBaseY = model.position.y;
     model.updateMatrixWorld(true);
-    { const v = new T.Vector3(); ik.setFlat({ ball: model.getObjectByName('ball_l').getWorldPosition(v).y, ankle: model.getObjectByName('foot_l').getWorldPosition(v).y }); }
+    { const v = new T.Vector3(); ik.setFlat({ ball: model.getObjectByName('ball_l').getWorldPosition(v).y, ankle: model.getObjectByName('foot_l').getWorldPosition(v).y, ballR: model.getObjectByName('ball_r').getWorldPosition(v).y, ankleR: model.getObjectByName('foot_r').getWorldPosition(v).y }); }
 
     // ================================================================== controllers' state
     const weapon = { state: 'Holstered', t: 0, queued: null, seat: 'back', canThrow: false };
@@ -1686,7 +1721,10 @@
       const stanceSwap = idleNow && loco.target !== lastIdleKey; lastIdleKey = idleNow ? loco.target : lastIdleKey;
       const footMode = owned || !idleNow || ctx.paced || stanceSwap || loco.w.idle * loco.w.cidle > 0 ? 'move' : (!wasIdle ? 'stop-begin' : 'hold');
       wasIdle = idleNow && !owned;
-      if (ctx.ik !== false) ik.apply(root, ctx.ground, dt0, !owned || !!combat.react, footMode, loco.strafe && !owned); else ik.apply(root, null, dt0, false, 'move');
+      // floor contact / walk foot lock only for the directional (non-forward) walk: the approved forward walk, the run and
+      // its stop keep their tuned behaviour
+      const dirLift = loco.strafe && !owned && !!DW && loco.w.run < 0.05 && loco.w.walk > 0.5 ? (dirW.walk < 0.95 ? 2 : 1) : 0;
+      if (ctx.ik !== false) ik.apply(root, ctx.ground, dt0, !owned || !!combat.react, footMode, dirLift); else ik.apply(root, null, dt0, false, 'move');
       if (combat.act && dt > 0) { updateAxeSamples(false); sweepHits(combat.act); }
       else updateAxeSamples(true);
 

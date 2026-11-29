@@ -151,7 +151,7 @@ test('directional walk: the body keeps the camera heading, the clip and the root
   // the hero file the game loads carries the directional clips the controller blends
   const names = new Set(glbJson('assets/Sin_Final_Enhanced.glb').animations.map(a => a.name));
   for (const n of ['walk_casual', 'Loco_Walk_R', 'Loco_Walk_B']) assert.ok(names.has(n), 'missing clip ' + n);
-  assert.match(src, /wB: \{ clip: 'Loco_Walk_B' \}, wR: \{ clip: 'Loco_Walk_R' \}, wL: \{ mirror: 'wR'/);
+  assert.match(src, /wB: \{ clip: 'Loco_Walk_B', rate: [0-9.]+ \}, wR: \{ clip: 'Loco_Walk_R' \}, wL: \{ mirror: 'wR'/);
   // walking strafes: facing target is the camera (or lock-on) yaw, not the stick
   assert.match(src, /loco\.strafe = !!DW && !loco\.run && !ctx\.paced/);
   assert.match(src, /strafeYaw = lockYaw \?\? \(Number\.isFinite\(ctx\.viewYaw\) \? ctx\.viewYaw : desiredYaw\)/);

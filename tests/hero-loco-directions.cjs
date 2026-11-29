@@ -27,6 +27,7 @@ const BASE = opt('url', 'http://127.0.0.1:8080/index.html');
 const SUITES = opt('suite', 'fixed,angles,hold,run').split(',');
 const ANGLES = opt('angles', '45,90,180,270').split(',').map(Number);
 const HOLD = +opt('hold', '2.4');
+const HOLD_DIRS = opt('hold-dirs', 'B,R,L,BL').split(',').filter(x => x && x !== 'none');
 const ANGLE_DIRS = opt('angle-dirs', '') ? opt('angle-dirs').split(',') : null;   // subset of directions for the angles suite
 const SHOTS = opt('shots', '1') === '1';
 const THREE_DIR = process.env.THREE_DIR;
@@ -61,7 +62,9 @@ const r1 = v => Number.isFinite(v) ? +v.toFixed(1) : null, r2 = v => Number.isFi
   const touches = new Map();
   const sendTouch = type => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...touches.values()].map(t => ({ x: t.x, y: t.y, id: t.id, radiusX: 4, radiusY: 4, force: 1 })) });
   async function touch(id, x, y, phase) {
-    if (phase === 'end') { touches.delete(id); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [...touches.values()].map(t => ({ x: t.x, y: t.y, id: t.id })) }); return; }
+    // CDP diffs touchPoints against the previous event; touchEnd must be empty and releases every finger, so a finger
+    // lifted while another stays down is sent as a touchMove carrying only the remaining points
+    if (phase === 'end') { touches.delete(id); if (touches.size) await sendTouch('touchMove'); else await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); return; }
     touches.set(id, { id, x, y }); await sendTouch(phase === 'start' ? 'touchStart' : 'touchMove');
   }
   const stick = await page.evaluate(() => { const r = document.getElementById('stick').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, R: Math.max(24, r.width * 0.5 - 6) }; });
@@ -89,7 +92,7 @@ const r1 = v => Number.isFinite(v) ? +v.toFixed(1) : null, r2 = v => Number.isFi
     }
     await frames(1); return (await trace()).camYaw;
   }
-  async function respawn() { await page.evaluate(() => SinDevHub.respawn()); await frames(3); await waitGame(0.6); }
+  async function respawn() { await page.evaluate(() => { SinDevHub.respawn(); SinLocoDebug.reset(); }); await frames(3); await waitGame(0.6); }
   async function shot(name) {   // software GL in CI can be slow to hand over a frame: retry, never abort the run
     if (!SHOTS) return;
     for (let i = 0; i < 3; i++) { try { await page.screenshot({ path: path.join(OUT, 'shots', name + '.png'), timeout: 90000 }); return; } catch (e) { if (i === 2) errors.push('screenshot ' + name + ': ' + String(e).slice(0, 120)); } }
@@ -174,7 +177,7 @@ const r1 = v => Number.isFinite(v) ? +v.toFixed(1) : null, r2 = v => Number.isFi
   }
   if (SUITES.includes('hold')) {
     report.suites.hold = [];
-    for (const n of ['B', 'R', 'L', 'BL']) {
+    for (const n of HOLD_DIRS) {
       const d = DIRS.find(x => x.n === n); const { fr } = await runDir('hold', d, { hold: 6 }); traces['hold_' + n] = fr;
       report.suites.hold.push({ kind: 'hold 6 s', ...analyse(fr, d) }); save(); console.log('hold', JSON.stringify(report.suites.hold.at(-1)));
     }
@@ -187,6 +190,7 @@ const r1 = v => Number.isFinite(v) ? +v.toFixed(1) : null, r2 = v => Number.isFi
       const lA = await traceLen(); await waitGame(2.5); await stickUp();
       const fr = await page.evaluate(l0 => SinLocoDebug.trace.slice(l0), lA);
       const all = await page.evaluate(l0 => SinLocoDebug.trace.slice(l0), l0); traces.hold_R_camdrag = all;
+      if (!fr.filter(f => f.mag >= 0.1).length) console.log('hold-drag diag', JSON.stringify({ l0, lA, len: all.length, tail: all.slice(-5).map(f => ({ t: f.t, mag: f.mag, cam: f.camYaw })) }));
       const r = analyse(fr.filter(f => f.mag >= 0.1), d, { settle: 0.6 });
       report.suites.hold.push({ kind: 'stick held right, camera dragged +60 deg mid-walk (analysed after the drag)', camBefore: r1(before.camYaw), ...r });
       save(); console.log('hold-drag', JSON.stringify(report.suites.hold.at(-1)));
