@@ -63,6 +63,7 @@
   // disagree on which foot is down and the blended sole skated ~2 m/s). Up to `max` the forward walk plays on hips
   // yawed toward the travel, fading back to the side-step by `end`; the spine takes `counter` of the yaw back.
   const HIP_TWIST = { max: 50 * Math.PI / 180, full: 45 * Math.PI / 180, end: 88 * Math.PI / 180, k: 7, counter: [['spine_01', .25], ['spine_02', .25], ['spine_03', .2], ['neck_01', .12], ['head', .08]] };
+  const RISE_LIFT = 0.5;                        // CharacterIK lift code of the get-up foot lock (walk lock, wide release)
   const REVERSE_PAUSE = 0.18;                   // s: the plant between a walk and its reversal
   const DIR_BLEND_K = 5;                        // 1/s: directional weights follow a stick change in ~0.1 s
   // Attack data, from the axe-head trajectory of each clip (60 Hz edge-speed peaks) + the file's combat metadata.
@@ -862,7 +863,7 @@
         const away = P.w > 0 ? Math.hypot(P.x - (P.ball ? ball[i] : ankle[i]).x, P.z - (P.ball ? ball[i] : ankle[i]).z) : 0;
         if (away > 1.0) { P.on = false; P.w = 0; }                       // teleport (palace entry, test placement): drop at once
         else if (P.on && away > 0.45) { P.on = false; P.slow = true; }   // never stretch a leg past a natural stance
-        else if (P.on && P.loco && away > (P.start ? 0.34 : lift === 3 ? 0.24 : 0.12)) P.on = false;   // walk lock: a residual this large is a turn, let go
+        else if (P.on && P.loco && away > (P.start || lift === RISE_LIFT ? 0.3 : lift === 3 ? 0.24 : 0.12)) P.on = false;   // walk lock: a residual this large is a turn, let go
         P.w = P.on ? 1 : Math.max(0, P.w - dt / (P.slow ? 0.25 : P.loco ? 0.08 : 0.15));
         if (P.w <= 0) P.slow = false;
       }
@@ -2173,7 +2174,10 @@
       // its stop keep their tuned behaviour
       let dirGap = 0; if (DW) for (const k of DIR_KEYS) dirGap += Math.abs(dirT[k] - dirW[k]);
       const dirLift = loco.strafe && !owned && !!DW && loco.w.run < 0.05 && (loco.w.walk > 0.1 || hasDir && !wantsRun) ? (dirGap > 0.3 ? 3 : dirW.walk < 0.95 ? 2 : 1) : 0;
-      if (ctx.ik !== false) ik.apply(root, ctx.ground, dt0, !owned || !!combat.react, footMode, dirLift); else ik.apply(root, null, dt0, false, 'move');
+      // getting up: the walk lock holds whichever sole is down and lets it go as it lifts (the crawl-to-stand dragged the
+      // planted foot ~8 cm at 0.2 m/s)
+      const riseLock = combat.react && S.rise && combat.react.st === S.rise && combat.react.st.time > 0.35 ? RISE_LIFT : 0;
+      if (ctx.ik !== false) ik.apply(root, ctx.ground, dt0, !owned || !!combat.react, footMode, dirLift || riseLock); else ik.apply(root, null, dt0, false, 'move');
       offHandGrip(dt0);
       if (combat.act && dt > 0) { updateAxeSamples(false); sweepHits(combat.act); }
       else updateAxeSamples(true);
