@@ -81,7 +81,7 @@ function step(dt) {
   const dx = sy * fw - cy * st, dz = cy * fw + sy * st;
   const res = hero.update({ dt, dirX: dx, dirZ: dz, mag, allowMove: true, allowAct: true, collide, ground: (x, z) => ground(x, z), facing, cap: 99 });
   facing = res.facing;
-  const p = hero.root.position; p.y += (ground(p.x, p.z) - p.y) * Math.min(1, dt * 14);
+  const p = hero.root.position; if (!res.vertical) p.y += (ground(p.x, p.z) - p.y) * Math.min(1, dt * 14);
   if (!input.cameraActive() && !lab.override?.camFixed) { let d = facing - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (res.moving) yaw += d * (1 - Math.exp(-dt * 2.6)); }
   const dd = dist, cp = Math.cos(pitch), sh = .32;
   const hx = p.x - Math.cos(yaw) * sh, hy = p.y + 1.18, hz = p.z + Math.sin(yaw) * sh;
@@ -90,7 +90,8 @@ function step(dt) {
   for (const d of dummies) { d.wob *= Math.exp(-dt * 5); d.g.rotation.x = Math.sin(performance.now() / 70) * d.wob * .4; d.flash *= Math.exp(-dt * 8); d.body.material.emissive.setRGB(d.flash * .6, d.flash * .25, 0); }
   lab.frames++;
 }
-lab.step = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); renderer.render(scene, camera); };
+lab.advance = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); };
+lab.step = (n = 1, dt = 1 / 60) => { lab.advance(n, dt); renderer.render(scene, camera); };
 lab.set = (fw, st, mag, camFixed) => { lab.override = mag == null ? null : { fw, st, mag, camFixed }; };
 lab.press = name => { input.st.presses.push({ name, t: performance.now() / 1000 }); };
 lab.hold = (name, on) => { input.st.held[name] = !!on; };

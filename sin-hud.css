@@ -56,3 +56,5 @@ body.playing #combat-pad{display:block}
 body.lunar-cinematic #combat-pad,body.hero-cinematic #combat-pad,body.hero-cinematic #stick.sin-stick{visibility:hidden;pointer-events:none}
 body.lunar-cinematic #combat-pad .sin-btn{pointer-events:none}
 @media (max-height:420px){:root{--hud-l:clamp(72px,21vmin,96px)}}
+
+.b-jump{right:calc(var(--hud-l)*2.15);bottom:calc(var(--hud-l)*.76);width:calc(var(--hud-l)*.56);height:calc(var(--hud-l)*.56)}

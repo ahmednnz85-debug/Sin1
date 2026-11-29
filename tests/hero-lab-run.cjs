@@ -32,7 +32,7 @@ const THREE_DIR = process.env.THREE_DIR;
     // 4) dodge distance, block, hit reaction, push
     L.place(0, -4, 0); L.step(30); L.press('dodge'); const z0 = H.root.position.z; L.step(70); out.dodge = z0 - H.root.position.z;
     L.hold('block', true); L.set(1, 0, 1, true); L.step(60); out.block = { state: H.combat.state(), speed: H.debug().speed }; L.hold('block', false); L.set(0, 0, 0); L.step(30);
-    H.combat.hit({ dir: new THREE.Vector3(0, 0, 1) }); L.step(3); out.stagger = H.combat.state(); L.step(80); out.recovered = H.combat.state();
+    H.combat.hit({ dir: new THREE.Vector3(0, 0, 1), medium: true }); L.step(3); out.stagger = H.combat.state(); L.step(80); out.recovered = H.combat.state();
     out.push = H.compat.startPush({ skipEnter: true, timeScale: 1.03, startFrac: .5 }); L.step(40); out.pushState = H.compat.pushState(); H.compat.releasePush(); L.step(30); out.pushEnd = H.compat.pushing();
     return out;
   });

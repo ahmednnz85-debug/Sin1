@@ -56,7 +56,7 @@
   const AIM = { head: ['head', .02], shoulders: ['upperarm_r', 0], chest: ['spine_03', 0], belly: ['spine_01', 0], legs: ['calf_l', .05] };
   // Full-body height correction limits: pelvis drop (m, feet stay planted by leg IK), spine-chain pitch (rad,
   // two-handed / one-handed strike), arm pitch (rad), and the share of the spine angle the neck gives back.
-  const BODY = { pelvis: .34, pelvisShare: .3, spine2h: .66, spine1h: .36, arm: .55, neck: .45, chain: [['Spine_01', .4], ['Spine_02', .35], ['Chest', .25]] };
+  const BODY = { pelvis: .39, pelvisShare: .32, spine2h: .66, spine1h: .36, arm: .55, neck: .45, chain: [['Spine_01', .4], ['Spine_02', .35], ['Chest', .25]] };
   // Sîn's damage bonuses: charged heavy (hold), dodge counter, critical blow on a broken guard.
   const BONUS = { charge: .75, chargePosture: 1, guardBreakAt: .95, counter: 1.25, critical: 2, perfectDodge: .2, slow: .32, slowTime: .9 };
   const LOCKED = new Set(['awakening', 'intro', 'heroFalling', 'lost', 'deathKneel', 'deathFinal', 'opening', 'return']);
@@ -470,7 +470,7 @@
       save();
       revealed = 1;
       lastContext?.onEncounterInput?.();
-      fighter.combat.fight({ aim: aiming });
+      fighter.combat.fight({ aim: aiming, locked: () => lockOn && phase === 'active' });
       fighter.weapon.equip();
       cooldown = .85;
       transition('active', 'Combat_Idle');
@@ -554,7 +554,7 @@
       localDirection(localVelocity, info.weaponVelocity || info.dir);
       fx.impact(space.worldToLocal(contactLocal.copy(info.point)), {
         surface, velocity: localVelocity, normal: localDirection(normal, info.dir),
-        strength: (info.attack === 'finJ' ? 1.52 : info.heavy ? 1.28 : .85) * (1 + .4 * charge), moon: true, floor: stand.y,
+        strength: (info.attack === 'finJ' ? 1.52 : info.heavy ? 1.28 : .85) * (1 + .4 * charge), moon: !info.foot, floor: stand.y,
         kind: critical ? 'critical' : charge > .6 ? 'charged' : info.counter ? 'counter' : undefined
       });
       if (critical) {
@@ -818,7 +818,11 @@
         twoHanded = offHand.addScaledVector(shaftEnd, -f).lengthSq() < (.33 / modelScale) ** 2;
       }
       // 1. pelvis drop, feet pinned where the clip put them
-      let drop = Math.min(excess * BODY.pelvisShare, BODY.pelvis / modelScale);
+      // Blade and crown share both hands once the off hand closes on the
+      // shaft. Move the body first in this case so the correction comes
+      // from knee flexion instead of breaking the two-handed grip.
+      const crouchShare = twoHanded ? BODY.pelvisShare + .14 : BODY.pelvisShare;
+      let drop = Math.min(excess * crouchShare, BODY.pelvis / modelScale);
       if (drop <= .004) drop = 0;
       if (drop) {
         for (const leg of legs) modelPoint(leg.foot, leg.goal).y += drop;
@@ -832,7 +836,7 @@
       modelPoint(nodes.get(socket), strikeReach);
       const pivot = modelPoint(nodes.get('Spine_01'), strikeOrigin);
       const reach = strikeReach.sub(pivot), horizontal = Math.hypot(reach.x, reach.z);
-      if (horizontal < .45 / modelScale) return;
+      if (horizontal < .14 / modelScale) return;
       const remaining = Math.max(0, excess - drop), length = reach.length();
       const pitch = v => Math.atan2(v.y, Math.hypot(v.x, v.z));
       const wanted = Math.asin(Math.max(-1, Math.min(1, (reach.y - remaining) / length)));
@@ -1049,8 +1053,8 @@
     function weaponFrame(dt) {
       const heroAttack = fighter.combat.timeline();
       const time = heroAttack.time ?? 0, window = heroAttack.window;
-      const drawn = window && fighter.weapon.seat() === 'hand' && phase === 'active';
-      const heavy = /Finisher/.test(heroAttack.clip);
+      const drawn = window && !heroAttack.foot && fighter.weapon.seat() === 'hand' && phase === 'active';
+      const heavy = heroAttack.heavy;
       const active = drawn && time >= window[0] - .09 && time <= window[1] + .12;
       fx.weapon('axe', active ? heavy ? 1.32 : .82 : 0, dt);
       fx.heroCharge?.(heroAttack.charge || 0, !!heroAttack.charging && phase === 'active');
@@ -1059,7 +1063,7 @@
         space.worldToLocal(axePoint.copy(tip));
         const h = axePoint.y - stand.y;
         const realFloor = architecture(axePoint.x, axePoint.z, actor.position,.06);
-        if (hasAxeSample && heavy && active && h <= .12 && axeHeight > .12 && realFloor && bladeEvent !== heroAttack.started) {
+        if (hasAxeSample && heroAttack.groundStrike && active && h <= .12 && axeHeight > .12 && realFloor && bladeEvent !== heroAttack.started) {
           bladeEvent = heroAttack.started;
           const delta = localVelocity.subVectors(axePoint,axeLast);
           axePoint.y = stand.y + .02;
