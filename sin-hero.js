@@ -1086,6 +1086,19 @@
     const grip = { ok: false, pos: new T.Vector3(), q: new T.Quaternion(), w: 0 };
     const gA = new T.Vector3(), gB = new T.Vector3(), gC = new T.Vector3(), gT = new T.Vector3(), gD = new T.Vector3(), gN = new T.Vector3(), gX = new T.Vector3();
     const gQ = new T.Quaternion(), gQ2 = new T.Quaternion(), gQ3 = new T.Quaternion(), gM = new T.Matrix4();
+    const rArm = { up: model.getObjectByName('upperarm_r'), low: model.getObjectByName('lowerarm_r'), hand: model.getObjectByName('hand_r') };
+    const tA = new T.Vector3(), tB = new T.Vector3(), tC = new T.Vector3(), tD = new T.Vector3(), tN = new T.Vector3(), tX = new T.Vector3();
+    function twoBoneTo(A, target) {
+      A.up.getWorldPosition(tA); A.low.getWorldPosition(tB); A.hand.getWorldPosition(tC);
+      const L1 = tA.distanceTo(tB), L2 = tB.distanceTo(tC);
+      tD.subVectors(target, tA); const d = clamp(tD.length(), Math.abs(L1 - L2) + 0.002, L1 + L2 - 0.004); tD.normalize();
+      tN.subVectors(tB, tA); tN.addScaledVector(tD, -tN.dot(tD)); if (tN.lengthSq() < 1e-8) tN.set(0, -1, 0); tN.normalize();
+      const along = (L1 * L1 - L2 * L2 + d * d) / (2 * d), side = Math.sqrt(Math.max(0, L1 * L1 - along * along));
+      tX.copy(tA).addScaledVector(tD, along).addScaledVector(tN, side);
+      gAim(A.up, tN.subVectors(tB, tA), tX.sub(tA));
+      A.low.getWorldPosition(tB); A.hand.getWorldPosition(tC); tX.copy(tA).addScaledVector(tD, d);
+      gAim(A.low, tN.subVectors(tC, tB), tX.sub(tB));
+    }
     function gAim(bone, from, to) { bone.getWorldQuaternion(gQ); gQ2.setFromUnitVectors(from.normalize(), to.normalize()).multiply(gQ); bone.parent.getWorldQuaternion(gQ3).invert(); bone.quaternion.copy(gQ3.multiply(gQ2)); bone.updateMatrixWorld(true); }
     function offHandGrip(dt) {
       if (!arm.up || !arm.low || !arm.hand || weapon.seat !== 'hand') { grip.w = 0; return; }
@@ -1102,10 +1115,35 @@
       const want = grip.ok ? clamp(throwOff * 3, 0, 1) : 0;
       grip.w += (want - grip.w) * damp(want > grip.w ? 70 : 12, dt);
       if (grip.w < 0.01) return;
-      gT.copy(grip.pos).applyMatrix4(axe.matrixWorld);                   // grip target, world
-      arm.hand.getWorldPosition(gX); gT.lerp(gX, 1 - grip.w);
       arm.up.getWorldPosition(gA); arm.low.getWorldPosition(gB); arm.hand.getWorldPosition(gC);
       const L1 = gA.distanceTo(gB), L2 = gB.distanceTo(gC);
+      // grip target on the haft (the haft line runs from the weapon hand through the learned grip): where
+      // the parry throws the head beyond the off-arm's reach, the hand slides along the haft to the nearest point it
+      // can hold instead of leaving the wood
+      let gs = 1;
+      gT.copy(grip.pos).applyMatrix4(axe.matrixWorld);
+      if (gT.distanceTo(gA) > L1 + L2 - 0.01) {
+        handSock.getWorldPosition(gB);                                    // the weapon hand: the haft line runs through it
+        for (let k = 1; k <= 14; k++) {
+          const t1 = 1 - 0.05 * k, t2 = 1 + 0.05 * k;
+          if (gX.copy(gB).lerp(gT, t1).distanceTo(gA) <= L1 + L2 - 0.01) { gs = t1; break; }
+          if (gX.copy(gB).lerp(gT, t2).distanceTo(gA) <= L1 + L2 - 0.01) { gs = t2; break; }
+        }
+        gT.copy(gB).lerp(gT, gs);
+        // still out of reach (the parry peak throws the head ~0.3 m past the off-arm): the weapon arm gives that much
+        // back toward the body, keeping the hand's rotation, so both hands stay on the haft
+        const excess = gT.distanceTo(gA) - (L1 + L2 - 0.01);
+        if (excess > 0 && rArm.up && rArm.low && rArm.hand) {
+          rArm.hand.getWorldQuaternion(gQ2); rArm.hand.getWorldPosition(gC);
+          gX.subVectors(gA, gT).normalize().multiplyScalar(excess * grip.w).add(gC);
+          twoBoneTo(rArm, gX); rArm.hand.parent.getWorldQuaternion(gQ3).invert(); rArm.hand.quaternion.copy(gQ3.multiply(gQ2)); rArm.hand.updateMatrixWorld(true);
+          axe.updateMatrixWorld(true); handSock.getWorldPosition(gB);
+          gT.copy(grip.pos).applyMatrix4(axe.matrixWorld); gT.copy(gB).lerp(gT, gs);
+        }
+        arm.low.getWorldPosition(gB); arm.hand.getWorldPosition(gC);
+      }
+      grip.slide = gs;
+      arm.hand.getWorldPosition(gX); gT.lerp(gX, 1 - grip.w);
       gD.subVectors(gT, gA); const d = clamp(gD.length(), Math.abs(L1 - L2) + 0.002, L1 + L2 - 0.004); gD.normalize();
       gN.subVectors(gB, gA); gN.addScaledVector(gD, -gN.dot(gD)); if (gN.lengthSq() < 1e-8) gN.set(0, -1, 0); gN.normalize();
       const along = (L1 * L1 - L2 * L2 + d * d) / (2 * d), side = Math.sqrt(Math.max(0, L1 * L1 - along * along));
