@@ -74,12 +74,12 @@ const k = { yaw: 0 }; let facing = 0;
 const lab = window.__lab = { hero, input, scene, camera, renderer, dummies, ground, collide, frames: 0, fps: [], override: null, auto: !qs.has('manual') };
 const camWant = new THREE.Vector3();
 function step(dt) {
-  let fw = 0, st = 0, mag = 0;
-  if (lab.override) { ({ fw, st, mag } = lab.override); }
-  else { const r = input.read(); fw = r.fw; st = r.st; mag = r.mag; }
+  let fw = 0, st = 0, mag = 0, run = false;
+  if (lab.override) { ({ fw, st, mag, run } = lab.override); }
+  else { const r = input.read(); fw = r.fw; st = r.st; mag = r.mag; run = r.run; }
   const sy = Math.sin(yaw), cy = Math.cos(yaw);
   const dx = sy * fw - cy * st, dz = cy * fw + sy * st;
-  const res = hero.update({ dt, dirX: dx, dirZ: dz, mag, allowMove: true, allowAct: true, collide, ground: (x, z) => ground(x, z), facing, cap: 99 });
+  const res = hero.update({ dt, dirX: dx, dirZ: dz, mag, run, allowMove: true, allowAct: true, collide, ground: (x, z) => ground(x, z), facing, cap: 99 });
   facing = res.facing;
   const p = hero.root.position; if (!res.vertical) p.y += (ground(p.x, p.z) - p.y) * Math.min(1, dt * 14);
   if (!input.cameraActive() && !lab.override?.camFixed) { let d = facing - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (res.moving) yaw += d * (1 - Math.exp(-dt * 2.6)); }
@@ -92,7 +92,7 @@ function step(dt) {
 }
 lab.advance = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); };
 lab.step = (n = 1, dt = 1 / 60) => { lab.advance(n, dt); renderer.render(scene, camera); };
-lab.set = (fw, st, mag, camFixed) => { lab.override = mag == null ? null : { fw, st, mag, camFixed }; };
+lab.set = (fw, st, mag, camFixed, run = false) => { lab.override = mag == null ? null : { fw, st, mag, camFixed, run }; };
 lab.press = name => { input.st.presses.push({ name, t: performance.now() / 1000 }); };
 lab.hold = (name, on) => { input.st.held[name] = !!on; };
 lab.place = (x, z, f) => { hero.root.position.set(x, ground(x, z), z); facing = f || 0; yaw = facing; };
