@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
-    const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+    const page = await browser.newPage({ viewport: { width: 960, height: 540 }, hasTouch: true });
     const errors = [];
     page.on('pageerror', error => errors.push(String(error)));
     if (process.env.THREE_DIR) await page.route(/cdn\.jsdelivr\.net\/npm\/three@0\.187\.0\/(.*)$/, route => route.fulfill({
@@ -20,24 +20,24 @@ const { chromium } = require('playwright');
     const result = await page.evaluate(() => {
       const L = __lab, H = L.hero;
       const tests = {};
-      const place = (x = 0, z = -4) => { H.combat.reset(); L.set(0, 0, 0, true); L.place(x, z, 0); L.step(15); };
+      const place = (x = 0, z = -4) => { H.combat.reset(); L.set(0, 0, 0, true); L.place(x, z, 0); L.advance(15); };
       for (const [name, input] of [['back',[0,0,0]], ['left',[0,-1,.5]], ['right',[0,1,.5]], ['roll',[1,0,1]]]) {
         place();
         L.set(...input, true);
-        L.press('dodge'); L.step(1);
+        L.press('dodge'); L.advance(1);
         const clip = H.combat.timeline().clip;
         L.set(0,0,0,true);
         const from = [0, -4];
         let immune = false;
-        for (let i = 0; i < 23; i++) { L.step(3, 1/60); immune ||= H.combat.invulnerable(); }
+        for (let i = 0; i < 23; i++) { L.advance(3, 1/60); immune ||= H.combat.invulnerable(); }
         tests[name] = { clip, dx: H.root.position.x-from[0], dz: H.root.position.z-from[1], immune, final: H.combat.state() };
       }
       place(11,-4);
-      L.set(0,-1,.5,true); L.press('dodge'); L.step(1); L.set(0,0,0,true); L.step(70);
+      L.set(0,-1,.5,true); L.press('dodge'); L.advance(1); L.set(0,0,0,true); L.advance(70);
       tests.wall = { x: H.root.position.x, blocked: L.collide(H.root.position.x,H.root.position.z) };
       place();
       H.weapon.equip();
-      L.step(45);
+      L.advance(45);
       tests.directional = {};
       for (const [side, travel] of [['Front', [0, 0, -1]], ['Back', [0, 0, 1]],
         ['Left', [-1, 0, 0]], ['Right', [1, 0, 0]]]) {
@@ -47,19 +47,101 @@ const { chromium } = require('playwright');
           H.combat.hit({ dir: direction, medium });
           const key = (medium ? 'Heavy_' : 'Light_') + side;
           tests.directional[key] = H.combat.timeline().clip;
-          L.step(2);
+          L.advance(2);
           if (H.combat.hit({ dir: direction, medium })) throw Error('reaction restarted during recoil');
         }
       }
       place();
       H.combat.hit({ dir: new THREE.Vector3(0,0,-1), heavy: true });
-      const down = H.combat.timeline().clip; L.step(75);
-      const rise = H.combat.timeline().clip; L.step(115);
+      const down = H.combat.timeline().clip; L.advance(75);
+      const rise = H.combat.timeline().clip; L.advance(115);
       tests.reaction = { down, rise, after: H.combat.state() };
-      H.combat.die(new THREE.Vector3(0,0,-1)); L.step(190);
-      const death = H.combat.timeline(); L.press('light'); L.set(1,0,1,true); L.step(90);
+      H.combat.die(new THREE.Vector3(0,0,-1)); L.advance(190);
+      const death = H.combat.timeline(); L.press('light'); L.set(1,0,1,true); L.advance(90);
       tests.death = { clip: death.clip, frozen: death.time === H.combat.timeline().time, state: H.combat.state() };
-      H.combat.reset(); L.set(0,0,0,true); L.step(1); tests.retry = H.combat.state();
+      H.combat.reset(); L.set(0,0,0,true); L.advance(1); tests.retry = H.combat.state();
+      tests.walk = [];
+      H.combat.fight({ aim: () => new THREE.Vector3(H.root.position.x, 0, H.root.position.z + 4), locked: () => true });
+      for (let i = 0; i < 8; i++) {
+        place();
+        L.advance(24); L.place(0, -4, 0);
+        const angle = i * Math.PI / 4;
+        L.set(Math.cos(angle), -Math.sin(angle), .42, true);
+        L.advance(40);
+        const weights = H.debug().weights;
+        tests.walk.push({ dominant: Object.keys(weights).filter(key => key.startsWith('walkDir'))
+          .sort((a, b) => weights[b][0] - weights[a][0])[0], facing: L.facing(),
+          progress: H.root.position.x * Math.sin(angle) + (H.root.position.z + 4) * Math.cos(angle) });
+      }
+      place();
+      L.set(1, 0, .42, true);
+      tests.camera = [];
+      for (const degrees of [0, 90, 180, 360]) {
+        const yaw = degrees * Math.PI / 180;
+        L.setYaw(yaw);
+        const origin = H.root.position.clone();
+        L.advance(24);
+        const change = H.root.position.clone().sub(origin);
+        tests.camera.push({ progress: change.x * Math.sin(yaw) + change.z * Math.cos(yaw), facing: L.facing() });
+      }
+      H.combat.fight(null);
+      place();
+      L.set(1, 0, 1, true);
+      L.advance(12); tests.runEntry = H.debug().weights.runEntry?.[0];
+      L.advance(30); tests.runLoop = H.debug().weights.run?.[0];
+      L.set(0, 0, 0, true);
+      L.advance(12); tests.runExit = H.debug().weights.runExit?.[0];
+      L.advance(40);
+      tests.jump = [];
+      for (const hz of [30, 60, 120]) {
+        place();
+        L.press('jump');
+        let takeoff, max = 0;
+        const clips = new Set();
+        for (let i = 1; i <= hz * 2; i += 2) {
+          L.advance(2, 1 / hz);
+          const y = H.root.position.y;
+          if (takeoff === undefined && y > 0) takeoff = (i + 1) / hz;
+          max = Math.max(y, max);
+          clips.add(H.combat.timeline().clip);
+        }
+        tests.jump.push({ hz, takeoff, max, clips: [...clips], floor: H.root.position.y });
+      }
+      place();
+      H.weapon.equip();
+      L.advance(40);
+      L.hold('block', true);
+      L.advance(12); tests.guardEnter = H.debug().weights.guardEnter?.[1];
+      L.advance(42); tests.guardLoop = H.debug().weights.guardLoop?.[1];
+      H.combat.guardImpact();
+      L.advance(9); tests.guardHit = H.debug().weights.guardHit?.[1];
+      H.combat.parried();
+      L.advance(9); tests.guardParry = H.debug().weights.guardParry?.[1];
+      L.hold('block', false);
+      place();
+      H.combat.parried();
+      L.press('light'); L.advance(1);
+      tests.counter = H.combat.timeline().clip;
+      place();
+      const chargeSequence = [];
+      const unsubscribe = H.events.on('combat:attack', event => chargeSequence.push(event.key));
+      L.press('light'); L.advance(17);
+      L.press('light'); L.advance(25);
+      L.press('light'); L.advance(30);
+      const continueAt = (key, at) => {
+        for (let i = 0; i < 90 && H.combat.timeline().key === key && H.combat.timeline().time < at; i++) L.advance(1);
+        L.press('light');
+        L.advance(25);
+      };
+      if (H.combat.timeline().key === 'triple') continueAt('triple', .36);
+      if (H.combat.timeline().key === 'tripleTwo') continueAt('tripleTwo', .73);
+      L.advance(65);
+      unsubscribe();
+      tests.chain = chargeSequence;
+      place();
+      L.set(0,-1,.42,true);
+      L.advance(10); tests.turn = H.debug().weights.turnLeft?.[0];
+      L.advance(45); tests.turnEnd = L.facing();
       return tests;
     });
     console.log(JSON.stringify(result, null, 2));
@@ -79,6 +161,37 @@ const { chromium } = require('playwright');
     for (const [key, clip] of Object.entries(result.directional)) assert.equal(clip, 'Hit_' + key);
     assert.deepEqual(result.reaction, { down: 'Combat_Knockdown', rise: 'Combat_Get_Up', after: 'none' });
     assert.deepEqual(result.death, { clip: 'Combat_Death', frozen: true, state: 'death' });
+    for (const view of result.camera) assert.ok(view.progress > .3 && Math.abs(view.facing) < .02);
+    for (const [i, walk] of result.walk.entries()) {
+      assert.equal(walk.dominant, 'walkDir' + i);
+      assert.ok(Math.abs(walk.facing) < .02 && walk.progress > .65);
+    }
+    assert.ok(result.runEntry > .7 && result.runLoop > .95 && result.runExit > .7);
+    for (const jump of result.jump) {
+      assert.ok(jump.takeoff > .08 && jump.takeoff <= .2);
+      assert.ok(jump.max > .65 && jump.max < .88);
+      assert.deepEqual(jump.clips.slice(0, 3), ['Jump_Start', 'Jump_Air', 'Jump_Land']);
+      assert.equal(jump.floor, 0);
+    }
+    for (const phase of ['guardEnter', 'guardLoop', 'guardHit', 'guardParry']) assert.ok(result[phase] > .7, phase);
+    assert.equal(result.counter, 'Axe_Parry_Counter');
+    assert.deepEqual(result.chain, ['atkR', 'sweep', 'triple', 'tripleTwo', 'tripleThree']);
+    assert.ok(result.turn > .7 && Math.abs(result.turnEnd - Math.PI / 2) < .04);
     assert.equal(result.retry, 'none');
+    await page.evaluate(() => {
+      const L = __lab;
+      L.hero.combat.reset();
+      L.set(0, 0, 0, true);
+      L.place(0, -4, 0);
+      L.advance(30);
+    });
+    const button = await page.locator('#b-jump').boundingBox();
+    assert.ok(button && button.width > 0);
+    await page.touchscreen.tap(button.x + button.width / 2, button.y + button.height / 2);
+    const touchJump = await page.evaluate(() => {
+      __lab.advance(10);
+      return __lab.hero.combat.timeline().clip;
+    });
+    assert.equal(touchJump, 'Jump_Start');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
