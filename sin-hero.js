@@ -63,6 +63,7 @@
   // disagree on which foot is down and the blended sole skated ~2 m/s). Up to `max` the forward walk plays on hips
   // yawed toward the travel, fading back to the side-step by `end`; the spine takes `counter` of the yaw back.
   const HIP_TWIST = { max: 50 * Math.PI / 180, full: 45 * Math.PI / 180, end: 88 * Math.PI / 180, k: 7, counter: [['spine_01', .25], ['spine_02', .25], ['spine_03', .2], ['neck_01', .12], ['head', .08]] };
+  const REVERSE_PAUSE = 0.18;                   // s: the plant between a walk and its reversal
   const DIR_BLEND_K = 5;                        // 1/s: directional weights follow a stick change in ~0.1 s
   // Attack data, from the axe-head trajectory of each clip (60 Hz edge-speed peaks) + the file's combat metadata.
   //   from = first clip frame used, wind = windup end, act = active (hit) window, cancel = earliest chain point,
@@ -814,7 +815,7 @@
       }
       // directional walk: the lower foot carries the body; if both soles float (the mirrored strafe / blends sit a little
       // high) the whole body is set down until the lower one meets the floor
-      if (enabled && lift === 2 && mode === 'move') {
+      if (enabled && lift >= 2 && mode === 'move') {
         let lo = 1;
         for (let i = 0; i < 2; i++) lo = Math.min(lo, ball[i].y - base - flatW.ball, ankle[i].y - base - flatW.ankle);
         if (lo > 0.002) { const g = -Math.min(lo, 0.05); want0 += g; want1 += g; drop = Math.min(0, want0, want1); }
@@ -843,9 +844,14 @@
         const walkLock = enabled && lift && mode === 'move';
         if (walkLock) {
           const heelDown = ankle[i].y - base < flatW.ankle + LOCK_TOL, ballDown = ball[i].y - base < flatW.ball + LOCK_TOL;
-          const pv = prevSole[i], slow = pv.ok && dt > 0 && Math.hypot(ball[i].x - pv.x, ball[i].z - pv.z) / dt < 0.6;
+          // (lift 3 = a direction change in progress: the cross-fading strides drag a grounded sole at up to ~3 m/s, it is
+          // pinned anyway; the leg-stretch release below still lets it go before the stance gets unnatural)
+          const pv = prevSole[i], slow = pv.ok && dt > 0 && Math.hypot(ball[i].x - pv.x, ball[i].z - pv.z) / dt < (lift === 3 ? 3.5 : 0.6);
+          // a standing pin when the walk sets off: the grounded foot stays where it stands as a walk lock (released as it
+          // lifts) instead of fading out while the root already moves (the sole slid ~3 m/s for 0.15 s on every start)
+          if (P.on && !P.loco && (heelDown || ballDown)) { P.loco = true; P.start = true; }
           if (!P.on && P.w <= 0 && slow && (heelDown || ballDown)) {
-            P.ball = !heelDown; const c = P.ball ? ball[i] : ankle[i]; P.on = true; P.loco = true; P.x = c.x; P.z = c.z; P.w = 1;
+            P.ball = !heelDown; const c = P.ball ? ball[i] : ankle[i]; P.on = true; P.loco = true; P.start = false; P.x = c.x; P.z = c.z; P.w = 1;
           } else if (P.on && P.loco) {
             if (!P.ball && !heelDown && ballDown) { P.x = ball[i].x + (P.x - ankle[i].x); P.z = ball[i].z + (P.z - ankle[i].z); P.ball = true; }  // heel -> ball roll
             else if (!(P.ball ? ballDown : heelDown || ballDown)) P.on = false;                                                     // lift-off
@@ -856,7 +862,7 @@
         const away = P.w > 0 ? Math.hypot(P.x - (P.ball ? ball[i] : ankle[i]).x, P.z - (P.ball ? ball[i] : ankle[i]).z) : 0;
         if (away > 1.0) { P.on = false; P.w = 0; }                       // teleport (palace entry, test placement): drop at once
         else if (P.on && away > 0.45) { P.on = false; P.slow = true; }   // never stretch a leg past a natural stance
-        else if (P.on && P.loco && away > 0.12) P.on = false;              // walk lock: a residual this large is a turn, let go
+        else if (P.on && P.loco && away > (P.start ? 0.34 : lift === 3 ? 0.24 : 0.12)) P.on = false;   // walk lock: a residual this large is a turn, let go
         P.w = P.on ? 1 : Math.max(0, P.w - dt / (P.slow ? 0.25 : P.loco ? 0.08 : 0.15));
         if (P.w <= 0) P.slow = false;
       }
@@ -1724,6 +1730,7 @@
     // ================================================================== main update
     const inDir = new T.Vector3();
     const result = { speed: 0, gait: 0, moving: false, facing: 0, running: false };
+    let reverseUntil = -1;
     /* ctx: { dt, dirX, dirZ (camera-relative stick direction in world space), mag (0..1),
               run (held), allowMove, allowAct, paced (an outside module moves the root), cap (m/s), collide(x,z), ground(x,z,y), facing, ik } */
     function update(ctx) {
@@ -1737,9 +1744,14 @@
       const stunned = tNow < combat.stun;
       const allowAct = !!ctx.allowAct && !push.mode && !dead;
       const mag = ctx.allowMove && !dead && !stunned ? ctx.mag : 0;
-      const hasDir = mag >= STICK.dead;
-      const wantsRun = hasDir && !!ctx.run;
+      let hasDir = mag >= STICK.dead;
       if (hasDir) inDir.set(ctx.dirX, 0, ctx.dirZ).normalize(); else inDir.set(0, 0, 0);
+      // a reversal of the walk (stick turned > 110 deg against the travel): a person plants and stops for an instant,
+      // then sets off the other way; cross-fading two opposite strides dragged the grounded feet ~50 cm. The walk takes
+      // its normal (foot-pinned) stop for REVERSE_PAUSE s, then starts again from the stance.
+      if (hasDir && DW && tNow > reverseUntil + 0.35 && loco.strafe && !ctx.run && loco.speed > 0.45 && !loco.run && (inDir.x * loco.vx + inDir.z * loco.vz) / loco.speed < -0.34) reverseUntil = tNow + REVERSE_PAUSE;
+      if (hasDir && tNow < reverseUntil) hasDir = false;
+      const wantsRun = hasDir && !!ctx.run;
 
       // ---------- 0. relaxed armed idle (axe on the shoulder): leave it on any intent before the input is handled
       const IN = input;
@@ -2121,7 +2133,8 @@
       wasIdle = idleNow && !owned;
       // floor contact / walk foot lock only for the directional (non-forward) walk: the approved forward walk, the run and
       // its stop keep their tuned behaviour
-      const dirLift = loco.strafe && !owned && !!DW && loco.w.run < 0.05 && loco.w.walk > 0.5 ? (dirW.walk < 0.95 ? 2 : 1) : 0;
+      let dirGap = 0; if (DW) for (const k of DIR_KEYS) dirGap += Math.abs(dirT[k] - dirW[k]);
+      const dirLift = loco.strafe && !owned && !!DW && loco.w.run < 0.05 && (loco.w.walk > 0.1 || hasDir && !wantsRun) ? (dirGap > 0.3 ? 3 : dirW.walk < 0.95 ? 2 : 1) : 0;
       if (ctx.ik !== false) ik.apply(root, ctx.ground, dt0, !owned || !!combat.react, footMode, dirLift); else ik.apply(root, null, dt0, false, 'move');
       offHandGrip(dt0);
       if (combat.act && dt > 0) { updateAxeSamples(false); sweepHits(combat.act); }
