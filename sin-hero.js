@@ -88,7 +88,7 @@
     tripleTwo: { clip: 'triple', act: [.67, .82], impact: .75, open: .69, cancel: .91, end: 1.02, tempo: [[0, 1.1]], dmg: 14 },
     tripleThree: { clip: 'triple', act: [1.15, 1.32], impact: 1.233, open: 1.29, cancel: 1.46, end: 1.8, tempo: [[0, 1.05], [1.33, 1.25]], dmg: 18 },
     leap: { act: [1.06, 1.19], impact: 1.15, landing: 1.17, open: 1.17, cancel: 1.37, end: 2.0, tempo: [[0, 1.15], [1.2, 1.28]], dmg: 32, heavy: true },
-    charge: { act: [1.04, 1.24], impact: 1.15, open: 1.2, cancel: 1.39, end: 1.72, tempo: [[0, 1.35], [1, 1], [1.25, 1.3]], dmg: 28, heavy: true,
+    charge: { stopAt: .5, act: [1.04, 1.24], impact: 1.15, open: 1.2, cancel: 1.39, end: 1.72, tempo: [[0, 1.35], [1, 1], [1.25, 1.3]], dmg: 28, heavy: true,
       charge: { at: .61, full: .65, max: 1.2 } },
     spin: { act: [.34, .80], impact: .40, open: .58, cancel: .96, end: 1.34, tempo: [[0, 1.08], [.8, 1.2]], dmg: 24, heavy: true },
     riseSlash: { act: [.31, .47], impact: .383, open: .33, cancel: .60, end: .99, tempo: [[0, 1.1], [.49, 1.15]], dmg: 16 },
@@ -97,6 +97,22 @@
       tempo: [[0, 1.25], [1.26, 1], [1.44, 1.35]], dmg: 17, foot: true },
     parryCut: { from: .22, act: [.77, 1.00], impact: .933, open: .94, cancel: 1.10, end: 1.53, tempo: [[0, 1.32], [.77, 1], [1, 1.25]], dmg: 25, heavy: true }
   };
+  // Unarmed set (axe on the back): windows cut at load from the boxing / kick mocap of Sin_Final_Enhanced.glb
+  // (mx_boxing #75, mx_roundhouse_kick #80, mx_big_front_kick #74; mx_shadow_boxing #81 hops between punches). The performer squares up to a
+  // different bearing in every exchange, so each window is turned about the vertical (`yaw`, deg) until the striking
+  // limb at full extension points along the hero's forward; the pelvis keeps its authored weight shift but starts
+  // centred (no drift). src = [clip, from, to] in authored seconds; every window below is in subclip time, bracketing
+  // the measured limb-speed peak (hand / ball of the foot relative to the pelvis, 60 Hz) and the full extension.
+  //   limb = striking contact chain (hl / hr: forearm -> fist, fl / fr: foot -> ball)
+  const UNARMED = {
+    uJab: { src: ['mx_boxing', 13.0, 13.52], yaw: -37, limb: 'hl', act: [.22, .37], impact: .35, open: .12, cancel: .42, end: .5, tempo: [[0, 1.2], [.22, 1.05], [.38, 1.3]], dmg: 6, push: .25 },
+    uCross: { src: ['mx_boxing', 5.5, 6.45], yaw: 53, limb: 'hr', act: [.34, .52], impact: .5, open: .22, cancel: .62, end: .93, tempo: [[0, 1.25], [.34, 1.05], [.53, 1.3]], dmg: 9, push: .4 },
+    uDouble: { src: ['mx_boxing', 9.25, 10.0], yaw: -34, limb: 'hl', act: [.28, .44], impact: .4, open: .2, cancel: .56, end: .73, tempo: [[0, 1.2], [.28, 1.05], [.45, 1.3]], dmg: 10, push: .45 },
+    uRound: { src: ['mx_roundhouse_kick', 6.9, 8.7], yaw: -70, limb: 'fr', act: [.76, 1.03], impact: .98, open: .98, cancel: 1.25, end: 1.76, tempo: [[0, 1.3], [.7, 1.0], [1.04, 1.3]], dmg: 18, push: .8, heavy: true },
+    uFront: { src: ['mx_big_front_kick', 3.2, 4.9], yaw: 31, limb: 'fr', act: [.5, .82], impact: .78, open: .85, cancel: 1.05, end: 1.35, tempo: [[0, 1.3], [.5, 1.0], [.83, 1.3]], dmg: 16, push: .9, heavy: true }
+  };
+  const UNARMED_GRAPH = { uJab: { light: 'uCross', heavy: 'uFront' }, uCross: { light: 'uDouble', heavy: 'uFront' }, uDouble: { light: 'uFront', heavy: 'uRound' } };
+  const UNARMED_OPEN = { light: 'uJab', heavy: 'uFront' };
   const AXE_GRAPH = {
     atkR: { light: 'sweep', heavy: 'riseSlash' }, sweep: { light: 'triple', heavy: 'spin' },
     triple: { light: 'tripleTwo', heavy: 'leap' }, tripleTwo: { light: 'tripleThree', heavy: 'leap' },
@@ -105,7 +121,8 @@
   // Step-in (limited motion warping): from the first frame to the start of the active window an attack closes the
   // distance to the fight's target until the edge reaches it (`reach`, m from the target's centre), by at most
   // `step` m, through the normal collision steps: no teleport, no sliding into the target.
-  const WARP = { atkR: { reach: 1.85, step: 0.45 }, atkD: { reach: 1.9, step: 0.55 }, finH: { reach: 1.9, step: 0.6 }, finJ: { reach: 1.95, step: 1.1 } };
+  const WARP = { uJab: { reach: 1.0, step: 0.5 }, uCross: { reach: 1.05, step: 0.5 }, uDouble: { reach: 1.0, step: 0.4 }, uRound: { reach: 1.2, step: 0.5 }, uFront: { reach: 1.45, step: 0.6 },
+    atkR: { reach: 1.85, step: 0.45 }, atkD: { reach: 1.9, step: 0.55 }, finH: { reach: 1.9, step: 0.6 }, finJ: { reach: 1.95, step: 1.1 } };
   const rateAt = (A, t) => { let r = 1; for (const [at, v] of A.tempo || []) if (t >= at) r = v; return r; };
   // grace: a press this soon after a string's last cut ended (back in the stance) still continues the string
   const COMBO = { grace: 0.3, light: ['atkR', 'atkD', 'finH'], heavyAfterLight: 'finJ', heavy: 'finH', sprintLight: 'atkR', sprintHeavy: 'finJ' };
@@ -309,6 +326,10 @@
       lib[key] = new T.AnimationClip(c.name, dur, tracks, c.blendMode);
       if (D.seam) closeLoop(lib[key], D.seam);
     }
+    for (const [key, U] of Object.entries(UNARMED)) {
+      const c = byName.get(U.src[0]);
+      if (c && pelvisParent) lib[key] = cutStrike(c, U, key, pelvisBasis);
+    }
     lib.dirWalk = DIR_KEYS.every(k => lib[k]);
     lib.run = lib.run.clone();
     closeLoop(lib.run, 0.06);   // the authored last frame does not meet the first one; blend only the final 60 ms
@@ -316,7 +337,37 @@
     gltf.animations.length = 0;
     for (const k in selected) gltf.animations.push(lib[k]);
     for (const k of DIR_KEYS) if (k !== 'walk' && lib[k]) gltf.animations.push(lib[k]);
+    for (const k in UNARMED) if (lib[k]) gltf.animations.push(lib[k]);
     return lib;
+  }
+  // One strike window of a long mocap take: trimmed to [from, to], turned by `yaw` about the model's vertical through
+  // the pelvis, the pelvis re-centred horizontally on its first key (the hero's root carries the position).
+  function cutStrike(c, U, key, basis) {
+    const [, t0, t1] = U.src;
+    const R = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), U.yaw * Math.PI / 180);
+    const m4 = new T.Matrix4().setFromMatrix3(basis), qB = new T.Quaternion(), sB = new T.Vector3(), pB = new T.Vector3();
+    m4.decompose(pB, qB, sB);
+    const Rp = qB.clone().invert().multiply(R).multiply(qB);           // the same turn, in the pelvis parent's frame
+    const inv = new T.Matrix3().copy(basis).invert(), v = new T.Vector3(), q = new T.Quaternion();
+    const tracks = [];
+    for (const src of c.tracks) {
+      const n = nodeOf(src.name);
+      if (n === 'root' || n === 'Axe' || n === 'Axe_Back_Socket' || n === 'Axe_Back_Hook' || n === 'Axe_RightHand_Socket') continue;
+      const t = src.clone().trim(t0 - 1e-4, t1 + 1e-4).shift(-t0);
+      if (!t.times.length) continue;
+      if (t.name === 'pelvis.quaternion') {
+        for (let i = 0; i < t.times.length; i++) { q.fromArray(t.values, i * 4).premultiply(Rp); q.toArray(t.values, i * 4); }
+      } else if (t.name === 'pelvis.position') {
+        const o = new T.Vector3().fromArray(t.values, 0).applyMatrix3(basis); o.y = 0;
+        for (let i = 0; i < t.times.length; i++) {
+          v.fromArray(t.values, i * 3).applyMatrix3(basis).sub(o);
+          const y = v.y; v.y = 0; v.applyQuaternion(R); v.y = y;
+          v.applyMatrix3(inv); v.toArray(t.values, i * 3);
+        }
+      }
+      tracks.push(t);
+    }
+    return new T.AnimationClip(key, t1 - t0, tracks, c.blendMode);
   }
 
   // Paired clips share the same pose. Subtract the in-place pelvis track
@@ -531,7 +582,7 @@
     for (const k of ['atkR', 'atkD', 'finH', 'finJ']) addState(k, lib[k], false);
     addState('dodge', lib.dodge, false); addState('dodgeM', lib.dodgeM, false);
     const extras = [...Object.keys(ENHANCED_DODGE), ...Object.keys(ENHANCED_REACTIONS),
-      ...Object.keys(HIT_REACTIONS), ...Object.keys(JUMP_CLIPS), ...Object.keys(GUARD_CLIPS), ...Object.keys(AXE_ATTACK_CLIPS), ...Object.keys(RELAX_CLIPS)];
+      ...Object.keys(HIT_REACTIONS), ...Object.keys(JUMP_CLIPS), ...Object.keys(GUARD_CLIPS), ...Object.keys(AXE_ATTACK_CLIPS), ...Object.keys(RELAX_CLIPS), ...Object.keys(UNARMED)];
     const loops = new Set(['jumpAir', 'guardLoop', 'relaxLoop']);
     for (const key of extras) if (lib[key]) addState(key, lib[key], loops.has(key), { lazy: true });
     addState('guard', lib.dodge, false, { time: GUARD_T });
@@ -993,9 +1044,10 @@
         }
       }
     }
-    const kick = ['foot_l', 'ball_l'].map(name => ({
-      node: model.getObjectByName(name), previous: new T.Vector3(), current: new T.Vector3()
-    }));
+    const limbPoint = name => ({ node: model.getObjectByName(name), previous: new T.Vector3(), current: new T.Vector3() });
+    const limbs = { fl: ['foot_l', 'ball_l'], fr: ['foot_r', 'ball_r'], hl: ['lowerarm_l', 'hand_l'], hr: ['lowerarm_r', 'hand_r'] };
+    for (const k in limbs) limbs[k] = limbs[k].map(limbPoint);
+    const kick = limbs.fl;
     const HEAD_LOCAL = new T.Vector3(0, 0.40, 0), MID_LOCAL = new T.Vector3(0, 0.22, 0);
     const rmA = { x: 0, z: 0 }, rmB = { x: 0, z: 0 };
     seat('back');
@@ -1063,7 +1115,7 @@
 
     // ================================================================== CombatController
     function startAttack(key, inDir) {
-      const authored = AXE_ATTACKS[key];
+      const authored = AXE_ATTACKS[key] || UNARMED[key];
       const A = authored ? { blendIn: .075, push: authored.heavy ? .74 : .48,
         wind: authored.act[0], move: authored.cancel, ...authored } : ATTACKS[key];
       const s = S[A.clip || key];
@@ -1109,22 +1161,41 @@
       }
       const riposte = tNow < (combat.counterUntil || 0);                  // first cut after a perfect parry
       combat.counterUntil = 0;
-      combat.act = { key, A, st: s, queued: null, impactFired: false, landFired: false, yaw, started: tNow, sampleTime: s.time,
+      // travelling attacks: the target in front the authored root motion must not carry the hero through
+      let stop = null;
+      if (lib[s.key + 'Motion']) {
+        let best = 7;
+        const fy = yaw ?? facing;
+        for (const candidate of targets) {
+          if (candidate.alive && !candidate.alive()) continue;
+          const point = candidate.position(); if (!point) continue;
+          const dx = point.x - root.position.x, dz = point.z - root.position.z, d = Math.hypot(dx, dz);
+          const off = wrapA(Math.atan2(dx, dz) - fy), ahead = d * Math.cos(off), side = Math.abs(d * Math.sin(off));
+          const radius = candidate.radius || .4;
+          if (ahead <= 0 || ahead > best || side > radius + .7) continue;       // only a target on the travel line
+          best = ahead; stop = { p: point, reach: radius + (A.stopAt ?? (A.limb ? .55 : 1.05)) };
+        }
+      }
+      combat.act = { key, A, st: s, queued: null, impactFired: false, landFired: false, yaw, started: tNow, sampleTime: s.time, stop,
         charge: 0, chargeT: 0, chargeDone: !A.charge, chargeHeld: !!(A.charge && input?.st.held.heavy), counter: riposte, warp, realign };
       if (riposte) events.emit('combat:counter', { key, parry: true });
       if (!continuing) beginAction({ kind: 'attack', st: s, adv: true }, chain ? XF.chain : A.blendIn);
       combat.hits.clear();
       events.emit('combat:attack', { key });
     }
-    function openingAttack(kind, running) {
+    function openingAttack(kind, running, moving) {
+      if (weapon.state === 'Holstered' && S[UNARMED_OPEN[kind]]) return UNARMED_OPEN[kind];   // fists and feet, the axe stays on the back
       if (tNow < (combat.counterUntil || 0) && S.parryCut) return 'parryCut';
-      if (kind === 'heavy' && S.charge) return running && S.runSlam ? 'runSlam' : 'charge';
+      // heavy: standing = the raised overhead cleave (chargeable); moving = the dash attack; sprinting = the leap slam
+      if (kind === 'heavy' && running && S.runSlam) return 'runSlam';
+      if (kind === 'heavy' && moving && S.charge) return 'charge';
       if (kind === 'light' && running && S.riseSlash) return 'riseSlash';
       return kind === 'light' ? COMBO.light[0] : COMBO.heavy;
     }
     function nextAttack(kind, act) {
-      const branch = AXE_GRAPH[act?.key]?.[kind];
-      if (branch && S[AXE_ATTACKS[branch].clip || branch]) return branch;
+      const branch = AXE_GRAPH[act?.key]?.[kind] || UNARMED_GRAPH[act?.key]?.[kind];
+      if (branch && S[(AXE_ATTACKS[branch] || UNARMED[branch]).clip || branch]) return branch;
+      if (UNARMED[act?.key]) return null;
       if (kind === 'heavy') return act && COMBO.light.indexOf(act.key) >= 0 && act.key !== 'finH' ? COMBO.heavyAfterLight : null;
       if (!act) return null;
       const i = COMBO.light.indexOf(act.key); return i >= 0 && i < COMBO.light.length - 1 ? COMBO.light[i + 1] : null;
@@ -1133,7 +1204,7 @@
       axeHeadPrev.copy(axeHead); axeMidPrev.copy(axeMid);
       axeHead.copy(HEAD_LOCAL).applyMatrix4(axe.matrixWorld); axeMid.copy(MID_LOCAL).applyMatrix4(axe.matrixWorld);
       if (reset) { axeHeadPrev.copy(axeHead); axeMidPrev.copy(axeMid); }
-      for (const point of kick) {
+      for (const k in limbs) for (const point of limbs[k]) {
         point.previous.copy(point.current);
         point.node.getWorldPosition(point.current);
         if (reset) point.previous.copy(point.current);
@@ -1152,9 +1223,10 @@
       const previous = act.sampleTime ?? t;
       act.sampleTime = t;
       if (t < A.act[0] || (t > A.act[1] && previous >= A.act[1])) return;
-      const contacts = A.foot ? kick : edge;
-      const tip = A.foot ? kick[1].current : axeHead;
-      const oldTip = A.foot ? kick[1].previous : axeHeadPrev;
+      const limb = A.limb ? limbs[A.limb] : A.foot ? kick : null;
+      const contacts = limb || edge;
+      const tip = limb ? limb[1].current : axeHead;
+      const oldTip = limb ? limb[1].previous : axeHeadPrev;
       const speed = tip.distanceTo(oldTip) / Math.max(1e-3, lastDt);
       if (speed < 2.2) return;                                              // a resting / slow axe does not wound
       targets.forEach(tg => {
@@ -1171,7 +1243,7 @@
             blade1.lerpVectors(b.previous, b.current, start);
             blade2.lerpVectors(a.previous, a.current, end);
             blade3.lerpVectors(b.previous, b.current, end);
-            hit = window.SinCombat.sweep(blade0, blade1, blade2, blade3, A.foot ? .105 : .085, volumes, segA);
+            hit = window.SinCombat.sweep(blade0, blade1, blade2, blade3, limb ? .105 : .085, volumes, segA);
           }
           if (hit && (!tg.validate || tg.validate(segA))) {
             combat.hits.add(tg);
@@ -1179,7 +1251,7 @@
             dir.y = 0;
             dir.normalize();
             const info = { attack: act.key, damage: A.dmg, heavy: !!A.heavy, point: segA,
-              dir, push: A.push, time: t, region: hit.name, weaponVelocity: bladeVelocity.subVectors(tip, oldTip).divideScalar(lastDt), foot: !!A.foot,
+              dir, push: A.push, time: t, region: hit.name, weaponVelocity: bladeVelocity.subVectors(tip, oldTip).divideScalar(lastDt), foot: !!A.foot || /^f/.test(A.limb || ''), unarmed: !!A.limb,
               charge: act.charge, counter: act.counter };
             const result = tg.onHit?.(info);
             if (result) {
@@ -1193,8 +1265,8 @@
         const p = tg.position(), r = (tg.radius || 0.4) + 0.12, h0 = p.y + 0.1, h1 = p.y + (tg.height || 1.8);
         for (let i = 0; i <= 4; i++) {
           const u = i / 4;
-          segA.lerpVectors(A.foot ? kick[0].previous : axeMidPrev, oldTip, u);
-          segB.lerpVectors(A.foot ? kick[0].current : axeMid, tip, u);
+          segA.lerpVectors(limb ? limb[0].previous : axeMidPrev, oldTip, u);
+          segB.lerpVectors(limb ? limb[0].current : axeMid, tip, u);
           for (let j = 0; j <= 3; j++) {
             const x = segA.x + (segB.x - segA.x) * j / 3, y = segA.y + (segB.y - segA.y) * j / 3, z = segA.z + (segB.z - segA.z) * j / 3;
             if (y < h0 || y > h1) continue;
@@ -1496,7 +1568,8 @@
           const canD = !combat.react && !combat.dodge && (!act || act.st.time < A.act[0] || act.st.time >= A.impact);
           if (canD) startDodge(hasDir ? inDir : null, wantsRun); else used = false;
         } else if (n === 'light' || n === 'heavy') {
-          if (weapon.state !== 'Equipped') { if (!combat.react && !combat.dodge) { requestEquip(); combat.pending = { name: n, t: tNow }; } }   // draw, then swing
+          const bare = weapon.state === 'Holstered' && !!S[UNARMED_OPEN[n]];
+          if (weapon.state !== 'Equipped' && !bare) { if (!combat.react && !combat.dodge) { requestEquip(); combat.pending = { name: n, t: tNow }; } }   // draw, then swing
           else if (n === 'light' && combat.dodge && !combat.react && combat.dodge.st.time >= (combat.dodge.spec.rate ? combat.dodge.spec.cancel : COUNTER.after)) {
             startAttack(COMBO.light[0], hasDir ? inDir : null);             // dodge counter-slash
             combat.act.counter = true;
@@ -1505,7 +1578,7 @@
           else if (!combat.react && !combat.dodge) {
             if (!act) {
               const recent = combat.recent && !combat.recent.key.startsWith('triple') && tNow - combat.recent.t < COMBO.grace ? nextAttack(n, combat.recent) : null;
-              startAttack(recent || openingAttack(n, loco.run), hasDir ? inDir : null);
+              startAttack(recent || openingAttack(n, loco.run, hasDir), hasDir ? inDir : null);
             }
             else if (act.st.time >= A.open) { const nk = nextAttack(n, act); if (nk && !act.queued) act.queued = nk; else used = false; }
             else used = false;                                             // stays buffered until the combo window opens
@@ -1525,7 +1598,7 @@
         else if (!combat.act && (weapon.state === 'Equipped' || (weapon.state === 'Equipping' && weapon.t >= 0.3 && weapon.seat === 'hand'))) {
           if (weapon.state === 'Equipping') { weapon.state = 'Equipped'; S.equip.a = 0; events.emit('weapon:equipped'); }
           combat.pending = null;
-          startAttack(openingAttack(P.name, loco.run), hasDir ? inDir : null);
+          startAttack(openingAttack(P.name, loco.run, hasDir), hasDir ? inDir : null);
         }
       }
 
@@ -1602,7 +1675,18 @@
         const previous = act.st.time;
         act.st.time = Math.min(act.st.dur - 1e-4, previous + dt * ts);
         const authoredMotion = lib[act.st.key + 'Motion'];
-        if (authoredMotion) rootMotion(authoredMotion, facing, previous, act.st.time, 1);
+        if (authoredMotion) {
+          const bx = rmX, bz = rmZ;
+          rootMotion(authoredMotion, facing, previous, act.st.time, 1);
+          // a travelling attack (dash, leap) stops at striking distance of the target ahead instead of running through it
+          const stop = act.stop;
+          if (stop) {
+            const dx = rmX - bx, dz = rmZ - bz;
+            const px = stop.p.x - root.position.x, pz = stop.p.z - root.position.z, d = Math.hypot(px, pz) || 1;
+            const along = (dx * px + dz * pz) / d, room = Math.max(0, d - stop.reach);
+            if (along > room) { const cut = (along - room) / d; rmX -= px * cut; rmZ -= pz * cut; }
+          }
+        }
         const tt = act.st.time;
         if (act.warp) {
           const W = act.warp, f = sstep((tt - W.from) / Math.max(0.05, W.to - W.from)), k = f - W.done;
