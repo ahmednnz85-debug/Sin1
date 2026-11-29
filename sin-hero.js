@@ -142,6 +142,7 @@
     evadeBack: { clip: 'Axe_Dodge_Back', rate: 1, iframes: [0.10, 0.37], cancel: 0.51 },
     evadeRoll: { clip: 'Axe_Dodge_Roll', rate: 1, iframes: [0.16, 0.55], cancel: 0.79 }
   };
+  const RISE_TURN = -79;                         // deg: Combat_Get_Up ends turned this far from its start (hips, measured)
   const ENHANCED_REACTIONS = {
     down: 'Combat_Knockdown', rise: 'Combat_Get_Up',
     deathFall: 'Combat_Death', deathCollapse: 'Combat_Death_Collapse'
@@ -329,6 +330,7 @@
       lib[key] = new T.AnimationClip(c.name, dur, tracks, c.blendMode);
       if (D.seam) closeLoop(lib[key], D.seam);
     }
+    if (lib.rise && pelvisParent) unturnClip(lib, 'rise', RISE_TURN, pelvisBasis);
     for (const [key, U] of Object.entries(UNARMED)) {
       const c = byName.get(U.src[0]);
       if (c && pelvisParent) lib[key] = cutStrike(c, U, key, pelvisBasis);
@@ -342,6 +344,34 @@
     for (const k of DIR_KEYS) if (k !== 'walk' && lib[k]) gltf.animations.push(lib[k]);
     for (const k in UNARMED) if (lib[k]) gltf.animations.push(lib[k]);
     return lib;
+  }
+  // Rotational root motion. Combat_Get_Up stands up turned RISE_TURN deg (yaw, measured on the hips: -79 deg) from
+  // where the fall started; the in-place clip keeps that turn in the pelvis, so the blend back to the stance spun the
+  // body ~80 deg in 0.25 s. The turn is taken out of the pelvis (and the root-motion curve) progressively and given to
+  // the root instead (`turn` curve): the body moves exactly as authored, and ends square to its own root.
+  function unturnClip(lib, key, deg, basis) {
+    const clip = lib[key], dur = clip.duration, total = deg * Math.PI / 180;
+    const f = t => sstep(clamp(t / dur, 0, 1));
+    const m4 = new T.Matrix4().setFromMatrix3(basis), qB = new T.Quaternion(), sB = new T.Vector3(), pB = new T.Vector3();
+    m4.decompose(pB, qB, sB);
+    const inv = new T.Matrix3().copy(basis).invert(), v = new T.Vector3(), q = new T.Quaternion(), R = new T.Quaternion(), Y = new T.Vector3(0, 1, 0);
+    const tracks = clip.tracks.map(t => {
+      if (t.name !== 'pelvis.quaternion' && t.name !== 'pelvis.position') return t;
+      const c = t.clone();
+      for (let i = 0; i < c.times.length; i++) {
+        R.setFromAxisAngle(Y, -total * f(c.times[i]));
+        if (c.name === 'pelvis.quaternion') { const Rp = qB.clone().invert().multiply(R).multiply(qB); q.fromArray(c.values, i * 4).premultiply(Rp).toArray(c.values, i * 4); }
+        else { v.fromArray(c.values, i * 3).applyMatrix3(basis); const y = v.y; v.y = 0; v.applyQuaternion(R); v.y = y; v.applyMatrix3(inv).toArray(c.values, i * 3); }
+      }
+      return c;
+    });
+    lib[key] = new T.AnimationClip(clip.name, dur, tracks, clip.blendMode);
+    const M = lib[key + 'Motion'];
+    if (M) for (let i = 0; i < M.t.length; i++) {
+      const a = -total * f(M.t[i]), c = Math.cos(a), s = Math.sin(a), x = M.x[i], z = M.z[i];
+      M.x[i] = x * c + z * s; M.z[i] = -x * s + z * c;
+    }
+    lib[key + 'Turn'] = { total, f };
   }
   // One strike window of a long mocap take: trimmed to [from, to], turned by `yaw` about the model's vertical through
   // the pelvis, the pelvis re-centred horizontally on its first key (the hero's root carries the position).
@@ -1702,6 +1732,8 @@
       if (combat.react) {
         const R = combat.react, t0 = R.st.time;
         R.st.time = Math.min(R.st.dur, t0 + dt * (R.rate || 1));
+        const turn = lib[R.st.key + 'Turn'];
+        if (turn) { R.yaw = wrapA(R.yaw + turn.total * (turn.f(R.st.time) - turn.f(t0))); }   // rotational root motion
         if (R.rate) facing = R.yaw;
         if (R.curve && (R.rate || !dead)) rootMotion(R.curve, R.yaw, t0, R.st.time, R.rate ? 1 : (action.cur?.w ?? 1));
         if (!dead && R.st.time >= R.end) {
