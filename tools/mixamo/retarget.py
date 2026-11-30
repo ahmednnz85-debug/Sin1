@@ -126,7 +126,7 @@ for name, c in spec.items():
     P0 = src.sample(f0)[hips].translation.copy()
     P1 = src.sample(f1)[hips].translation.copy()
     loop = c.get('mode') == 'loop'
-    frames, travel = [], []
+    frames, travel, rm = [], [], []
     n = int(round(f1 - f0))
     for i in range(n + 1):
         f = f0 + i
@@ -141,6 +141,8 @@ for name, c in spec.items():
         M, S = rt.fk(f, -trv)
         legs_ik(M, {sd: rt.foot(S, sd, -trv) for sd in 'lr'})
         B = TG.to_basis(M)
+        if not loop:   # paired _RM clip: the same pelvis with its horizontal travel kept (the game's pelvisMotion pair)
+            rm.append({'pelvis': TG.chain_mat(M, 'pelvis').inverted() @ (Matrix.Translation(trv) @ M['pelvis'])})
         if c.get('grip', 'axe') == 'axe':
             for k, b in GRIP_R.items():
                 B[k] = b
@@ -157,6 +159,8 @@ for name, c in spec.items():
             frames[n - 5 + j] = out
     act = key_action(arm, name, frames)
     built.append(act)
+    if rm and Vector(travel[-1]).length > 0.02 or (rm and max(Vector(t).length for t in travel) > 0.05):
+        built.append(key_action(arm, name + '_RM', rm))
     report[name] = dict(frames=n + 1, dur=round(n / FPS, 3), scale=round(s, 4), travel=travel[-1], speed=round((Vector(travel[-1]).length / (n / FPS)) if n else 0, 3))
     print('BUILT', name, report[name])
     src.remove()
