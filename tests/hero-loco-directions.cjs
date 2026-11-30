@@ -204,6 +204,41 @@ const r1 = v => Number.isFinite(v) ? +v.toFixed(1) : null, r2 = v => Number.isFi
       report.suites.run.push({ kind: 'run button held', ...analyse(fr, d, { run: true, camDriftMax: 360 }) }); save(); console.log('run', JSON.stringify(report.suites.run.at(-1)));
     }
   }
+  if (SUITES.includes('run8')) {
+    // round 3: the one-stick run held 4 s in all 8 directions. The travel never turns while the stick is held (move error
+    // vs the basis at the press <= 5 deg); the camera only swings behind a run inside the forward cone, so for the
+    // side / back / back-diagonal runs it must not turn (drift <= 1 deg) - the old auto-follow turned a held back-run around.
+    report.suites.run8 = [];
+    for (const d of DIRS) {
+      const { fr } = await runDir('run8', d, { run: true, hold: 4 }); traces['run8_' + d.n] = fr;
+      const cone = Math.abs(d.off) < 50;
+      report.suites.run8.push({ kind: 'run held 4 s', ...analyse(fr, d, { run: true, camDriftMax: cone ? 360 : 1 }) }); save(); console.log('run8', JSON.stringify(report.suites.run8.at(-1)));
+    }
+  }
+  if (SUITES.includes('sweep')) {
+    // round 3: the stick stays down and steps round all 8 directions (walk, then run): every step is read against the
+    // camera heading at that moment (exact camera-relative), the travel settles within 6 deg, the lens never jerks
+    report.suites.sweep = [];
+    for (const run of [false, true]) {
+      await respawn(); await stickDown(DIRS[0], run); await waitGame(0.6);
+      const k = run ? 1.0 : 0.7;
+      for (const d of [...DIRS.slice(1), DIRS[0], DIRS[4], DIRS[0]]) {
+        const l0 = await traceLen();
+        await touch(1, stick.x + d.st * stick.R * k, stick.y - d.fw * stick.R * k, 'move');
+        await waitGame(1.1);
+        const fr = await page.evaluate(l0 => SinLocoDebug.trace.slice(l0), l0);
+        const set = fr.filter(f => f.t - fr[0].t >= 0.55 && f.mvSpeed > 0.1 && f.err != null);
+        const camAt = fr[0].camYaw, want = wrap(camAt + d.off);
+        const moveErr = set.length ? Math.max(...set.map(f => Math.abs(wrap(f.mvYaw - want)))) : 999;
+        let jerk = 0; for (let i = 2; i < fr.length; i++) jerk = Math.max(jerk, Math.abs(wrap(fr[i].camYaw - fr[i - 1].camYaw) - wrap(fr[i - 1].camYaw - fr[i - 2].camYaw)));
+        const r = { kind: run ? 'sweep run' : 'sweep walk', dir: d.n, camAtStep: r1(camAt), expectedHeading: r1(want), moveErrMax: r1(moveErr), camJerkMax: r1(jerk), frames: fr.length };
+        r.pass = moveErr <= (run ? 8 : 6) && jerk <= 2; r.why = r.pass ? '' : [moveErr > (run ? 8 : 6) && 'heading', jerk > 2 && 'jerk'].filter(Boolean).join(',');
+        report.suites.sweep.push(r); save(); console.log('sweep', JSON.stringify(r));
+      }
+      if (run) await shot('sweep_run_end');
+      await stickUp(); await waitGame(0.5);
+    }
+  }
   report.finished = new Date().toISOString();
   save();
   fs.writeFileSync(path.join(OUT, 'loco-traces.json'), JSON.stringify(traces));
@@ -214,7 +249,9 @@ const r1 = v => Number.isFinite(v) ? +v.toFixed(1) : null, r2 = v => Number.isFi
   for (const a of Object.keys(report.suites.angles || {})) for (const r of report.suites.angles[a]) line('camera +' + a + '°', r);
   for (const r of report.suites.hold || []) line(r.kind, r);
   for (const r of report.suites.run || []) line(r.kind, r);
-  const all = [...(report.suites.fixed || []), ...Object.values(report.suites.angles || {}).flat(), ...(report.suites.hold || []), ...(report.suites.run || [])];
+  for (const r of report.suites.run8 || []) line(r.kind, r);
+  for (const r of report.suites.sweep || []) rows.push(`| ${r.kind} | ${r.dir} | ${r.pass ? 'PASS' : 'FAIL ' + r.why} | ${r.expectedHeading} | - / ${r.moveErrMax} | - | ${r.camAtStep} | - | jerk ${r.camJerkMax} | | | |`);
+  const all = [...(report.suites.fixed || []), ...Object.values(report.suites.angles || {}).flat(), ...(report.suites.hold || []), ...(report.suites.run || []), ...(report.suites.run8 || []), ...(report.suites.sweep || [])];
   fs.writeFileSync(path.join(OUT, 'loco-report.md'), `# Directional locomotion check — ${report.url}\n\n${all.filter(r => r.pass).length}/${all.length} runs pass. Page errors: ${errors.length}.\n\n` +
     '| suite | stick | result | expected heading° | move error mean / max° | input error° | camera° | body° (drift) | camera drift° | speed m/s | clips (mean base weight) | planted-foot slide m/s median / p90 |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n' + rows.join('\n') + '\n');
   console.log(`${all.filter(r => r.pass).length}/${all.length} pass; errors ${errors.length}`);

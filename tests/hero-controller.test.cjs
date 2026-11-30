@@ -169,8 +169,9 @@ test('directional walk: the body keeps the camera heading, the clip and the root
   assert.match(src, /sx = loco\.vx \* dt \+ rmX;/);
   // the game passes the live camera yaw; auto-follow only while running, never while strafing, so the input frame is stable
   assert.match(html, /viewYaw:yaw/);
-  assert.match(html, /if\(rigOn&&run&&!camManual\)/);
-  assert.match(html, /else if\(!rigOn&&!camManual&&!hr\.strafe\)/);
+  // round 3 smart follow: running inside the stick's forward cone only; idle recentring after a pause, never the long way
+  assert.match(html, /if\(!camManual&&!liveBasis&&run&&fwdCone>0\)/);
+  assert.match(html, /else if\(!camManual&&!liveBasis&&!moving&&stickIdleT>\.8&&Math\.abs\(d\)<1\.75&&!hr\.strafe\)/);
   // debug HUD is opt-in (?debugLoco=1) and never runs otherwise
   const dbg = fs.readFileSync(path.join(root, 'loco-debug.js'), 'utf8');
   assert.match(dbg, /debugLoco/);
