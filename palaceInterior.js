@@ -5773,6 +5773,7 @@
     gateCamera: (cam, hero, yaw, pitch, dist, dt) =>
       r3Stage?.gateCamera?.(cam, () => followCamera(cam, hero, yaw, pitch, dist, dt, false, false)),
     encounter: () => r3Stage?.encounter?.(),
+    combatYaw: () => r3Stage?.encounter?.()?.cameraYaw?.() ?? null,
     combatCamera(cam, hero, yaw, pitch, dist, dt, manual) {
       return r3Stage?.encounter?.()?.frameCamera(cam, hero, dt, manual,
         wider => followCamera(cam, hero, yaw, pitch, dist + wider, dt, false, false),

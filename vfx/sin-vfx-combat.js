@@ -16,6 +16,9 @@
     const binds = [], scheduled = [], tmp = new T.Vector3(), tmpN = new T.Vector3(), tmpV = new T.Vector3(), up = new T.Vector3(0, 1, 0);
     const trails = { axe: null, axeHeavy: false, blade: null, crown: null };
     let clock = 0, guardian = null, aura = null, charge = null, prep = [];
+    // round 2: Sîn's frost set and its rage twin (*_RAGE ids); the rage aura burns on Sîn's own bones
+    let rageOn = false, rageAura = null, sinBody = null;
+    const RAGE_ROW = 1 - (7 + 0.5) / 16, FROST_ROW = 1 - (6 + 0.5) / 16;
     const metrics = { engineImpacts: 0, engineTrails: 0, critical: 0, perfectDodge: 0, charged: 0 };
 
     function sceneOf(o) { while (o && o.parent) o = o.parent; return o && o.isScene ? o : null; }
@@ -58,7 +61,54 @@
     const worldDir = (d, out) => d ? out.copy(d).transformDirection(space.matrixWorld) : null;
     function floorY(local) { return local == null ? undefined : space.localToWorld(tmpV.set(0, local, 0)).y; }
     function scaleOfSpace() { const s = new T.Vector3(); space.getWorldScale(s); return Math.abs(s.y) || 1; }
-    function play(id, o) { if (!ready || !enabled) return null; const h = vfx.play(id, Object.assign({ seed: (Math.random() * 1e9) | 0 }, o)); if (h) metrics.engineImpacts++; return h; }
+    function play(id, o) {
+      if (!ready || !enabled) return null;
+      if (rageOn && /^SIN_/.test(id) && vfx.effects.has(id + '_RAGE')) id += '_RAGE';
+      const h = vfx.play(id, Object.assign({ seed: (Math.random() * 1e9) | 0 }, o)); if (h) metrics.engineImpacts++; return h;
+    }
+    function sinRig() {
+      if (!vfx.rigs.has('sin')) vfx.registerRig('sin', { sockets: {}, rails: {}, bones: [] });
+      const rig = vfx.rigs.get('sin');
+      if (sinBody && !rig.bones.length) {
+        rig.sockets.root = sinBody.root;
+        rig.bones = ['pelvis', 'spine_02', 'spine_03', 'neck_01', 'head', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r', 'hand_l', 'hand_r', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r']
+          .map(n => sinBody.model.getObjectByName(n)).filter(Boolean);
+      }
+      return rig;
+    }
+    // Sîn's moves: the whirlwind ring (#94) and the leaping cleave's take-off; the landing plays SIN_AXE_FINISHER from the real floor contact
+    function heroMove(kind, phaseName, worldPos) {
+      if (!ready || !enabled || !worldPos) return;
+      const p = worldPos.clone();
+      if (kind === 'spin' && phaseName === 'impact') { play('SIN_SPIN_WHIRL', { position: p, normal: up, groundY: p.y }); metrics.spin = (metrics.spin || 0) + 1; }
+      if (kind === 'leap' && phaseName === 'start') play('SIN_LEAP_TAKEOFF', { position: p, normal: up, groundY: p.y });
+    }
+    // Spartan-rage skin: an ember emissive on Sîn's own materials (not the axe), pulsed in update(); restored exactly on exit
+    let rageSkin = null;
+    function skin(on) {
+      if (on && !rageSkin && sinBody && sinBody.model) {
+        rageSkin = [];
+        sinBody.model.traverse(o => { if (!o.isMesh || !o.material) return; for (let q = o; q && q !== sinBody.model; q = q.parent) if (/axe|weapon|blade/i.test(q.name || '')) return; for (const m of (Array.isArray(o.material) ? o.material : [o.material])) if (m.emissive && !rageSkin.some(r => r.m === m)) { rageSkin.push({ m, c: m.emissive.clone(), i: m.emissiveIntensity, map: m.emissiveMap }); if (m.map && !m.emissiveMap) { m.emissiveMap = m.map; m.needsUpdate = true; } } });
+      } else if (!on && rageSkin) { for (const r of rageSkin) { r.m.emissive.copy(r.c); r.m.emissiveIntensity = r.i; if (r.m.emissiveMap !== r.map) { r.m.emissiveMap = r.map; r.m.needsUpdate = true; } } rageSkin = null; }
+    }
+    function rage(on, body) {
+      if (body) sinBody = body;
+      skin(!!on);
+      if (!ready) { rageOn = !!on; return; }
+      const w = vfx.weapons.get('axe');
+      if (on && !rageOn) {
+        rageOn = true; metrics.rage = (metrics.rage || 0) + 1;
+        const rig = sinRig(), p = sinBody ? sinBody.root.getWorldPosition(new T.Vector3()) : null;
+        if (p) play('SIN_RAGE_ACTIVATE', { position: p, normal: up, groundY: p.y });
+        if (rageAura) rageAura.stop();
+        rageAura = rig.bones.length ? vfx.play('SIN_RAGE_AURA', { rig: 'sin', socket: 'root', loop: true, seed: 7 }) : null;
+        if (w) w.uni.uRampRow.value = RAGE_ROW;
+      } else if (!on && rageOn) {
+        rageOn = false;
+        if (rageAura) { rageAura.stop(); rageAura = null; }
+        if (w) w.uni.uRampRow.value = FROST_ROW;
+      }
+    }
 
     // ---- surface impacts (real contact points from the encounter)
     function impact(point, o = {}) {
@@ -126,7 +176,7 @@
       const w = vfx.weapons.get(name === 'axe' ? 'axe' : 'staff');
       if (!w || !enabled) return;
       const lv = Math.max(0, level || 0);
-      if (name === 'axe') w.base.x = Math.max(lv * 0.7, charge ? charge.level * 1.1 : 0);
+      if (name === 'axe') w.base.x = Math.max(lv * 0.7, charge ? charge.level * 1.1 : 0, rageOn ? 0.38 : 0);   // in rage the axe burns
       else if (name === 'blade') w.base.y = lv * 0.8;
       else if (name === 'crown') { w.base.x = lv * 0.65; w.base.w = Math.max(lv * 0.8, aura ? 0.35 : 0); }
       w.sigilBase = Math.max(w.base.x, w.base.y) > 0.05 || aura ? (aura ? 1.1 : 0.7) : 0;
@@ -165,6 +215,8 @@
       clock += dt;
       for (let i = scheduled.length - 1; i >= 0; i--) if (clock >= scheduled[i].at) { const s = scheduled[i]; scheduled.splice(i, 1); s.run(); }
       if (aura && guardian) { /* the aura follows the Guardian's bones */ }
+      if (rageOn && !rageAura && sinBody && enabled) { const rig = sinRig(); if (rig.bones.length) rageAura = vfx.play('SIN_RAGE_AURA', { rig: 'sin', socket: 'root', loop: true, seed: 7 }); }
+      if (rageSkin) { const k = 0.5 + 0.18 * Math.sin(clock * 7.5) + 0.06 * Math.sin(clock * 17.3); for (const r of rageSkin) { if (r.m.emissiveMap) r.m.emissive.setRGB(1.0, 0.32, 0.1); else r.m.emissive.setRGB(0.22, 0.05, 0.015); r.m.emissiveIntensity = k; } }
       vfx.update(dt);
     }
     function clear() {
@@ -173,6 +225,7 @@
       if (!vfx) return;
       for (const k of ['axe', 'blade', 'crown']) if (trails[k]) { trails[k].stop(); trails[k] = null; }
       if (aura) { aura.stop(); aura = null; }
+      if (rageAura) { rageAura.stop(); rageAura = null; }               // rage itself stays: update() re-lights the aura
       if (charge) { charge.h && charge.h.stop(); charge = null; }
       vfx.clearAll();
       vfx.driveWave('wave', null);
@@ -183,7 +236,7 @@
       bindWeapon(weapon, names) { legacy.bindWeapon(weapon, names); binds.push({ weapon, names }); if (vfx) bindEngine(weapon, names); },
       guardian(actor, nodes) { guardian = { actor, nodes }; if (vfx) bindGuardianRig(); },
       camera(c) { camera = c; if (vfx) vfx.setCamera(c); },
-      weapon, impact, groundStrike, attack, cancelMove, phase, heroCharge, perfectDodge, update, shockwave,
+      weapon, impact, groundStrike, attack, cancelMove, phase, heroCharge, perfectDodge, update, shockwave, heroMove, rage, raging: () => rageOn,
       frame: legacy.frame, beam: legacy.beam, clear,
       preview(name) { legacy.preview(name); if (ready) { const w = vfx.weapons.get(name === 'axe' ? 'axe' : 'staff'); if (w) { w.base.set(0, 0, 0, 0); if (name === 'axe') w.base.x = 0.8; if (name === 'blade') w.base.y = 0.8; if (name === 'crown') { w.base.x = 0.7; w.base.w = 0.8; } } } },
       enable(on) { enabled = !!on; legacy.enable(on); if (!enabled) clear(); },
@@ -192,7 +245,7 @@
       stats() { return Object.assign(legacy.stats(), { engine: ready ? 'sin-vfx' : failed ? 'failed: ' + failed : 'loading', engineStats: ready ? vfx.stats() : null, ...metrics, scheduled: scheduled.length, prep: prep.filter(h => h && h.alive).length, clock: +clock.toFixed(3) }); },
       engine: () => vfx,
       ready: () => ready,
-      dispose() { clear(); legacy.dispose(); if (vfx) vfx.dispose(); }
+      dispose() { skin(false); clear(); legacy.dispose(); if (vfx) vfx.dispose(); }
     };
   }
   root.SinVFXCombat = { create };

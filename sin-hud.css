@@ -10,7 +10,7 @@
   background:repeating-conic-gradient(from 0deg,rgba(225,183,111,.42) 0 1.2deg,transparent 1.2deg 15deg);
   -webkit-mask:radial-gradient(circle,transparent 0 calc(50% - 7px),#000 calc(50% - 6px) 50%,transparent calc(50% + 1px));
           mask:radial-gradient(circle,transparent 0 calc(50% - 7px),#000 calc(50% - 6px) 50%,transparent calc(50% + 1px))}
-#stick.sin-stick .ring-walk{position:absolute;left:50%;top:50%;width:55%;height:55%;transform:translate(-50%,-50%);border-radius:50%;
+#stick.sin-stick .ring-walk{position:absolute;left:50%;top:50%;width:82%;height:82%;transform:translate(-50%,-50%);border-radius:50%;
   border:1px solid rgba(225,183,111,.22);background:radial-gradient(circle,rgba(225,183,111,.05),rgba(225,183,111,0) 70%)}
 #stick.sin-stick #knob{position:absolute;left:50%;top:50%;width:38%;height:38%;transform:translate(-50%,-50%);border-radius:50%;
   display:flex;align-items:center;justify-content:center;
@@ -18,6 +18,9 @@
   border:1px solid rgba(255,231,185,.85);box-shadow:0 4px 14px rgba(0,0,0,.55),inset 0 1px 2px rgba(255,255,255,.4),inset 0 -3px 6px rgba(0,0,0,.35)}
 #stick.sin-stick #knob svg{width:58%;height:58%;fill:rgba(40,26,10,.78)}
 #stick.sin-stick.active{border-color:rgba(242,207,140,.95)}
+/* thumb at the rim = run: the rim lights up */
+#stick.sin-stick[data-zone="2"]{border-color:#ffd38a;box-shadow:inset 0 0 0 5px rgba(255,190,90,.16),inset 0 0 22px rgba(0,0,0,.45),0 0 26px rgba(255,170,70,.45)}
+#stick.sin-stick[data-zone="2"] .ring-walk{border-color:rgba(255,211,138,.55)}
 body.playing #stick.sin-stick{display:block}
 #combat-pad{position:fixed;z-index:4;display:none;pointer-events:none;
   right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));
@@ -58,3 +61,23 @@ body.lunar-cinematic #combat-pad .sin-btn{pointer-events:none}
 .b-jump{right:calc(var(--hud-l)*2.15);bottom:calc(var(--hud-l)*.76);width:calc(var(--hud-l)*.56);height:calc(var(--hud-l)*.56)}
 
 .b-run{right:calc(var(--hud-l)*1.47);bottom:calc(var(--hud-l)*1.53);width:calc(var(--hud-l)*.59);height:calc(var(--hud-l)*.59)}
+
+/* Rage (round 2): the old run slot. The ring around the button is the meter (fills with the blows given and taken),
+   full = the button lights and pulses; while raging the ring burns red and drains. */
+.b-rage{right:calc(var(--hud-l)*1.40);bottom:calc(var(--hud-l)*1.40);width:calc(var(--hud-l)*.74);height:calc(var(--hud-l)*.74);--rage:0;color:#f0c9a0}
+.b-rage .rage-ring{position:absolute;inset:-5px;border-radius:50%;pointer-events:none;
+  background:conic-gradient(from -90deg,#ff9a3a 0,#ff3d1f calc(var(--rage)*360deg),rgba(40,20,12,.55) calc(var(--rage)*360deg) 360deg);
+  -webkit-mask:radial-gradient(circle,transparent 0 calc(50% - 5px),#000 calc(50% - 4px));mask:radial-gradient(circle,transparent 0 calc(50% - 5px),#000 calc(50% - 4px));transition:filter .2s}
+.b-rage svg{width:46%;height:46%}
+.b-rage.disabled{opacity:.72}
+.b-rage.ready{opacity:1;color:#fff2d8;border-color:#ffb35c;animation:rageReady 1.1s ease-in-out infinite;
+  background:radial-gradient(circle at 50% 45%,rgba(255,120,40,.75),rgba(120,20,8,.85) 62%,rgba(30,6,4,.9))}
+.b-rage.ready .rage-ring{filter:drop-shadow(0 0 6px #ff6a2a)}
+.b-rage.on{opacity:1;color:#fff;border-color:#ff5a2a;background:radial-gradient(circle at 50% 45%,rgba(255,90,30,.85),rgba(140,18,6,.9) 62%,rgba(40,6,4,.92));
+  box-shadow:inset 0 0 0 3px rgba(40,6,4,.5),0 0 26px rgba(255,80,30,.7)}
+.b-rage.on .rage-ring{filter:drop-shadow(0 0 8px #ff3d1f)}
+@keyframes rageReady{0%,100%{box-shadow:inset 0 0 0 3px rgba(40,6,4,.5),0 0 10px rgba(255,110,40,.45)}50%{box-shadow:inset 0 0 0 3px rgba(40,6,4,.5),0 0 30px rgba(255,90,30,.95)}}
+/* rage on: a faint ember vignette (one CSS layer, no post pass) */
+body.sin-rage::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:4;
+  background:radial-gradient(ellipse at 50% 55%,transparent 55%,rgba(120,14,4,.28) 85%,rgba(60,4,2,.5));animation:ragePulse 1.6s ease-in-out infinite}
+@keyframes ragePulse{0%,100%{opacity:.8}50%{opacity:1}}

@@ -35,7 +35,8 @@
     low:    { pipeline: 'forward',   vfxScale: 1.0,  msaa: 0, bloom: 0, distortion: false, density: 0.4,  debris: 0.35, lights: 0, decals: 4,  subdiv: 2, atlas: 'low',  shadows: false, capAdd: 2048, capAlpha: 512,  capDist: 1 }
   };
   const ORIENT = { billboard: 0, normal: 1, plane: 1, swing: 1, velocity: 2, axial: 3 };
-  const RAMP_ROWS = ['spark', 'gold', 'moon', 'dust', 'ember', 'seal'];
+  const DATA_V = 'r2b';                          // effect / atlas data revision (cache buster for the JSON)
+  const RAMP_ROWS = ['spark', 'gold', 'moon', 'dust', 'ember', 'seal', 'frost', 'rage'];
   // ramp rows are stored top-down in vfx-ramps.png; textures upload with flipY, so row i sits at v = 1 - (i + 0.5) / 16
   const rampV = name => { const i = RAMP_ROWS.indexOf(name); return i < 0 ? -1 : 1 - (i + 0.5) / 16; };
 
@@ -84,8 +85,8 @@
     const effectFiles = cfg.effectFiles || ['sin-axe', 'guardian', 'surface-impacts'];
     const [shaderSrc, atlas, ...effectSets] = await Promise.all([
       Promise.all(shaderNames.map(n => fetchText(base + 'vfx/shaders/' + n + '.glsl'))).then(a => Object.fromEntries(shaderNames.map((n, i) => [n, a[i]]))),
-      fetchJSON(base + 'assets/vfx/atlas.json'),
-      ...effectFiles.map(f => fetchJSON(base + 'vfx/effects/' + f + '.json'))
+      fetchJSON(base + 'assets/vfx/atlas.json?v=' + DATA_V),
+      ...effectFiles.map(f => fetchJSON(base + 'vfx/effects/' + f + '.json?v=' + DATA_V))
     ]);
     const S = shaderSrc;
     const effects = new Map();

@@ -20,7 +20,9 @@
   // ------------------------------------------------------------------ constants
   const HERO_SCALE = 1.85;                       // model is ~1 unit tall -> ~1.84 m
   // Move beyond the stick dead zone to walk; a separate held input selects the run.
-  const STICK = { dead: 0.10 };
+  // one stick for walk and run (GoW): any deflection walks; the thumb at the rim of the stick runs. Hysteresis keeps a
+  // thumb resting on the edge from flickering between the two (on at `run`, off below `walkBack`).
+  const STICK = { dead: 0.10, run: 0.9, walkBack: 0.78 };
   // Crossfade durations (s), one per transition. Root speed follows the blend weights, so a fade never slides.
   const XF = { idleWalk: 0.18, walkIdle: 0.36, walkRun: 0.20, runWalk: 0.22, runIdle: 0.24, idleRun: 0.22, idleSwap: 0.25,
                actionToIdle: 0.20, actionToMove: 0.15, chain: 0.08 };
@@ -81,7 +83,8 @@
     // `pivot` rad through the anticipation (side-on cleave, right shoulder to the target) so the edge meets it
     atkD: { clip: 'atkD', from: 0.35, pivot: 1.85, tempo: [[0, 1.9], [0.9, 1.15], [1.12, 1.75]], wind: 0.92, act: [0.94, 1.11], impact: 1.02, open: 0.62, cancel: 1.2, move: 1.34, end: 1.68, blendIn: 0.07, dmg: 12, push: 0.55 },
     finH: { clip: 'finH', tempo: [[0, 1.3], [0.6, 1.0], [0.92, 1.5]], wind: 0.68, act: [0.70, 0.88], impact: 0.79, open: 0.95, cancel: 1.12, move: 1.18, end: 1.62, blendIn: 0.08, dmg: 26, push: 0.7, heavy: true, charge: { at: 0.5, full: 0.85, max: 1.6 } },
-    finJ: { clip: 'finJ', tempo: [[0, 1.25], [0.66, 1.0], [0.92, 1.5]], wind: 0.74, act: [0.74, 0.87], impact: 0.81, open: 0.95, cancel: 1.12, move: 1.18, end: 1.66, blendIn: 0.08, dmg: 32, push: 0.9, heavy: true, landing: 0.84 }
+    // the leaping overhead cleave: played whole (full), the landing recovery included, never cut into a blend
+    finJ: { clip: 'finJ', tempo: [[0, 1.2], [0.66, 1.0], [0.92, 1.3]], wind: 0.74, act: [0.74, 0.87], impact: 0.81, open: 0.95, cancel: 1.80, move: 1.86, end: 1.86, blendIn: 0.08, dmg: 34, push: 0.95, heavy: true, landing: 0.84, full: true, finisher: 'leap' }
   };
   const AXE_ATTACK_CLIPS = {
     sweep: 'Axe_Sweep_TwoHand', triple: 'Axe_Combo_3Hit', leap: 'Axe_Leap_Slam',
@@ -98,7 +101,9 @@
     leap: { act: [1.06, 1.19], impact: 1.15, landing: 1.17, open: 1.17, cancel: 1.37, end: 2.0, tempo: [[0, 1.15], [1.2, 1.28]], dmg: 32, heavy: true },
     charge: { stopAt: .5, act: [1.04, 1.24], impact: 1.15, open: 1.2, cancel: 1.39, end: 1.72, tempo: [[0, 1.35], [1, 1], [1.25, 1.3]], dmg: 28, heavy: true,
       charge: { at: .61, full: .65, max: 1.2 } },
-    spin: { act: [.34, .80], impact: .40, open: .58, cancel: .96, end: 1.34, tempo: [[0, 1.08], [.8, 1.2]], dmg: 24, heavy: true },
+    // #94 Axe_Spin_Attack (Whirlwind): played whole (full), two cuts through the turn (rehit), the axe raised and brought down
+    spin: { act: [.34, .80], impact: .40, rehit: .62, open: .58, cancel: 1.30, move: 1.34, end: 1.34, tempo: [[0, 1.08], [.8, 1.1]], dmg: 24, heavy: true, full: true, finisher: 'spin' },
+    chop: { act: [.70, .97], impact: .86, open: .55, cancel: 1.12, move: 1.3, end: 1.6, tempo: [[0, 1.3], [.62, 1.0], [.98, 1.35]], dmg: 30, heavy: true, landing: .9 },
     riseSlash: { act: [.31, .47], impact: .383, open: .33, cancel: .60, end: .99, tempo: [[0, 1.1], [.49, 1.15]], dmg: 16 },
     runSlam: { from: .17, act: [1.04, 1.18], impact: 1.13, landing: 1.17, open: 1.14, cancel: 1.36, end: 1.67, tempo: [[0, 1.15], [1.2, 1.22]], dmg: 30, heavy: true },
     spinKick: { from: .83, act: [1.26, 1.43], impact: 1.333, open: 1.42, cancel: 1.72, end: 2.14,
@@ -122,13 +127,29 @@
     uCross: { src: ['mx_boxing', 9.8, 10.6], yaw: 12, aim: 45, limb: 'hr', act: [.17, .52], impact: .25, open: .3, cancel: .6, end: .78, tempo: [[0, 1.1], [.53, 1.3]], dmg: 10, push: .45 },
     uFront: { src: ['mx_big_front_kick', 3.2, 4.9], yaw: 31, aim: 0, limb: 'fr', act: [.5, .82], impact: .78, open: .85, cancel: 1.05, end: 1.35, tempo: [[0, 1.3], [.5, 1.0], [.83, 1.3]], dmg: 16, push: .9, heavy: true }
   };
+  // Synthesized axe moves (round 2), cut from long mocap takes of Sin_Final_Enhanced.glb the way UNARMED is
+  // (src = [clip, from, to], yaw = turn baked in so the blow lands on the hero's forward; right hand keeps the axe):
+  //   chop: the two-handed overhead executioner's cleave of kbs_sword_combo_01 (#70) 3.10-4.75 s: both hands lift
+  //   the haft over the head (0.1-0.5), drive it straight down (hand speed peak at 0.86, -10 deg off the hips' line,
+  //   both hands 7-9 cm apart on the haft) and settle low. The heavy of the launcher and of the pause stance.
+  const AXE_SYNTH = { chop: { src: ['kbs_sword_combo_01', 3.10, 4.75], yaw: 10 } };
   const UNARMED_GRAPH = { uJab: { light: 'uDouble', heavy: 'uFront' }, uDouble: { light: 'uCross', heavy: 'uFront' }, uCross: { light: 'uFront', heavy: 'uFront' } };
   const UNARMED_OPEN = { light: 'uJab', heavy: 'uFront' };
+  // Kratos-style strings (GoW 2018 / Ragnarok Leviathan Axe):
+  //   light  L L L L L ...........  atkR > sweep > triple > tripleTwo > tripleThree, then L = the whirlwind (spin)
+  //   Pride of the Frost  L L L H .  the light string breaks into the leaping overhead cleave (finJ) from its 3rd cut on
+  //   heavy  H H H ...............  overhead cleave (finH, chargeable) > whirlwind (spin) > leaping cleave (finJ)
+  //   launcher  L H ..............  rising slash > H leap slam / L spin-jump kick
+  //   pause combo ................  pause after a cut (back in the stance, PAUSE s) then L = whirlwind, H = leap slam
   const AXE_GRAPH = {
     atkR: { light: 'sweep', heavy: 'riseSlash' }, sweep: { light: 'triple', heavy: 'spin' },
-    triple: { light: 'tripleTwo', heavy: 'leap' }, tripleTwo: { light: 'tripleThree', heavy: 'leap' },
-    riseSlash: { heavy: 'leap', light: 'spinKick' }, parryCut: { light: 'sweep' }
+    triple: { light: 'tripleTwo', heavy: 'finJ' }, tripleTwo: { light: 'tripleThree', heavy: 'finJ' },
+    tripleThree: { light: 'spin', heavy: 'finJ' },
+    finH: { heavy: 'spin', light: 'sweep' }, spin: { heavy: 'finJ', light: 'atkR' },
+    charge: { light: 'sweep', heavy: 'spin' }, runSlam: { light: 'sweep', heavy: 'spin' },
+    riseSlash: { heavy: 'chop', light: 'spinKick' }, parryCut: { light: 'sweep', heavy: 'spin' }, chop: { light: 'sweep', heavy: 'finJ' }, leap: { light: 'atkR', heavy: 'spin' }
   };
+  const PAUSE = { from: 0.3, to: 0.9, light: 'spin', heavy: 'chop' };
   // Step-in (limited motion warping): from the first frame to the start of the active window an attack closes the
   // distance to the fight's target until the edge reaches it (`reach`, m from the target's centre), by at most
   // `step` m, through the normal collision steps: no teleport, no sliding into the target.
@@ -137,7 +158,7 @@
   const WARP = { uJab: { reach: 1.55, step: 0.7 }, uCross: { reach: 1.6, step: 0.7 }, uDouble: { reach: 1.55, step: 0.6 }, uFront: { reach: 1.9, step: 0.8 },
     atkR: { reach: 1.85, step: 0.9 }, atkD: { reach: 1.9, step: 0.55 }, finH: { reach: 1.9, step: 0.9 }, finJ: { reach: 1.95, step: 1.1 },
     sweep: { reach: 1.9, step: 0.8 }, triple: { reach: 1.85, step: 0.8 }, tripleTwo: { reach: 1.85, step: 0.7 }, tripleThree: { reach: 1.9, step: 0.8 },
-    spin: { reach: 1.9, step: 0.6 }, riseSlash: { reach: 1.85, step: 0.8 }, spinKick: { reach: 1.7, step: 0.6 }, parryCut: { reach: 1.85, step: 0.9 } };
+    spin: { reach: 1.9, step: 0.6 }, chop: { reach: 1.95, step: 0.9 }, riseSlash: { reach: 1.85, step: 0.8 }, spinKick: { reach: 1.7, step: 0.6 }, parryCut: { reach: 1.85, step: 0.9 } };
   const rateAt = (A, t) => { let r = 1; for (const [at, v] of A.tempo || []) if (t >= at) r = v; return r; };
   // grace: a press this soon after a string's last cut ended (back in the stance) still continues the string
   const COMBO = { grace: 0.3, light: ['atkR', 'atkD', 'finH'], heavyAfterLight: 'finJ', heavy: 'finH', sprintLight: 'atkR', sprintHeavy: 'finJ' };
@@ -162,6 +183,12 @@
   };
   // Model forward is +Z and model left is +X. Hit direction is the
   // incoming strike's travel, so the source lies in the opposite direction.
+  // Rage (GoW Spartan Rage): the meter fills from the blows Sîn lands and the ones he takes; full = the Rage button
+  // lights; pressing it plays #4 (monstertransformation_quaternius: crouch, arms thrown wide, roar) whole and lights
+  // the aura at the roar (burst, clip s). While it lasts (drain) the swings play faster (tempo), light / medium
+  // blows only bend the spine (hyper armour), Sîn deals dmg x and takes taken x (the encounter applies both).
+  const RAGE_CLIPS = { rageAct: 'monstertransformation_quaternius' };
+  const RAGE = { max: 100, dealt: { light: 3, heavy: 5 }, hurt: 8, drain: 100 / 13, burst: 0.72, tempo: 1.32, dmg: 1.9, taken: 0.35, posture: 1.8, blendIn: 0.12 };
   const HIT_SIDES = ['Front', 'Left', 'Back', 'Right'];
   const HIT_REACTIONS = Object.fromEntries(['Light', 'Heavy'].flatMap(weight =>
     HIT_SIDES.map(side => [weight + side, 'Hit_' + weight + '_' + side])
@@ -305,7 +332,7 @@
     if (missing.length) throw new Error('SinHero: حركات ناقصة ' + missing.join(', '));
     const lib = {};
     const selected = { ...CLIPS };
-    for (const [key, name] of Object.entries({ ...HIT_REACTIONS, ...JUMP_CLIPS, ...GUARD_CLIPS, ...AXE_ATTACK_CLIPS, ...RELAX_CLIPS })) {
+    for (const [key, name] of Object.entries({ ...HIT_REACTIONS, ...JUMP_CLIPS, ...GUARD_CLIPS, ...AXE_ATTACK_CLIPS, ...RELAX_CLIPS, ...RAGE_CLIPS })) {
       if (byName.has(name)) selected[key] = name;
     }
     const model = gltf.scene;
@@ -345,7 +372,7 @@
     }
     if (lib.rise && pelvisParent) unturnClip(lib, 'rise', RISE_TURN, pelvisBasis);
     for (const key of ['sideL', 'sideR']) if (lib[key] && pelvisParent) { try { deriveEvade(model, lib, key, EVADE_STRETCH, pelvisBasis); } catch (e) { console.warn('[SinHero] evade ' + key, e); } }
-    for (const [key, U] of Object.entries(UNARMED)) {
+    for (const [key, U] of Object.entries({ ...UNARMED, ...AXE_SYNTH })) {
       const c = byName.get(U.src[0]);
       if (c && pelvisParent) lib[key] = cutStrike(c, U, key, pelvisBasis);
     }
@@ -360,6 +387,7 @@
     for (const k in selected) gltf.animations.push(lib[k]);
     for (const k of DIR_KEYS) if (k !== 'walk' && lib[k]) gltf.animations.push(lib[k]);
     for (const k in UNARMED) if (lib[k]) gltf.animations.push(lib[k]);
+    for (const k in AXE_SYNTH) if (lib[k]) gltf.animations.push(lib[k]);
     return lib;
   }
   // Quick side evade, derived from Dodge_Left / Dodge_Right (a 0.6 m lunge whose trailing foot never leaves the floor):
@@ -732,7 +760,7 @@
     for (const k of ['atkR', 'atkD', 'finH', 'finJ']) addState(k, lib[k], false);
     addState('dodge', lib.dodge, false); addState('dodgeM', lib.dodgeM, false);
     const extras = [...Object.keys(ENHANCED_DODGE), ...Object.keys(ENHANCED_REACTIONS),
-      ...Object.keys(HIT_REACTIONS), ...Object.keys(JUMP_CLIPS), ...Object.keys(GUARD_CLIPS), ...Object.keys(AXE_ATTACK_CLIPS), ...Object.keys(RELAX_CLIPS), ...Object.keys(UNARMED)];
+      ...Object.keys(HIT_REACTIONS), ...Object.keys(JUMP_CLIPS), ...Object.keys(GUARD_CLIPS), ...Object.keys(AXE_ATTACK_CLIPS), ...Object.keys(RELAX_CLIPS), ...Object.keys(UNARMED), ...Object.keys(RAGE_CLIPS), ...Object.keys(AXE_SYNTH)];
     const loops = new Set(['jumpAir', 'guardLoop', 'relaxLoop']);
     for (const key of extras) if (lib[key]) addState(key, lib[key], loops.has(key), { lazy: true });
     addState('guard', lib.dodge, false, { time: GUARD_T });
@@ -905,9 +933,10 @@
       let dx = e.clientX - sOx, dy = e.clientY - sOy; const l = Math.hypot(dx, dy);
       if (l > sMax) { dx *= sMax / l; dy *= sMax / l; }
       st.x = dx / sMax; st.y = -dy / sMax; st.mag = Math.min(1, l / sMax); knobAt(dx, dy);
-      stick.dataset.zone = st.mag < STICK.dead ? '0' : '1';
+      st.edgeRun = st.mag >= STICK.run || (st.edgeRun && st.mag >= STICK.walkBack);
+      stick.dataset.zone = st.mag < STICK.dead ? '0' : st.edgeRun ? '2' : '1';
     }
-    function releaseStick() { sId = null; st.x = st.y = st.mag = 0; knobAt(0, 0); stick.dataset.zone = '0'; stick.classList.remove('active'); }
+    function releaseStick() { sId = null; st.x = st.y = st.mag = 0; st.edgeRun = false; knobAt(0, 0); stick.dataset.zone = '0'; stick.classList.remove('active'); }
     function playing() { return opts.enabled ? opts.enabled() : true; }
     surf.addEventListener('pointerdown', e => {
       if (!playing()) return; e.preventDefault();
@@ -941,7 +970,7 @@
       ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => b.addEventListener(n, up));
       b.addEventListener('contextmenu', e => e.preventDefault());
     }
-    const KEYMAP = { KeyJ: 'light', KeyK: 'heavy', Space: 'dodge', KeyC: 'jump', KeyR: 'axe', KeyU: 'block', KeyF: 'interact' };
+    const KEYMAP = { KeyJ: 'light', KeyK: 'heavy', Space: 'dodge', KeyC: 'jump', KeyR: 'axe', KeyU: 'block', KeyF: 'interact', KeyG: 'rage' };
     addEventListener('keydown', e => {
       st.keys[e.code] = true; const a = KEYMAP[e.code];
       if (a && !e.repeat && playing()) { st.held[a] = true; st.presses.push({ name: a, t: performance.now() / 1000 }); if (e.code === 'Space') e.preventDefault(); }
@@ -965,7 +994,7 @@
         fw = kf / l; s = ks / l; mag = 1;
       }
       out.fw = fw; out.st = s; out.mag = mag;
-      out.run = !!(st.held.run || k.ShiftLeft || k.ShiftRight);
+      out.run = !!(st.edgeRun || st.held.run || k.ShiftLeft || k.ShiftRight);
       return out;
     }
     // presses are stamped with the simulation clock the first time the controller sees them, so a frame hitch
@@ -989,9 +1018,10 @@
     interact: '<svg viewBox="0 0 64 64"><path class="f2" d="M24 54c-6-5-12-14-12-22 0-3 4-4 6-1l5 7V13c0-3 5-3 5 0v16-20c0-3 5-3 5 0v20-17c0-3 5-3 5 0v18-13c0-3 5-3 5 0v22c0 9-3 15-7 19z"/></svg>',
     run: '<svg viewBox="0 0 64 64"><circle cx="42" cy="12" r="5"/><path d="m12 29 15-5 10 5 10 3 8-7M36 28l-8 13 11 7-5 11M28 41l-11 8H6"/></svg>',
     jump: '<svg viewBox="0 0 64 64"><path d="M32 47V12m-13 13 13-13 13 13M16 53h32"/></svg>',
-    lock: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="14"/><path d="M32 6v12M32 46v12M6 32h12M46 32h12"/></svg>'
+    lock: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="14"/><path d="M32 6v12M32 46v12M6 32h12M46 32h12"/></svg>',
+    rage: '<svg viewBox="0 0 64 64"><path class="f" d="M32 6c4 9 13 12 13 25 0 5-2 9-5 12 1-6-2-10-6-12 1 6-3 9-6 12-2-3-2-7 0-11-6 3-9 8-8 14-4-3-6-8-6-13 0-12 12-16 18-27z"/><path d="M14 50c6 5 30 5 36 0M20 57h24"/></svg>'
   };
-  const LABEL = { light: 'هجوم خفيف', heavy: 'هجوم ثقيل', dodge: 'مراوغة', jump: 'قفز', run: 'ركض', axe: 'الفأس', block: 'صد', interact: 'تفاعل', lock: 'تثبيت' };
+  const LABEL = { light: 'هجوم خفيف', heavy: 'هجوم ثقيل', dodge: 'مراوغة', jump: 'قفز', run: 'ركض', axe: 'الفأس', block: 'صد', interact: 'تفاعل', lock: 'تثبيت', rage: 'الغضب' };
   function buildHUD(doc) {
     doc = doc || document;
     let stick = doc.getElementById('stick');
@@ -1002,12 +1032,14 @@
     if (!pad) { pad = doc.createElement('div'); pad.id = 'combat-pad'; doc.body.appendChild(pad); }
     pad.innerHTML = '';
     const buttons = {};
-    for (const k of ['light', 'heavy', 'dodge', 'jump', 'run', 'axe', 'block', 'interact', 'lock']) {
+    for (const k of ['light', 'heavy', 'dodge', 'jump', 'run', 'axe', 'block', 'interact', 'lock', 'rage']) {
       const b = doc.createElement('button'); b.type = 'button'; b.className = 'sin-btn b-' + k; b.id = 'b-' + k;
       b.setAttribute('aria-label', LABEL[k]); b.innerHTML = ICON[k] + '<span>' + LABEL[k] + '</span>';
       pad.appendChild(b); buttons[k] = b;
     }
+    buttons.rage.insertAdjacentHTML('afterbegin', '<i class="rage-ring"></i>');   // the meter: a ring that fills around the button
     buttons.lock.classList.add('hidden'); buttons.interact.classList.add('hidden');
+    buttons.run.classList.add('hidden');   // the run is the stick rim now; the slot is kept for keyboard-less fallbacks
     return { stick, knob: stick.querySelector('#knob'), pad, buttons };
   }
   // reflect controller state on the HUD (cheap: only class toggles when something changed)
@@ -1023,6 +1055,12 @@
     set(B.interact, 'hidden', !(canAct && hero.interact.available()));
     set(B.lock, 'hidden', !(canAct && hero.combat.targets() > 0 && inHand));
     set(B.block, 'on', hero.combat.blocking());
+    const R = hero.combat.rage();
+    const pct = Math.round(R.meter * 100);
+    if (B.rage.dataset.pct !== String(pct)) { B.rage.dataset.pct = String(pct); B.rage.style.setProperty('--rage', R.meter.toFixed(3)); }
+    set(B.rage, 'ready', R.ready && canAct); set(B.rage, 'on', R.active || R.activating);
+    set(B.rage, 'disabled', !(R.ready && canAct) && !R.active);
+    const body = hud.pad.ownerDocument.body; if (body && body.classList.contains('sin-rage') !== (R.active || R.activating)) body.classList.toggle('sin-rage', R.active || R.activating);
   }
 
   // ================================================================== create
@@ -1245,6 +1283,10 @@
     // action layer: one owner of the body (attack / dodge / reaction); the previous owner fades out linearly
     const action = { cur: null, fading: [] };
     const combat = { act: null, hits: new Set(), hitstop: 0, block: 0, blocking: false, dodge: null, react: null, iframes: false, pending: null, stun: 0 };
+    const rage = { meter: 0, active: false, activating: false, since: -9 };
+    const rageAdd = v => { if (!rage.active && !rage.activating && !dead) rage.meter = Math.min(RAGE.max, rage.meter + v); };
+    events.on('combat:hit', info => rageAdd(info.heavy ? RAGE.dealt.heavy : RAGE.dealt.light));
+    events.on('hero:hit', info => rageAdd(RAGE.hurt * (info.heavy ? 1.4 : info.medium ? 1.15 : 1)));
     const push = { mode: null, w: 0, blend: 0, scale: 0.52 };
     const targets = new Set();
     const vitals = window.SinCombat?.createVitals(window.SinCombat.RULES.hero);
@@ -1434,6 +1476,7 @@
       combat.act = { key, A, st: s, queued: null, impactFired: false, landFired: false, yaw, started: tNow, sampleTime: s.time, stop,
         aimDir, charge: 0, chargeT: 0, chargeDone: !A.charge, chargeHeld: !!(A.charge && input?.st.held.heavy), counter: riposte, warp, realign };
       if (riposte) events.emit('combat:counter', { key, parry: true });
+      if (A.finisher) events.emit('combat:finisher', { key, kind: A.finisher, phase: 'start' });
       if (!continuing) beginAction({ kind: 'attack', st: s, adv: true }, chain ? XF.chain : A.blendIn);
       combat.hits.clear();
       events.emit('combat:attack', { key });
@@ -1449,7 +1492,7 @@
     }
     function nextAttack(kind, act) {
       const branch = AXE_GRAPH[act?.key]?.[kind] || UNARMED_GRAPH[act?.key]?.[kind];
-      if (branch && S[(AXE_ATTACKS[branch] || UNARMED[branch]).clip || branch]) return branch;
+      if (branch && S[(AXE_ATTACKS[branch] || UNARMED[branch] || ATTACKS[branch] || {}).clip || branch]) return branch;
       if (UNARMED[act?.key]) return null;
       if (kind === 'heavy') return act && COMBO.light.indexOf(act.key) >= 0 && act.key !== 'finH' ? COMBO.heavyAfterLight : null;
       if (!act) return null;
@@ -1507,7 +1550,7 @@
             dir.normalize();
             const info = { attack: act.key, damage: A.dmg, heavy: !!A.heavy, point: segA,
               dir, push: A.push, time: t, region: hit.name, weaponVelocity: bladeVelocity.subVectors(tip, oldTip).divideScalar(lastDt), foot: !!A.foot || /^f/.test(A.limb || ''), unarmed: !!A.limb,
-              charge: act.charge, counter: act.counter };
+              charge: act.charge, counter: act.counter, rage: rage.active };
             const result = tg.onHit?.(info);
             if (result) {
               combat.hitstop = A.heavy ? .075 : .035;
@@ -1599,6 +1642,13 @@
 
     function hitReaction(info, full) {
       if (dead || combat.iframes || (combat.react && [S.down, S.rise].includes(combat.react.st))) return false;
+      // a full move (whirlwind, leaping cleave) has hyper armour: a light or medium blow only bends the spine
+      if (!full && info && (rage.active ? true : !info.heavy && combat.act?.A.full)) {   // rage: every blow only bends the spine
+        flinch.dir.set(info.dir ? info.dir.x : -Math.sin(facing), 0, info.dir ? info.dir.z : -Math.cos(facing)).normalize();
+        flinch.axis.crossVectors(UP, flinch.dir).normalize(); flinch.amp = FLINCH.amp * .6 * (info.strength || 1); flinch.t = 0;
+        events.emit('hero:hit', { ...info, light: true, armored: true });
+        return true;
+      }
       cancelJump();
       if (!full && info && !info.heavy && weapon.state === 'Equipped') {
         const source = info.dir ? Math.atan2(-info.dir.x, -info.dir.z) : facing;
@@ -1656,6 +1706,8 @@
       combat.act = combat.dodge = combat.react = combat.pending = null; relax = null; relaxT = 0;
       combat.iframes = combat.blocking = guardHeld = false;
       combat.stun = 0; combat.recent = null; combat.counterUntil = 0; flinch.t = 9;
+      if (rage.active || rage.activating) events.emit('hero:rage', { phase: 'end' });
+      rage.meter = 0; rage.active = rage.activating = false;
       guardSince = -Infinity;
       guardRecoil = 0; guardPose = null; combat.block = 0; guardTravel = 0;
       for (const state of guardParts) state.u = 0;
@@ -1817,6 +1869,10 @@
         beginAction({ kind: 'relax', st: S.relaxEnter }, RELAX.blendIn);
       }
 
+      if (rage.active && !rage.activating) {
+        rage.meter -= RAGE.drain * dt0;
+        if (rage.meter <= 0 || dead) { rage.meter = 0; rage.active = false; events.emit('hero:rage', { phase: 'end' }); }
+      }
       // ---------- 1. inputs -> actions (buffered)
       const press = IN && allowAct && !stunned ? IN.take(tNow, combat.act ? STRING_BUFFER : BUFFER) : null;   // a press during a flinch stays buffered
       if (!allowAct && IN) IN.take(tNow + 1, 0);   // presses made during cinematics are dropped, never replayed later
@@ -1845,7 +1901,7 @@
         } else if (n === 'axe') {
           if (!act && !combat.dodge && !combat.react) (weapon.state === 'Holstered' || weapon.state === 'Unequipping') ? requestEquip() : requestUnequip();
         } else if (n === 'dodge') {
-          const canD = !combat.react && !combat.dodge && (!act || act.st.time < A.act[0] || act.st.time >= A.impact);
+          const canD = !combat.react && !combat.dodge && (!act || (A.full ? act.st.time >= A.cancel : act.st.time < A.act[0] || act.st.time >= A.impact));   // a full move plays through
           const D0 = combat.dodge, chain = !combat.react && D0 && (D0.key === 'sideL' || D0.key === 'sideR') && D0.st.time >= D0.spec.iframes[0];
           if (canD) startDodge(hasDir ? inDir : null, wantsRun);
           else if (chain) { combat.dodge = null; combat.iframes = false; startDodge(hasDir ? inDir : rollDirOf(D0), wantsRun, true); }   // double tap: roll on
@@ -1860,7 +1916,11 @@
           }
           else if (!combat.react && !combat.dodge) {
             if (!act) {
-              const recent = combat.recent && !combat.recent.key.startsWith('triple') && tNow - combat.recent.t < COMBO.grace ? nextAttack(n, combat.recent) : null;
+              const gap = combat.recent ? tNow - combat.recent.t : 9;
+              let recent = gap < COMBO.grace ? nextAttack(n, combat.recent) : null;
+              if (recent && recent.startsWith('triple') && recent !== 'triple') recent = null;   // a mid-take cut needs its clip still playing
+              // pause combo: a beat in the stance after an axe cut opens the second stance (whirlwind / leap slam)
+              if (!recent && gap >= PAUSE.from && gap < PAUSE.to && weapon.state === 'Equipped' && !UNARMED[combat.recent.key] && S[PAUSE[n]]) { recent = PAUSE[n]; combat.recent = null; }
               startAttack(recent || openingAttack(n, loco.run, hasDir), hasDir ? inDir : null);
             }
             else if (act.st.time >= A.open) {
@@ -1870,6 +1930,15 @@
               else used = false;
             }
             else used = false;                                             // stays buffered until the combo window opens
+          } else used = false;
+        } else if (n === 'rage') {
+          // Spartan-style rage: only with a full meter, from the stance, a swing or a dodge (never mid-stumble or airborne)
+          if (rage.meter >= RAGE.max && !rage.active && !rage.activating && !combat.react && !dead && S.rageAct) {
+            combat.act = null; combat.dodge = null; combat.pending = null; combat.recent = null;
+            rage.activating = true; rage.since = tNow;
+            startReaction('rageAct', { heavy: false, blend: RAGE.blendIn });
+            combat.react.rage = true; combat.react.burst = false; combat.iframes = true;
+            events.emit('hero:rage', { phase: 'start' });
           } else used = false;
         } else if (n === 'interact') {
           const it = availableInteract(); if (it) { try { it.activate(); } catch (e) { console.warn(e); } }
@@ -1931,6 +2000,11 @@
         if (turn) { R.yaw = wrapA(R.yaw + turn.total * (turn.f(R.st.time) - turn.f(t0))); }   // rotational root motion
         if (R.rate) facing = R.yaw;
         if (R.curve && (R.rate || !dead)) rootMotion(R.curve, R.yaw, t0, R.st.time, R.rate ? 1 : (action.cur?.w ?? 1));
+        if (R.rage) {
+          combat.iframes = true;
+          if (!R.burst && R.st.time >= RAGE.burst) { R.burst = true; rage.active = true; rage.meter = RAGE.max; events.emit('hero:rage', { phase: 'burst' }); }
+          if (R.st.time >= R.end) { rage.activating = false; combat.iframes = false; if (!R.burst) { rage.active = true; events.emit('hero:rage', { phase: 'burst' }); } }
+        }
         if (!dead && R.st.time >= R.end) {
           if (R.st === S.down) {
             R.hold -= dt;
@@ -1949,7 +2023,7 @@
         if (D.st.time >= D.spec.to || cancel) { combat.dodge = null; combat.iframes = false; endAction(cancel ? XF.actionToMove : XF.actionToIdle); }
       } else if (combat.act) {
         const act = combat.act, A = act.A;
-        let ts = rateAt(A, act.st.time);
+        let ts = rateAt(A, act.st.time) * (rage.active ? RAGE.tempo : 1);   // rage: every swing faster
         if (!act.chargeDone && act.st.time >= A.charge.at) {
           const held = act.chargeHeld && IN && IN.st.held.heavy && allowAct;
           if (held && act.chargeT < A.charge.max) {
@@ -1984,7 +2058,8 @@
         }
         // attacks are in place: the body only turns toward the stick while the swing blends in (feet not yet planted)
         if (act.yaw != null && action.cur && (action.cur.w < 1 || ((A.pivot || act.realign || A.aim != null) && tt < A.wind))) facing += wrapA(act.yaw - facing) * damp(TURN_K * (A.pivot || act.realign || A.aim != null ? 1.1 : 1.6), dt0);
-        if (!act.impactFired && tt >= A.impact) { act.impactFired = true; events.emit('combat:impact', { key: act.key, heavy: !!A.heavy }); }
+        if (!act.impactFired && tt >= A.impact) { act.impactFired = true; events.emit('combat:impact', { key: act.key, heavy: !!A.heavy }); if (A.finisher) events.emit('combat:finisher', { key: act.key, kind: A.finisher, phase: 'impact' }); }
+        if (A.rehit && !act.rehitDone && tt >= A.rehit) { act.rehitDone = true; combat.hits.clear(); }   // the second cut of the turn hits again
         if (A.landing && !act.landFired && tt >= A.landing) { act.landFired = true; events.emit('combat:land', { key: act.key }); }
         if (act.queued && tt >= A.cancel) { const q2 = act.queued2; startAttack(act.queued, hasDir ? inDir : null); if (q2 && combat.act && combat.act !== act) combat.act.queued = q2; }
         else if (blockHeld && tt >= A.cancel) { combat.act = null; endAction(XF.chain); }       // guard cancels the follow-through
@@ -2199,10 +2274,12 @@
       speeds: () => ({ walk: V.walk, run: V.run }),
       weapon: { state: () => weapon.state, equip: requestEquip, unequip: requestUnequip, seat: () => weapon.seat, canThrow: () => false },
       combat: {
-        state: () => dead ? 'death' : combat.act ? combat.act.key : combat.dodge ? 'dodge' : combat.react ? (combat.react.heavy ? 'knockdown' : 'stagger') : tNow < combat.stun ? 'flinch' : combat.blocking ? 'block' : 'none',
+        state: () => dead ? 'death' : combat.act ? combat.act.key : combat.dodge ? 'dodge' : combat.react ? (combat.react.rage ? 'rage' : combat.react.heavy ? 'knockdown' : 'stagger') : tNow < combat.stun ? 'flinch' : combat.blocking ? 'block' : 'none',
         registerTarget(t) { targets.add(t); return () => targets.delete(t); }, targets: () => targets.size,
         hit: hitReaction, guardImpact: () => { guardRecoil = .98; setGuardPose('guardHit'); }, parried: () => { guardRecoil = 1; setGuardPose('guardParry'); combat.counterUntil = tNow + COUNTER.parry; }, blocking: () => combat.blocking, guardAge: () => tNow - guardSince,
-        invulnerable: () => combat.iframes, fight(target) { opponent = target; }, opponentAim: () => (opponent && opponent.aim ? opponent.aim() : null), reset: resetCombat, die,
+        invulnerable: () => combat.iframes, fight(target) { opponent = target; },
+        rage: () => ({ meter: rage.meter / RAGE.max, active: rage.active, activating: rage.activating, ready: rage.meter >= RAGE.max && !rage.active && !rage.activating, dmg: rage.active ? RAGE.dmg : 1, taken: rage.active || rage.activating ? RAGE.taken : 1, posture: rage.active ? RAGE.posture : 1 }),
+        fillRage(v = 1) { rage.meter = Math.max(0, Math.min(RAGE.max, v * RAGE.max)); }, opponentAim: () => (opponent && opponent.aim ? opponent.aim() : null), reset: resetCombat, die,
         timeline: () => ({ clip: action.cur?.st.clip.name ?? LOCO_KEYS.find(k => loco.w[k] > .5),
           time: action.cur?.st.time, window: combat.act?.A.act, heavy: !!combat.act?.A.heavy, groundStrike: !!combat.act?.A.landing, foot: !!combat.act?.A.foot, started: combat.act?.started, dodge: combat.dodge?.spec.iframes,
           key: combat.act?.key, charge: combat.act?.charge || 0, charging: !!(combat.act && !combat.act.chargeDone && combat.act.chargeT > 0), counter: !!combat.act?.counter }),
@@ -2248,5 +2325,5 @@
     return hero;
   }
 
-  window.SinHero = { create, resolveRig, InputController, buildHUD, hudSync, CONFIG: { STICK, XF, TURN_K, TURN_MAX, MAX_STEP, BUFFER, ATTACKS, COMBO, COUNTER, DODGE, STAGGER, FLINCH, CLIPS, HERO_SCALE } };
+  window.SinHero = { create, resolveRig, InputController, buildHUD, hudSync, CONFIG: { STICK, XF, TURN_K, TURN_MAX, MAX_STEP, BUFFER, ATTACKS, COMBO, COUNTER, DODGE, STAGGER, FLINCH, CLIPS, HERO_SCALE, AXE_ATTACKS, AXE_ATTACK_CLIPS, AXE_GRAPH, PAUSE, RAGE, RAGE_CLIPS, AXE_SYNTH } };
 })();
