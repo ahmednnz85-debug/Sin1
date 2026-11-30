@@ -10,7 +10,7 @@
    is stale, location.replace with ?sin=<id> — a new URL that both Fastly
    and Safari treat as a new cache key. A visible build stamp lets the player
    confirm which deploy is running. */
-window.__SIN_BUILD__ = "20261130-round5-cam";window.__SIN_SAME_COMBAT_CAM__ = true;
+window.__SIN_BUILD__ = "20261130-round5-cam2";
 (function(){
   function badge(id){
     try{
@@ -263,7 +263,7 @@ body.lunar-cinematic #touch{pointer-events:none}
 <script type="text/plain" data-legacy-script data-src="vfx/sin-vfx.js?v=4"></script>
 <script type="text/plain" data-legacy-script data-src="vfx/sin-vfx-weapons.js?v=2"></script>
 <script type="text/plain" data-legacy-script data-src="vfx/sin-vfx-combat.js?v=3"></script>
-<script type="text/plain" data-legacy-script data-src="guardian-encounter.js?v=17"></script>
+<script type="text/plain" data-legacy-script data-src="guardian-encounter.js?v=18"></script>
 <script type="text/plain" data-legacy-script data-src="r3-underworld.js?r3=irkalla-grounding1&warm=1&irkallaGate=1&covenant=1&combatVfx=2"></script>
 <script type="text/plain" data-legacy-script data-src="r3-sealed-zone.js?r3=chapter-boundaries1&chapters=2&warm=1&irkallaGate=1&covenant=1&combatVfx=1&r2cam=1"></script>
 <script type="text/plain" data-legacy-script data-src="wings.js?v=20261117-l1-stairs&archive=20261118-t3-column-torches&library=20261118-library-ready&offerings=20261118-t5-royal-offerings&sanctuary=20261118-t4-lunar-sanctuary&purification=20261118-t2-purification&entrance=20261118-t1-sacred-entrance&temple=20261119-temple-lintels&private=20261119-study-apartments&doors=20261119-library-doors&routes=20261119&clues=20261119&rooms=20261123&stream=20261125-yield2&fly=1&r3=transition1&chapter-fly=1&warm=2"></script>
@@ -1215,7 +1215,7 @@ function loop(ts){requestAnimationFrame(loop);try{if(!window.__sinFirstTickLogge
    else if(!camManual&&!liveBasis&&!moving&&stickIdleT>.8&&Math.abs(d)<1.75&&!hr.strafe){yaw+=d*(1-Math.exp(-dt*1.1));pitch+=(CAM_PITCH-pitch)*(1-Math.exp(-dt*.8));}}
   // Combat framing assist: an opponent drifting out of the shot (> ~32 deg off the lens heading) eases the camera
   // round until he is back at the edge of that cone. Manual camera input always wins.
-  if(!window.__SIN_SAME_COMBAT_CAM__&&!camManual&&canAct&&hero.combat.opponentAim){const oa=hero.combat.opponentAim();if(oa){const ox=oa.x-heroRoot.position.x,oz=oa.z-heroRoot.position.z;if(ox*ox+oz*oz<144&&ox*ox+oz*oz>.36){let d=Math.atan2(ox,oz)-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));const ex=Math.abs(d)-.56;if(ex>0)yaw+=Math.sign(d)*ex*(1-Math.exp(-dt*2.4));}}}
+  if(!camManual&&canAct&&hero.combat.opponentAim&&!(window.PalaceInterior&&PalaceInterior.combatYaw&&PalaceInterior.combatYaw()!=null)){const oa=hero.combat.opponentAim();if(oa){const ox=oa.x-heroRoot.position.x,oz=oa.z-heroRoot.position.z;if(ox*ox+oz*oz<144&&ox*ox+oz*oz>.36){let d=Math.atan2(ox,oz)-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));const ex=Math.abs(d)-.56;if(ex>0)yaw+=Math.sign(d)*ex*(1-Math.exp(-dt*2.4));}}}
   document.body.classList.toggle('hero-cinematic',!!(doorCinematic||interiorLock||intro));
   SinHero.hudSync(heroHud,hero,canAct);
   if(!hr.vertical){
