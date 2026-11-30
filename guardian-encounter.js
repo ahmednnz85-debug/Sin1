@@ -184,6 +184,12 @@
     const staff = nodes.get('Guardian_Staff'), grip = nodes.get('weapon_r');
     const gripLocal = staff.position.clone(), gripRotation = staff.quaternion.clone(), gripScale = staff.scale.clone();
     const mixer = new T.AnimationMixer(model), actions = new Map(), clips = new Map(animations.map(clip => [clip.name, clip]));
+    // round 5 Mixamo clips (optional): light / heavy hit reactions, knockback fall, get-up
+    const MIX = ['React_Light_Head', 'React_Big_Head', 'React_Big_Stomach', 'Fall_Back', 'Rise_Getting_Up_A'];
+    for (const name of MIX) if (clips.has(name)) {
+      const a = mixer.clipAction(clips.get(name)); a.setLoop(T.LoopOnce, 1); a.clampWhenFinished = true; actions.set(name, a);
+    }
+    const hasMix = name => actions.has(name);
     for (const name of [...LOOPS, ...SCRIPTS, ...ATTACKS.map(a => a.name)]) {
       const clip = clips.get(name);
       if (!clip) throw new Error('Guardian clip missing: ' + name);
@@ -605,7 +611,7 @@
       const push = pressure * (R ? R.posture : 1) * (1 + BONUS.chargePosture * charge) * (guardBreak && (strikeBody === 'guard' || strikeBody === 'guardImpact') ? 2.2 : 1);
       const result = C.resolveDamage(vitals, { damage, pressure: now < staggerUntil ? 0 : push,
         posture: now < staggerUntil ? 0 : push * 1.2, type: info.heavy ? 'heavy' : 'normal', parryable: false }, {
-        invulnerable: false, blocking: guarded, alignment, multiplier
+        invulnerable: strikeBody === 'down', blocking: guarded, alignment, multiplier
       }, info.point);
       if (!result) return null;
       result.region = info.region;
@@ -621,18 +627,19 @@
         strength: (info.attack === 'finJ' ? 1.52 : info.heavy ? 1.28 : .85) * (1 + .4 * charge), moon: !info.foot, floor: stand.y,
         kind: critical ? 'critical' : charge > .6 ? 'charged' : info.counter ? 'counter' : undefined
       });
+      const knockdownHit = critical || (info.heavy && (charge >= .6 || /^(finH|finJ|mDown|mRunJump)$/.test(info.attack)));
       if (critical) {
         // the critical blow ends the break: the Guardian recovers from it, the window is spent
         emit('critical', result, info.attack);
         staggerUntil = Math.min(staggerUntil, now + .35);
         vitals.recover(.2);
-        if (!result.killed) {                                   // the blow fells him: Knockdown, then Get_Up
-          selected = wave.strike = null; fx.cancelMove?.();
-          sampleAttack('Knockdown', .1);
-          strikeBody = 'down';
-          staggerUntil = now + 3.4;                              // no posture / flinch while he is on the floor
-          pendingCounter = false;
-        }
+      }
+      if (!result.killed && knockdownHit && strikeBody !== 'down' && strikeBody !== 'rise') {
+        selected = wave.strike = null; fx.cancelMove?.();
+        sampleAttack(hasMix('Fall_Back') ? 'Fall_Back' : 'Knockdown', .1);
+        strikeBody = 'down';
+        staggerUntil = now + 3.4;                              // no posture / flinch; invulnerable while down
+        pendingCounter = false;
       }
       contactImpulse(info.point, info.heavy ? .135 : .055);
       hitStop = critical ? .08 : info.heavy ? .062 : .031;
@@ -673,7 +680,10 @@
           fx.cancelMove?.();
         }
         const loc = wrap(Math.atan2(dx, dz) - actor.rotation.y);
-        const name = info.heavy ? 'Hit_Heavy' : Math.abs(loc) < .85 ? 'Hit_Light_Front' :
+        const frontal = Math.abs(loc) < .85;
+        const name = frontal && info.heavy && hasMix('React_Big_Head') ? (decision % 2 ? 'React_Big_Stomach' : 'React_Big_Head') :
+          frontal && !info.heavy && hasMix('React_Light_Head') && decision % 2 ? 'React_Light_Head' :
+          info.heavy ? 'Hit_Heavy' : Math.abs(loc) < .85 ? 'Hit_Light_Front' :
           Math.abs(loc) > 2.28 ? 'Hit_Light_Back' : loc > 0 ? 'Hit_Light_Left' : 'Hit_Light_Right';
         sampleAttack(name, .08);
         strikeBody = 'recoil';
@@ -1068,7 +1078,7 @@
       }
       if (strikeBody === 'down') {                             // felled: lies for the clip, then the authored get-up
         if (!actionComplete) return;
-        sampleAttack('Get_Up', .2);
+        sampleAttack(clipName === 'Fall_Back' && hasMix('Rise_Getting_Up_A') ? 'Rise_Getting_Up_A' : 'Get_Up', .2);
         action.setEffectiveTimeScale(1.3);
         strikeBody = 'rise';
         return;
@@ -1526,5 +1536,5 @@
     };
   }
 
-  root.SinGuardianEncounter = { mount, asset: 'assets/Guardian_of_the_Covenant.glb', config: TUNING, attacks: ATTACKS, body: BODY };
+  root.SinGuardianEncounter = { mount, asset: 'assets/Guardian_of_the_Covenant.glb', extraAnims: 'assets/Guardian_Mixamo_Anims.glb?v=20261130-r5e', config: TUNING, attacks: ATTACKS, body: BODY };
 })(globalThis);

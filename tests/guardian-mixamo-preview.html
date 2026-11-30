@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#333}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script></head><body>
+<script type="module">
+// Dev-only: round 5 Mixamo clips on the Guardian (frame strips). ?clip=Fall_Back
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+const W=1400,H=300, r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); r.setSize(W,H); r.setScissorTest(true); document.body.appendChild(r.domElement);
+const L=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const g=await L.loadAsync('../assets/Guardian_of_the_Covenant.glb'), x=await L.loadAsync('../assets/Guardian_Mixamo_Anims.glb');
+const sc=new THREE.Scene(); sc.background=new THREE.Color(0x3a332c); sc.add(new THREE.HemisphereLight(0xffffff,0x443322,3)); sc.add(new THREE.GridHelper(20,20));
+g.scene.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.material=new THREE.MeshStandardMaterial({color:0xb0a080});}}); sc.add(g.scene);
+const cam=new THREE.PerspectiveCamera(40,(W/7)/H,.1,100), m=new THREE.AnimationMixer(g.scene);
+window.__shot=(name)=>{const c=x.animations.find(a=>a.name===name); m.stopAllAction(); const a=m.clipAction(c); a.play();
+ for(let i=0;i<7;i++){a.time=c.duration*i/6; m.update(0); g.scene.updateMatrixWorld(true); const p=new THREE.Vector3(); g.scene.getObjectByName('Pelvis').getWorldPosition(p);
+  cam.position.set(p.x+4.5,1.6,p.z+1.5); cam.lookAt(p.x,1.1,p.z); r.setViewport(i*W/7,0,W/7,H); r.setScissor(i*W/7,0,W/7,H); r.render(sc,cam);}
+ return r.domElement.toDataURL('image/jpeg',.8);};
+window.__ready=true;
+</script></body></html>
