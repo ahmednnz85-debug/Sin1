@@ -83,8 +83,17 @@
       if (kind === 'spin' && phaseName === 'impact') { play('SIN_SPIN_WHIRL', { position: p, normal: up, groundY: p.y }); metrics.spin = (metrics.spin || 0) + 1; }
       if (kind === 'leap' && phaseName === 'start') play('SIN_LEAP_TAKEOFF', { position: p, normal: up, groundY: p.y });
     }
+    // Spartan-rage skin: an ember emissive on Sîn's own materials (not the axe), pulsed in update(); restored exactly on exit
+    let rageSkin = null;
+    function skin(on) {
+      if (on && !rageSkin && sinBody && sinBody.model) {
+        rageSkin = [];
+        sinBody.model.traverse(o => { if (!o.isMesh || !o.material) return; for (let q = o; q && q !== sinBody.model; q = q.parent) if (/axe|weapon|blade/i.test(q.name || '')) return; for (const m of (Array.isArray(o.material) ? o.material : [o.material])) if (m.emissive && !rageSkin.some(r => r.m === m)) { rageSkin.push({ m, c: m.emissive.clone(), i: m.emissiveIntensity, map: m.emissiveMap }); if (m.map && !m.emissiveMap) { m.emissiveMap = m.map; m.needsUpdate = true; } } });
+      } else if (!on && rageSkin) { for (const r of rageSkin) { r.m.emissive.copy(r.c); r.m.emissiveIntensity = r.i; if (r.m.emissiveMap !== r.map) { r.m.emissiveMap = r.map; r.m.needsUpdate = true; } } rageSkin = null; }
+    }
     function rage(on, body) {
       if (body) sinBody = body;
+      skin(!!on);
       if (!ready) { rageOn = !!on; return; }
       const w = vfx.weapons.get('axe');
       if (on && !rageOn) {
@@ -207,6 +216,7 @@
       for (let i = scheduled.length - 1; i >= 0; i--) if (clock >= scheduled[i].at) { const s = scheduled[i]; scheduled.splice(i, 1); s.run(); }
       if (aura && guardian) { /* the aura follows the Guardian's bones */ }
       if (rageOn && !rageAura && sinBody && enabled) { const rig = sinRig(); if (rig.bones.length) rageAura = vfx.play('SIN_RAGE_AURA', { rig: 'sin', socket: 'root', loop: true, seed: 7 }); }
+      if (rageSkin) { const k = 0.5 + 0.18 * Math.sin(clock * 7.5) + 0.06 * Math.sin(clock * 17.3); for (const r of rageSkin) { if (r.m.emissiveMap) r.m.emissive.setRGB(1.0, 0.32, 0.1); else r.m.emissive.setRGB(0.22, 0.05, 0.015); r.m.emissiveIntensity = k; } }
       vfx.update(dt);
     }
     function clear() {
@@ -235,7 +245,7 @@
       stats() { return Object.assign(legacy.stats(), { engine: ready ? 'sin-vfx' : failed ? 'failed: ' + failed : 'loading', engineStats: ready ? vfx.stats() : null, ...metrics, scheduled: scheduled.length, prep: prep.filter(h => h && h.alive).length, clock: +clock.toFixed(3) }); },
       engine: () => vfx,
       ready: () => ready,
-      dispose() { clear(); legacy.dispose(); if (vfx) vfx.dispose(); }
+      dispose() { skin(false); clear(); legacy.dispose(); if (vfx) vfx.dispose(); }
     };
   }
   root.SinVFXCombat = { create };

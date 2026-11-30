@@ -85,10 +85,10 @@ eff('SIN_RAGE_ACTIVATE', 'تفعيل الغضب', 'Rage activation', 2.6, 'burst
     L(name='light', type='light', color=EMBER, intensity=9, life=0.8, range=10, lift=1.2),
     L(name='shake', type='shake', amount=0.7, freq=22)])
 eff('SIN_RAGE_AURA', 'هالة الغضب', 'Rage aura (loop)', 1.0, 'aura', [
-    L(name='flames', type='stream', at='bones', sprite='r2_rage_flame', rate=34, life=[0.3, 0.55], size=[0.22, 0.4], sizeEnd=1.5, speed=[0.4, 1.0], dir='up', spread=25, gravity=-1.2, drag=1.5, rotation=0, intensity=0.85, fadeIn=0.12, fadeOut=0.7, dissolve=0.7, soft=0.2),
-    L(name='embers', type='stream', at='bones', sprite='spark_dot', ramp='rage', rate=40, life=[0.5, 1.1], size=[0.007, 0.016], speed=[0.4, 1.4], dir='up', spread=60, gravity=-1.0, drag=1.2, intensity=2.4, fadeOut=0.6, stretch=0.02, aspect=3, soft=0.02),
-    L(name='heat', type='stream', at='bones', sprite='soft_glow', ramp='rage', rate=16, life=[0.25, 0.45], size=[0.2, 0.32], sizeEnd=1.8, speed=[0.1, 0.3], dir='up', spread=40, drag=2, intensity=0.35, fadeIn=0.1, fadeOut=0.7, soft=0.3),
-    L(name='ground', type='stream', at='socket', socket='root', sprite='r2_rage_burst', orient='plane', rate=2.5, life=[0.7, 0.9], size=[1.4, 1.6], sizeEnd=2.4, intensity=0.35, fadeIn=0.2, fadeOut=0.6, rotation='random', soft=0.3, offset=[0.04, 0, 0])],
+    L(name='flames', type='stream', at='bones', sprite='r2_rage_flame', rate=72, life=[0.32, 0.6], size=[0.3, 0.52], sizeEnd=1.6, speed=[0.5, 1.2], dir='up', spread=25, gravity=-1.4, drag=1.5, rotation=0, intensity=1.45, fadeIn=0.12, fadeOut=0.7, dissolve=0.7, soft=0.2),
+    L(name='embers', type='stream', at='bones', sprite='spark_dot', ramp='rage', rate=80, life=[0.5, 1.1], size=[0.009, 0.02], speed=[0.4, 1.4], dir='up', spread=60, gravity=-1.0, drag=1.2, intensity=2.4, fadeOut=0.6, stretch=0.02, aspect=3, soft=0.02),
+    L(name='heat', type='stream', at='bones', sprite='soft_glow', ramp='rage', rate=30, life=[0.25, 0.45], size=[0.3, 0.45], sizeEnd=1.8, speed=[0.1, 0.3], dir='up', spread=40, drag=2, intensity=0.6, fadeIn=0.1, fadeOut=0.7, soft=0.3),
+    L(name='ground', type='stream', at='socket', socket='root', sprite='r2_rage_burst', orient='plane', rate=3, life=[0.7, 0.9], size=[1.5, 1.7], sizeEnd=2.6, intensity=0.6, fadeIn=0.2, fadeOut=0.6, rotation='random', soft=0.3, offset=[0.04, 0, 0])],
     loop=True, followSocket=True)
 
 def rageify(src):
