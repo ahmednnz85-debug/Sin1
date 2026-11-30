@@ -4,7 +4,7 @@
 
   const RULES = Object.freeze({
     hero: { health: 100, posture: 100, recovery: 28 },
-    parryWindow: 0.16, guardArc: Math.cos(68 * Math.PI / 180), guardDamage: 0.18,
+    parryWindow: 0.16, guardArc: Math.cos(68 * Math.PI / 180), guardDamage: 0, guardHeavy: 0.4,   // round 3: a guarded light blow costs nothing, a heavy one still hurts (40 %)
     postureDelay: 2.1, tick: 1 / 120, maxTicks: 12
   });
   const clamp = (value, max) => Math.max(0, Math.min(max, value));
@@ -45,7 +45,8 @@
       return { kind: 'parry', damage: 0, broken: false, point: contact };
     }
     const broken = vitals.pressure(guard ? attack.posture : (attack.pressure || 0));
-    const amount = attack.damage * (guard && !broken ? RULES.guardDamage : 1) * (defense.multiplier || 1);
+    const heavy = attack.type === 'heavy' || attack.type === 'spirit' || attack.heavy || !!attack.wave;
+    const amount = attack.damage * (guard && !broken ? (heavy ? RULES.guardHeavy : RULES.guardDamage) : 1) * (defense.multiplier || 1);
     const previous = vitals.state.health;
     vitals.damage(amount);
     return {

@@ -93,7 +93,10 @@
     // Mixamo Pro Melee Axe / Sword & Shield mocap retargeted onto Sîn (assets/Sin_Mixamo_Anims.glb, tools/mixamo):
     // a one-handed axe like his, so the right-hand grip and the axe line are the performer's own
     m360h: 'mxa_atk_360h', m360l: 'mxa_atk_360l', mBack: 'mxa_atk_back', mDown: 'mxa_atk_down', mHoriz: 'mxa_atk_horiz',
-    mKick: 'mxa_kick1', mRunJump: 'mxa_runjump_atk', mLunge: 'mxs_attack2'
+    mKick: 'mxa_kick1', mRunJump: 'mxa_runjump_atk', mLunge: 'mxs_attack2',
+    // round 3, bare-handed (axe on the back): the crouched spinning sweep kick of the great-sword pack and the flying
+    // knee + right cross of Extras2 (its own root motion: the leap carries him ~2 m)
+    uSpin: 'mxg_kick2', uJumpKnee: 'mx2_knee_combo'
   };
   // Mixamo clips cut at load to the part the game plays ([from, to] s; the _RM root-motion pair is cut the same way)
   const MIX_TRIM = { mxa_react_gut: [0, 1.1], mxa_react_r: [0.05, 1.2], mxa_react_l: [0, 0.95], mxa_battlecry: [0, 2.45], mxe_dodge_f: [0.08, 0.95], mxe_dodge_b: [0.05, 1.05], mxe_quick_roll: [0, 1.3] };
@@ -122,14 +125,18 @@
     // stance late in the clip: their cancel / move / end sit where the feet are back within ~0.25 m of the combat idle,
     // so the next move never starts on teleported feet (stance audit: tools/mixamo, contact sheets in the evidence folder);
     // the recovery runs fast instead. chainIn: a longer cross-fade into these moves (feet blend, no pop).
-    m360h: { from: .18, act: [.95, 1.16], impact: 1.05, open: .85, cancel: 2.36, move: 2.36, end: 2.45, tempo: [[0, 1.55], [.85, 1.05], [1.2, 1.75]], dmg: 22, heavy: true, push: .8, chainIn: .14 },
-    m360l: { from: .08, act: [.83, 1.02], impact: .93, open: .75, cancel: 1.95, move: 1.95, end: 2.05, tempo: [[0, 1.5], [.75, 1.05], [1.05, 1.65]], dmg: 18, heavy: true, push: .6, chainIn: .14 },
-    mBack: { from: .12, act: [.94, 1.38], impact: 1.03, rehit: 1.22, open: .95, cancel: 2.4, move: 2.4, end: 2.5, tempo: [[0, 1.55], [.9, 1.05], [1.4, 1.8]], dmg: 15, chainIn: .14 },
-    mDown: { act: [.72, .92], impact: .82, open: .62, cancel: 1.1, move: 1.25, end: 1.5, tempo: [[0, 1.35], [.65, 1.0], [.95, 1.45]], dmg: 26, heavy: true, push: .8, landing: .84, chainIn: .14 },
-    mHoriz: { act: [.88, 1.08], impact: .98, open: .8, cancel: 1.25, move: 1.4, end: 1.7, tempo: [[0, 1.5], [.8, 1.05], [1.1, 1.5]], dmg: 20, push: .6, chainIn: .14 },
-    mKick: { from: .25, act: [.47, .63], impact: .55, open: .5, cancel: 1.12, move: 1.12, end: 1.25, tempo: [[0, 1.4], [.45, 1.0], [.66, 1.45]], dmg: 12, push: 1.1, foot: true, chainIn: .14 },
-    mRunJump: { from: .1, act: [1.6, 1.8], impact: 1.7, landing: 1.72, open: 1.75, cancel: 2.73, move: 2.73, end: 2.8, tempo: [[0, 1.3], [1.45, 1.0], [1.85, 1.5]], dmg: 36, heavy: true, push: 1.0, full: true, finisher: 'leap', chainIn: .14 },
-    mLunge: { act: [.47, .66], impact: .55, open: .5, cancel: .86, move: .88, end: .9, tempo: [[0, 1.2], [.45, 1.0], [.7, 1.3]], dmg: 18, push: .6, chainIn: .14 }
+    m360h: { from: .18, act: [.95, 1.16], impact: 1.05, open: .85, cancel: 2.36, move: 2.36, end: 2.45, tempo: [[0, 1.71], [.85, 1.05], [1.2, 1.93]], dmg: 22, heavy: true, push: .8, chainIn: .14 },
+    m360l: { from: .08, act: [.83, 1.02], impact: .93, open: .75, cancel: 1.95, move: 1.95, end: 2.05, tempo: [[0, 1.65], [.75, 1.05], [1.05, 1.81]], dmg: 18, heavy: true, push: .6, chainIn: .14 },
+    mBack: { from: .12, act: [.94, 1.38], impact: 1.03, rehit: 1.22, open: .95, cancel: 2.4, move: 2.4, end: 2.5, tempo: [[0, 1.71], [.9, 1.05], [1.4, 1.98]], dmg: 15, chainIn: .14 },
+    mDown: { act: [.72, .92], impact: .82, open: .62, cancel: 1.1, move: 1.25, end: 1.5, tempo: [[0, 1.49], [.65, 1.0], [.95, 1.59]], dmg: 26, heavy: true, push: .8, landing: .84, chainIn: .14 },
+    mHoriz: { act: [.88, 1.08], impact: .98, open: .8, cancel: 1.25, move: 1.4, end: 1.7, tempo: [[0, 1.65], [.8, 1.05], [1.1, 1.65]], dmg: 20, push: .6, chainIn: .14 },
+    mKick: { from: .25, act: [.47, .63], impact: .55, open: .5, cancel: 1.12, move: 1.12, end: 1.25, tempo: [[0, 1.54], [.45, 1.0], [.66, 1.59]], dmg: 12, push: 1.1, foot: true, chainIn: .14 },
+    mRunJump: { from: .1, act: [1.6, 1.8], impact: 1.7, landing: 1.72, open: 1.75, cancel: 2.73, move: 2.73, end: 2.8, tempo: [[0, 1.43], [1.45, 1.0], [1.85, 1.65]], dmg: 36, heavy: true, push: 1.0, full: true, finisher: 'leap', chainIn: .14 },
+    // measured (tests/mixamo-preview measure, ball / knee speed): uSpin sweeps 0.60-0.73 and again 0.90-1.03; uJumpKnee
+    // leaves the floor at 0.57, knee at the apex 0.8-1.0, the right cross 1.2-1.3, lands crouched 1.55-2.3
+    uSpin: { act: [.6, 1.05], impact: .7, open: .95, cancel: 1.3, move: 1.35, end: 1.5, tempo: [[0, 1.35], [.55, 1.0], [1.1, 1.5]], dmg: 18, push: 1.2, heavy: true, limb: 'ff', chainIn: .14 },
+    uJumpKnee: { act: [.62, 1.32], impact: .95, landing: 1.56, open: 1.6, cancel: 2.3, move: 2.4, end: 2.6, tempo: [[0, 1.25], [.55, 1.0], [1.4, 1.6]], dmg: 24, heavy: true, push: 1.0, full: true, limb: 'kn', chainIn: .14 },
+    mLunge: { act: [.47, .66], impact: .55, open: .5, cancel: .86, move: .88, end: .9, tempo: [[0, 1.32], [.45, 1.0], [.7, 1.43]], dmg: 18, push: .6, chainIn: .14 }
   };
   // Unarmed set (axe on the back): windows cut at load from the boxing / kick mocap of Sin_Final_Enhanced.glb
   // (mx_boxing #75, mx_big_front_kick #74; mx_shadow_boxing #81 hops between punches, mx_roundhouse_kick #80 is a
@@ -153,8 +160,11 @@
   //   chop: the two-handed overhead executioner's cleave of kbs_sword_combo_01 (#70) 3.10-4.75 s: both hands lift
   //   the haft over the head (0.1-0.5), drive it straight down (hand speed peak at 0.86, -10 deg off the hips' line,
   //   both hands 7-9 cm apart on the haft) and settle low. The heavy of the launcher and of the pause stance.
-  const AXE_SYNTH = { chop: { src: ['kbs_sword_combo_01', 3.10, 4.75], yaw: 10 } };
-  const UNARMED_GRAPH = { uJab: { light: 'uDouble', heavy: 'uFront' }, uDouble: { light: 'uCross', heavy: 'uFront' }, uCross: { light: 'uFront', heavy: 'uFront' } };
+  //   fistGuard (round 3): the bare-handed guard, the boxer's high guard of mx_boxing 0-1.0 s (both fists at the jaw,
+//   right hand 0.47-0.50 m above the hips, < 6 cm drift: a breathing hold). Replaces the shield-arm idle of GUARD_CLIPS,
+//   which bare-handed read as a stiff arm held straight out. Upper-body overlay only, like the axe guard.
+  const AXE_SYNTH = { chop: { src: ['kbs_sword_combo_01', 3.10, 4.75], yaw: 10 }, fistGuard: { src: ['mx_boxing', 0, 1.0], yaw: 12 } };
+  const UNARMED_GRAPH = { uJab: { light: 'uDouble', heavy: 'uFront' }, uDouble: { light: 'uCross', heavy: 'uFront' }, uCross: { light: 'uFront', heavy: 'uSpin' }, uFront: { light: 'uJab', heavy: 'uSpin' } };
   const UNARMED_OPEN = { light: 'uJab', heavy: 'uFront' };
   // Kratos-style strings (GoW 2018 / Ragnarok Leviathan Axe):
   //   light  L L L L L ...........  atkR > sweep > triple > tripleTwo > tripleThree, then L = the whirlwind (spin)
@@ -186,7 +196,8 @@
     sweep: { reach: 1.9, step: 0.8 }, triple: { reach: 1.85, step: 0.8 }, tripleTwo: { reach: 1.85, step: 0.7 }, tripleThree: { reach: 1.9, step: 0.8 },
     spin: { reach: 1.9, step: 0.6 }, chop: { reach: 1.95, step: 0.9 }, riseSlash: { reach: 1.85, step: 0.8 }, spinKick: { reach: 1.7, step: 0.6 }, parryCut: { reach: 1.85, step: 0.9 },
     m360h: { reach: 1.9, step: 0.8 }, m360l: { reach: 1.85, step: 0.7 }, mBack: { reach: 1.85, step: 0.7 }, mDown: { reach: 1.95, step: 0.9 }, mHoriz: { reach: 1.9, step: 0.8 },
-    mKick: { reach: 1.6, step: 0.6 }, mRunJump: { reach: 2.0, step: 1.4 }, mLunge: { reach: 1.9, step: 1.0 } };
+    mKick: { reach: 1.6, step: 0.6 }, mRunJump: { reach: 2.0, step: 1.4 }, mLunge: { reach: 1.9, step: 1.0 },
+    uSpin: { reach: 1.5, step: 0.4 }, uJumpKnee: { reach: 2.2, step: 1.2 } };
   const rateAt = (A, t) => { let r = 1; for (const [at, v] of A.tempo || []) if (t >= at) r = v; return r; };
   // grace: a press this soon after a string's last cut ended (back in the stance) still continues the string
   const COMBO = { grace: 0.3, light: ['atkR', 'atkD', 'finH'], heavyAfterLight: 'finJ', heavy: 'finH', sprintLight: 'atkR', sprintHeavy: 'finJ' };
@@ -201,12 +212,12 @@
     sideL: { clip: 'Dodge_Left', from: 0.14, rate: 1.45, iframes: [0.26, 0.56], cancel: 0.72 },
     sideR: { clip: 'Dodge_Right', from: 0.14, rate: 1.45, iframes: [0.26, 0.56], cancel: 0.72 },
     evadeBack: { clip: 'Axe_Dodge_Back', rate: 1, iframes: [0.10, 0.37], cancel: 0.51 },
-    evadeRoll: { clip: 'Axe_Dodge_Roll', rate: 1, iframes: [0.16, 0.55], cancel: 0.79 },
+    evadeRoll: { clip: 'Axe_Dodge_Roll', rate: 1.25, iframes: [0.16, 0.55], cancel: 0.79 },
     // Mixamo: stick forward = the forward evade (2 m lunge-step), stick back = the long back-step (2 m hop), sprinting = the
     // roll that comes up running (3 m). Clip times after MIX_TRIM.
     evadeFwd: { clip: 'mxe_dodge_f', rate: 1.3, iframes: [0.12, 0.62], cancel: 0.74 },
     hopBack: { clip: 'mxe_dodge_b', rate: 1.3, iframes: [0.12, 0.7], cancel: 0.85 },
-    rollRun: { clip: 'mxe_quick_roll', rate: 1.05, iframes: [0.04, 0.72], cancel: 0.92 }
+    rollRun: { clip: 'mxe_quick_roll', rate: 1.3, iframes: [0.04, 0.72], cancel: 0.92 }
   };
   const EVADE_STRETCH = 1.55;                    // quick side evade: Dodge_Left/Right root travel x1.55 (0.62 m -> ~0.96 m)
   const RISE_TURN = -79;                         // deg: Combat_Get_Up ends turned this far from its start (hips, measured)
@@ -248,7 +259,10 @@
   const GUARD_CLIPS = { guardEnter: 'Axe_Block_Enter', guardLoop: 'Axe_Block_Loop',
     guardHit: 'Axe_Block_Impact', guardParry: 'Axe_Perfect_Parry',
     guardStepUp: 'Axe_Guard_StepFwdR_High', guardStepBack: 'Axe_Guard_StepBackL_Overhead',
-    guardTurnHigh: 'Axe_TurnR_GuardHigh', guardTurnBack: 'Axe_Guard_StepBack_TurnR' };
+    guardTurnHigh: 'Axe_TurnR_GuardHigh', guardTurnBack: 'Axe_Guard_StepBack_TurnR',
+    // round 3, bare hands (axe on the back): Mixamo's forearm guard held up in front of the face, and its braced impact
+    fistGuard: 'mxs_block_idle' };   // fistGuard is re-cut from mx_boxing (AXE_SYNTH); a blow on it = the guard recoil, fists stay up
+  const AXE_GUARD_KEYS = ['guardEnter', 'guardLoop', 'guardHit', 'guardParry'];
   const GUARD_T = 0.02;                           // guard pose: km_dodge_back frame 0 (axe raised across the head)
   const STAGGER = { to: 0.72 };                  // medium hit: first stumble of `fall`
   // Light hit: no clip. A directional, additive flinch of the spine chain and head on top of whatever the body
@@ -424,6 +438,7 @@
     lib.dirWalk = DIR_KEYS.every(k => lib[k]);
     lib.run = lib.run.clone();
     closeLoop(lib.run, 0.06);   // the authored last frame does not meet the first one; blend only the final 60 ms
+    if (lib.fistGuard) closeLoop(lib.fistGuard, 0.25);   // the boxer's guard: 1 s breathing hold, seam blended
     // Drop every other clip: one hero, one set of clips in memory.
     // the standing reference for the floor and the foot heights (sole heights decide walk-lock contact): the neutral
     // authored stand, not the combat-ready idle (its bent knees / rolled feet put every contact threshold off)
@@ -805,8 +820,8 @@
     for (const k of ['atkR', 'atkD', 'finH', 'finJ']) addState(k, lib[k], false);
     addState('dodge', lib.dodge, false); addState('dodgeM', lib.dodgeM, false);
     const extras = [...Object.keys(ENHANCED_DODGE), ...Object.keys(ENHANCED_REACTIONS),
-      ...Object.keys(HIT_REACTIONS), ...Object.keys(JUMP_CLIPS), ...Object.keys(GUARD_CLIPS), ...Object.keys(AXE_ATTACK_CLIPS), ...Object.keys(RELAX_CLIPS), ...Object.keys(UNARMED), ...Object.keys(RAGE_CLIPS), ...Object.keys(AXE_SYNTH)];
-    const loops = new Set(['jumpAir', 'guardLoop', 'relaxLoop']);
+      ...Object.keys(HIT_REACTIONS), ...Object.keys(JUMP_CLIPS), ...Object.keys(GUARD_CLIPS), ...Object.keys(AXE_ATTACK_CLIPS), ...Object.keys(RELAX_CLIPS), ...Object.keys(UNARMED), ...Object.keys(RAGE_CLIPS), ...Object.keys(AXE_SYNTH).filter(k => !(k in GUARD_CLIPS))];
+    const loops = new Set(['jumpAir', 'guardLoop', 'relaxLoop', 'fistGuard']);
     for (const key of extras) if (lib[key]) addState(key, lib[key], loops.has(key), { lazy: true });
     addState('guard', lib.dodge, false, { time: GUARD_T });
     addState('grip', lib.cidle, false, { time: 0 });
@@ -1087,7 +1102,19 @@
     buttons.rage.insertAdjacentHTML('afterbegin', '<i class="rage-ring"></i>');   // the meter: a ring that fills around the button
     buttons.lock.classList.add('hidden'); buttons.interact.classList.add('hidden');
     buttons.run.classList.add('hidden');   // the run is the stick rim now; the slot is kept for keyboard-less fallbacks
-    return { stick, knob: stick.querySelector('#knob'), pad, buttons };
+    // Sin's life bar, always on screen while playing (round 3); the fight HUD shows its own copy, so this one steps aside then
+    let life = doc.getElementById('sin-life');
+    if (!life) {
+      life = doc.createElement('div'); life.id = 'sin-life'; life.setAttribute('role', 'meter'); life.setAttribute('aria-label', 'صحة سين');
+      life.innerHTML = '<span aria-hidden="true">☾</span><div><i></i><b></b></div>'; doc.body.appendChild(life);
+      const css = doc.createElement('style');
+      css.textContent = '#sin-life{position:fixed;z-index:30;top:calc(env(safe-area-inset-top,0px) + 3.25rem);left:max(1rem,env(safe-area-inset-left,0px));width:clamp(6.2rem,23vw,15rem);display:none;align-items:center;gap:.45rem;direction:ltr;pointer-events:none}' +
+        'body.playing #sin-life{display:flex}body.hero-cinematic #sin-life,body.covenant-cutscene #sin-life,body:has(.covenant[data-view="active"]) #sin-life{display:none}' +
+        '#sin-life>span{color:#d9b77c;font-size:1.6rem;line-height:1;text-shadow:0 1px 4px #000}#sin-life>div{position:relative;flex:1;height:.56rem;background:#211a17;border:1px solid #c79c5f;box-shadow:0 0 0 2px #201a15,0 2px 8px #000c}' +
+        '#sin-life i,#sin-life b{position:absolute;inset:0;transform-origin:left center;transition:transform .14s ease-out;background:#cc9862}#sin-life b{background:linear-gradient(#4a9f8c,#155046)}#sin-life.critical b{background:linear-gradient(#c0503c,#5e2219)}';
+      doc.head.appendChild(css);
+    }
+    return { stick, knob: stick.querySelector('#knob'), pad, buttons, life, lifeFill: life.querySelector('b'), lifeLag: life.querySelector('i'), lifeV: 1, lifeLagV: 1 };
   }
   // reflect controller state on the HUD (cheap: only class toggles when something changed)
   function hudSync(hud, hero, canAct) {
@@ -1107,6 +1134,13 @@
     if (B.rage.dataset.pct !== String(pct)) { B.rage.dataset.pct = String(pct); B.rage.style.setProperty('--rage', R.meter.toFixed(3)); }
     set(B.rage, 'ready', R.ready && canAct); set(B.rage, 'on', R.active || R.activating);
     set(B.rage, 'disabled', !(R.ready && canAct) && !R.active);
+    const V = hero.vitals;
+    if (V && hud.life) {
+      const f = Math.max(0, Math.min(1, V.state.health / (V.maximum || 100)));
+      if (f !== hud.lifeV) { hud.lifeV = f; hud.lifeFill.style.transform = 'scaleX(' + f.toFixed(3) + ')'; hud.life.setAttribute('aria-valuenow', String(Math.ceil(f * 100))); set(hud.life, 'critical', f <= .25); }
+      const lag = f > hud.lifeLagV ? f : hud.lifeLagV + (f - hud.lifeLagV) * .06;
+      if (Math.abs(lag - hud.lifeLagV) > 1e-3 || lag === f && hud.lifeLagV !== f) { hud.lifeLagV = Math.abs(lag - f) < 2e-3 ? f : lag; hud.lifeLag.style.transform = 'scaleX(' + hud.lifeLagV.toFixed(3) + ')'; }
+    }
     const body = hud.pad.ownerDocument.body; if (body && body.classList.contains('sin-rage') !== (R.active || R.activating)) body.classList.toggle('sin-rage', R.active || R.activating);
   }
 
@@ -1339,6 +1373,30 @@
     const vitals = window.SinCombat?.createVitals(window.SinCombat.RULES.hero);
     let jump = null, guardPose = null, relax = null, relaxT = 0, lastFight = -99;
     let guardTravel = 0;
+    // round 3: the axe's frost glow everywhere (not only inside the fight's VFX engine). One cloned material on the axe
+    // mesh, its own albedo as the emissive map (the steel and the runes light, not a flat blue), a slow breathing pulse,
+    // brighter through a cut's active window, ember red in rage. No extra draw call, no light, no texture.
+    const glow = { mats: null, t: 0, k: 0 };
+    function weaponGlow(dt) {
+      if (glow.mats === null) {
+        glow.mats = [];
+        const axeRoot = rig.axe || rig.weapon;
+        axeRoot?.traverse(o => {
+          if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+          const m = o.material.clone(); o.material = m;
+          if (!m.emissive) return;
+          m.emissiveMap = m.map || m.emissiveMap; m.emissive.setRGB(.55, .8, 1); m.emissiveIntensity = 0; m.needsUpdate = true;
+          glow.mats.push(m);
+        });
+      }
+      if (!glow.mats.length) return;
+      glow.t += dt;
+      const striking = combat.act && combat.act.st.time >= combat.act.A.act[0] - .12 && combat.act.st.time <= combat.act.A.act[1] + .1;
+      const want = (striking ? .62 : .2 + .08 * Math.sin(glow.t * 2.1)) * (weapon.seat === 'hand' ? 1 : .55);
+      glow.k += (want - glow.k) * (1 - Math.exp(-dt * (striking ? 14 : 4)));
+      const hot = rage.active || rage.activating;
+      for (const m of glow.mats) { m.emissiveIntensity = glow.k; if (hot) m.emissive.setRGB(1, .38, .16); else m.emissive.setRGB(.55, .8, 1); }
+    }
     const guardParts = Object.keys(GUARD_CLIPS).map(key => S[key]).filter(Boolean);
     function setGuardPose(key) {
       guardPose = S[key];
@@ -1373,7 +1431,8 @@
       }
     }
     const limbPoint = name => ({ node: model.getObjectByName(name), previous: new T.Vector3(), current: new T.Vector3() });
-    const limbs = { fl: ['foot_l', 'ball_l'], fr: ['foot_r', 'ball_r'], hl: ['lowerarm_l', 'hand_l'], hr: ['lowerarm_r', 'hand_r'] };
+    const limbs = { fl: ['foot_l', 'ball_l'], fr: ['foot_r', 'ball_r'], hl: ['lowerarm_l', 'hand_l'], hr: ['lowerarm_r', 'hand_r'],
+      ff: ['ball_l', 'foot_l', 'foot_r', 'ball_r'], kn: ['thigh_l', 'calf_l', 'thigh_r', 'calf_r', 'lowerarm_r', 'hand_r'] };
     for (const k in limbs) limbs[k] = limbs[k].map(limbPoint);
     const kick = limbs.fl;
     const HEAD_LOCAL = new T.Vector3(0, 0.40, 0), MID_LOCAL = new T.Vector3(0, 0.22, 0);
@@ -1529,6 +1588,7 @@
       events.emit('combat:attack', { key });
     }
     function openingAttack(kind, running, moving) {
+      if (weapon.state === 'Holstered' && kind === 'heavy' && moving && S.uJumpKnee) return 'uJumpKnee';   // bare-handed, on the move: the flying knee
       if (weapon.state === 'Holstered' && S[UNARMED_OPEN[kind]]) return UNARMED_OPEN[kind];   // fists and feet, the axe stays on the back
       if (tNow < (combat.counterUntil || 0) && S.parryCut) return 'parryCut';
       // heavy: standing = the raised overhead cleave (chargeable); moving = the dash attack; sprinting = the leap slam
@@ -2122,10 +2182,11 @@
       const owned = !!(action.cur || push.mode);                       // something other than locomotion drives the body
 
       // ---------- 4. locomotion state + facing
-      const blocking = blockHeld && weapon.state === 'Equipped' && !owned;
+      const bare = weapon.state === 'Holstered' && !!S.fistGuard;
+      const blocking = blockHeld && (weapon.state === 'Equipped' || bare) && !owned;
       if (blockHeld && !guardHeld) guardSince = tNow;
       guardHeld = blockHeld;
-      if (blockHeld && weapon.state === 'Holstered' && !owned) requestEquip();
+      if (blockHeld && weapon.state === 'Holstered' && !owned && !bare) requestEquip();   // no bare-hand guard clip: draw the axe
       if (!blocking || !hasDir) guardTravel = 0;
       else if (!guardTravel && guardPose?.key === 'guardLoop') {
         const relative = wrapA(desiredYaw - facing);
@@ -2134,7 +2195,9 @@
         setGuardPose(backward ? (turnRight ? 'guardTurnBack' : 'guardStepBack') : (turnRight ? 'guardTurnHigh' : 'guardStepUp'));
         guardTravel = 1;
       }
-      if (blocking && !combat.blocking && guardPose?.key !== 'guardParry') setGuardPose('guardEnter');
+      if (blocking && !combat.blocking && guardPose?.key !== 'guardParry') setGuardPose(bare ? 'fistGuard' : 'guardEnter');
+      if (blocking && bare && guardPose && !guardPose.key.startsWith('fist')) setGuardPose('fistGuard');
+      if (blocking && !bare && guardPose && guardPose.key.startsWith('fist')) setGuardPose('guardLoop');
       combat.blocking = blocking;
       const cap = Math.min(ctx.cap == null ? 99 : ctx.cap, blocking ? 1.5 : 99);
       const idleKey = (weapon.seat === 'hand' || weapon.state === 'Equipping') ? 'cidle' : 'idle';
@@ -2263,12 +2326,12 @@
       S.idle.time += dt; S.cidle.time += dt;
       combat.block += ((blocking ? 1 : 0) - combat.block) * damp(blocking ? 16 : 10, dt);
       guardRecoil = Math.max(0, guardRecoil - dt0 * 5.8);
-      if (guardParts.length === Object.keys(GUARD_CLIPS).length) {
+      if (AXE_GUARD_KEYS.every(k => S[k])) {
         if (guardPose) {
-          const rate = guardPose.key === 'guardParry' ? 1.65 : guardPose.key === 'guardHit' || guardPose.key.startsWith('guardStep') || guardPose.key.startsWith('guardTurn') ? 1.2 : 1;
+          const rate = guardPose.key === 'guardParry' ? 1.65 : guardPose.key === 'fistGuardHit' ? 1.15 : guardPose.key === 'guardHit' || guardPose.key.startsWith('guardStep') || guardPose.key.startsWith('guardTurn') ? 1.2 : 1;
           guardPose.time += dt * rate;
-          if (guardPose.key !== 'guardLoop' && guardPose.time >= guardPose.dur) {
-            if (blocking) setGuardPose('guardLoop');
+          if (guardPose.key !== 'guardLoop' && guardPose.key !== 'fistGuard' && guardPose.time >= guardPose.dur) {
+            if (blocking) setGuardPose(guardPose.key.startsWith('fist') ? 'fistGuard' : 'guardLoop');
             else guardPose = null;
           }
         }
@@ -2286,6 +2349,7 @@
       S.grip.time = 0;
       anim.evaluate(dt);
       maintainWeaponAttachment();
+      weaponGlow(dt0);
 
       // ---------- 7. root transform, then IK on the final pose
       model.position.y = modelBaseY;
@@ -2328,7 +2392,7 @@
       combat: {
         state: () => dead ? 'death' : combat.act ? combat.act.key : combat.dodge ? 'dodge' : combat.react ? (combat.react.rage ? 'rage' : combat.react.heavy ? 'knockdown' : 'stagger') : tNow < combat.stun ? 'flinch' : combat.blocking ? 'block' : 'none',
         registerTarget(t) { targets.add(t); return () => targets.delete(t); }, targets: () => targets.size,
-        hit: hitReaction, guardImpact: () => { guardRecoil = .98; setGuardPose('guardHit'); }, parried: () => { guardRecoil = 1; setGuardPose('guardParry'); combat.counterUntil = tNow + COUNTER.parry; }, blocking: () => combat.blocking, guardAge: () => tNow - guardSince,
+        hit: hitReaction, guardImpact: () => { guardRecoil = .98; setGuardPose(weapon.state === 'Holstered' && S.fistGuard ? 'fistGuard' : 'guardHit'); }, parried: () => { guardRecoil = 1; setGuardPose(weapon.state === 'Holstered' && S.fistGuard ? 'fistGuard' : 'guardParry'); combat.counterUntil = tNow + COUNTER.parry; }, blocking: () => combat.blocking, guardAge: () => tNow - guardSince,
         invulnerable: () => combat.iframes, fight(target) { opponent = target; },
         rage: () => ({ meter: rage.meter / RAGE.max, active: rage.active, activating: rage.activating, ready: rage.meter >= RAGE.max && !rage.active && !rage.activating, dmg: rage.active ? RAGE.dmg : 1, taken: rage.active || rage.activating ? RAGE.taken : 1, posture: rage.active ? RAGE.posture : 1 }),
         fillRage(v = 1) { rage.meter = Math.max(0, Math.min(RAGE.max, v * RAGE.max)); }, opponentAim: () => (opponent && opponent.aim ? opponent.aim() : null), reset: resetCombat, die,
