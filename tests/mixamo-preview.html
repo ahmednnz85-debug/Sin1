@@ -1,0 +1,75 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Mixamo clip preview (Sin)</title>
+<style>html,body{margin:0;background:#2a2622}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head><body><canvas id="c"></canvas>
+<script type="module">
+// Dev-only preview of retargeted clips on Sin (tools/mixamo). ?anims=<glb in assets/ or abs path>&file=Sin_Final_Enhanced
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const qs = new URLSearchParams(location.search);
+const W = +(qs.get('w') || 360), H = +(qs.get('h') || 360);
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x3a332c);
+const camera = new THREE.PerspectiveCamera(40, W / H, .05, 100);
+scene.add(new THREE.HemisphereLight(0xfff2e0, 0x40342a, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(3, 6, 4); sun.castShadow = true; scene.add(sun);
+const grid = new THREE.GridHelper(20, 40, 0x8a7a60, 0x5a4e40); scene.add(grid);
+const L = new GLTFLoader();
+const hero = await L.loadAsync('../assets/' + (qs.get('file') || 'Sin_Final_Enhanced') + '.glb');
+const anims = await L.loadAsync(qs.get('anims').startsWith('/') ? qs.get('anims') : '../assets/' + qs.get('anims') + '.glb');
+const model = hero.scene; model.scale.setScalar(1.85); scene.add(model);
+model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } if (o.name === 'Icosphere') o.visible = false; });
+const mixer = new THREE.AnimationMixer(model);
+const clips = Object.fromEntries([...hero.animations, ...anims.animations].map(c => [c.name, c]));
+let act = null;
+const box = new THREE.Box3();
+window.__pv = {
+  clips: Object.keys(clips).map(n => [n, +clips[n].duration.toFixed(3)]),
+  render(name, t, view = 'side', follow = true) {
+    if (!act || act.getClip().name !== name) { mixer.stopAllAction(); act = mixer.clipAction(clips[name]); act.play(); }
+    act.time = t; mixer.update(0); model.updateMatrixWorld(true);
+    const p = new THREE.Vector3(); model.getObjectByName('pelvis').getWorldPosition(p);
+    const c = follow ? p : new THREE.Vector3(0, p.y, 0);
+    const D = 2.7;
+    const dir = { side: [1, 0, 0], front: [0, 0, 1], q: [0.7, 0, 0.7], back: [0, 0, -1], left: [-1, 0, 0] }[view];
+    camera.position.set(c.x + dir[0] * D, 1.05, c.z + dir[2] * D); camera.lookAt(c.x, 0.75, c.z);
+    renderer.render(scene, camera);
+    let lowY = 1e9; for (const n of ['foot_l', 'foot_r', 'ball_l', 'ball_r']) { model.getObjectByName(n).getWorldPosition(p); lowY = Math.min(lowY, p.y); }
+    const hand = new THREE.Vector3(); model.getObjectByName('hand_r').getWorldPosition(hand);
+    const axe = model.getObjectByName('Axe'); const ap = new THREE.Vector3(); if (axe) axe.getWorldPosition(ap);
+    return { img: renderer.domElement.toDataURL('image/jpeg', .75), lowY: +lowY.toFixed(3), axeHand: +ap.distanceTo(hand).toFixed(3) };
+  }
+};
+window.__pv.measure = (name, hz = 60) => {
+  const c = clips[name]; mixer.stopAllAction(); act = mixer.clipAction(c); act.play();
+  const axe = model.getObjectByName('Axe'); axe.geometry.computeBoundingBox(); const head = new THREE.Vector3(0, 0, axe.geometry.boundingBox.max.z);
+  const n = Math.round(c.duration * hz), out = []; let prev = null;
+  const P = nm => { const v = new THREE.Vector3(); model.getObjectByName(nm).getWorldPosition(v); return v; };
+  for (let i = 0; i <= n; i++) {
+    act.time = i / hz; mixer.update(0); model.updateMatrixWorld(true);
+    const h = axe.localToWorld(head.clone()), pel = P('pelvis'), fl = P('ball_l').sub(pel), fr = P('ball_r').sub(pel), hl = P('hand_l').sub(pel);
+    const cur = { h, fl, fr, hl };
+    const sp = k => prev ? +(cur[k].distanceTo(prev[k]) * hz).toFixed(2) : 0;
+    out.push([+(i / hz).toFixed(3), sp('h'), sp('fl'), sp('fr'), +pel.y.toFixed(3), +h.y.toFixed(2)]);
+    prev = { h: h.clone(), fl: fl.clone(), fr: fr.clone(), hl: hl.clone() };
+  }
+  return out;
+};
+// stance at a clip time: both balls and the pelvis in model (= hero root) space, for transition matching
+window.__pv.stance = (name, t) => {
+  const c = clips[name]; if (!c) return null; mixer.stopAllAction(); act = mixer.clipAction(c); act.play();
+  act.time = Math.min(t, c.duration - 1e-3); mixer.update(0); model.updateMatrixWorld(true);
+  const P = nm => { const v = new THREE.Vector3(); model.getObjectByName(nm).getWorldPosition(v); return [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)]; };
+  return { l: P('ball_l'), r: P('ball_r'), pel: P('pelvis'), hr: P('hand_r') };
+};
+// per-step world rotation of a bone through a clip (deg per step), for pop checks
+window.__pv.rot = (name, t0, t1, dt, bone) => {
+  const c = clips[name]; mixer.stopAllAction(); act = mixer.clipAction(c); act.play(); const out = []; let prev = null;
+  for (let t = t0; t <= t1 + 1e-6; t += dt) { act.time = t; mixer.update(0); model.updateMatrixWorld(true);
+    const q = new THREE.Quaternion(); model.getObjectByName(bone).getWorldQuaternion(q);
+    if (prev) out.push([+t.toFixed(3), +(2 * Math.acos(Math.min(1, Math.abs(prev.dot(q)))) * 57.3).toFixed(1)]); prev = q; }
+  return out;
+};
+window.__pvReady = true;
+</script></body></html>

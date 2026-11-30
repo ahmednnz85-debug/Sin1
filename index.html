@@ -689,7 +689,7 @@ async function init(){
   scene.add(babylon.root);
   await buildPalace();
   $('st').textContent='جارٍ تحميل: البطل';
-  const hg=await loadX(HERO_FILE);
+  const hg=await loadHero();
   prep(hg.scene,{cast:true});
   // One hero, one mixer: SinHero keeps only the reviewed clips of Sin_combat_FINAL3_axe.glb and drops the rest.
   const H=SinHero.create({gltf:hg,input:heroInput,scale:1.85});const model=H.model;
@@ -779,6 +779,10 @@ $('skip').addEventListener('click',()=>{if(lunar.active())return;if(introT>=0&&i
 // This facade keeps the contract the royal door, temple doors and wing doors already use (startPush / pushState ...).
 // Runtime copy of assets/Sin_combat_FINAL3_axe.glb with only the clips SinHero plays (tools/trim-hero-clips.py): same mesh, rig, materials, axe and sockets.
 const HERO_FILE='Sin_Final_Enhanced';
+// Mixamo mocap set retargeted onto Sîn's rig (tools/mixamo): animation-only GLB merged into the hero file before SinHero
+// picks its clips. Fail-soft: without it the hero keeps the clips of HERO_FILE.
+const HERO_ANIMS='Sin_Mixamo_Anims';
+async function loadHero(){const hg=await loadX(HERO_FILE);try{const ag=await loadX(HERO_ANIMS);hg.animations.push(...ag.animations);}catch(e){console.warn('[hero] '+HERO_ANIMS+' not loaded',e);}return hg;}
 let hero=null;
 const combat={
   handReach:.48,
@@ -1319,7 +1323,7 @@ async function bootChapter(stage,area){
   if(!chapter||!chapter.boot)throw new Error('No direct start for chapter '+stage);
   resize();setShadowRes();
   $('st').textContent='جارٍ تحميل: البطل';
-  const hg=await loadX(HERO_FILE);prep(hg.scene,{cast:true});
+  const hg=await loadHero();prep(hg.scene,{cast:true});
   const H=SinHero.create({gltf:hg,input:heroInput,scale:1.85});
   heroRoot=H.root;heroRoot.position.set(ROYAL_SILL.x,ROYAL_SILL.floorY,ROYAL_SILL.frontZ-6);scene.add(heroRoot);mixer=H.mixer;
   combat.attach(H);

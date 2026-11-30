@@ -89,8 +89,14 @@
   const AXE_ATTACK_CLIPS = {
     sweep: 'Axe_Sweep_TwoHand', triple: 'Axe_Combo_3Hit', leap: 'Axe_Leap_Slam',
     charge: 'Axe_Charge_Attack', spin: 'Axe_Spin_Attack', riseSlash: 'Axe_Rising_Slash',
-    runSlam: 'Axe_LeapSlam_Run', spinKick: 'Axe_SpinJump_R', parryCut: 'Axe_Parry_Counter'
+    runSlam: 'Axe_LeapSlam_Run', spinKick: 'Axe_SpinJump_R', parryCut: 'Axe_Parry_Counter',
+    // Mixamo Pro Melee Axe / Sword & Shield mocap retargeted onto Sîn (assets/Sin_Mixamo_Anims.glb, tools/mixamo):
+    // a one-handed axe like his, so the right-hand grip and the axe line are the performer's own
+    m360h: 'mxa_atk_360h', m360l: 'mxa_atk_360l', mBack: 'mxa_atk_back', mDown: 'mxa_atk_down', mHoriz: 'mxa_atk_horiz',
+    mKick: 'mxa_kick1', mRunJump: 'mxa_runjump_atk', mLunge: 'mxs_attack2'
   };
+  // Mixamo clips cut at load to the part the game plays ([from, to] s; the _RM root-motion pair is cut the same way)
+  const MIX_TRIM = { mxa_react_gut: [0, 1.1], mxa_react_r: [0.05, 1.2], mxa_react_l: [0, 0.95], mxa_battlecry: [0, 2.45], mxe_dodge_f: [0.08, 0.95], mxe_dodge_b: [0.05, 1.05], mxe_quick_roll: [0, 1.3] };
   // Active intervals bracket the forward blade velocity peaks measured from
   // the rig and the original axe attachment at 60 Hz.
   const AXE_ATTACKS = {
@@ -108,7 +114,22 @@
     runSlam: { from: .17, act: [1.04, 1.18], impact: 1.13, landing: 1.17, open: 1.14, cancel: 1.36, end: 1.67, tempo: [[0, 1.15], [1.2, 1.22]], dmg: 30, heavy: true },
     spinKick: { from: .83, act: [1.26, 1.43], impact: 1.333, open: 1.42, cancel: 1.72, end: 2.14,
       tempo: [[0, 1.25], [1.26, 1], [1.44, 1.35]], dmg: 17, foot: true },
-    parryCut: { from: .22, act: [.77, 1.00], impact: .933, open: .94, cancel: 1.10, end: 1.53, tempo: [[0, 1.32], [.77, 1], [1, 1.25]], dmg: 25, heavy: true }
+    parryCut: { from: .22, act: [.77, 1.00], impact: .933, open: .94, cancel: 1.10, end: 1.53, tempo: [[0, 1.32], [.77, 1], [1, 1.25]], dmg: 25, heavy: true },
+    // Mixamo set (edge peaks: 360h 24 m/s @1.05, 360l 16 @.93, backhand 16.5 @1.03 + 10.6 @1.30, downward 18.8 @.82,
+    // horizontal 22 @.98, kick foot 14 @.55, run-jump 25.5 @1.70 at the top of a 1.1 m leap, lunge 23 @.55).
+    // The performer's wind-ups are long (0.8-1 s): the anticipation is played fast, the cut at its own speed.
+    // The 360s, the backhand, the kick and the run-jump swap the lead foot through the cut and only come back to the guard
+    // stance late in the clip: their cancel / move / end sit where the feet are back within ~0.25 m of the combat idle,
+    // so the next move never starts on teleported feet (stance audit: tools/mixamo, contact sheets in the evidence folder);
+    // the recovery runs fast instead. chainIn: a longer cross-fade into these moves (feet blend, no pop).
+    m360h: { from: .18, act: [.95, 1.16], impact: 1.05, open: .85, cancel: 2.36, move: 2.36, end: 2.45, tempo: [[0, 1.55], [.85, 1.05], [1.2, 1.75]], dmg: 22, heavy: true, push: .8, chainIn: .14 },
+    m360l: { from: .08, act: [.83, 1.02], impact: .93, open: .75, cancel: 1.95, move: 1.95, end: 2.05, tempo: [[0, 1.5], [.75, 1.05], [1.05, 1.65]], dmg: 18, heavy: true, push: .6, chainIn: .14 },
+    mBack: { from: .12, act: [.94, 1.38], impact: 1.03, rehit: 1.22, open: .95, cancel: 2.4, move: 2.4, end: 2.5, tempo: [[0, 1.55], [.9, 1.05], [1.4, 1.8]], dmg: 15, chainIn: .14 },
+    mDown: { act: [.72, .92], impact: .82, open: .62, cancel: 1.1, move: 1.25, end: 1.5, tempo: [[0, 1.35], [.65, 1.0], [.95, 1.45]], dmg: 26, heavy: true, push: .8, landing: .84, chainIn: .14 },
+    mHoriz: { act: [.88, 1.08], impact: .98, open: .8, cancel: 1.25, move: 1.4, end: 1.7, tempo: [[0, 1.5], [.8, 1.05], [1.1, 1.5]], dmg: 20, push: .6, chainIn: .14 },
+    mKick: { from: .25, act: [.47, .63], impact: .55, open: .5, cancel: 1.12, move: 1.12, end: 1.25, tempo: [[0, 1.4], [.45, 1.0], [.66, 1.45]], dmg: 12, push: 1.1, foot: true, chainIn: .14 },
+    mRunJump: { from: .1, act: [1.6, 1.8], impact: 1.7, landing: 1.72, open: 1.75, cancel: 2.73, move: 2.73, end: 2.8, tempo: [[0, 1.3], [1.45, 1.0], [1.85, 1.5]], dmg: 36, heavy: true, push: 1.0, full: true, finisher: 'leap', chainIn: .14 },
+    mLunge: { act: [.47, .66], impact: .55, open: .5, cancel: .86, move: .88, end: .9, tempo: [[0, 1.2], [.45, 1.0], [.7, 1.3]], dmg: 18, push: .6, chainIn: .14 }
   };
   // Unarmed set (axe on the back): windows cut at load from the boxing / kick mocap of Sin_Final_Enhanced.glb
   // (mx_boxing #75, mx_big_front_kick #74; mx_shadow_boxing #81 hops between punches, mx_roundhouse_kick #80 is a
@@ -145,9 +166,14 @@
     atkR: { light: 'sweep', heavy: 'riseSlash' }, sweep: { light: 'triple', heavy: 'spin' },
     triple: { light: 'tripleTwo', heavy: 'finJ' }, tripleTwo: { light: 'tripleThree', heavy: 'finJ' },
     tripleThree: { light: 'spin', heavy: 'finJ' },
-    finH: { heavy: 'spin', light: 'sweep' }, spin: { heavy: 'finJ', light: 'atkR' },
+    finH: { heavy: 'm360h', light: 'sweep' }, spin: { heavy: 'finJ', light: 'mKick' },
     charge: { light: 'sweep', heavy: 'spin' }, runSlam: { light: 'sweep', heavy: 'spin' },
-    riseSlash: { heavy: 'chop', light: 'spinKick' }, parryCut: { light: 'sweep', heavy: 'spin' }, chop: { light: 'sweep', heavy: 'finJ' }, leap: { light: 'atkR', heavy: 'spin' }
+    riseSlash: { heavy: 'chop', light: 'spinKick' }, parryCut: { light: 'sweep', heavy: 'spin' }, chop: { light: 'sweep', heavy: 'finJ' }, leap: { light: 'atkR', heavy: 'spin' },
+    // Mixamo strings: H H H H = overhead cleave > 360 cleave > whirlwind #94 > leaping cleave; whirlwind > L = front kick;
+    // kick > L horizontal / H downward; 360 > L backhand (two cuts) > L horizontal > H low 360; sprint L lunge, sprint H leap
+    m360h: { heavy: 'spin', light: 'mBack' }, mBack: { light: 'mHoriz', heavy: 'mDown' }, mHoriz: { light: 'atkR', heavy: 'm360l' },
+    m360l: { heavy: 'finJ', light: 'mKick' }, mDown: { light: 'mKick', heavy: 'finJ' }, mKick: { light: 'mHoriz', heavy: 'mDown' },
+    mLunge: { light: 'sweep', heavy: 'm360h' }, mRunJump: { light: 'atkR', heavy: 'spin' }
   };
   const PAUSE = { from: 0.3, to: 0.9, light: 'spin', heavy: 'chop' };
   // Step-in (limited motion warping): from the first frame to the start of the active window an attack closes the
@@ -158,7 +184,9 @@
   const WARP = { uJab: { reach: 1.55, step: 0.7 }, uCross: { reach: 1.6, step: 0.7 }, uDouble: { reach: 1.55, step: 0.6 }, uFront: { reach: 1.9, step: 0.8 },
     atkR: { reach: 1.85, step: 0.9 }, atkD: { reach: 1.9, step: 0.55 }, finH: { reach: 1.9, step: 0.9 }, finJ: { reach: 1.95, step: 1.1 },
     sweep: { reach: 1.9, step: 0.8 }, triple: { reach: 1.85, step: 0.8 }, tripleTwo: { reach: 1.85, step: 0.7 }, tripleThree: { reach: 1.9, step: 0.8 },
-    spin: { reach: 1.9, step: 0.6 }, chop: { reach: 1.95, step: 0.9 }, riseSlash: { reach: 1.85, step: 0.8 }, spinKick: { reach: 1.7, step: 0.6 }, parryCut: { reach: 1.85, step: 0.9 } };
+    spin: { reach: 1.9, step: 0.6 }, chop: { reach: 1.95, step: 0.9 }, riseSlash: { reach: 1.85, step: 0.8 }, spinKick: { reach: 1.7, step: 0.6 }, parryCut: { reach: 1.85, step: 0.9 },
+    m360h: { reach: 1.9, step: 0.8 }, m360l: { reach: 1.85, step: 0.7 }, mBack: { reach: 1.85, step: 0.7 }, mDown: { reach: 1.95, step: 0.9 }, mHoriz: { reach: 1.9, step: 0.8 },
+    mKick: { reach: 1.6, step: 0.6 }, mRunJump: { reach: 2.0, step: 1.4 }, mLunge: { reach: 1.9, step: 1.0 } };
   const rateAt = (A, t) => { let r = 1; for (const [at, v] of A.tempo || []) if (t >= at) r = v; return r; };
   // grace: a press this soon after a string's last cut ended (back in the stance) still continues the string
   const COMBO = { grace: 0.3, light: ['atkR', 'atkD', 'finH'], heavyAfterLight: 'finJ', heavy: 'finH', sprintLight: 'atkR', sprintHeavy: 'finJ' };
@@ -173,7 +201,12 @@
     sideL: { clip: 'Dodge_Left', from: 0.14, rate: 1.45, iframes: [0.26, 0.56], cancel: 0.72 },
     sideR: { clip: 'Dodge_Right', from: 0.14, rate: 1.45, iframes: [0.26, 0.56], cancel: 0.72 },
     evadeBack: { clip: 'Axe_Dodge_Back', rate: 1, iframes: [0.10, 0.37], cancel: 0.51 },
-    evadeRoll: { clip: 'Axe_Dodge_Roll', rate: 1, iframes: [0.16, 0.55], cancel: 0.79 }
+    evadeRoll: { clip: 'Axe_Dodge_Roll', rate: 1, iframes: [0.16, 0.55], cancel: 0.79 },
+    // Mixamo: stick forward = the forward evade (2 m lunge-step), stick back = the long back-step (2 m hop), sprinting = the
+    // roll that comes up running (3 m). Clip times after MIX_TRIM.
+    evadeFwd: { clip: 'mxe_dodge_f', rate: 1.3, iframes: [0.12, 0.62], cancel: 0.74 },
+    hopBack: { clip: 'mxe_dodge_b', rate: 1.3, iframes: [0.12, 0.7], cancel: 0.85 },
+    rollRun: { clip: 'mxe_quick_roll', rate: 1.05, iframes: [0.04, 0.72], cancel: 0.92 }
   };
   const EVADE_STRETCH = 1.55;                    // quick side evade: Dodge_Left/Right root travel x1.55 (0.62 m -> ~0.96 m)
   const RISE_TURN = -79;                         // deg: Combat_Get_Up ends turned this far from its start (hips, measured)
@@ -187,12 +220,17 @@
   // lights; pressing it plays #4 (monstertransformation_quaternius: crouch, arms thrown wide, roar) whole and lights
   // the aura at the roar (burst, clip s). While it lasts (drain) the swings play faster (tempo), light / medium
   // blows only bend the spine (hyper armour), Sîn deals dmg x and takes taken x (the encounter applies both).
-  const RAGE_CLIPS = { rageAct: 'monstertransformation_quaternius' };
-  const RAGE = { max: 100, dealt: { light: 3, heavy: 5 }, hurt: 8, drain: 100 / 13, burst: 0.72, tempo: 1.32, dmg: 1.9, taken: 0.35, posture: 1.8, blendIn: 0.12 };
+  // The rage roar: Mixamo's battle cry (drops into a crouch, rises with the arms flung wide and roars from 0.7 s) reads as
+  // Kratos' Spartan Rage far better than #4's creature transformation, which stays as the fallback without the pack.
+  const RAGE_CLIPS = { rageAct: 'mxa_battlecry' };
+  const RAGE_FALLBACK = { rageAct: 'monstertransformation_quaternius' };
+  const RAGE = { max: 100, dealt: { light: 3, heavy: 5 }, hurt: 8, drain: 100 / 13, burst: 0.75, tempo: 1.32, dmg: 1.9, taken: 0.35, posture: 1.8, blendIn: 0.12 };
   const HIT_SIDES = ['Front', 'Left', 'Back', 'Right'];
   const HIT_REACTIONS = Object.fromEntries(['Light', 'Heavy'].flatMap(weight =>
     HIT_SIDES.map(side => [weight + side, 'Hit_' + weight + '_' + side])
   ));
+  // medium blows: the Mixamo large reacts (gut punch doubling over, spun from the left / right), back stays authored
+  Object.assign(HIT_REACTIONS, { HeavyFront: 'mxa_react_gut', HeavyLeft: 'mxa_react_l', HeavyRight: 'mxa_react_r' });
   const JUMP_CLIPS = { jumpStart: 'Jump_Start', jumpAir: 'Jump_Air', jumpLand: 'Jump_Land', jumpLeap: 'kr_run_jump_obstacle_tk02' };
   // Moving jump: the running leap of kr_run_jump_obstacle_tk02 (left-foot take-off at 2.27 s, both arms swing out for
   // balance, right-foot landing at 2.90 s, 0.63 s airborne, pelvis rises 0.59 m in the clip itself). The standing
@@ -328,12 +366,19 @@
   }
   function buildLibrary(gltf) {
     const byName = new Map(gltf.animations.map(c => [c.name, c]));
+    for (const [name, [a, b]] of Object.entries(MIX_TRIM)) for (const n of [name, name + '_RM']) {
+      const c = byName.get(n); if (!c) continue;
+      const tracks = c.tracks.map(t => t.clone().trim(a, b).shift(-a));
+      byName.set(n, new T.AnimationClip(n, Math.min(c.duration, b) - a, tracks, c.blendMode));
+    }
     const need = Object.values(CLIPS), missing = need.filter(n => !byName.has(n));
     if (missing.length) throw new Error('SinHero: حركات ناقصة ' + missing.join(', '));
     const lib = {};
     const selected = { ...CLIPS };
     for (const [key, name] of Object.entries({ ...HIT_REACTIONS, ...JUMP_CLIPS, ...GUARD_CLIPS, ...AXE_ATTACK_CLIPS, ...RELAX_CLIPS, ...RAGE_CLIPS })) {
       if (byName.has(name)) selected[key] = name;
+      else if (RAGE_FALLBACK[key] && byName.has(RAGE_FALLBACK[key])) selected[key] = RAGE_FALLBACK[key];
+      else if (HIT_REACTIONS[key] === name && byName.has('Hit_' + key.replace(/^(Light|Heavy)/, '$1_'))) selected[key] = 'Hit_' + key.replace(/^(Light|Heavy)/, '$1_');   // no Mixamo pack: the authored reaction
     }
     const model = gltf.scene;
     const pelvisParent = model.getObjectByName('pelvis')?.parent;
@@ -798,6 +843,8 @@
   }
 
   // ================================================================== CharacterIK
+  // an attack cross-fade (two stances interpolated joint by joint) can swing a sole through the floor: lift it back, nothing else
+  const BLEND_FLOOR = 4;
   function CharacterIK(model, events) {
     const B = n => model.getObjectByName(n);
     const legs = ['l', 'r'].map(s => ({ thigh: B('thigh_' + s), calf: B('calf_' + s), foot: B('foot_' + s), ball: B('ball_' + s) }));
@@ -844,14 +891,14 @@
       }
       // directional walk: the lower foot carries the body; if both soles float (the mirrored strafe / blends sit a little
       // high) the whole body is set down until the lower one meets the floor
-      if (enabled && lift >= 2 && mode === 'move') {
+      if (enabled && lift >= 2 && lift !== BLEND_FLOOR && mode === 'move') {
         let lo = 1;
         for (let i = 0; i < 2; i++) lo = Math.min(lo, ball[i].y - base - flatW.ball, ankle[i].y - base - flatW.ankle);
         if (lo > 0.002) { const g = -Math.min(lo, 0.05); want0 += g; want1 += g; drop = Math.min(0, want0, want1); }
       }
       // 1b) floor contact: a blended locomotion pose (two leg chains interpolated joint by joint) can reach a few cm
       // further than either clip; a sole below its standing height is lifted back onto the floor this frame (directional walk only)
-      for (let i = 0; i < 2; i++) pen[i] = enabled && lift && mode === 'move' ? Math.max(0, flatW.ball - (ball[i].y - base) - 0.004, flatW.ankle - (ankle[i].y - base) - 0.004) : 0;
+      for (let i = 0; i < 2; i++) pen[i] = (enabled && lift && mode === 'move') || lift === BLEND_FLOOR ? Math.max(0, flatW.ball - (ball[i].y - base) - 0.004, flatW.ankle - (ankle[i].y - base) - 0.004) : 0;
       const k = damp(14, dt);
       pelvisOff += (drop - pelvisOff) * k; footOff[0] += (want0 - pelvisOff - footOff[0]) * k; footOff[1] += (want1 - pelvisOff - footOff[1]) * k;
       // 2) foot locking
@@ -870,7 +917,7 @@
         // directional walk: the stance foot is locked where it touched down (heel, then the ball through the roll) and
         // released as it lifts, so blended strides never skate; the lock only absorbs the residual (the root already moves
         // at the measured stride speed)
-        const walkLock = enabled && lift && mode === 'move';
+        const walkLock = enabled && lift && lift !== BLEND_FLOOR && mode === 'move';
         if (walkLock) {
           const heelDown = ankle[i].y - base < flatW.ankle + LOCK_TOL, ballDown = ball[i].y - base < flatW.ball + LOCK_TOL;
           // (lift 3 = a direction change in progress: the cross-fading strides drag a grounded sole at up to ~3 m/s, it is
@@ -1445,7 +1492,7 @@
         // out of a side-on cleave the next cut squares up to the target again, through its anticipation
         else if (combat.act?.A.pivot && Math.hypot(tx, tz) < 5) { yaw = bearing; realign = true; }
       }
-      const chain = !!combat.act;
+      const chain = !!combat.act, prevA = combat.act?.A;
       if (combat.dodge) { combat.dodge = null; combat.iframes = false; }
       if (!continuing) s.time = A.from || 0;
       s.prev = s.time;
@@ -1477,7 +1524,7 @@
         aimDir, charge: 0, chargeT: 0, chargeDone: !A.charge, chargeHeld: !!(A.charge && input?.st.held.heavy), counter: riposte, warp, realign };
       if (riposte) events.emit('combat:counter', { key, parry: true });
       if (A.finisher) events.emit('combat:finisher', { key, kind: A.finisher, phase: 'start' });
-      if (!continuing) beginAction({ kind: 'attack', st: s, adv: true }, chain ? XF.chain : A.blendIn);
+      if (!continuing) beginAction({ kind: 'attack', st: s, adv: true }, chain ? Math.max(XF.chain, A.chainIn || 0, prevA?.chainIn || 0) : A.blendIn);
       combat.hits.clear();
       events.emit('combat:attack', { key });
     }
@@ -1485,6 +1532,8 @@
       if (weapon.state === 'Holstered' && S[UNARMED_OPEN[kind]]) return UNARMED_OPEN[kind];   // fists and feet, the axe stays on the back
       if (tNow < (combat.counterUntil || 0) && S.parryCut) return 'parryCut';
       // heavy: standing = the raised overhead cleave (chargeable); moving = the dash attack; sprinting = the leap slam
+      if (kind === 'heavy' && running && S.mRunJump) return 'mRunJump';   // sprint H: the running leap attack
+      if (kind === 'light' && running && S.mLunge) return 'mLunge';       // sprint L: the lunging cut
       if (kind === 'heavy' && running && S.runSlam) return 'runSlam';
       if (kind === 'heavy' && moving && S.charge) return 'charge';
       if (kind === 'light' && running && S.riseSlash) return 'riseSlash';
@@ -1594,12 +1643,14 @@
       // a second tap during it, or a forward / diagonal-forward stick: the combat roll
       const back = !direction || z < -.35 && Math.abs(x) < -z * 1.2;
       const side = !roll && direction && Math.abs(x) > Math.abs(z) * .8 && S.sideL && S.sideR;
-      const key = back ? 'evadeBack' : side ? (x > 0 ? 'sideL' : 'sideR') : S.evadeRoll ? 'evadeRoll' : x > Math.abs(z) ? 'sideL' : -x > Math.abs(z) ? 'sideR' : 'evadeBack';
+      const fwd = !roll && direction && z > .5 && Math.abs(x) < z * .8 && S.evadeFwd;
+      const hop = direction && back && S.hopBack;                    // a deliberate back stick: the long back-step
+      const key = runInput && direction && S.rollRun && !back ? 'rollRun' : hop ? 'hopBack' : back ? 'evadeBack' : side ? (x > 0 ? 'sideL' : 'sideR') : fwd ? 'evadeFwd' : S.evadeRoll ? 'evadeRoll' : x > Math.abs(z) ? 'sideL' : -x > Math.abs(z) ? 'sideR' : 'evadeBack';
       const enhanced = S[key];
       const legacy = x < -.25 ? 'dodgeM' : 'dodge';
       const st = enhanced || S[legacy];
       const spec = enhanced ? { from: 0, to: st.dur, ...ENHANCED_DODGE[key] } : DODGE;
-      const yaw = direction && (key === 'evadeRoll' || !enhanced && opponent)
+      const yaw = direction && (key === 'evadeRoll' || key === 'rollRun' || key === 'evadeFwd' || !enhanced && opponent)
         ? wrapA(Math.atan2(direction.x, direction.z) + (enhanced ? 0 : Math.PI)) : facing;
       facing = yaw;
       st.time = spec.from; st.prev = st.time;
@@ -2252,7 +2303,8 @@
       // getting up: the walk lock holds whichever sole is down and lets it go as it lifts (the crawl-to-stand dragged the
       // planted foot ~8 cm at 0.2 m/s)
       const riseLock = combat.react && S.rise && combat.react.st === S.rise && combat.react.st.time > 0.35 ? RISE_LIFT : 0;
-      if (ctx.ik !== false) ik.apply(root, ctx.ground, dt0, !owned || !!combat.react, footMode, dirLift || riseLock); else ik.apply(root, null, dt0, false, 'move');
+      const blendFloor = action.fading.length && (combat.act || combat.dodge || !owned) && (!action.cur || action.cur.w < 1) ? BLEND_FLOOR : 0;   // attack / dodge cross-fades and their fade back to idle
+      if (ctx.ik !== false) ik.apply(root, ctx.ground, dt0, !owned || !!combat.react, footMode, dirLift || riseLock || blendFloor); else ik.apply(root, null, dt0, false, 'move');
       offHandGrip(dt0);
       if (combat.act && dt > 0) { updateAxeSamples(false); sweepHits(combat.act); }
       else updateAxeSamples(true);
@@ -2281,7 +2333,7 @@
         rage: () => ({ meter: rage.meter / RAGE.max, active: rage.active, activating: rage.activating, ready: rage.meter >= RAGE.max && !rage.active && !rage.activating, dmg: rage.active ? RAGE.dmg : 1, taken: rage.active || rage.activating ? RAGE.taken : 1, posture: rage.active ? RAGE.posture : 1 }),
         fillRage(v = 1) { rage.meter = Math.max(0, Math.min(RAGE.max, v * RAGE.max)); }, opponentAim: () => (opponent && opponent.aim ? opponent.aim() : null), reset: resetCombat, die,
         timeline: () => ({ clip: action.cur?.st.clip.name ?? LOCO_KEYS.find(k => loco.w[k] > .5),
-          time: action.cur?.st.time, window: combat.act?.A.act, heavy: !!combat.act?.A.heavy, groundStrike: !!combat.act?.A.landing, foot: !!combat.act?.A.foot, started: combat.act?.started, dodge: combat.dodge?.spec.iframes,
+          time: action.cur?.st.time, window: combat.act?.A.act, heavy: !!combat.act?.A.heavy, groundStrike: !!combat.act?.A.landing, foot: !!combat.act?.A.foot, started: combat.act?.started, dodge: combat.dodge?.spec.iframes, dodgeKey: combat.dodge?.key,
           key: combat.act?.key, charge: combat.act?.charge || 0, charging: !!(combat.act && !combat.act.chargeDone && combat.act.chargeT > 0), counter: !!combat.act?.counter }),
         axeContact: () => [edge[0].current, edge[2].current]
       },

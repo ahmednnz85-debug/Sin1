@@ -50,6 +50,7 @@ const collide = (x, z) => WALLS.some(w => x > w[0] - .35 && x < w[1] + .35 && z 
 
 // ---- hero
 const gltf = await new GLTFLoader().loadAsync('../assets/' + (qs.get('file') || 'Sin_hero_runtime') + '.glb');
+if (!qs.has('nomixamo')) { try { gltf.animations.push(...(await new GLTFLoader().loadAsync('../assets/Sin_Mixamo_Anims.glb')).animations); } catch (e) { console.warn('mixamo anims', e); } }
 gltf.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 const hud = SinHero.buildHUD(document);
 let yaw = 0, pitch = 0.22, dist = 3.45;
