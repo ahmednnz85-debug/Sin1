@@ -737,6 +737,11 @@
         const paths = [gateAsset];
         if (root.SinGuardianEncounter) paths.push(root.SinGuardianEncounter.asset);
         const [gltf, guardian] = await Promise.all(paths.map(path => loader.loadAsync(root.__sinAsset?.(path) || encodeURI(path))));
+        // round 5: Mixamo reactions / fall / get-up retargeted onto the Guardian rig (optional, tools/mixamo/retarget_guardian.py)
+        if (guardian && root.SinGuardianEncounter?.extraAnims) {
+          try { const extra = await loader.loadAsync(root.__sinAsset?.(root.SinGuardianEncounter.extraAnims) || root.SinGuardianEncounter.extraAnims); guardian.animations.push(...extra.animations); }
+          catch (e) { console.warn('Guardian extra anims', e); }
+        }
         gate = mountGate(gltf);
         status.gate = gate.state;
         return guardian;
