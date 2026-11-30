@@ -17,7 +17,8 @@ test('the Guardian moveset: readable strikes, a low sweep, a wide spin, the enra
     'Attack_Staff_Swing_Left', 'Attack_Staff_Swing_Right', 'Attack_Staff_Thrust', 'Counter_Attack', 'Special_Enraged_Combo', 'Special_Ground_Slam',
     'Special_Leap_Slam', 'Special_Seal_Activation',
     // round 3: the rest of the authored moveset, windows measured on the clips
-    'Attack_Kick', 'Attack_Claw_Combo', 'Attack_Combo_02', 'Attack_Staff_Uppercut', 'Special_Charge', 'Special_Energy_Release'].sort());
+    'Attack_Kick', 'Attack_Claw_Combo', 'Attack_Combo_02', 'Attack_Staff_Uppercut', 'Special_Charge', 'Special_Energy_Release',
+    'Mace_Downward', 'Mace_Horizontal', 'Mace_Combo_1H', 'Mace_Heavy_Swing'].sort());
   assert.ok(/attack\('Attack_Staff_Sweep'[\s\S]*?low: true[\s\S]*?aim: 'legs', close: true/.test(block), 'the sweep is a low strike for a hero standing close');
   assert.ok(/attack\('Attack_Staff_Spin_360'[\s\S]*?wide: true/.test(block), 'the spin answers a hero circling the Guardian');
 });
