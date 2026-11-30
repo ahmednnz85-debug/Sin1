@@ -20,7 +20,9 @@
   // ------------------------------------------------------------------ constants
   const HERO_SCALE = 1.85;                       // model is ~1 unit tall -> ~1.84 m
   // Move beyond the stick dead zone to walk; a separate held input selects the run.
-  const STICK = { dead: 0.10 };
+  // one stick for walk and run (GoW): any deflection walks; the thumb at the rim of the stick runs. Hysteresis keeps a
+  // thumb resting on the edge from flickering between the two (on at `run`, off below `walkBack`).
+  const STICK = { dead: 0.10, run: 0.9, walkBack: 0.78 };
   // Crossfade durations (s), one per transition. Root speed follows the blend weights, so a fade never slides.
   const XF = { idleWalk: 0.18, walkIdle: 0.36, walkRun: 0.20, runWalk: 0.22, runIdle: 0.24, idleRun: 0.22, idleSwap: 0.25,
                actionToIdle: 0.20, actionToMove: 0.15, chain: 0.08 };
@@ -905,9 +907,10 @@
       let dx = e.clientX - sOx, dy = e.clientY - sOy; const l = Math.hypot(dx, dy);
       if (l > sMax) { dx *= sMax / l; dy *= sMax / l; }
       st.x = dx / sMax; st.y = -dy / sMax; st.mag = Math.min(1, l / sMax); knobAt(dx, dy);
-      stick.dataset.zone = st.mag < STICK.dead ? '0' : '1';
+      st.edgeRun = st.mag >= STICK.run || (st.edgeRun && st.mag >= STICK.walkBack);
+      stick.dataset.zone = st.mag < STICK.dead ? '0' : st.edgeRun ? '2' : '1';
     }
-    function releaseStick() { sId = null; st.x = st.y = st.mag = 0; knobAt(0, 0); stick.dataset.zone = '0'; stick.classList.remove('active'); }
+    function releaseStick() { sId = null; st.x = st.y = st.mag = 0; st.edgeRun = false; knobAt(0, 0); stick.dataset.zone = '0'; stick.classList.remove('active'); }
     function playing() { return opts.enabled ? opts.enabled() : true; }
     surf.addEventListener('pointerdown', e => {
       if (!playing()) return; e.preventDefault();
@@ -965,7 +968,7 @@
         fw = kf / l; s = ks / l; mag = 1;
       }
       out.fw = fw; out.st = s; out.mag = mag;
-      out.run = !!(st.held.run || k.ShiftLeft || k.ShiftRight);
+      out.run = !!(st.edgeRun || st.held.run || k.ShiftLeft || k.ShiftRight);
       return out;
     }
     // presses are stamped with the simulation clock the first time the controller sees them, so a frame hitch
@@ -1008,6 +1011,7 @@
       pad.appendChild(b); buttons[k] = b;
     }
     buttons.lock.classList.add('hidden'); buttons.interact.classList.add('hidden');
+    buttons.run.classList.add('hidden');   // the run is the stick rim now; the slot is kept for keyboard-less fallbacks
     return { stick, knob: stick.querySelector('#knob'), pad, buttons };
   }
   // reflect controller state on the HUD (cheap: only class toggles when something changed)

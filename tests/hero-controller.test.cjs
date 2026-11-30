@@ -85,7 +85,10 @@ test('attack windows lie inside their clips and chain points follow the active f
 
 test('the direction stick and run input select the gait; speeds come from the clips, never from typed numbers', () => {
   const src = fs.readFileSync(path.join(root, 'sin-hero.js'), 'utf8');
-  assert.deepEqual({ ...CONFIG.STICK }, { dead: 0.10 });
+  // one stick for both gaits: inside the rim walks, the thumb at the rim runs (with hysteresis so the edge never flickers)
+  assert.deepEqual({ ...CONFIG.STICK }, { dead: 0.10, run: 0.9, walkBack: 0.78 });
+  assert.match(src, /st\.edgeRun = st\.mag >= STICK\.run \|\| \(st\.edgeRun && st\.mag >= STICK\.walkBack\)/);
+  assert.match(src, /out\.run = !!\(st\.edgeRun \|\|/);
   assert.match(src, /const wantsRun = hasDir && !!ctx\.run/);
   assert.match(src, /const V = \{ walk: motion\.walk\.speed, run: motion\.run\.speed \}/);
   // root speed follows the blend weights: run = measured run speed, walk = measured directional strides (or V.walk without them)

@@ -10,7 +10,7 @@
      fixed   8 directions with the camera untouched
      angles  camera dragged to body+45/90/180/270 deg first, then the 8 directions
      hold    long holds (backward, sideways, diagonal), plus a camera drag while the stick stays held
-     run     forward / sideways run with the run button (the approved sprint and its body turn are unchanged)
+     run     forward / sideways run with the thumb at the stick rim (the approved sprint and its body turn are unchanged)
    Per frame (window.SinLocoDebug.trace): stick, input travel vector, measured displacement, camera yaw, latched basis,
    body yaw, clips and weights, ball-of-foot positions. Pass criteria per run (after 0.8 s of game time):
      displacement heading within 5 deg of the camera-relative stick, input heading within 2 deg of basis + stick angle,
@@ -69,9 +69,10 @@ const r1 = v => Number.isFinite(v) ? +v.toFixed(1) : null, r2 = v => Number.isFi
     touches.set(id, { id, x, y }); await sendTouch(phase === 'start' ? 'touchStart' : 'touchMove');
   }
   const stick = await page.evaluate(() => { const r = document.getElementById('stick').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, R: Math.max(24, r.width * 0.5 - 6) }; });
-  async function stickDown(d) {
+  // walk = the thumb inside the run rim (0.7 of the travel); run = the thumb at the rim (one stick for both)
+  async function stickDown(d, run = false) {
     await touch(1, stick.x, stick.y, 'start');
-    for (const k of [0.35, 0.7, 1.0]) await touch(1, stick.x + d.st * stick.R * k, stick.y - d.fw * stick.R * k, 'move');
+    for (const k of run ? [0.35, 0.7, 1.0] : [0.35, 0.55, 0.7]) await touch(1, stick.x + d.st * stick.R * k, stick.y - d.fw * stick.R * k, 'move');
   }
   const stickUp = () => touch(1, 0, 0, 'end');
   const trace = () => page.evaluate(() => SinLocoDebug.trace.slice(-1)[0] || null);
@@ -145,8 +146,7 @@ const r1 = v => Number.isFinite(v) ? +v.toFixed(1) : null, r2 = v => Number.isFi
     await respawn();
     if (cam != null) { const body = (await trace()).bodyYaw; await camTo(wrap(body + cam)); }
     const l0 = await traceLen();
-    if (run) await page.evaluate(() => { const b = document.getElementById('b-run'); b.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 77, bubbles: true })); });
-    await stickDown(d);
+    await stickDown(d, run);
     const shotsAt = strip ? [0.15, 0.45, 0.75, 1.05, 1.35, 1.65, 1.95, 2.25] : [Math.min(1.4, hold * 0.6)];
     let k = 0; const t0 = await gameTime();
     while ((await gameTime()) - t0 < hold) {
@@ -155,7 +155,6 @@ const r1 = v => Number.isFinite(v) ? +v.toFixed(1) : null, r2 = v => Number.isFi
       await page.waitForTimeout(40);
     }
     await stickUp();
-    if (run) await page.evaluate(() => document.getElementById('b-run').dispatchEvent(new PointerEvent('pointerup', { pointerId: 77, bubbles: true })));
     const fr = await page.evaluate(l0 => SinLocoDebug.trace.slice(l0), l0);
     const i0 = fr.findIndex(f => f.mag >= 0.1); const i1 = fr.findLastIndex(f => f.mag >= 0.1);
     await waitGame(0.5);
