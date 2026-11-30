@@ -40,7 +40,8 @@ const DIRS = [['F', 1, 0], ['FR', S2, S2], ['R', 0, 1], ['BR', -S2, S2], ['B', -
   .map(([n, fw, st]) => ({ n, fw, st, off: Math.atan2(-st, fw) * 180 / Math.PI }));
 // clips expected to carry the walk for each direction (forward walk_casual, strafes, backpedal; diagonals = two neighbours)
 const CLIP = { F: 'walk_casual', R: 'Loco_Walk_R', B: 'Loco_Walk_B', L: 'Loco_Walk_L_mirror' };   // left strafe = Loco_Walk_R mirrored on the rig at load
-const EXPECT = { F: ['F'], FR: ['F', 'R'], R: ['R'], BR: ['B', 'R'], B: ['B'], BL: ['B', 'L'], L: ['L'], FL: ['F', 'L'] };
+// diagonals: the forward walk / backpedal on hips yawed toward the travel (HIP_TWIST), not a blend with the side-step
+const EXPECT = { F: ['F'], FR: ['F'], R: ['R'], BR: ['B'], B: ['B'], BL: ['B'], L: ['L'], FL: ['F'] };
 const wrap = a => { a = ((a + 180) % 360 + 360) % 360 - 180; return a; };
 const median = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[b.length >> 1] : NaN; };
 const pct = (a, q) => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[Math.min(b.length - 1, Math.floor(q * b.length))] : NaN; };

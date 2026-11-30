@@ -7,6 +7,12 @@
   const HERO_DAMAGE = { atkR: [48, 14], atkD: [58, 19], finH: [106, 38], finJ: [122, 45] };
   const TUNING = { scale: .87, radius: .98, phaseAt: .5, activate: 10.1, pause: .32, enragedPause: .18,
     arenaRadius: 16.5, hearingRadius: 17, staggerGrace: 3.25, standOffset: -4.5, save: 'sin:irkalla-covenant:v1' };
+  // m/s. authored = planted-foot speed of each loop at TUNING.scale (Run_Forward 1.98, Walk_Forward .66,
+  // Walk_Backward .45, strafes .58 m/s on the unscaled rig).
+  const GAIT = { pursue: 3.1, approach: 1.0, retreat: .62, strafe: .78,
+    authored: { Run_Forward: 1.72, Walk_Forward: .57, Walk_Backward: .39, Strafe_Left: .5, Strafe_Right: .5 } };
+  // s of spacing between strings (phase 1 / enraged), random part, and extra per chained strike
+  const CADENCE = { space: [.8, .45], vary: .7, perChain: .35, farRate: 2.2 };
   const DIALOG = 'عبرتَ طريق الموتى وأنت تحمل نبض الأحياء… لن تُفتح أبواب إركالا لمن لم يُكتب اسمه بين الموتى.';
   function strike(from, to, socket, damage, posture, options = {}) {
     return { from, to, socket, damage, posture, ...options };
@@ -203,6 +209,7 @@
     const cameraPosition = vector(), cameraAim = vector(), cameraPivot = vector();
     let deathYawFrom = 0, deathYawTo = 0;
     const guardianBox = { minx: 0, maxx: 0, miny: 0, maxy: 0, minz: 0, maxz: 0 };
+    let frameNear = 0;
     let revealed = 0, cameraBlend = 0, cinematic = false, dropTime = -1;
 
     const volume = (name, a, b, radius) => ({ name, start: a, end: b, a: vector(), b: vector(), radius });
@@ -309,6 +316,11 @@
       clipName = name;
       animationTime = offset;
       actionComplete = false;
+    }
+    // Locomotion loops play at the rate that keeps the planted foot still at the speed the body travels.
+    function locomote(name, speed) {
+      sampleAttack(name);
+      action.setEffectiveTimeScale(Math.min(2, Math.max(.6, speed / GAIT.authored[name])));
     }
     function transition(state, name, blend) {
       timer = 0;
@@ -943,9 +955,15 @@
       if (chainsOn && move.chain && previous < move.chain.at && attackTime >= move.chain.at && chainNext(move, p)) return;
       if (attackTime >= action.getClip().duration - .012) {
         selected = null;
+        const strung = chainDepth;
         chainDepth = 0;
         const recover = (move.recover || 0) * (phaseNumber === 2 ? .8 : 1);
-        cooldown = Math.max(phaseNumber === 1 ? TUNING.pause : TUNING.enragedPause, recover);
+        // tempo: after a string the Guardian sizes Sîn up (circles, guards, steps back) before committing again,
+        // longer after a long string and shorter enraged: without it he attacked again the instant the punish
+        // window closed (~0.5 s between strings, busy ~80% of the time)
+        const vary = Math.abs(Math.sin(decision * 7.31 + strung * 1.7)) * CADENCE.vary;
+        cooldown = Math.max(phaseNumber === 1 ? TUNING.pause : TUNING.enragedPause,
+          recover + CADENCE.space[phaseNumber === 1 ? 0 : 1] + vary + strung * CADENCE.perChain);
         recoverUntil = now + recover;                          // punish window: the Guardian stays open
         strikeBody = 'recover';
         sampleAttack(phaseNumber === 1 ? 'Combat_Idle' : 'Enraged_Idle');
@@ -984,6 +1002,8 @@
         sampleAttack(idle);
         return;
       }
+      // spacing runs faster while Sîn is out of reach: the closing run is part of it
+      if (cooldown > 0 && distance > 4) cooldown -= dt * (CADENCE.farRate - 1);
       if (cooldown <= 0) {
         const candidate = pickMove(distance, angle, lineClear(actor.position, p));
         if (candidate) {
@@ -994,18 +1014,19 @@
       }
       turn(yaw, dt);
       if (distance > 2.07 && cooldown <= .05 && Math.abs(angle) < 1.1) {
-        const running = distance > 6;
-        const speed = running ? 2.9 : 1.26;
+        // closes in at a run from mid range; the walk is only the last step into reach
+        const running = distance > (strikeBody === 'pursue' ? 3.1 : 3.7);
+        const speed = running ? GAIT.pursue : GAIT.approach;
         if (shift(dx / distance * speed * dt, dz / distance * speed * dt, p)) {
           strikeBody = running ? 'pursue' : 'approach';
-          sampleAttack(running ? 'Run_Forward' : 'Walk_Forward');
+          locomote(running ? 'Run_Forward' : 'Walk_Forward', speed);
           return;
         }
       }
       if (distance < 1.66 && cooldown > 0) {
-        if (shift(-dx / distance * .85 * dt, -dz / distance * .85 * dt, p)) {
+        if (shift(-dx / distance * GAIT.retreat * dt, -dz / distance * GAIT.retreat * dt, p)) {
           strikeBody = 'retreat';
-          sampleAttack('Walk_Backward');
+          locomote('Walk_Backward', GAIT.retreat);
           return;
         }
       }
@@ -1018,11 +1039,12 @@
         return;
       }
       guardHold = 0;
-      if (distance > 1.8 && distance < 3.9 && cooldown > .32 && lastAttacks.length && decision % 2 === 0) {
+      // between strings he circles Sîn once the punish window is over (sizing up, not standing idle)
+      if (distance > 1.8 && distance < 3.9 && cooldown > .32 && lastAttacks.length && (decision % 2 === 0 || now > recoverUntil + .2)) {
         const side = decision % 4 ? 1 : -1;
-        if (shift(dz / distance * side * dt * .9, -dx / distance * side * dt * .9, p)) {
+        if (shift(dz / distance * side * dt * GAIT.strafe, -dx / distance * side * dt * GAIT.strafe, p)) {
           strikeBody = 'strafe';
-          sampleAttack(side === 1 ? 'Strafe_Left' : 'Strafe_Right');
+          locomote(side === 1 ? 'Strafe_Left' : 'Strafe_Right', GAIT.strafe);
           return;
         }
       }
@@ -1227,7 +1249,11 @@
         camera.lookAt(cameraAim);
         return true;
       }
-      follow(combat && !manual ? 1.1 : 0);
+      // a giant at arm's length: the lens backs off and lifts its aim as he closes, so his head and staff stay in frame
+      // (smoothed, so a lunge does not pump the dolly)
+      const close = combat ? Math.max(0, Math.min(1, (7 - Math.hypot(hero.x - p.x, hero.z - p.z)) / 4.5)) : 0;
+      frameNear += (close - frameNear) * (1 - Math.exp(-dt * 2.2));
+      follow(combat && !manual ? 1.1 + .95 * frameNear : 0);
       cameraPivot.copy(hero).y += 1.45;
       camera.getWorldDirection(cameraDirection);
       aimTo.copy(camera.position).addScaledVector(cameraDirection, camera.position.distanceTo(cameraPivot));
@@ -1246,7 +1272,7 @@
         if (distance < 12) {
           cameraDirection.copy(bossWorld).sub(camera.position).normalize();
           const forward = camera.getWorldDirection(aimFrom);
-          const influence = forward.dot(cameraDirection) > .25 ? lockOn ? .62 : .27 : lockOn ? .49 : 0;
+          const influence = forward.dot(cameraDirection) > .25 ? lockOn ? .62 : .27 + .2 * frameNear : lockOn ? .49 : 0;
           cameraAim.copy(cameraPivot).lerp(bossWorld, influence);
           aimTo.lerp(cameraAim, 1 - cameraBlend);
         }
