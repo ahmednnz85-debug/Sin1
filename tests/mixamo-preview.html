@@ -21,7 +21,7 @@ const anims = await L.loadAsync(qs.get('anims').startsWith('/') ? qs.get('anims'
 const model = hero.scene; model.scale.setScalar(1.85); scene.add(model);
 model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } if (o.name === 'Icosphere') o.visible = false; });
 const mixer = new THREE.AnimationMixer(model);
-const clips = Object.fromEntries(anims.animations.map(c => [c.name, c]));
+const clips = Object.fromEntries([...hero.animations, ...anims.animations].map(c => [c.name, c]));
 let act = null;
 const box = new THREE.Box3();
 window.__pv = {
@@ -54,6 +54,21 @@ window.__pv.measure = (name, hz = 60) => {
     out.push([+(i / hz).toFixed(3), sp('h'), sp('fl'), sp('fr'), +pel.y.toFixed(3), +h.y.toFixed(2)]);
     prev = { h: h.clone(), fl: fl.clone(), fr: fr.clone(), hl: hl.clone() };
   }
+  return out;
+};
+// stance at a clip time: both balls and the pelvis in model (= hero root) space, for transition matching
+window.__pv.stance = (name, t) => {
+  const c = clips[name]; if (!c) return null; mixer.stopAllAction(); act = mixer.clipAction(c); act.play();
+  act.time = Math.min(t, c.duration - 1e-3); mixer.update(0); model.updateMatrixWorld(true);
+  const P = nm => { const v = new THREE.Vector3(); model.getObjectByName(nm).getWorldPosition(v); return [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)]; };
+  return { l: P('ball_l'), r: P('ball_r'), pel: P('pelvis'), hr: P('hand_r') };
+};
+// per-step world rotation of a bone through a clip (deg per step), for pop checks
+window.__pv.rot = (name, t0, t1, dt, bone) => {
+  const c = clips[name]; mixer.stopAllAction(); act = mixer.clipAction(c); act.play(); const out = []; let prev = null;
+  for (let t = t0; t <= t1 + 1e-6; t += dt) { act.time = t; mixer.update(0); model.updateMatrixWorld(true);
+    const q = new THREE.Quaternion(); model.getObjectByName(bone).getWorldQuaternion(q);
+    if (prev) out.push([+t.toFixed(3), +(2 * Math.acos(Math.min(1, Math.abs(prev.dot(q)))) * 57.3).toFixed(1)]); prev = q; }
   return out;
 };
 window.__pvReady = true;

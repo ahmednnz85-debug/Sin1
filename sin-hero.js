@@ -118,14 +118,18 @@
     // Mixamo set (edge peaks: 360h 24 m/s @1.05, 360l 16 @.93, backhand 16.5 @1.03 + 10.6 @1.30, downward 18.8 @.82,
     // horizontal 22 @.98, kick foot 14 @.55, run-jump 25.5 @1.70 at the top of a 1.1 m leap, lunge 23 @.55).
     // The performer's wind-ups are long (0.8-1 s): the anticipation is played fast, the cut at its own speed.
-    m360h: { from: .18, act: [.95, 1.16], impact: 1.05, open: .85, cancel: 1.36, move: 1.55, end: 1.9, tempo: [[0, 1.55], [.85, 1.05], [1.2, 1.55]], dmg: 22, heavy: true, push: .8 },
-    m360l: { from: .08, act: [.83, 1.02], impact: .93, open: .75, cancel: 1.2, move: 1.35, end: 1.6, tempo: [[0, 1.5], [.75, 1.05], [1.05, 1.5]], dmg: 18, heavy: true, push: .6 },
-    mBack: { from: .12, act: [.94, 1.38], impact: 1.03, rehit: 1.22, open: .95, cancel: 1.52, move: 1.7, end: 2.0, tempo: [[0, 1.55], [.9, 1.05], [1.4, 1.55]], dmg: 15 },
-    mDown: { act: [.72, .92], impact: .82, open: .62, cancel: 1.1, move: 1.25, end: 1.5, tempo: [[0, 1.35], [.65, 1.0], [.95, 1.45]], dmg: 26, heavy: true, push: .8, landing: .84 },
-    mHoriz: { act: [.88, 1.08], impact: .98, open: .8, cancel: 1.25, move: 1.4, end: 1.7, tempo: [[0, 1.5], [.8, 1.05], [1.1, 1.5]], dmg: 20, push: .6 },
-    mKick: { from: .25, act: [.47, .63], impact: .55, open: .5, cancel: .84, move: .95, end: 1.15, tempo: [[0, 1.4], [.45, 1.0], [.66, 1.35]], dmg: 12, push: 1.1, foot: true },
-    mRunJump: { from: .1, act: [1.6, 1.8], impact: 1.7, landing: 1.72, open: 1.75, cancel: 2.35, move: 2.45, end: 2.7, tempo: [[0, 1.3], [1.45, 1.0], [1.85, 1.45]], dmg: 36, heavy: true, push: 1.0, full: true, finisher: 'leap' },
-    mLunge: { act: [.47, .66], impact: .55, open: .5, cancel: .8, move: .9, end: 1.1, tempo: [[0, 1.2], [.45, 1.0], [.7, 1.3]], dmg: 18, push: .6 }
+    // The 360s, the backhand, the kick and the run-jump swap the lead foot through the cut and only come back to the guard
+    // stance late in the clip: their cancel / move / end sit where the feet are back within ~0.25 m of the combat idle,
+    // so the next move never starts on teleported feet (stance audit: tools/mixamo, contact sheets in the evidence folder);
+    // the recovery runs fast instead. chainIn: a longer cross-fade into these moves (feet blend, no pop).
+    m360h: { from: .18, act: [.95, 1.16], impact: 1.05, open: .85, cancel: 2.36, move: 2.36, end: 2.45, tempo: [[0, 1.55], [.85, 1.05], [1.2, 1.75]], dmg: 22, heavy: true, push: .8, chainIn: .14 },
+    m360l: { from: .08, act: [.83, 1.02], impact: .93, open: .75, cancel: 1.95, move: 1.95, end: 2.05, tempo: [[0, 1.5], [.75, 1.05], [1.05, 1.65]], dmg: 18, heavy: true, push: .6, chainIn: .14 },
+    mBack: { from: .12, act: [.94, 1.38], impact: 1.03, rehit: 1.22, open: .95, cancel: 2.4, move: 2.4, end: 2.5, tempo: [[0, 1.55], [.9, 1.05], [1.4, 1.8]], dmg: 15, chainIn: .14 },
+    mDown: { act: [.72, .92], impact: .82, open: .62, cancel: 1.1, move: 1.25, end: 1.5, tempo: [[0, 1.35], [.65, 1.0], [.95, 1.45]], dmg: 26, heavy: true, push: .8, landing: .84, chainIn: .14 },
+    mHoriz: { act: [.88, 1.08], impact: .98, open: .8, cancel: 1.25, move: 1.4, end: 1.7, tempo: [[0, 1.5], [.8, 1.05], [1.1, 1.5]], dmg: 20, push: .6, chainIn: .14 },
+    mKick: { from: .25, act: [.47, .63], impact: .55, open: .5, cancel: 1.12, move: 1.12, end: 1.25, tempo: [[0, 1.4], [.45, 1.0], [.66, 1.45]], dmg: 12, push: 1.1, foot: true, chainIn: .14 },
+    mRunJump: { from: .1, act: [1.6, 1.8], impact: 1.7, landing: 1.72, open: 1.75, cancel: 2.73, move: 2.73, end: 2.8, tempo: [[0, 1.3], [1.45, 1.0], [1.85, 1.5]], dmg: 36, heavy: true, push: 1.0, full: true, finisher: 'leap', chainIn: .14 },
+    mLunge: { act: [.47, .66], impact: .55, open: .5, cancel: .86, move: .88, end: .9, tempo: [[0, 1.2], [.45, 1.0], [.7, 1.3]], dmg: 18, push: .6, chainIn: .14 }
   };
   // Unarmed set (axe on the back): windows cut at load from the boxing / kick mocap of Sin_Final_Enhanced.glb
   // (mx_boxing #75, mx_big_front_kick #74; mx_shadow_boxing #81 hops between punches, mx_roundhouse_kick #80 is a
@@ -839,6 +843,8 @@
   }
 
   // ================================================================== CharacterIK
+  // an attack cross-fade (two stances interpolated joint by joint) can swing a sole through the floor: lift it back, nothing else
+  const BLEND_FLOOR = 4;
   function CharacterIK(model, events) {
     const B = n => model.getObjectByName(n);
     const legs = ['l', 'r'].map(s => ({ thigh: B('thigh_' + s), calf: B('calf_' + s), foot: B('foot_' + s), ball: B('ball_' + s) }));
@@ -885,14 +891,14 @@
       }
       // directional walk: the lower foot carries the body; if both soles float (the mirrored strafe / blends sit a little
       // high) the whole body is set down until the lower one meets the floor
-      if (enabled && lift >= 2 && mode === 'move') {
+      if (enabled && lift >= 2 && lift !== BLEND_FLOOR && mode === 'move') {
         let lo = 1;
         for (let i = 0; i < 2; i++) lo = Math.min(lo, ball[i].y - base - flatW.ball, ankle[i].y - base - flatW.ankle);
         if (lo > 0.002) { const g = -Math.min(lo, 0.05); want0 += g; want1 += g; drop = Math.min(0, want0, want1); }
       }
       // 1b) floor contact: a blended locomotion pose (two leg chains interpolated joint by joint) can reach a few cm
       // further than either clip; a sole below its standing height is lifted back onto the floor this frame (directional walk only)
-      for (let i = 0; i < 2; i++) pen[i] = enabled && lift && mode === 'move' ? Math.max(0, flatW.ball - (ball[i].y - base) - 0.004, flatW.ankle - (ankle[i].y - base) - 0.004) : 0;
+      for (let i = 0; i < 2; i++) pen[i] = (enabled && lift && mode === 'move') || lift === BLEND_FLOOR ? Math.max(0, flatW.ball - (ball[i].y - base) - 0.004, flatW.ankle - (ankle[i].y - base) - 0.004) : 0;
       const k = damp(14, dt);
       pelvisOff += (drop - pelvisOff) * k; footOff[0] += (want0 - pelvisOff - footOff[0]) * k; footOff[1] += (want1 - pelvisOff - footOff[1]) * k;
       // 2) foot locking
@@ -911,7 +917,7 @@
         // directional walk: the stance foot is locked where it touched down (heel, then the ball through the roll) and
         // released as it lifts, so blended strides never skate; the lock only absorbs the residual (the root already moves
         // at the measured stride speed)
-        const walkLock = enabled && lift && mode === 'move';
+        const walkLock = enabled && lift && lift !== BLEND_FLOOR && mode === 'move';
         if (walkLock) {
           const heelDown = ankle[i].y - base < flatW.ankle + LOCK_TOL, ballDown = ball[i].y - base < flatW.ball + LOCK_TOL;
           // (lift 3 = a direction change in progress: the cross-fading strides drag a grounded sole at up to ~3 m/s, it is
@@ -1486,7 +1492,7 @@
         // out of a side-on cleave the next cut squares up to the target again, through its anticipation
         else if (combat.act?.A.pivot && Math.hypot(tx, tz) < 5) { yaw = bearing; realign = true; }
       }
-      const chain = !!combat.act;
+      const chain = !!combat.act, prevA = combat.act?.A;
       if (combat.dodge) { combat.dodge = null; combat.iframes = false; }
       if (!continuing) s.time = A.from || 0;
       s.prev = s.time;
@@ -1518,7 +1524,7 @@
         aimDir, charge: 0, chargeT: 0, chargeDone: !A.charge, chargeHeld: !!(A.charge && input?.st.held.heavy), counter: riposte, warp, realign };
       if (riposte) events.emit('combat:counter', { key, parry: true });
       if (A.finisher) events.emit('combat:finisher', { key, kind: A.finisher, phase: 'start' });
-      if (!continuing) beginAction({ kind: 'attack', st: s, adv: true }, chain ? XF.chain : A.blendIn);
+      if (!continuing) beginAction({ kind: 'attack', st: s, adv: true }, chain ? Math.max(XF.chain, A.chainIn || 0, prevA?.chainIn || 0) : A.blendIn);
       combat.hits.clear();
       events.emit('combat:attack', { key });
     }
@@ -2297,7 +2303,8 @@
       // getting up: the walk lock holds whichever sole is down and lets it go as it lifts (the crawl-to-stand dragged the
       // planted foot ~8 cm at 0.2 m/s)
       const riseLock = combat.react && S.rise && combat.react.st === S.rise && combat.react.st.time > 0.35 ? RISE_LIFT : 0;
-      if (ctx.ik !== false) ik.apply(root, ctx.ground, dt0, !owned || !!combat.react, footMode, dirLift || riseLock); else ik.apply(root, null, dt0, false, 'move');
+      const blendFloor = action.fading.length && (combat.act || combat.dodge || !owned) && (!action.cur || action.cur.w < 1) ? BLEND_FLOOR : 0;   // attack / dodge cross-fades and their fade back to idle
+      if (ctx.ik !== false) ik.apply(root, ctx.ground, dt0, !owned || !!combat.react, footMode, dirLift || riseLock || blendFloor); else ik.apply(root, null, dt0, false, 'move');
       offHandGrip(dt0);
       if (combat.act && dt > 0) { updateAxeSamples(false); sweepHits(combat.act); }
       else updateAxeSamples(true);
@@ -2326,7 +2333,7 @@
         rage: () => ({ meter: rage.meter / RAGE.max, active: rage.active, activating: rage.activating, ready: rage.meter >= RAGE.max && !rage.active && !rage.activating, dmg: rage.active ? RAGE.dmg : 1, taken: rage.active || rage.activating ? RAGE.taken : 1, posture: rage.active ? RAGE.posture : 1 }),
         fillRage(v = 1) { rage.meter = Math.max(0, Math.min(RAGE.max, v * RAGE.max)); }, opponentAim: () => (opponent && opponent.aim ? opponent.aim() : null), reset: resetCombat, die,
         timeline: () => ({ clip: action.cur?.st.clip.name ?? LOCO_KEYS.find(k => loco.w[k] > .5),
-          time: action.cur?.st.time, window: combat.act?.A.act, heavy: !!combat.act?.A.heavy, groundStrike: !!combat.act?.A.landing, foot: !!combat.act?.A.foot, started: combat.act?.started, dodge: combat.dodge?.spec.iframes,
+          time: action.cur?.st.time, window: combat.act?.A.act, heavy: !!combat.act?.A.heavy, groundStrike: !!combat.act?.A.landing, foot: !!combat.act?.A.foot, started: combat.act?.started, dodge: combat.dodge?.spec.iframes, dodgeKey: combat.dodge?.key,
           key: combat.act?.key, charge: combat.act?.charge || 0, charging: !!(combat.act && !combat.act.chargeDone && combat.act.chargeT > 0), counter: !!combat.act?.counter }),
         axeContact: () => [edge[0].current, edge[2].current]
       },
