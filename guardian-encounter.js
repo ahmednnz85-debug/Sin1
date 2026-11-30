@@ -735,7 +735,7 @@
         fighter.combat.die(direction);
         transition('heroFalling');
       } else {
-        if (result.kind === 'block') fighter.combat.guardImpact();
+        if (result.kind === 'block') fighter.combat.guardImpact(hit.type === 'heavy');
         else {
           // light strikes: additive flinch; heavy staff blows and waves: stumble; guard break / close heavy: knockdown
           fighter.combat.hit({ dir: direction, heavy: result.kind === 'break' || hit.type === 'heavy' && range < 2.4 || hit.wave > 4,
@@ -746,6 +746,9 @@
       }
     }
     function parryPoint(point) {
+      // round 4: on Sîn's shield the sparks fly off its face (between the boss and the blow's contact)
+      const shield = fighter.combat.shieldPoint?.();
+      if (shield) return axePoint.copy(shield).lerp(point, .25);
       const [base, tip] = fighter.combat.axeContact();
       axePoint.subVectors(tip,base);
       const t = axePoint.dot(pointOffset.subVectors(point,base)) / Math.max(.0001,axePoint.lengthSq());

@@ -1,0 +1,88 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Sin shield grip preview</title>
+<style>html,body{margin:0;background:#2a2622}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head><body><canvas id="c"></canvas>
+<script type="module">
+// Dev-only: the shield on Sin's left hand, posed by a clip at a time, seen from a view. window.__sp.render(clip, t, view, grip)
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const qs = new URLSearchParams(location.search);
+const W = +(qs.get('w') || 360), H = +(qs.get('h') || 360);
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x3a332c);
+const camera = new THREE.PerspectiveCamera(35, W / H, .02, 100);
+scene.add(new THREE.HemisphereLight(0xfff2e0, 0x40342a, 1.7));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(3, 6, 4); scene.add(sun);
+const L = new GLTFLoader();
+const hero = await L.loadAsync('../assets/Sin_Final_Enhanced.glb');
+const anims = await L.loadAsync('../assets/Sin_Mixamo_Anims.glb');
+const sh = await L.loadAsync('../assets/' + encodeURIComponent(qs.get('shield') || 'درع سين') + '.glb');
+const model = hero.scene; model.scale.setScalar(1.85); scene.add(model);
+model.traverse(o => { if (o.isMesh) o.frustumCulled = false; if (o.name === 'Icosphere') o.visible = false; });
+const mixer = new THREE.AnimationMixer(model);
+const clips = Object.fromEntries([...hero.animations, ...anims.animations].map(c => [c.name, c]));
+const hand = model.getObjectByName('hand_l'), fore = model.getObjectByName('lowerarm_l');
+const holder = new THREE.Group(); const shield = sh.scene; holder.add(shield);
+let act = null;
+window.__sp = {
+  render(name, t, view, g) {
+    if (g) { const parent = g.bone === 'fore' ? fore : hand;
+      if (holder.parent !== parent) parent.add(holder);
+      holder.position.fromArray(g.pos); holder.rotation.set(...g.rot.map(d => d * Math.PI / 180)); holder.scale.setScalar(g.scale); }
+    if (name) { if (!act || act.getClip().name !== name) { mixer.stopAllAction(); act = mixer.clipAction(clips[name]); act.play(); } act.time = t; mixer.update(0); }
+    model.updateMatrixWorld(true);
+    const c = new THREE.Vector3(); (view.startsWith('close') ? hand : model.getObjectByName('spine_03')).getWorldPosition(c);
+    const D = view.startsWith('close') ? 1.0 : 3.2;
+    const dir = { front: [0, 0, 1], side: [1, 0, 0], back: [0, 0, -1], left: [-1, 0, 0], q: [.7, 0, .7], closefront: [0, .2, 1], closeleft: [-1, .2, .2], closeback: [-.3, .2, -1], closeup: [-.4, 1, .4] }[view];
+    camera.position.set(c.x + dir[0] * D, c.y + dir[1] * D + (view.startsWith('close') ? 0 : .1), c.z + dir[2] * D); camera.lookAt(c);
+    renderer.render(scene, camera);
+    return renderer.domElement.toDataURL('image/jpeg', .8);
+  },
+  alone(view) { holder.removeFromParent(); scene.add(holder); holder.position.set(0, 1.5, 0); holder.rotation.set(0, 0, 0); holder.scale.setScalar(1); model.visible = false;
+    const d = { front: [0, 0, 1], back: [0, 0, -1], side: [1, 0, 0], top: [0, 1, .01] }[view]; camera.position.set(d[0] * 2.2, 1.5 + d[1] * 2.2, d[2] * 2.2); camera.lookAt(0, 1.5, 0);
+    renderer.render(scene, camera); model.visible = true; return renderer.domElement.toDataURL('image/jpeg', .8); },
+  clips: Object.keys(clips),
+  yaw(name, t, bone) { this.frame(name, t); const q = model.getObjectByName(bone).getWorldQuaternion(new THREE.Quaternion());
+    const f = new THREE.Vector3(0, 0, 1).applyQuaternion(q), u = new THREE.Vector3(0, 1, 0).applyQuaternion(q), x = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
+    return [f, u, x].map(v => v.toArray().map(a => +a.toFixed(2))); },
+  // bone frame of the left hand at a pose (world): wrist, finger and palm directions, forearm direction, bone world scale
+  frame(name, t) {
+    if (!act || act.getClip().name !== name) { mixer.stopAllAction(); act = mixer.clipAction(clips[name]); act.play(); } act.time = t; mixer.update(0); model.updateMatrixWorld(true);
+    const P = n => model.getObjectByName(n).getWorldPosition(new THREE.Vector3()).toArray().map(v => +v.toFixed(4));
+    const s = new THREE.Vector3(); hand.getWorldScale(s);
+    const names = []; hand.traverse(o => { if (o.isBone) names.push(o.name); });
+    return { hand: P('hand_l'), fore: P('lowerarm_l'), up: P('upperarm_l'), mid: P('middle_01_l'), idx: P('index_01_l'), pinky: P('pinky_01_l'), mid3: names.includes('middle_03_l') ? P('middle_03_l') : null, thumb: P('thumb_01_l'), chest: P('spine_03'), scale: s.x, names };
+  },
+  // world -> hand-local grip: solve the shield transform from the world frame (shield +x along the forearm, +z away from
+  // the palm, the grip strap at gx on the shield in the fist), return the local offset in hand_l space
+  solve(name, t, o) {
+    this.frame(name, t);
+    const V = () => new THREE.Vector3(), w = n => model.getObjectByName(n).getWorldPosition(V());
+    const h = w('hand_l'), f = w('lowerarm_l'), m = w('middle_01_l'), i = w('index_01_l'), k = w('pinky_01_l');
+    const xs = h.clone().sub(f).normalize();                                  // forearm direction
+    const across = i.clone().sub(k).normalize();                              // pinky -> index (knuckle line)
+    const fing = m.clone().sub(h).normalize();
+    let palm = new THREE.Vector3().crossVectors(across, fing).normalize();    // palm normal (sign fixed below)
+    if (o.flip) palm.negate();
+    const zs = palm.clone().negate();                                         // shield front = back of the hand
+    const x2 = xs.clone().sub(zs.clone().multiplyScalar(xs.dot(zs))).normalize(); const y2 = new THREE.Vector3().crossVectors(zs, x2);
+    const R = new THREE.Matrix4().makeBasis(x2, y2, zs);
+    const D = o.diameter, S = D;                                              // shield is 1 unit across
+    const fist = h.clone().addScaledVector(fing, o.fist[0]).addScaledVector(palm, o.fist[1]);
+    // strap point on the shield (local units), placed in the fist
+    const strap = new THREE.Vector3(o.strap[0], o.strap[1], o.strap[2]).applyMatrix4(R).multiplyScalar(S);
+    const pos = fist.clone().sub(strap);
+    const Mw = new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromRotationMatrix(R), new THREE.Vector3(S, S, S));
+    const Ml = hand.matrixWorld.clone().invert().multiply(Mw);
+    const lp = V(), lq = new THREE.Quaternion(), ls = V(); Ml.decompose(lp, lq, ls);
+    return { pos: lp.toArray(), quat: lq.toArray(), scale: ls.x, palmDotChest: +palm.dot(w('spine_03').sub(h).normalize()).toFixed(2) };
+  },
+  renderLocal(name, t, view, g) {
+    if (holder.parent !== hand) hand.add(holder);
+    holder.position.fromArray(g.pos); holder.quaternion.fromArray(g.quat); holder.scale.setScalar(g.scale);
+    return this.render(name, t, view, null);
+  }
+};
+window.__spReady = true;
+</script></body></html>
