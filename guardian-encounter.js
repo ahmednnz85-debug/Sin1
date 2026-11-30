@@ -4,7 +4,7 @@
   'use strict';
 
   const VITALS = { health: 1500, posture: 100, recovery: 18 };
-  const HERO_DAMAGE = { atkR: [48, 14], atkD: [58, 19], finH: [106, 38], finJ: [122, 45] };
+  const HERO_DAMAGE = { atkR: [48, 14], atkD: [58, 19], finH: [106, 38], finJ: [122, 45], spin: [64, 24] };   // spin: per cut, it cuts twice
   const TUNING = { scale: .87, radius: .98, phaseAt: .5, activate: 10.1, pause: .32, enragedPause: .18,
     arenaRadius: 16.5, hearingRadius: 17, staggerGrace: 3.25, standOffset: -4.5, save: 'sin:irkalla-covenant:v1' };
   // m/s. authored = planted-foot speed of each loop at TUNING.scale (Run_Forward 1.98, Walk_Forward .66,
@@ -210,6 +210,23 @@
     let deathYawFrom = 0, deathYawTo = 0;
     const guardianBox = { minx: 0, maxx: 0, miny: 0, maxy: 0, minz: 0, maxz: 0 };
     let frameNear = 0;
+    // round 2 combat camera (GoW over-the-shoulder): close behind Sîn's right shoulder, Sîn on the left third, the
+    // Guardian framed past him; the bearing eases toward the Guardian (soft lock). Finishers and rage punch in and
+    // slow the whole game for a beat (window.__sinCombatSlow, read by the main loop).
+    const OTS = { back: 2.55, backNear: .75, up: 1.5, upNear: .32, side: 1.2, lead: .62, aim: .34, aimLock: .46, turn: 2.4, follow: 6.5, punchIn: .26 };
+    const ots = { w: 0, yaw: null, pos: new T.Vector3(), aim: new T.Vector3(), fresh: true, punch: 0, slow: 0, slowFor: 0, slowScale: 1 };
+    function cinematicBeat(kind) {
+      const B = { spin: [.42, .16, .55], leap: [.3, .22, .9], rage: [.25, .45, 1] }[kind] || [.5, .1, .4];
+      ots.slowScale = Math.min(ots.slowScale, B[0]); ots.slowFor = Math.max(ots.slowFor, B[1]); ots.punch = Math.max(ots.punch, B[2]);
+      impulse = Math.max(impulse, kind === 'rage' ? .2 : .15);
+    }
+    function cinematicStep(realDt) {
+      ots.punch *= Math.exp(-realDt * 2.6);
+      if (ots.slowFor > 0) ots.slowFor -= realDt;
+      else ots.slowScale += (1 - ots.slowScale) * (1 - Math.exp(-realDt * 7));
+      if (ots.slowScale > .995 && ots.slowFor <= 0) ots.slowScale = 1;
+      root.__sinCombatSlow = ots.slowScale === 1 ? 1 : ots.slowScale;
+    }
     let revealed = 0, cameraBlend = 0, cinematic = false, dropTime = -1;
 
     const volume = (name, a, b, radius) => ({ name, start: a, end: b, a: vector(), b: vector(), radius });
@@ -401,7 +418,7 @@
       fx.cancelMove?.();
       physicalContacts.heroHits = physicalContacts.guardianHits = physicalContacts.heightAdjusted = 0;
       physicalContacts.lastWeaponHeight = null;
-      revealed = cameraBlend = 0;
+      revealed = cameraBlend = 0; ots.w = 0; ots.fresh = true; ots.punch = ots.slowFor = 0; ots.slowScale = 1; root.__sinCombatSlow = 1;
       cinematic = retryPolicy = pendingCounter = false;
       lockOn = false;
       strikeBody = 'watch';
@@ -443,6 +460,10 @@
         validate: canContact,
         onHit: playerHit
       });
+      // round 2: Sîn's full moves and rage drive their own VFX (whirlwind ring, leap take-off, rage burst + aura)
+      fighter.events.on('combat:finisher', e => { if (phase === 'active') { fx.heroMove?.(e.kind, e.phase, fighter.root.getWorldPosition(vector())); if (e.phase === 'impact' && e.kind === 'spin') cinematicBeat('spin'); } });
+      fighter.events.on('combat:land', e => { if (phase === 'active' && e.key === 'finJ') cinematicBeat('leap'); });
+      fighter.events.on('hero:rage', e => { if (e.phase !== 'start') fx.rage?.(e.phase === 'burst', { root: fighter.root, model: fighter.model }); if (e.phase === 'burst' && phase === 'active') cinematicBeat('rage'); emit('rage', e.phase); });
       hud = presentation(retry, skip, toggleLock);
       const saved = read();
       seen = saved.seen === true;
@@ -548,9 +569,10 @@
       const charge = info.charge || 0, guardBreak = charge >= BONUS.guardBreakAt;
       const critical = broken && info.heavy;                   // a heavy blow into a broken guard
       const guarded = (strikeBody === 'guard' || strikeBody === 'guardImpact') && !guardBreak;
-      const multiplier = (1 + BONUS.charge * charge) * (info.counter ? BONUS.counter : 1) *
+      const R = fighter.combat.rage ? fighter.combat.rage() : null;   // Sîn's rage: x dmg, x posture
+      const multiplier = (1 + BONUS.charge * charge) * (info.counter ? BONUS.counter : 1) * (R ? R.dmg : 1) *
         (critical ? BONUS.critical : broken && info.region === 'seal' ? 1.65 : 1);
-      const push = pressure * (1 + BONUS.chargePosture * charge) * (guardBreak && (strikeBody === 'guard' || strikeBody === 'guardImpact') ? 2.2 : 1);
+      const push = pressure * (R ? R.posture : 1) * (1 + BONUS.chargePosture * charge) * (guardBreak && (strikeBody === 'guard' || strikeBody === 'guardImpact') ? 2.2 : 1);
       const result = C.resolveDamage(vitals, { damage, pressure: now < staggerUntil ? 0 : push,
         posture: now < staggerUntil ? 0 : push * 1.2, type: info.heavy ? 'heavy' : 'normal', parryable: false }, {
         invulnerable: false, blocking: guarded, alignment, multiplier
@@ -632,7 +654,7 @@
       const alignment = -Math.sin(yaw) * direction.x - Math.cos(yaw) * direction.z;
       const result = C.resolveDamage(fighter.vitals, hit, {
         invulnerable: fighter.combat.invulnerable(), blocking: fighter.combat.blocking(), alignment,
-        guardAge: fighter.combat.guardAge()
+        guardAge: fighter.combat.guardAge(), multiplier: fighter.combat.rage ? fighter.combat.rage().taken : 1
       }, point);
       if (!result) {
         // a dodge whose invulnerable frames had only just begun: perfect dodge, the Guardian slows briefly
@@ -1266,7 +1288,29 @@
         camera.position.lerp(cameraPosition, cameraBlend);
         aimTo.lerp(cameraAim, cameraBlend);
       }
-      if (combat && !manual && cameraBlend < .2) {
+      // GoW over-the-shoulder framing (replaces the arena framing while the fight is on and the camera is not held)
+      {
+        const b = actor.getWorldPosition(bossWorld), gap = Math.hypot(b.x - hero.x, b.z - hero.z);
+        const want = combat && !manual && !shot && cameraBlend < .35 ? Math.max(0, Math.min(1, (11 - gap) / 3)) : 0;
+        ots.w += (want - ots.w) * (1 - Math.exp(-dt * (want > ots.w ? 2.2 : 3.5)));
+        if (ots.w > .002) {
+          camera.getWorldDirection(cameraDirection);
+          if (ots.yaw === null || ots.fresh) ots.yaw = Math.atan2(cameraDirection.x, cameraDirection.z);
+          const bearing = gap > .4 ? Math.atan2(b.x - hero.x, b.z - hero.z) : ots.yaw;
+          let dy = bearing - ots.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+          ots.yaw += dy * (1 - Math.exp(-dt * OTS.turn));
+          const fx_ = Math.sin(ots.yaw), fz_ = Math.cos(ots.yaw), rx = -fz_, rz = fx_;
+          const near = frameNear, punch = ots.punch;
+          const back = (OTS.back + OTS.backNear * near) * (1 - OTS.punchIn * punch), side = OTS.side * (1 - .35 * punch), up = OTS.up + OTS.upNear * near - .15 * punch;
+          aimFrom.set(hero.x - fx_ * back + rx * side, hero.y + up, hero.z - fz_ * back + rz * side);
+          cameraAim.set(hero.x + rx * OTS.lead, hero.y + 1.42, hero.z + rz * OTS.lead).lerp(b.setY(b.y + 1.9 + .4 * near), lockOn ? OTS.aimLock : OTS.aim);
+          if (ots.fresh) { ots.pos.copy(camera.position); ots.aim.copy(aimTo); ots.fresh = false; }
+          const k = 1 - Math.exp(-dt * OTS.follow);
+          ots.pos.lerp(aimFrom, k); ots.aim.lerp(cameraAim, k);
+          camera.position.lerp(ots.pos, ots.w); aimTo.lerp(ots.aim, ots.w);
+        } else ots.fresh = true;
+      }
+      if (combat && !manual && cameraBlend < .2 && ots.w < .5) {
         actor.getWorldPosition(bossWorld).y += 1.85;
         const distance = bossWorld.distanceTo(cameraPivot);
         if (distance < 12) {
@@ -1296,6 +1340,7 @@
         lastContext = ctx;
         bind(ctx.fighter);
         if (!fighter) return;
+        cinematicStep(dt / Math.max(.05, root.__sinCombatSlow || 1));
         heroPosition();
         fx.frame(dt);
         const distance = actor.position.distanceTo(heroLocal);
@@ -1307,7 +1352,7 @@
         const view = phase === 'active' && distance > TUNING.hearingRadius ? 'dormant' : phase;
         hud.update(dt, view, fighter.vitals, vitals, selected, objective, lockOn);
       },
-      locked, skip, frameCamera,
+      locked, skip, frameCamera, cameraYaw: () => ots.w > .5 && ots.yaw !== null ? ots.yaw : null,
       cameraBox(x, z) {
         if (BODILESS.has(phase)) return null;
         const p = actor.getWorldPosition(bossWorld);
@@ -1329,6 +1374,7 @@
           invulnerable: fighter?.combat.invulnerable(), blocking: fighter?.combat.blocking(), saved: defeated,
           staffDetached: staff.parent !== grip, heroPosition: fighter?.root.position.toArray(),
           guardianPosition: actor.getWorldPosition(bossWorld).toArray(),
+          camera: { ots: +ots.w.toFixed(3), yaw: ots.yaw == null ? null : +ots.yaw.toFixed(3), punch: +ots.punch.toFixed(2), slow: +ots.slowScale.toFixed(2), frameNear: +frameNear.toFixed(2), blend: +cameraBlend.toFixed(3) },
           vfx: fx.stats(), physicalContacts: { ...physicalContacts }, recoverUntil, heroStreak, slowTime, hits: log.slice(),
           body: { poseMs: +(poseCost.ms / Math.max(1, poseCost.frames)).toFixed(3), poseMaxMs: +poseCost.max.toFixed(3), aim: strikeAim, aimHeight: +strikeHeight.toFixed(3), pelvisDrop: +(modelBaseY - model.position.y).toFixed(3), chainDepth, orbit: +orbit.toFixed(2), rate: selected ? moveRate(selected, attackTime) : 1, flinch: bodyFlinch.t < .42 }, clips: [...actions.keys()], attacks: ATTACKS.map(a => a.name) };
       },
@@ -1349,6 +1395,7 @@
           return false;
         },
         fresh() { reset(); save(); },
+        fillRage(v = 1) { fighter?.combat.fillRage?.(v); },
         health(who, value) {
           const unit = who === 'hero' ? fighter.vitals : vitals;
           unit.state.health = Math.max(1, Math.min(unit.maximum, Number(value) || unit.maximum));
