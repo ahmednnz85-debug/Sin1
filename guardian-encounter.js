@@ -35,9 +35,9 @@
     attack('Attack_Staff_Swing_Right', [1.3, 2.4], [strike(.56, 1.2, 'crown', 14, 27)],
       { cooldown: 3, yawOffset: -.38, recover: .45, aim: 'shoulders', chain: { at: 1.3, next: ['Attack_Staff_Swing_Left', 'Attack_Staff_Overhead', 'Attack_Staff_Sweep'] } }),
     attack('Attack_Staff_Thrust', [2, 3], [strike(.29, .59, 'blade', 17, 31)],
-      { cooldown: 3, recover: .6, aim: 'belly', chain: { at: .8, next: ['Attack_Staff_Swing_Left', 'Attack_Staff_Sweep'] } }),
+      { cooldown: 3, recover: .6, aim: 'belly', chain: { at: .8, next: ['Attack_Staff_Swing_Left', 'Attack_Staff_Sweep', 'Attack_Staff_Uppercut'] } }),
     attack('Attack_Staff_Sweep', [1.05, 2.3], [strike(.65, 1.32, 'blade', 16, 30, { low: true })],
-      { cooldown: 4, recover: .6, aim: 'legs', close: true, chain: { at: 1.45, next: ['Attack_Staff_Overhead', 'Attack_Staff_Thrust'] } }),
+      { cooldown: 4, recover: .6, aim: 'legs', close: true, chain: { at: 1.45, next: ['Attack_Staff_Overhead', 'Attack_Staff_Thrust', 'Attack_Kick'] } }),
     attack('Attack_Staff_Spin_360', [2.5, 3.5], [strike(.82, 1.62, 'blade', 20, 38, { type: 'heavy' })],
       { cooldown: 6, angle: 2.8, recover: .9, wide: true, armor: true, tempo: [1.2, 1.05, 1.5] }),
     attack('Attack_Claw_Left', [1, 1.95], [strike(.64, .96, 'claw_l', 11, 20)],
@@ -55,6 +55,23 @@
     attack('Special_Enraged_Combo', [1.45, 3.15],
       [strike(.63, 1.13, 'blade', 13, 24), strike(1.69, 2.01, 'crown', 13, 25),
         strike(3.03, 3.47, 'blade', 22, 43, { type: 'heavy' })], { cooldown: 8, phase: 2, armor: true, recover: 1 }),
+    // round 3: the rest of the Guardian's authored moveset. Windows measured on the clips (striking socket speed
+    // relative to the hips, 30 Hz): Kick left foot 0.50-0.72; Claw Combo three rakes peaking 0.73 / 1.00 / 1.33;
+    // Combo 02 staff 1.50-1.75 then the heavy 2.30-2.65; Uppercut rising blade 0.85-1.10; Charge: the stamping run
+    // 1.1-2.0 (in place in the clip, carried by `advance`) into the swing 2.0-2.3; Energy Release: staff into the
+    // floor 1.00-1.27, a spirit wave.
+    attack('Attack_Kick', [.9, 1.9], [strike(.5, .74, 'foot_l', 9, 24)],
+      { cooldown: 4, recover: .4, close: true, aim: 'belly', tempo: [1.25, 1.05, 1.45], chain: { at: .95, next: ['Attack_Staff_Swing_Left', 'Attack_Claw_Combo'] } }),
+    attack('Attack_Claw_Combo', [1, 1.95], [strike(.6, .82, 'claw_l', 8, 14), strike(.92, 1.08, 'claw_l', 8, 14), strike(1.24, 1.42, 'claw_l', 11, 20)],
+      { cooldown: 6, recover: .55, close: true, yawOffset: .4, aim: 'chest' }),
+    attack('Attack_Combo_02', [1.55, 2.95], [strike(1.5, 1.76, 'blade', 12, 22), strike(2.3, 2.66, 'blade', 20, 40, { type: 'heavy' })],
+      { cooldown: 7, recover: .75, armor: true, tempo: [1.3, 1.05, 1.5] }),
+    attack('Attack_Staff_Uppercut', [1.2, 2.4], [strike(.85, 1.12, 'blade', 17, 34, { type: 'heavy', low: true })],
+      { cooldown: 5, recover: .7, aim: 'belly', tempo: [1.2, 1.05, 1.45] }),
+    attack('Special_Charge', [3, 5.2], [strike(2.0, 2.32, 'blade', 21, 40, { type: 'heavy' })],
+      { cooldown: 9, armor: true, advance: [1.05, 2.05, 2.6], recover: 1, tempo: [1.15, 1, 1.35] }),
+    attack('Special_Energy_Release', [1.2, 3.4], [shock(1.02, 'ground_impact', 17, 3.6)],
+      { cooldown: 9, phase: 2, armor: true, recover: 1.1, tempo: [1.1, 1, 1.35] }),
     attack('Special_Seal_Activation', [2.5, 5.5], [shock(2.26, 'chest_seal', 18, 5.25)],
       { cooldown: 10, phase: 2, recover: 1.6, tempo: [1, 1, 1.2] })
   ];
@@ -68,8 +85,9 @@
   const LOCKED = new Set(['awakening', 'intro', 'heroFalling', 'lost', 'deathKneel', 'deathFinal', 'opening', 'return']);
   const BODILESS = new Set(['deathKneel', 'deathFinal', 'opening', 'return', 'won']);
   const LOOPS = new Set(['Idle', 'Combat_Idle', 'Enraged_Idle', 'Walk_Forward', 'Run_Forward',
-    'Walk_Backward', 'Strafe_Left', 'Strafe_Right', 'Block_Idle', 'Death_Idle']);
+    'Walk_Backward', 'Strafe_Left', 'Strafe_Right', 'Block_Idle', 'Death_Idle', 'Stun_Loop']);
   const SCRIPTS = ['Cinematic_Awakening', 'Cinematic_Intro', 'Phase_Transition', 'Stagger',
+    'Guard_Break', 'Parry', 'Knockdown', 'Get_Up', 'Stun_Recovery', 'Dodge_Backward', 'Dodge_Left', 'Dodge_Right', 'Special_Roar',
     'Block_Impact', 'Hit_Light_Front', 'Hit_Light_Back', 'Hit_Light_Left', 'Hit_Light_Right', 'Hit_Heavy',
     'Death_Kneel', 'Death_Final'];
   const SOCKETS = {
@@ -184,6 +202,10 @@
     let selected, hitStop = 0, impulse = 0, flash = 0, strikeBody = 'watch', lastAttacks = [], decision = 0;
     let motionTotal = 0, guardUntil = 0, pendingCounter = false, retryPolicy = false;
     let recoverUntil = 0, heroStreak = 0, lastHeroHit = -9, slowTime = 0, guardHold = 0;
+    // round 3 reactions: knockdown / get-up after a critical, stun after a posture break, a sway-dodge read off
+    // Sîn's wind-up, the enraged roar between strings
+    let evadeReady = 0, evadeSide = 0, roarReady = 0, stunUntil = 0;
+    const REACTING = new Set(['stagger', 'recoil', 'guardImpact', 'down', 'rise', 'stun', 'evade', 'taunt']);
     let chainDepth = 0, orbit = 0, lastBearing = null, chainsOn = true;
     const trace = { on: false, path: [], aim: null };            // combat lab: weapon path + locked aim point
     const nextReady = new Map(), log = [], seenStrikes = new Set(), vector = () => new T.Vector3();
@@ -598,6 +620,13 @@
         emit('critical', result, info.attack);
         staggerUntil = Math.min(staggerUntil, now + .35);
         vitals.recover(.2);
+        if (!result.killed) {                                   // the blow fells him: Knockdown, then Get_Up
+          selected = wave.strike = null; fx.cancelMove?.();
+          sampleAttack('Knockdown', .1);
+          strikeBody = 'down';
+          staggerUntil = now + 3.4;                              // no posture / flinch while he is on the floor
+          pendingCounter = false;
+        }
       }
       contactImpulse(info.point, info.heavy ? .135 : .055);
       hitStop = critical ? .08 : info.heavy ? .062 : .031;
@@ -611,10 +640,23 @@
       emit('guardian-hit', result, info.attack);
       if (result.killed) {
         win();
+      } else if (strikeBody === 'down' || strikeBody === 'rise') {
+        // on the floor / getting up: the blow lands (damage, flinch), the clip goes on
       } else if (result.broken) {
         stagger();
+      } else if (guardBreak && (strikeBody === 'guard' || strikeBody === 'guardImpact')) {
+        // a full charge smashes the raised guard: the authored guard break, then he stands open
+        selected = null; fx.cancelMove?.();
+        sampleAttack('Guard_Break', .07);
+        strikeBody = 'recoil';
+        guardUntil = now + 1.5;
+        recoverUntil = now + .5;
+        pendingCounter = false;
       } else if (result.kind === 'block') {
-        sampleAttack('Block_Impact', .075);
+        // a light blow is turned aside with the staff (Parry) every other time, a heavy one taken on the guard;
+        // both lead into the counter
+        const deflect = !info.heavy && decision % 2 === 0;
+        sampleAttack(deflect ? 'Parry' : 'Block_Impact', deflect ? .06 : .075);
         strikeBody = 'guardImpact';
         pendingCounter = true;
       } else if ((!selected || info.heavy && !selected.armor && attackTime < selected.hits[0].from) &&
@@ -1002,12 +1044,12 @@
       if (lastBearing !== null) orbit += (Math.min(4, Math.abs(wrap(yaw - lastBearing)) / Math.max(dt, 1e-3)) - orbit) * (1 - Math.exp(-dt * 4));
       lastBearing = yaw;
       if (selected) { attacksStep(dt, p, yaw); return; }
-      if (now < recoverUntil && strikeBody !== 'stagger' && strikeBody !== 'recoil' && strikeBody !== 'guardImpact') {
+      if (now < recoverUntil && !REACTING.has(strikeBody)) {
         strikeBody = 'recover';
         sampleAttack(phaseNumber === 1 ? 'Combat_Idle' : 'Enraged_Idle');
         return;
       }
-      if (vitals.state.health <= VITALS.health * TUNING.phaseAt && phaseNumber === 1 && strikeBody !== 'stagger') {
+      if (vitals.state.health <= VITALS.health * TUNING.phaseAt && phaseNumber === 1 && !REACTING.has(strikeBody)) {
         phaseNumber = 2;
         wave.strike = null;
         transition('phase', 'Phase_Transition');
@@ -1015,9 +1057,33 @@
         emit('phase');
         return;
       }
-      if (strikeBody === 'stagger' || strikeBody === 'recoil' || strikeBody === 'guardImpact') {
+      if (strikeBody === 'down') {                             // felled: lies for the clip, then the authored get-up
+        if (!actionComplete) return;
+        sampleAttack('Get_Up', .2);
+        action.setEffectiveTimeScale(1.3);
+        strikeBody = 'rise';
+        return;
+      }
+      if (strikeBody === 'stun') {                             // dazed after the break, then shakes it off
+        if (now < stunUntil) return;
+        sampleAttack('Stun_Recovery', .2);
+        strikeBody = 'recoil';
+        return;
+      }
+      if (strikeBody === 'evade') {                            // the sway carries him a step off Sîn's line
+        if (animationTime > .18 && animationTime < .5) {
+          const ux = dx / (distance || 1), uz = dz / (distance || 1), sp = 1.5 * dt;
+          if (evadeSide === 0) shift(-ux * sp, -uz * sp, p); else shift(uz * evadeSide * sp, -ux * evadeSide * sp, p);
+        }
+        if (!actionComplete) return;
+        strikeBody = 'watch';
+        cooldown = Math.min(cooldown, .15);                    // out of the sway straight into the answer
+      }
+      if (REACTING.has(strikeBody) && strikeBody !== 'watch') {
         if (!actionComplete) return;
         if (strikeBody === 'stagger' && vitals.state.broken) vitals.recover(.18);
+        if (strikeBody === 'stagger') { sampleAttack('Stun_Loop', .2); strikeBody = 'stun'; stunUntil = now + .9; return; }
+        if (strikeBody === 'rise') cooldown = Math.max(cooldown, .6);
         strikeBody = 'watch';
       }
       const idle = phaseNumber === 1 ? 'Combat_Idle' : 'Enraged_Idle';
@@ -1053,6 +1119,25 @@
           locomote('Walk_Backward', GAIT.retreat);
           return;
         }
+      }
+      // Sîn winds up a blow in reach: now and then the Guardian sways out of it (back, or to the side away from
+      // the swing) instead of taking it, then answers at once
+      const heroAct = fighter.combat.timeline?.();
+      if (heroAct && heroAct.key && heroAct.window && heroAct.time < heroAct.window[0] - .08 && distance < 2.7 &&
+          now > evadeReady && now >= staggerUntil && (heroAct.heavy || decision % 3 === 2)) {
+        evadeReady = now + (phaseNumber === 2 ? 4 : 6);
+        evadeSide = decision % 3 === 0 ? 0 : decision % 3 === 1 ? 1 : -1;
+        decision++;
+        sampleAttack(evadeSide === 0 ? 'Dodge_Backward' : evadeSide === 1 ? 'Dodge_Left' : 'Dodge_Right', .1);
+        strikeBody = 'evade';
+        return;
+      }
+      // enraged, with Sîn standing off: the roar (a taunt between strings, at most every 18 s)
+      if (phaseNumber === 2 && distance > 4.5 && cooldown > .9 && now > roarReady) {
+        roarReady = now + 18;
+        sampleAttack('Special_Roar', .2);
+        strikeBody = 'taunt';
+        return;
       }
       // repeated hits raise the guard (then a block leads into the counter); otherwise an occasional guard
       const pressed = heroStreak >= 2 && now - lastHeroHit < 1.3;
@@ -1395,6 +1480,18 @@
           const move = ATTACKS.find(a => a.name === name);
           if (move && phase === 'active') { paused = false; startMove(move); return true; }
           return false;
+        },
+        // reactions on demand (dev lab / tests): down | stun | evade | guardBreak | parry | roar
+        react(kind) {
+          if (phase !== 'active') return false;
+          selected = wave.strike = null; fx.cancelMove?.();
+          const clip = { down: 'Knockdown', stun: 'Stagger', evade: 'Dodge_Backward', guardBreak: 'Guard_Break', parry: 'Parry', roar: 'Special_Roar' }[kind];
+          if (!clip) return false;
+          sampleAttack(clip, .1);
+          strikeBody = { down: 'down', stun: 'stagger', evade: 'evade', guardBreak: 'recoil', parry: 'guardImpact', roar: 'taunt' }[kind];
+          if (kind === 'down' || kind === 'stun') staggerUntil = now + 3.4;
+          evadeSide = 0;
+          return true;
         },
         fresh() { reset(); save(); },
         fillRage(v = 1) { fighter?.combat.fillRage?.(v); },
