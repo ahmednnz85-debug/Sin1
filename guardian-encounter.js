@@ -73,7 +73,22 @@
     attack('Special_Energy_Release', [1.2, 3.4], [shock(1.02, 'ground_impact', 17, 3.6)],
       { cooldown: 9, phase: 2, armor: true, recover: 1.1, tempo: [1.1, 1, 1.35] }),
     attack('Special_Seal_Activation', [2.5, 5.5], [shock(2.26, 'chest_seal', 18, 5.25)],
-      { cooldown: 10, phase: 2, recover: 1.6, tempo: [1, 1, 1.2] })
+      { cooldown: 10, phase: 2, recover: 1.6, tempo: [1, 1, 1.2] }),
+    // round 5: Mixamo mace/club attacks on the existing staff. Windows measured on staff_blade
+    // speed relative to the hips at game scale (0.87), 30 Hz, ignoring the first 0.15 s of mixer settle.
+    // Downward: the smash 0.80-1.02, reach 2.44 m; Horizontal: the sweep 0.80-1.20, reach 1.83 m;
+    // Combo 1H: three cuts 0.60-0.85 / 1.10-1.57 / 2.00-2.47 and a heavier close 2.63-2.93;
+    // Heavy Swing: long telegraph, the blow 2.40-2.70. 2H idle was not used (one-handed staff grip).
+    attack('Mace_Downward', [1.6, 3.0], [strike(.8, 1.02, 'blade', 22, 48, { type: 'heavy', parryable: false })],
+      { cooldown: 5, recover: .8, aim: 'head', tempo: [1.05, 1, 1.4] }),
+    attack('Mace_Horizontal', [1.3, 2.5], [strike(.8, 1.2, 'blade', 16, 30)],
+      { cooldown: 3.5, recover: .55, aim: 'shoulders', chain: { at: 1.35, next: ['Attack_Staff_Swing_Left', 'Mace_Downward', 'Attack_Staff_Thrust'] } }),
+    attack('Mace_Combo_1H', [1.4, 2.6],
+      [strike(.6, .85, 'blade', 12, 22), strike(1.1, 1.57, 'blade', 13, 24),
+        strike(2.0, 2.47, 'blade', 16, 30), strike(2.63, 2.93, 'blade', 18, 34, { type: 'heavy' })],
+      { cooldown: 7, recover: .65, advance: [.2, 3.2, 2.2], tempo: [1.15, 1.05, 1.4] }),
+    attack('Mace_Heavy_Swing', [1.2, 2.4], [strike(2.4, 2.7, 'blade', 24, 50, { type: 'heavy', parryable: false })],
+      { cooldown: 8, armor: true, recover: 1.05, aim: 'chest', tempo: [1, 1, 1.3] })
   ];
   // Body points of Sîn (bone, metres of margin above it) a strike is shaped toward.
   const AIM = { head: ['head', .02], shoulders: ['upperarm_r', 0], chest: ['spine_03', 0], belly: ['spine_01', 0], legs: ['calf_l', .05] };
@@ -185,13 +200,16 @@
     const gripLocal = staff.position.clone(), gripRotation = staff.quaternion.clone(), gripScale = staff.scale.clone();
     const mixer = new T.AnimationMixer(model), actions = new Map(), clips = new Map(animations.map(clip => [clip.name, clip]));
     // round 5 Mixamo clips (optional): light / heavy hit reactions, knockback fall, get-up
-    const MIX = ['React_Light_Head', 'React_Big_Head', 'React_Big_Stomach', 'Fall_Back', 'Rise_Getting_Up_A'];
+    const MIX = ['React_Light_Head', 'React_Big_Head', 'React_Big_Stomach', 'Fall_Back', 'Rise_Getting_Up_A',
+      'Mace_Combo_1H', 'Mace_Heavy_Swing', 'Mace_Downward', 'Mace_Horizontal'];
     for (const name of MIX) if (clips.has(name)) {
       const a = mixer.clipAction(clips.get(name)); a.setLoop(T.LoopOnce, 1); a.clampWhenFinished = true; actions.set(name, a);
     }
     const hasMix = name => actions.has(name);
     for (const name of [...LOOPS, ...SCRIPTS, ...ATTACKS.map(a => a.name)]) {
+      if (actions.has(name)) continue;
       const clip = clips.get(name);
+      if (!clip && MIX.includes(name)) continue;
       if (!clip) throw new Error('Guardian clip missing: ' + name);
       const a = mixer.clipAction(clip);
       if (!LOOPS.has(name)) { a.setLoop(T.LoopOnce, 1); a.clampWhenFinished = true; }
@@ -853,7 +871,7 @@
       if (!grounded) return null;
       let best = null, highest = -Infinity;
       for (const a of ATTACKS) {
-        if (!available(a, distance, angle) || lastAttacks[0] === a) continue;
+        if (!actions.has(a.name) || !available(a, distance, angle) || lastAttacks[0] === a) continue;
         const score = utility(a, distance, angle);
         if (score > highest) { best = a; highest = score; }
       }
@@ -1536,5 +1554,5 @@
     };
   }
 
-  root.SinGuardianEncounter = { mount, asset: 'assets/Guardian_of_the_Covenant.glb', extraAnims: 'assets/Guardian_Mixamo_Anims.glb?v=20261130-r5e', config: TUNING, attacks: ATTACKS, body: BODY };
+  root.SinGuardianEncounter = { mount, asset: 'assets/Guardian_of_the_Covenant.glb', extraAnims: 'assets/Guardian_Mixamo_Anims.glb?v=20261130-r5e2', config: TUNING, attacks: ATTACKS, body: BODY };
 })(globalThis);
