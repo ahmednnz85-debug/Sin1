@@ -43,7 +43,7 @@
     const bTop = Math.max(...back.map(p => p.y)), bBot = Math.min(...back.map(p => p.y));
     const curve = (y0, y1, n, f, sign) => Array.from({ length: n }, (_, i) => { const y = y0 + (y1 - y0) * i / (n - 1); return new T.Vector3(0, y, sign * f(y)); });
     return vfx.registerWeapon('axe', {
-      root: axeMesh, rig, parts: ['edge', 'back', 'head', 'handle'], energy: 'moon_wave', ramp: 'moon', push: 0.0035, scale: 9,
+      root: axeMesh, rig, parts: ['edge', 'back', 'head', 'handle'], energy: 'moon_wave', ramp: 'frost', push: 0.0035, scale: 9,
       classify(p) {
         const h = ss(HEAD - 0.01, HEAD + 0.02, p.y);
         const ef = p.z > 0 ? (1 - ss(0.0, 0.02, zMax(p.y) - p.z)) * ss(0.04, 0.08, p.z) * h : 0;

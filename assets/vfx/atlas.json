@@ -2,8 +2,8 @@
  "version": 1,
  "textures": {
   "energy": {
-   "file": "vfx-energy.webp",
-   "low": "vfx-energy-1k.webp",
+   "file": "vfx-energy-r2.webp",
+   "low": "vfx-energy-r2-1k.webp",
    "size": [
     2048,
     2048
@@ -45,7 +45,7 @@
    "colorSpace": "linear"
   },
   "ramps": {
-   "file": "vfx-ramps.png",
+   "file": "vfx-ramps-r2.png",
    "size": [
     256,
     16
@@ -57,7 +57,9 @@
     "moon",
     "dust",
     "ember",
-    "seal"
+    "seal",
+    "frost",
+    "rage"
    ]
   }
  },
@@ -1965,6 +1967,132 @@
    ],
    "aspect": 0.5,
    "source": "procedural"
+  },
+  "r2_frost_slash": {
+   "tex": "energy",
+   "kind": "add",
+   "uv": [
+    0.001709,
+    0.001709,
+    0.248291,
+    0.123291
+   ],
+   "px": [
+    3,
+    1795,
+    506,
+    250
+   ],
+   "aspect": 2.0,
+   "source": {
+    "sheet": "round2-sheet",
+    "file": "source/round2/frost_slash.jpg"
+   }
+  },
+  "r2_rage_slash": {
+   "tex": "energy",
+   "kind": "add",
+   "uv": [
+    0.251709,
+    0.001709,
+    0.498291,
+    0.123291
+   ],
+   "px": [
+    515,
+    1795,
+    506,
+    250
+   ],
+   "aspect": 2.0,
+   "source": {
+    "sheet": "round2-sheet",
+    "file": "source/round2/rage_slash.jpg"
+   }
+  },
+  "r2_frost_burst": {
+   "tex": "energy",
+   "kind": "add",
+   "uv": [
+    0.501709,
+    0.001709,
+    0.623291,
+    0.123291
+   ],
+   "px": [
+    1027,
+    1795,
+    250,
+    250
+   ],
+   "aspect": 1.0,
+   "source": {
+    "sheet": "round2-sheet",
+    "file": "source/round2/frost_burst.jpg"
+   }
+  },
+  "r2_rage_burst": {
+   "tex": "energy",
+   "kind": "add",
+   "uv": [
+    0.626709,
+    0.001709,
+    0.748291,
+    0.123291
+   ],
+   "px": [
+    1283,
+    1795,
+    250,
+    250
+   ],
+   "aspect": 1.0,
+   "source": {
+    "sheet": "round2-sheet",
+    "file": "source/round2/rage_burst.jpg"
+   }
+  },
+  "r2_frost_ring": {
+   "tex": "energy",
+   "kind": "add",
+   "uv": [
+    0.751709,
+    0.001709,
+    0.873291,
+    0.123291
+   ],
+   "px": [
+    1539,
+    1795,
+    250,
+    250
+   ],
+   "aspect": 1.0,
+   "source": {
+    "sheet": "round2-sheet",
+    "file": "source/round2/frost_ring.jpg"
+   }
+  },
+  "r2_rage_flame": {
+   "tex": "energy",
+   "kind": "add",
+   "uv": [
+    0.876709,
+    0.001709,
+    0.998291,
+    0.123291
+   ],
+   "px": [
+    1795,
+    1795,
+    250,
+    250
+   ],
+   "aspect": 1.0,
+   "source": {
+    "sheet": "round2-sheet",
+    "file": "source/round2/rage_flame.jpg"
+   }
   }
  }
 }

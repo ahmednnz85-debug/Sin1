@@ -118,7 +118,7 @@ test('atlas regions are inside their textures with padding and a half-texel inse
 
 test('every element of the three source boards is extracted from its own sheet', () => {
   const sheets = new Set(Object.values(atlas.regions).filter(r => r.source && r.source.sheet).map(r => r.source.sheet));
-  assert.deepEqual([...sheets].sort(), ['energy-sheet', 'metal-sparks-sheet', 'stone-cracks-sheet']);
+  assert.deepEqual([...sheets].sort(), ['energy-sheet', 'metal-sparks-sheet', 'round2-sheet', 'stone-cracks-sheet']);   // round2-sheet: frost / rage elements (source/round2)
   const n = k => Object.values(atlas.regions).filter(r => r.source && r.source.sheet === k).length;
   assert.ok(n('energy-sheet') >= 38 && n('metal-sparks-sheet') >= 20 && n('stone-cracks-sheet') >= 9);
 });
