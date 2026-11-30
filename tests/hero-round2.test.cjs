@@ -51,6 +51,7 @@ test('rage: #4 activation clip, meter, drain, multipliers', () => {
 test('synthesized moves are cut inside their source takes', () => {
   for (const [k, U] of Object.entries(C.AXE_SYNTH)) {
     assert.ok(dur[U.src[0]] >= U.src[2], k + ' source window inside ' + U.src[0]);
+    if (k === 'fistGuard') { assert.ok(U.src[2] - U.src[1] >= .5, 'bare-hand guard loop long enough to breathe'); continue; }   // a guard loop, not a strike
     const A = C.AXE_ATTACKS[k]; assert.ok(A && A.end <= U.src[2] - U.src[1] + 1e-6 && A.impact > A.act[0] && A.impact < A.act[1], k + ' windows');
   }
 });

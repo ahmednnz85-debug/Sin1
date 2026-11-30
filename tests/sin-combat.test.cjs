@@ -15,7 +15,11 @@ test('direction, guard age and invulnerability decide damage only after contact'
   assert.equal(target.state.health, 100);
   const blocked = resolveDamage(target, sword, defense(), contact);
   assert.equal(blocked.kind, 'block');
-  assert.ok(Math.abs(blocked.damage - 3.6) < 1e-10);
+  assert.equal(blocked.damage, 0);                                  // round 3: a guarded light blow does no damage
+  assert.equal(target.state.health, 100);
+  const heavy = resolveDamage(createVitals(RULES.hero), { ...sword, type: 'heavy' }, defense(), contact);
+  assert.equal(heavy.kind, 'block');
+  assert.ok(Math.abs(heavy.damage - 20 * RULES.guardHeavy) < 1e-10);  // a heavy one still wounds through the guard
   assert.equal(target.state.posture, 40);
   assert.equal(resolveDamage(target, sword, defense({ alignment: -1, guardAge: 0 }), contact).damage, 20);
   assert.equal(resolveDamage(target, { ...sword, blockable: false }, defense({ guardAge: 0 }), contact).damage, 20);

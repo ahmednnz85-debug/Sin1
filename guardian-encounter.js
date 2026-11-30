@@ -216,14 +216,16 @@
     const OTS = { back: 2.55, backNear: .75, up: 1.5, upNear: .32, side: 1.2, lead: .62, aim: .34, aimLock: .46, turn: 2.4, follow: 6.5, punchIn: .26 };
     const ots = { w: 0, yaw: null, pos: new T.Vector3(), aim: new T.Vector3(), fresh: true, punch: 0, slow: 0, slowFor: 0, slowScale: 1 };
     function cinematicBeat(kind) {
-      const B = { spin: [.42, .16, .55], leap: [.3, .22, .9], rage: [.25, .45, 1] }[kind] || [.5, .1, .4];
+      // round 3: the beat is a short accent, not a slowdown (the old .25-.42 x for up to .45 s, on every whirlwind and
+      // leap, read as the fight dragging): whirlwind no slow-mo, leap .7 x for 80 ms, rage .55 x for .2 s
+      const B = { spin: [1, 0, .5], leap: [.7, .08, .8], rage: [.55, .2, 1] }[kind] || [1, 0, .35];
       ots.slowScale = Math.min(ots.slowScale, B[0]); ots.slowFor = Math.max(ots.slowFor, B[1]); ots.punch = Math.max(ots.punch, B[2]);
       impulse = Math.max(impulse, kind === 'rage' ? .2 : .15);
     }
     function cinematicStep(realDt) {
       ots.punch *= Math.exp(-realDt * 2.6);
       if (ots.slowFor > 0) ots.slowFor -= realDt;
-      else ots.slowScale += (1 - ots.slowScale) * (1 - Math.exp(-realDt * 7));
+      else ots.slowScale += (1 - ots.slowScale) * (1 - Math.exp(-realDt * 14));
       if (ots.slowScale > .995 && ots.slowFor <= 0) ots.slowScale = 1;
       root.__sinCombatSlow = ots.slowScale === 1 ? 1 : ots.slowScale;
     }
