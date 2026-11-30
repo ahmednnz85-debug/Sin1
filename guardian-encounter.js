@@ -235,7 +235,12 @@
     // round 2 combat camera (GoW over-the-shoulder): close behind Sîn's right shoulder, Sîn on the left third, the
     // Guardian framed past him; the bearing eases toward the Guardian (soft lock). Finishers and rage punch in and
     // slow the whole game for a beat (window.__sinCombatSlow, read by the main loop).
-    const SAME_CAMERA = true;
+    // round 5b: the round-2 framing is back (whole Guardian in view, pull-back up close, aim between Sîn and him), but
+    // every speed is the base follow camera's: position 8/s, yaw 10/s while the player steers, blend and dolly 4/s
+    // (CAM_ZOOM), auto-turn at the base run-follow 3.4/s capped at its 3.9 rad/s, and only once the Guardian drifts
+    // outside the middle of the frame. The player's camera drag always wins; the assist resumes after the base 0.9 s.
+    const SAME_CAMERA = false;
+    const CAMSPD = { blend: 4, follow: 8, steer: 10, turn: 3.4, maxTurn: 3.9, dead: .32, near: 2.2 };
     const OTS = { back: 2.55, backNear: .75, up: 1.5, upNear: .32, side: 1.2, lead: .62, aim: .34, aimLock: .46, turn: 2.4, follow: 6.5, punchIn: .26 };
     const ots = { w: 0, yaw: null, pos: new T.Vector3(), aim: new T.Vector3(), fresh: true, punch: 0, slow: 0, slowFor: 0, slowScale: 1 };
     function cinematicBeat(kind) {
@@ -1365,7 +1370,7 @@
       // a giant at arm's length: the lens backs off and lifts its aim as he closes, so his head and staff stay in frame
       // (smoothed, so a lunge does not pump the dolly)
       const close = combat ? Math.max(0, Math.min(1, (7 - Math.hypot(hero.x - p.x, hero.z - p.z)) / 4.5)) : 0;
-      frameNear += (close - frameNear) * (1 - Math.exp(-dt * 2.2));
+      frameNear += (close - frameNear) * (1 - Math.exp(-dt * CAMSPD.near));
       // round 5: the fight uses the exploration camera itself (same distance, height, lens and follow rules); only the
       // shot cinematics, the shake kick and the collision fits below still act on it
       follow(combat && !manual && !SAME_CAMERA ? 1.1 + .95 * frameNear : 0);
@@ -1384,23 +1389,32 @@
       // GoW over-the-shoulder framing (replaces the arena framing while the fight is on and the camera is not held)
       {
         const b = actor.getWorldPosition(bossWorld), gap = Math.hypot(b.x - hero.x, b.z - hero.z);
-        const want = combat && !manual && !shot && !SAME_CAMERA && cameraBlend < .35 ? Math.max(0, Math.min(1, (11 - gap) / 3)) : 0;
-        ots.w += (want - ots.w) * (1 - Math.exp(-dt * (want > ots.w ? 2.2 : 3.5)));
+        const want = combat && !shot && !SAME_CAMERA && cameraBlend < .35 ? Math.max(0, Math.min(1, (11 - gap) / 3)) : 0;
+        ots.w += (want - ots.w) * (1 - Math.exp(-dt * CAMSPD.blend));
+        const wE = ots.w * ots.w * (3 - 2 * ots.w);
         if (ots.w > .002) {
           camera.getWorldDirection(cameraDirection);
           if (ots.yaw === null || ots.fresh) ots.yaw = Math.atan2(cameraDirection.x, cameraDirection.z);
           const bearing = gap > .4 ? Math.atan2(b.x - hero.x, b.z - hero.z) : ots.yaw;
-          let dy = bearing - ots.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-          ots.yaw += dy * (1 - Math.exp(-dt * OTS.turn));
+          if (manual) {
+            // the player steers: follow his yaw at the base camera's turn rate, no pull toward the Guardian
+            const own = Math.atan2(cameraDirection.x, cameraDirection.z);
+            let dm = own - ots.yaw; dm = Math.atan2(Math.sin(dm), Math.cos(dm));
+            ots.yaw += dm * (1 - Math.exp(-dt * CAMSPD.steer));
+          } else {
+            let dy = bearing - ots.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+            const ex = Math.abs(dy) - CAMSPD.dead;
+            if (ex > 0) ots.yaw += Math.sign(dy) * Math.min(ex * (1 - Math.exp(-dt * CAMSPD.turn)), CAMSPD.maxTurn * dt);
+          }
           const fx_ = Math.sin(ots.yaw), fz_ = Math.cos(ots.yaw), rx = -fz_, rz = fx_;
           const near = frameNear, punch = ots.punch;
           const back = (OTS.back + OTS.backNear * near) * (1 - OTS.punchIn * punch), side = OTS.side * (1 - .35 * punch), up = OTS.up + OTS.upNear * near - .15 * punch;
           aimFrom.set(hero.x - fx_ * back + rx * side, hero.y + up, hero.z - fz_ * back + rz * side);
           cameraAim.set(hero.x + rx * OTS.lead, hero.y + 1.42, hero.z + rz * OTS.lead).lerp(b.setY(b.y + 1.9 + .4 * near), lockOn ? OTS.aimLock : OTS.aim);
           if (ots.fresh) { ots.pos.copy(camera.position); ots.aim.copy(aimTo); ots.fresh = false; }
-          const k = 1 - Math.exp(-dt * OTS.follow);
+          const k = 1 - Math.exp(-dt * CAMSPD.follow);
           ots.pos.lerp(aimFrom, k); ots.aim.lerp(cameraAim, k);
-          camera.position.lerp(ots.pos, ots.w); aimTo.lerp(ots.aim, ots.w);
+          camera.position.lerp(ots.pos, wE); aimTo.lerp(ots.aim, wE);
         } else ots.fresh = true;
       }
       if (combat && !manual && !SAME_CAMERA && cameraBlend < .2 && ots.w < .5) {
