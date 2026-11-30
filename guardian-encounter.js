@@ -235,6 +235,7 @@
     // round 2 combat camera (GoW over-the-shoulder): close behind Sîn's right shoulder, Sîn on the left third, the
     // Guardian framed past him; the bearing eases toward the Guardian (soft lock). Finishers and rage punch in and
     // slow the whole game for a beat (window.__sinCombatSlow, read by the main loop).
+    const SAME_CAMERA = true;
     const OTS = { back: 2.55, backNear: .75, up: 1.5, upNear: .32, side: 1.2, lead: .62, aim: .34, aimLock: .46, turn: 2.4, follow: 6.5, punchIn: .26 };
     const ots = { w: 0, yaw: null, pos: new T.Vector3(), aim: new T.Vector3(), fresh: true, punch: 0, slow: 0, slowFor: 0, slowScale: 1 };
     function cinematicBeat(kind) {
@@ -1365,7 +1366,9 @@
       // (smoothed, so a lunge does not pump the dolly)
       const close = combat ? Math.max(0, Math.min(1, (7 - Math.hypot(hero.x - p.x, hero.z - p.z)) / 4.5)) : 0;
       frameNear += (close - frameNear) * (1 - Math.exp(-dt * 2.2));
-      follow(combat && !manual ? 1.1 + .95 * frameNear : 0);
+      // round 5: the fight uses the exploration camera itself (same distance, height, lens and follow rules); only the
+      // shot cinematics, the shake kick and the collision fits below still act on it
+      follow(combat && !manual && !SAME_CAMERA ? 1.1 + .95 * frameNear : 0);
       cameraPivot.copy(hero).y += 1.45;
       camera.getWorldDirection(cameraDirection);
       aimTo.copy(camera.position).addScaledVector(cameraDirection, camera.position.distanceTo(cameraPivot));
@@ -1381,7 +1384,7 @@
       // GoW over-the-shoulder framing (replaces the arena framing while the fight is on and the camera is not held)
       {
         const b = actor.getWorldPosition(bossWorld), gap = Math.hypot(b.x - hero.x, b.z - hero.z);
-        const want = combat && !manual && !shot && cameraBlend < .35 ? Math.max(0, Math.min(1, (11 - gap) / 3)) : 0;
+        const want = combat && !manual && !shot && !SAME_CAMERA && cameraBlend < .35 ? Math.max(0, Math.min(1, (11 - gap) / 3)) : 0;
         ots.w += (want - ots.w) * (1 - Math.exp(-dt * (want > ots.w ? 2.2 : 3.5)));
         if (ots.w > .002) {
           camera.getWorldDirection(cameraDirection);
@@ -1400,7 +1403,7 @@
           camera.position.lerp(ots.pos, ots.w); aimTo.lerp(ots.aim, ots.w);
         } else ots.fresh = true;
       }
-      if (combat && !manual && cameraBlend < .2 && ots.w < .5) {
+      if (combat && !manual && !SAME_CAMERA && cameraBlend < .2 && ots.w < .5) {
         actor.getWorldPosition(bossWorld).y += 1.85;
         const distance = bossWorld.distanceTo(cameraPivot);
         if (distance < 12) {
