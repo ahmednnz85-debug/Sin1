@@ -261,7 +261,15 @@
     guardStepUp: 'Axe_Guard_StepFwdR_High', guardStepBack: 'Axe_Guard_StepBackL_Overhead',
     guardTurnHigh: 'Axe_TurnR_GuardHigh', guardTurnBack: 'Axe_Guard_StepBack_TurnR',
     // round 3, bare hands (axe on the back): Mixamo's forearm guard held up in front of the face, and its braced impact
-    fistGuard: 'mxs_block_idle' };   // fistGuard is re-cut from mx_boxing (AXE_SYNTH); a blow on it = the guard recoil, fists stay up
+    fistGuard: 'mxs_block_idle',
+    // round 4, Sîn's shield (assets/Sin_Shield.glb on the left hand): Mixamo Sword & Shield block (raise), block idle
+    // (held) and the two braced impacts (the shield takes the blow, the arm gives and comes back up)
+    shieldIn: 'mxs_block', shieldLoop: 'mxs_block_idle', shieldHit: 'mxs_impact1', shieldHitHeavy: 'mxs_impact2' };
+  // the shield's grip in hand_l space (solved in tests/shield-preview.html on mxs_block_idle: the fist closes on the
+  // vertical hand strap 0.30 from the centre, the forearm lies along the buckled arm strap, the face looks out past
+  // the back of the hand, 0.70 m across); the transform is the bone's own, so it tracks hand and forearm exactly
+  const SHIELD_GRIP = { pos: [-0.00858, -0.06252, 0.02597], quat: [0.0014231, -0.0212491, 0.6674871, 0.7443167], scale: 0.37838 };
+  const SHIELD_KEYS = ['shieldIn', 'shieldLoop', 'shieldHit', 'shieldHitHeavy'];   // fistGuard is re-cut from mx_boxing (AXE_SYNTH); a blow on it = the guard recoil, fists stay up
   const AXE_GUARD_KEYS = ['guardEnter', 'guardLoop', 'guardHit', 'guardParry'];
   const GUARD_T = 0.02;                           // guard pose: km_dodge_back frame 0 (axe raised across the head)
   const STAGGER = { to: 0.72 };                  // medium hit: first stumble of `fall`
@@ -821,7 +829,7 @@
     addState('dodge', lib.dodge, false); addState('dodgeM', lib.dodgeM, false);
     const extras = [...Object.keys(ENHANCED_DODGE), ...Object.keys(ENHANCED_REACTIONS),
       ...Object.keys(HIT_REACTIONS), ...Object.keys(JUMP_CLIPS), ...Object.keys(GUARD_CLIPS), ...Object.keys(AXE_ATTACK_CLIPS), ...Object.keys(RELAX_CLIPS), ...Object.keys(UNARMED), ...Object.keys(RAGE_CLIPS), ...Object.keys(AXE_SYNTH).filter(k => !(k in GUARD_CLIPS))];
-    const loops = new Set(['jumpAir', 'guardLoop', 'relaxLoop', 'fistGuard']);
+    const loops = new Set(['jumpAir', 'guardLoop', 'relaxLoop', 'fistGuard', 'shieldLoop']);
     for (const key of extras) if (lib[key]) addState(key, lib[key], loops.has(key), { lazy: true });
     addState('guard', lib.dodge, false, { time: GUARD_T });
     addState('grip', lib.cidle, false, { time: 0 });
@@ -1373,6 +1381,41 @@
     const vitals = window.SinCombat?.createVitals(window.SinCombat.RULES.hero);
     let jump = null, guardPose = null, relax = null, relaxT = 0, lastFight = -99;
     let guardTravel = 0;
+    // round 4: Sîn's shield, hidden until the block. It lives on hand_l (bone-space grip), scales in over ~0.1 s as the
+    // shield guard takes the upper body, and out with it on release; nothing renders while it is away.
+    let shieldMesh = null, shieldK = 0;
+    const shieldC = new T.Vector3();
+    function attachShield(obj) {
+      const hand = model.getObjectByName('hand_l');
+      if (!hand || !obj) return false;
+      const holder = new T.Group(); holder.name = 'Sin_Shield_Grip';
+      holder.position.fromArray(SHIELD_GRIP.pos); holder.quaternion.fromArray(SHIELD_GRIP.quat);
+      holder.add(obj); holder.visible = false; holder.scale.setScalar(1e-3);
+      obj.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
+      hand.add(holder); shieldMesh = holder;
+      return true;
+    }
+    function shieldShown() { return !!shieldMesh && shieldK > .05; }
+    function shieldCentre() { shieldMesh.updateWorldMatrix(true, false); return shieldC.set(0, 0, .04).applyMatrix4(shieldMesh.matrixWorld); }
+    function shieldFrame(dt) {
+      if (!shieldMesh) return;
+      let u = 0; for (const k of SHIELD_KEYS) if (S[k]) u += S[k].u;
+      const want = combat.blocking && guardPose && guardPose.key.startsWith('shield') ? 1 : Math.min(1, u * 1.4);
+      shieldK += (want - shieldK) * (1 - Math.exp(-dt * (want > shieldK ? 30 : 26)));
+      if (shieldK < .08 && want < .05) { shieldK = 0; shieldMesh.visible = false; return; }
+      const e = shieldK * shieldK * (3 - 2 * shieldK);
+      shieldMesh.visible = true; shieldMesh.scale.setScalar(SHIELD_GRIP.scale * (.35 + .65 * e));
+      // the Mixamo guard is a bladed stance (hips and chest turned ~60 deg right, left shoulder to the enemy); the hero's
+      // legs and hips stay his own, so the chest takes that turn over the three spine bones and the neck gives it back,
+      // and the shield faces where Sîn faces
+      const k = Math.min(1, u) * SHIELD_TWIST;
+      if (k > 1e-3) for (const [b, f] of shieldSpine) {
+        b.parent.getWorldQuaternion(qTw).invert(); axTw.set(0, 1, 0).applyQuaternion(qTw).normalize();
+        b.quaternion.premultiply(qTw.setFromAxisAngle(axTw, k * f));
+      }
+    }
+    const SHIELD_TWIST = -1.0, qTw = new T.Quaternion(), axTw = new T.Vector3();
+    const shieldSpine = [['spine_01', .3], ['spine_02', .35], ['spine_03', .35], ['neck_01', -.75]].map(([n, f]) => [model.getObjectByName(n), f]).filter(([b]) => b && b.parent);
     // round 3: the axe's frost glow everywhere (not only inside the fight's VFX engine). One cloned material on the axe
     // mesh, its own albedo as the emissive map (the steel and the runes light, not a flat blue), a slow breathing pulse,
     // brighter through a cut's active window, ember red in rage. No extra draw call, no light, no texture.
@@ -2182,12 +2225,13 @@
       const owned = !!(action.cur || push.mode);                       // something other than locomotion drives the body
 
       // ---------- 4. locomotion state + facing
-      const bare = weapon.state === 'Holstered' && !!S.fistGuard;
-      const blocking = blockHeld && (weapon.state === 'Equipped' || bare) && !owned;
+      const shielded = !!shieldMesh && SHIELD_KEYS.slice(0, 3).every(k => S[k]) && (weapon.state === 'Equipped' || weapon.state === 'Holstered');
+      const bare = !shielded && weapon.state === 'Holstered' && !!S.fistGuard;
+      const blocking = blockHeld && (weapon.state === 'Equipped' || bare || shielded) && !owned;
       if (blockHeld && !guardHeld) guardSince = tNow;
       guardHeld = blockHeld;
-      if (blockHeld && weapon.state === 'Holstered' && !owned && !bare) requestEquip();   // no bare-hand guard clip: draw the axe
-      if (!blocking || !hasDir) guardTravel = 0;
+      if (blockHeld && weapon.state === 'Holstered' && !owned && !bare && !shielded) requestEquip();   // no bare-hand guard clip: draw the axe
+      if (!blocking || !hasDir || shielded) guardTravel = 0;
       else if (!guardTravel && guardPose?.key === 'guardLoop') {
         const relative = wrapA(desiredYaw - facing);
         const turnRight = relative < -.65;
@@ -2195,9 +2239,13 @@
         setGuardPose(backward ? (turnRight ? 'guardTurnBack' : 'guardStepBack') : (turnRight ? 'guardTurnHigh' : 'guardStepUp'));
         guardTravel = 1;
       }
-      if (blocking && !combat.blocking && guardPose?.key !== 'guardParry') setGuardPose(bare ? 'fistGuard' : 'guardEnter');
-      if (blocking && bare && guardPose && !guardPose.key.startsWith('fist')) setGuardPose('fistGuard');
-      if (blocking && !bare && guardPose && guardPose.key.startsWith('fist')) setGuardPose('guardLoop');
+      if (shielded) {                                                   // the shield replaces the hand / axe guards
+        if (blocking && (!combat.blocking || !guardPose || !guardPose.key.startsWith('shield'))) setGuardPose('shieldIn');
+      } else {
+        if (blocking && !combat.blocking && guardPose?.key !== 'guardParry') setGuardPose(bare ? 'fistGuard' : 'guardEnter');
+        if (blocking && bare && guardPose && !guardPose.key.startsWith('fist')) setGuardPose('fistGuard');
+        if (blocking && !bare && guardPose && guardPose.key.startsWith('fist')) setGuardPose('guardLoop');
+      }
       combat.blocking = blocking;
       const cap = Math.min(ctx.cap == null ? 99 : ctx.cap, blocking ? 1.5 : 99);
       const idleKey = (weapon.seat === 'hand' || weapon.state === 'Equipping') ? 'cidle' : 'idle';
@@ -2328,10 +2376,10 @@
       guardRecoil = Math.max(0, guardRecoil - dt0 * 5.8);
       if (AXE_GUARD_KEYS.every(k => S[k])) {
         if (guardPose) {
-          const rate = guardPose.key === 'guardParry' ? 1.65 : guardPose.key === 'fistGuardHit' ? 1.15 : guardPose.key === 'guardHit' || guardPose.key.startsWith('guardStep') || guardPose.key.startsWith('guardTurn') ? 1.2 : 1;
+          const rate = guardPose.key === 'shieldIn' ? 1.7 : guardPose.key.startsWith('shieldHit') ? 1.25 : guardPose.key === 'guardParry' ? 1.65 : guardPose.key === 'fistGuardHit' ? 1.15 : guardPose.key === 'guardHit' || guardPose.key.startsWith('guardStep') || guardPose.key.startsWith('guardTurn') ? 1.2 : 1;
           guardPose.time += dt * rate;
-          if (guardPose.key !== 'guardLoop' && guardPose.key !== 'fistGuard' && guardPose.time >= guardPose.dur) {
-            if (blocking) setGuardPose(guardPose.key.startsWith('fist') ? 'fistGuard' : 'guardLoop');
+          if (guardPose.key !== 'guardLoop' && guardPose.key !== 'fistGuard' && guardPose.key !== 'shieldLoop' && guardPose.time >= guardPose.dur) {
+            if (blocking) setGuardPose(guardPose.key.startsWith('shield') ? 'shieldLoop' : guardPose.key.startsWith('fist') ? 'fistGuard' : 'guardLoop');
             else guardPose = null;
           }
         }
@@ -2350,6 +2398,7 @@
       anim.evaluate(dt);
       maintainWeaponAttachment();
       weaponGlow(dt0);
+      shieldFrame(dt0);
 
       // ---------- 7. root transform, then IK on the final pose
       model.position.y = modelBaseY;
@@ -2387,12 +2436,13 @@
       running: () => result.running,
       root, model, mixer: anim.mixer, events, lib, rig, motion, vitals,
       update,
+      attachShield,
       speeds: () => ({ walk: V.walk, run: V.run }),
       weapon: { state: () => weapon.state, equip: requestEquip, unequip: requestUnequip, seat: () => weapon.seat, canThrow: () => false },
       combat: {
         state: () => dead ? 'death' : combat.act ? combat.act.key : combat.dodge ? 'dodge' : combat.react ? (combat.react.rage ? 'rage' : combat.react.heavy ? 'knockdown' : 'stagger') : tNow < combat.stun ? 'flinch' : combat.blocking ? 'block' : 'none',
         registerTarget(t) { targets.add(t); return () => targets.delete(t); }, targets: () => targets.size,
-        hit: hitReaction, guardImpact: () => { guardRecoil = .98; setGuardPose(weapon.state === 'Holstered' && S.fistGuard ? 'fistGuard' : 'guardHit'); }, parried: () => { guardRecoil = 1; setGuardPose(weapon.state === 'Holstered' && S.fistGuard ? 'fistGuard' : 'guardParry'); combat.counterUntil = tNow + COUNTER.parry; }, blocking: () => combat.blocking, guardAge: () => tNow - guardSince,
+        hit: hitReaction, guardImpact: heavy => { guardRecoil = .98; setGuardPose(shieldShown() ? (heavy && S.shieldHitHeavy ? 'shieldHitHeavy' : 'shieldHit') : weapon.state === 'Holstered' && S.fistGuard ? 'fistGuard' : 'guardHit'); }, parried: () => { guardRecoil = 1; setGuardPose(shieldShown() ? 'shieldHit' : weapon.state === 'Holstered' && S.fistGuard ? 'fistGuard' : 'guardParry'); combat.counterUntil = tNow + COUNTER.parry; }, blocking: () => combat.blocking, shieldPoint: () => shieldShown() ? shieldCentre() : null, guardAge: () => tNow - guardSince,
         invulnerable: () => combat.iframes, fight(target) { opponent = target; },
         rage: () => ({ meter: rage.meter / RAGE.max, active: rage.active, activating: rage.activating, ready: rage.meter >= RAGE.max && !rage.active && !rage.activating, dmg: rage.active ? RAGE.dmg : 1, taken: rage.active || rage.activating ? RAGE.taken : 1, posture: rage.active ? RAGE.posture : 1 }),
         fillRage(v = 1) { rage.meter = Math.max(0, Math.min(RAGE.max, v * RAGE.max)); }, opponentAim: () => (opponent && opponent.aim ? opponent.aim() : null), reset: resetCombat, die,

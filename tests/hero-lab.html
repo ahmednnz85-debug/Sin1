@@ -56,6 +56,7 @@ const hud = SinHero.buildHUD(document);
 let yaw = 0, pitch = 0.22, dist = 3.45;
 const input = SinHero.InputController({ el: { stick: hud.stick, knob: hud.knob, touch: document.getElementById('touch'), buttons: hud.buttons }, onCamera: (dx, dy) => { yaw -= dx * .005; pitch = Math.max(-.1, Math.min(1.1, pitch + dy * .004)); } });
 const hero = SinHero.create({ gltf, input, loco: qs.get('loco') ? JSON.parse(qs.get('loco')) : null });
+if (!qs.has('noshield')) { try { hero.attachShield((await new GLTFLoader().loadAsync('../assets/Sin_Shield.glb')).scene); } catch (e) { console.warn('shield', e); } }
 scene.add(hero.root);
 
 // training dummies
