@@ -16,12 +16,12 @@ test('one stick: the rim runs, inside walks, with hysteresis', () => {
   assert.ok(C.STICK.run > C.STICK.walkBack && C.STICK.walkBack > C.STICK.dead && C.STICK.run < 1);
 });
 
-test('Kratos strings: L x5 ends in the whirlwind, L L L H = leaping cleave, H H H = cleave > whirlwind > leaping cleave', () => {
+test('Kratos strings: L x5 ends in the whirlwind, L L L H = leaping cleave, H H H H = cleave > 360 > whirlwind > leaping cleave', () => {
   const G = C.AXE_GRAPH, walk = (k, seq) => seq.reduce((a, n) => G[a]?.[n] || C.COMBO.light[C.COMBO.light.indexOf(a) + 1], k);
   assert.equal(walk('atkR', ['light', 'light', 'light', 'light', 'light']), 'spin');
   assert.equal(walk('atkR', ['light', 'light', 'heavy']), 'finJ');
-  assert.equal(walk(C.COMBO.heavy, ['heavy', 'heavy']), 'finJ');
-  assert.equal(G[C.COMBO.heavy].heavy, 'spin');
+  assert.equal(walk(C.COMBO.heavy, ['heavy', 'heavy', 'heavy']), 'finJ');   // Mixamo round: H H H H = cleave > 360 > whirlwind > leap
+  assert.equal(G[C.COMBO.heavy].heavy, 'm360h'); assert.equal(G.m360h.heavy, 'spin');
   assert.ok(C.PAUSE.from >= C.COMBO.grace && C.PAUSE.to > C.PAUSE.from, 'pause stance opens after the string grace');
 });
 
@@ -38,8 +38,8 @@ test('#94 Axe_Spin_Attack and the leaping cleave play whole: no early cancel, no
 });
 
 test('rage: #4 activation clip, meter, drain, multipliers', () => {
-  assert.equal(C.RAGE_CLIPS.rageAct, 'monstertransformation_quaternius');
-  assert.ok(dur.monstertransformation_quaternius > C.RAGE.burst, 'the aura lights inside the clip');
+  assert.ok(['mxa_battlecry', 'monstertransformation_quaternius'].includes(C.RAGE_CLIPS.rageAct));
+  assert.ok(dur.monstertransformation_quaternius > C.RAGE.burst, 'the aura lights inside the fallback clip');
   assert.ok(C.RAGE.dmg > 1.5 && C.RAGE.taken < 0.5 && C.RAGE.tempo > 1.15 && C.RAGE.drain > 0);
   const hero = fs.readFileSync(path.join(root, 'sin-hero.js'), 'utf8');
   assert.match(hero, /'rage'\]\) \{/, 'the HUD has a Rage button');

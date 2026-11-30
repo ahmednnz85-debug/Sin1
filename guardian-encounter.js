@@ -4,7 +4,7 @@
   'use strict';
 
   const VITALS = { health: 1500, posture: 100, recovery: 18 };
-  const HERO_DAMAGE = { atkR: [48, 14], atkD: [58, 19], finH: [106, 38], finJ: [122, 45], spin: [64, 24] };   // spin: per cut, it cuts twice
+  const HERO_DAMAGE = { atkR: [48, 14], atkD: [58, 19], finH: [106, 38], finJ: [122, 45], spin: [64, 24], m360h:[80,30], m360l:[62,26], mBack:[44,16], mDown:[96,36], mHoriz:[70,24], mKick:[30,40], mLunge:[56,18], mRunJump:[130,50] };   // spin: per cut, it cuts twice
   const TUNING = { scale: .87, radius: .98, phaseAt: .5, activate: 10.1, pause: .32, enragedPause: .18,
     arenaRadius: 16.5, hearingRadius: 17, staggerGrace: 3.25, standOffset: -4.5, save: 'sin:irkalla-covenant:v1' };
   // m/s. authored = planted-foot speed of each loop at TUNING.scale (Run_Forward 1.98, Walk_Forward .66,
@@ -462,7 +462,7 @@
       });
       // round 2: Sîn's full moves and rage drive their own VFX (whirlwind ring, leap take-off, rage burst + aura)
       fighter.events.on('combat:finisher', e => { if (phase === 'active') { fx.heroMove?.(e.kind, e.phase, fighter.root.getWorldPosition(vector())); if (e.phase === 'impact' && e.kind === 'spin') cinematicBeat('spin'); } });
-      fighter.events.on('combat:land', e => { if (phase === 'active' && e.key === 'finJ') cinematicBeat('leap'); });
+      fighter.events.on('combat:land', e => { if (phase === 'active' && (e.key === 'finJ' || e.key === 'mRunJump')) cinematicBeat('leap'); });
       fighter.events.on('hero:rage', e => { if (e.phase !== 'start') fx.rage?.(e.phase === 'burst', { root: fighter.root, model: fighter.model }); if (e.phase === 'burst' && phase === 'active') cinematicBeat('rage'); emit('rage', e.phase); });
       hud = presentation(retry, skip, toggleLock);
       const saved = read();

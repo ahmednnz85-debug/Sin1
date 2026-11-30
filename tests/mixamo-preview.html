@@ -41,5 +41,20 @@ window.__pv = {
     return { img: renderer.domElement.toDataURL('image/jpeg', .75), lowY: +lowY.toFixed(3), axeHand: +ap.distanceTo(hand).toFixed(3) };
   }
 };
+window.__pv.measure = (name, hz = 60) => {
+  const c = clips[name]; mixer.stopAllAction(); act = mixer.clipAction(c); act.play();
+  const axe = model.getObjectByName('Axe'); axe.geometry.computeBoundingBox(); const head = new THREE.Vector3(0, 0, axe.geometry.boundingBox.max.z);
+  const n = Math.round(c.duration * hz), out = []; let prev = null;
+  const P = nm => { const v = new THREE.Vector3(); model.getObjectByName(nm).getWorldPosition(v); return v; };
+  for (let i = 0; i <= n; i++) {
+    act.time = i / hz; mixer.update(0); model.updateMatrixWorld(true);
+    const h = axe.localToWorld(head.clone()), pel = P('pelvis'), fl = P('ball_l').sub(pel), fr = P('ball_r').sub(pel), hl = P('hand_l').sub(pel);
+    const cur = { h, fl, fr, hl };
+    const sp = k => prev ? +(cur[k].distanceTo(prev[k]) * hz).toFixed(2) : 0;
+    out.push([+(i / hz).toFixed(3), sp('h'), sp('fl'), sp('fr'), +pel.y.toFixed(3), +h.y.toFixed(2)]);
+    prev = { h: h.clone(), fl: fl.clone(), fr: fr.clone(), hl: hl.clone() };
+  }
+  return out;
+};
 window.__pvReady = true;
 </script></body></html>
