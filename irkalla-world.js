@@ -1,0 +1,1149 @@
+/* Irkalla_World — PHASE 01: architectural greybox of the kingdom beyond the Gate of Irkalla.
+   ---------------------------------------------------------------------------------------------
+   One Three.js unit = one metre. Local frame: X east (width), Y up, Z depth; the playable world is
+   X ∈ [-1200, 1200], Z ∈ [0, -2000] (2400 × 2000 m, 4.8 km²). The Hubur river surface is Y = 0.
+   The local origin is tied to the threshold of the existing Gate of Irkalla (U1-03): the threshold
+   is local (0, 40, 0) and the crossing direction of the gate is local -Z.
+
+   Everything here is deterministic (seeded noise, fixed plan): the layout never changes between runs.
+
+   Layers
+     plan      anchors, river centres / widths / depths, tributaries, basins, islands, moorings, open
+               shapes (walkable corridors, clearings, plains) and highland masses (natural barriers)
+     field     heightAt(x, z): terrain = open floor + highland relief, carved by the water network
+     grid      the field sampled every 4 m over the whole kingdom (collision, ground and every mesh LOD
+               read this one grid, so ground, sector edges and normals always agree)
+     solids    gates, judgment dais, seats, Ganzir palace, moorings, the sealed gate behind the
+               threshold: oriented boxes for collision, platforms for walkable tops
+     stream    200 × 200 m sectors, LOD0 4 m / LOD1 8 m / LOD2 20 m with skirts, a coarse horizon ring
+               and one water surface; budgeted builds, predictive loading, distance + budget eviction
+     boat      primitive 8 × 2.4 m test boat (4–5.5 m/s) for navigation, distances and moorings
+
+   Owner of the chapter 'irkalla' and of its areas in the area registry (sin-areas.js).
+   Classic script; reads window.THREE only inside mount(). */
+(function (root) {
+  'use strict';
+
+  // ============================================================================ plan
+  const WORLD = Object.freeze({ name: 'Irkalla_World', minX: -1200, maxX: 1200, minZ: -2000, maxZ: 0,
+    width: 2400, depth: 2000, sector: 200, cell: 4, water: 0 });
+  // Main anchors (spec table): x, y, z.
+  const ANCHOR = Object.freeze({
+    threshold: [0, 40, 0], U2: [-320, 45, -180], A: [-768, 0.5, -440], B: [-280, 0, -600], C: [-20, 0, -980],
+    D: [60, 0, -1304], E: [624, 0.5, -1376], U4: [848, 18, -1100],
+    G1: [600, 24, -940], G2: [400, 20, -800], G3: [440, 30, -580], G4: [620, 26, -500], G5: [800, 38, -620],
+    G6: [960, 34, -500], G7: [860, 48, -340], U6: [860, 52, -208], U7: [1080, 58, -160]
+  });
+  // Main course of the Hubur (spec guide centres) and its natural extension beyond the playable bounds.
+  const RIVER_GUIDE = [[-800, -480], [-710, -600], [-610, -720], [-470, -720], [-280, -600], [-100, -620], [40, -760],
+    [-20, -980], [-170, -1120], [-130, -1250], [60, -1304], [240, -1250], [390, -1200], [530, -1260], [660, -1400]];
+  const RIVER_WEST = [[-1700, -360], [-1450, -372], [-1220, -398], [-1010, -432]];
+  const RIVER_EAST = [[790, -1522], [960, -1636], [1170, -1748], [1420, -1872], [1700, -1990]];
+  // Per control point: channel width (m), bed depth (m), bank width (m: small = cliff banks).
+  //                west extension …………  guide 0 … 14 ……………………………………………………………………  east extension
+  const RIVER_W = [124, 122, 120, 118, 118, 112, 120, 128, 132, 124, 112, 58, 50, 62, 124, 116, 120, 128, 120, 120, 120, 122, 124, 126];
+  const RIVER_D = [9, 9, 9, 9, 9, 10, 10, 9, 9, 10, 11, 17, 18, 16, 10, 11, 11, 10, 10, 10, 10, 10, 10, 10];
+  const RIVER_BANK = [40, 40, 40, 60, 90, 70, 30, 34, 40, 34, 16, 7, 6, 8, 18, 26, 26, 40, 70, 60, 30, 30, 30, 30];
+  // Tributaries (60–80 m): T1 from the north-west into the A–B reach, T2 from the north into the confluence D.
+  const TRIBS = [
+    { id: 'T1', pts: [[-1700, -1716], [-1450, -1708], [-1180, -1672], [-920, -1626], [-700, -1560], [-575, -1496],
+      [-520, -1390], [-560, -1250], [-610, -1100], [-640, -960], [-640, -835], [-612, -742]],
+      w: 70, d: 6, bank: 24 },
+    { id: 'T2', pts: [[150, -2400], [150, -2160], [118, -1960], [88, -1760], [66, -1590], [60, -1470]], w: 64, d: 6, bank: 20 }
+  ];
+  // Large basins (244–316 m) and the tributary pool: centre, radii, rotation, depth, bank width.
+  const BASINS = [
+    { id: 'B', c: [-300, -646], r: [262, 150], rot: -0.06, d: 9, bank: 34 },
+    { id: 'D', c: [48, -1366], r: [160, 148], rot: 0.2, d: 10, bank: 22 },
+    { id: 'Tpool', c: [-572, -1500], r: [112, 92], rot: 0.3, d: 7, bank: 24 }
+  ];
+  // Three main islands, asymmetric: in basin B, in the confluence D, in the tributary pool.
+  const ISLANDS = [
+    { id: 'IB', c: [-240, -712], r: [50, 32], rot: -0.25, peak: 8 },
+    { id: 'ID', c: [18, -1452], r: [44, 30], rot: 0.35, peak: 7 },
+    { id: 'IT', c: [-575, -1518], r: [36, 26], rot: 0.1, peak: 5 },
+    // two rock islets of basin B (no mooring): the scattered rocks of the reference plate
+    { id: 'iB1', c: [-445, -566], r: [20, 13], rot: 0.5, peak: 6, islet: true },
+    { id: 'iB2', c: [-118, -548], r: [17, 12], rot: -0.3, peak: 5, islet: true }
+  ];
+  const MOORING_MAIN = [30, 8], MOORING_SUB = [18, 5], BOAT = Object.freeze({ length: 8, beam: 2.4, speed: 5, reverse: 1.6 });
+  // Moorings: kind, guide point; the plan snaps each to the real water edge (side: which bank faces it).
+  const MOORINGS = [
+    { id: 'A', kind: 'main', near: [-768, -440], toward: [-700, -360] },
+    { id: 'E', kind: 'main', near: [624, -1376], toward: [700, -1300] },
+    { id: 'IB', kind: 'sub', island: 'IB', toward: [-280, -600] },
+    { id: 'ID', kind: 'sub', island: 'ID', toward: [60, -1304] },
+    { id: 'IT', kind: 'sub', island: 'IT', toward: [-540, -1420] }
+  ];
+
+  // Walkable open shapes. path: [x, z, floor y, half width] vertices; zone: centre, radii, rotation, floor,
+  // relief amplitude; margin: the fall-off into the surrounding highland (narrow = rock walls).
+  const PATHS = [
+    // U2 — Road of No Return: 25 m rock corridor behind the gate, the lookout ridge, the winding descent to A.
+    { id: 'U2-corridor', m: 7, pts: [[0, 8, 40, 7], [0, -25, 40, 8.5], [-26, -48, 40.5, 9]] },
+    { id: 'U2-ridge', m: 22, pts: [[-26, -48, 40.5, 9], [-70, -84, 41.5, 11], [-130, -122, 43, 12], [-205, -158, 44.5, 14], [-260, -172, 45, 16]] },
+    { id: 'U2-descent', m: 24, pts: [[-370, -205, 45, 15], [-430, -238, 39, 10], [-476, -268, 33.4, 9], [-526, -302, 28.9, 10],
+      [-604, -338, 20.8, 9], [-662, -372, 14.6, 8], [-714, -400, 8.6, 8.5], [-744, -416, 4.8, 10]] },
+    { id: 'U2-spur', m: 26, pts: [[-526, -302, 28.9, 10], [-470, -350, 24.5, 9], [-410, -392, 19.5, 9], [-340, -430, 14, 10]] },
+    // East bank: arrival mooring E → Kurnugi.
+    { id: 'U4-road', m: 20, pts: [[688, -1312, 3, 10], [722, -1270, 6.5, 11], [760, -1216, 12.5, 12], [804, -1160, 16, 13], [848, -1100, 18, 14]] },
+    { id: 'U4-east', m: 20, pts: [[848, -1100, 18, 8], [930, -1236, 20, 8], [1010, -1150, 23.5, 8], [992, -1018, 22, 9], [906, -958, 20, 9]] },
+    { id: 'U4-west', m: 20, pts: [[804, -1160, 16, 8], [700, -1150, 16.5, 8], [652, -1060, 20, 8], [680, -985, 22, 10]] },
+    // U5 — the valley chain through the Seven Gates (half width at each gate = the gate's 18 m).
+    { id: 'U5-a', m: 18, pts: [[848, -1100, 18, 13], [760, -1030, 20, 12], [680, -985, 22, 12], [636, -960, 23, 15], [600, -940, 24, 18]] },
+    // Between gates: open terraces of different shape and level (the reference plate's open plateau), each
+    // closed by escarpments; every gate stands in the narrowing of its terrace (half width 18 = the gate).
+    { id: 'U5-b', m: 16, pts: [[600, -940, 24, 18], [572, -920, 23.4, 30], [505, -875, 22, 44], [445, -832, 21, 30], [400, -800, 20, 18]] },
+    { id: 'U5-c', m: 14, pts: [[400, -800, 20, 18], [397, -765, 21, 22], [398, -735, 22.4, 26], [418, -682, 25, 22], [430, -625, 28, 24], [440, -580, 30, 18]] },
+    { id: 'U5-d', m: 16, pts: [[440, -580, 30, 18], [478, -562, 29.2, 30], [530, -536, 28, 46], [584, -514, 27, 30], [620, -500, 26, 18]] },
+    { id: 'U5-e', m: 14, pts: [[620, -500, 26, 18], [646, -522, 27.5, 16], [672, -545, 29, 20], [720, -528, 32, 22], [758, -583, 35, 20], [782, -605, 36.6, 16], [800, -620, 38, 18]] },
+    { id: 'U5-f', m: 16, pts: [[800, -620, 38, 18], [836, -600, 37, 32], [880, -575, 36, 44], [926, -535, 35, 30], [960, -500, 34, 18]] },
+    { id: 'U5-g', m: 13, pts: [[960, -500, 34, 18], [951, -472, 35.8, 14], [944, -452, 37, 13], [915, -410, 41, 12], [886, -372, 45, 13], [868, -352, 46.8, 15], [860, -340, 48, 18]] },
+    // U6 → U7.
+    { id: 'U6-ramp', m: 18, pts: [[860, -340, 48, 18], [860, -300, 50, 20], [860, -262, 52, 22]] },
+    { id: 'U7-road', m: 20, pts: [[900, -202, 52, 16], [945, -190, 54.3, 17], [978, -175, 57, 19], [1004, -164, 58, 22]] }
+  ];
+  const ZONES = [
+    { id: 'U2-lookout', c: [-322, -184], r: [70, 50], rot: -0.35, y: 45, amp: 1.2, m: 30 },
+    { id: 'U2-clearing', c: [-542, -314], r: [42, 30], rot: -0.4, y: 27.5, amp: 0.8, m: 26 },
+    { id: 'A-landing', c: [-746, -410], r: [46, 32], rot: -0.6, y: 4, amp: 0.6, m: 26 },
+    { id: 'West-plain', c: [-600, -500], r: [190, 70], rot: -0.32, y: 7, amp: 5, m: 30 },
+    { id: 'B-shore', c: [-170, -476], r: [110, 40], rot: 0.05, y: 6, amp: 3, m: 28 },
+    { id: 'E-landing', c: [692, -1310], r: [40, 30], rot: 0.7, y: 3, amp: 0.4, m: 26 },
+    { id: 'U4-plain', c: [848, -1100], r: [220, 200], rot: 0.12, y: 18, amp: 4.2, m: 30 },
+    { id: 'U4-arena', c: [848, -1100], r: [120, 90], rot: 0.12, y: 18, amp: 0, m: 30, flat: true },
+    { id: 'G1-court', c: [500, -872], r: [74, 46], rot: 0.62, y: 22, amp: 0.8, m: 16 },
+    { id: 'G3-court', c: [528, -534], r: [78, 52], rot: -0.4, y: 28, amp: 0.8, m: 16 },
+    { id: 'G5-court', c: [878, -574], r: [56, 50], rot: 0.3, y: 36, amp: 0.6, m: 16 },
+    { id: 'U6-court', c: [860, -208], r: [50, 50], rot: 0, y: 52, amp: 0, m: 24, flat: true },
+    { id: 'U7-forecourt', c: [1004, -160], r: [24, 62], rot: 0, y: 58, amp: 0, m: 16, flat: true },
+    { id: 'U7-base', c: [1082, -160], r: [64, 116], rot: 0, y: 58, amp: 0, m: 14, flat: true, rect: true }
+  ];
+  // Highland masses: natural barriers and the map's raised land (centre, radii, rotation, relief metres).
+  const MASSES = [
+    { c: [-650, -1880], r: [620, 150], rot: 0.04, a: 140 },    // northern range above the tributary
+    { c: [-715, -1195], r: [130, 140], rot: 0.3, a: 105 },      // left-middle highland
+    { c: [-1080, -1020], r: [140, 330], rot: 0, a: 120 },       // west edge
+    { c: [-385, -367], r: [112, 86], rot: 0.5, a: 24 },        // the mesa below the U2 lookout
+    { c: [-930, -110], r: [300, 125], rot: 0, a: 95 },         // south-west corner
+    { c: [130, -360], r: [92, 400], rot: 0.04, a: 110, hard: true },  // ridge U1 | gates (to the river cliffs)
+    { c: [-190, -960], r: [110, 210], rot: 0.2, a: 78 },       // gorge C, west cliffs
+    { c: [150, -1080], r: [100, 150], rot: -0.2, a: 84 },      // gorge C, east cliffs
+    { c: [330, -1030], r: [130, 110], rot: 0, a: 72 },         // between C and the gates
+    { c: [420, -1730], r: [110, 80], rot: 0.3, a: 82 },        // north highland
+    { c: [1135, -1105], r: [95, 150], rot: 0, a: 90 },         // east edge by Kurnugi
+    { c: [700, -470], r: [520, 470], rot: 0, a: 80, hard: true }, // the gates massif: everything off the valley
+    { c: [430, -1150], r: [210, 100], rot: 0, a: 58 },         // south bank between D and E
+    { c: [480, -1720], r: [440, 260], rot: 0, a: 96 },         // north of the river, east
+    { c: [-940, -720], r: [260, 120], rot: 0.2, a: 48 },       // north bank of the A reach
+    { c: [-260, -820], r: [180, 80], rot: 0, a: 40 }           // north bank of basin B
+  ];
+  // Seven Gates: geometry (spec) and per-gate variation of the side walls (lengths, heights, bends).
+  const GATE = Object.freeze({ width: 36, height: 26, depth: 10, openW: 14, openH: 19 });
+  const GATE_WALLS = [
+    { len: [46, 30], h: [22, 19], bend: [0.25, -0.1] }, { len: [28, 44], h: [18, 24], bend: [-0.3, 0.2] },
+    { len: [36, 36], h: [21, 21], bend: [0.05, 0.05] }, { len: [52, 24], h: [24, 18], bend: [0.4, -0.35] },
+    { len: [26, 40], h: [20, 23], bend: [-0.15, 0.3] }, { len: [40, 34], h: [19, 22], bend: [0.2, 0.18] },
+    { len: [44, 44], h: [24, 24], bend: [-0.22, -0.22] }
+  ];
+  const DAIS = Object.freeze({ court: 100, diameter: 30, height: 2, seats: 7 });
+  const PALACE = Object.freeze({ width: 210, depth: 100, height: 48 });
+
+  // ============================================================================ math, noise
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  function hash(i, j) {
+    let h = (i * 374761393 + j * 668265263) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+  function vnoise(x, z) {
+    const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j;
+    const u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
+    const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  function fbm(x, z, oct = 4) {
+    let s = 0, amp = 0.5, f = 1, n = 0;
+    for (let k = 0; k < oct; k++) { s += amp * vnoise(x * f + k * 17.3, z * f - k * 9.1); n += amp; amp *= 0.5; f *= 2.03; }
+    return s / n;
+  }
+  function ridged(x, z) {
+    let s = 0, amp = 0.55, f = 1, n = 0;
+    for (let k = 0; k < 4; k++) { const r = 1 - Math.abs(2 * vnoise(x * f + 31.7 * k, z * f + 7.7 * k) - 1); s += amp * r * r; n += amp; amp *= 0.5; f *= 2.1; }
+    return s / n;
+  }
+
+  // ============================================================================ curves (centripetal Catmull-Rom)
+  function catmull(points, step) {
+    const P = points, out = [];
+    const tj = (ti, a, b) => ti + Math.pow(Math.hypot(b[0] - a[0], b[1] - a[1]), 0.5) || ti + 1e-4;
+    for (let k = 0; k < P.length - 1; k++) {
+      const p1 = P[k], p2 = P[k + 1];
+      // end tangents: reflect the neighbour so the first and last spans stay well defined
+      const p0 = k > 0 ? P[k - 1] : [2 * p1[0] - p2[0], 2 * p1[1] - p2[1]];
+      const p3 = k + 2 < P.length ? P[k + 2] : [2 * p2[0] - p1[0], 2 * p2[1] - p1[1]];
+      const t0 = 0, t1 = tj(t0, p0, p1), t2 = tj(t1, p1, p2), t3 = tj(t2, p2, p3);
+      const n = Math.max(2, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / step));
+      for (let s = 0; s < n; s++) {
+        const t = t1 + (t2 - t1) * s / n, q = [0, 0];
+        for (let c = 0; c < 2; c++) {
+          const A1 = (t1 - t) / (t1 - t0) * p0[c] + (t - t0) / (t1 - t0) * p1[c];
+          const A2 = (t2 - t) / (t2 - t1) * p1[c] + (t - t1) / (t2 - t1) * p2[c];
+          const A3 = (t3 - t) / (t3 - t2) * p2[c] + (t - t2) / (t3 - t2) * p3[c];
+          const B1 = (t2 - t) / (t2 - t0) * A1 + (t - t0) / (t2 - t0) * A2;
+          const B2 = (t3 - t) / (t3 - t1) * A2 + (t - t1) / (t3 - t1) * A3;
+          q[c] = (t2 - t) / (t2 - t1) * B1 + (t - t1) / (t2 - t1) * B2;
+        }
+        out.push([q[0], q[1], k + s / n]);              // x, z, control parameter
+      }
+    }
+    const last = P[P.length - 1];
+    out.push([last[0], last[1], P.length - 1]);
+    return out;
+  }
+  // A sampled water course: x, z, half width, depth, bank, arclength.
+  function course(points, attr, step = 4) {
+    const raw = catmull(points, step), samples = [];
+    let s = 0;
+    for (let i = 0; i < raw.length; i++) {
+      if (i) s += Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]);
+      const u = raw[i][2], k = Math.floor(u), f = u - k;
+      const at = arr => typeof arr === 'number' ? arr : lerp(arr[k], arr[Math.min(arr.length - 1, k + 1)], sstep(0, 1, f));
+      samples.push({ x: raw[i][0], z: raw[i][1], hw: at(attr.w) / 2, d: at(attr.d), bank: at(attr.bank), s, u });
+    }
+    return samples;
+  }
+  const MAIN_POINTS = [...RIVER_WEST, ...RIVER_GUIDE, ...RIVER_EAST];
+  const GUIDE0 = RIVER_WEST.length;                       // control index of the first guide centre
+  const MAIN = course(MAIN_POINTS, { w: RIVER_W, d: RIVER_D, bank: RIVER_BANK });
+  const TRIB_COURSES = TRIBS.map(t => course(t.pts, { w: t.w, d: t.d, bank: t.bank }));
+  // The navigation route: the main course from the first to the last guide centre.
+  const ROUTE = MAIN.filter(p => p.u >= GUIDE0 - 1e-6 && p.u <= GUIDE0 + RIVER_GUIDE.length - 1 + 1e-6);
+  const routeLength = ROUTE[ROUTE.length - 1].s - ROUTE[0].s;
+
+  // Segment index for distance queries (64 m cells, segments registered within their influence radius).
+  const SEG = [], CELL = 64, REACH = 190, segIndex = new Map();
+  for (const c of [MAIN, ...TRIB_COURSES]) for (let i = 0; i < c.length - 1; i++) SEG.push([c[i], c[i + 1]]);
+  SEG.forEach((seg, id) => {
+    const [a, b] = seg;
+    const x0 = Math.floor((Math.min(a.x, b.x) - REACH) / CELL), x1 = Math.floor((Math.max(a.x, b.x) + REACH) / CELL);
+    const z0 = Math.floor((Math.min(a.z, b.z) - REACH) / CELL), z1 = Math.floor((Math.max(a.z, b.z) + REACH) / CELL);
+    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
+      const key = i * 4096 + j;
+      if (!segIndex.has(key)) segIndex.set(key, []);
+      segIndex.get(key).push(id);
+    }
+  });
+  // Nearest point of the water network: signed distance to its edge (negative inside) and the channel there.
+  const near = { sd: 0, hw: 0, d: 0, bank: 0, x: 0, z: 0, t: 0, seg: -1 };
+  function riverAt(x, z) {
+    const list = segIndex.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL));
+    near.sd = Infinity; near.seg = -1;
+    if (!list) return near;
+    for (const id of list) {
+      const [a, b] = SEG[id];
+      const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
+      const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / l2, 0, 1);
+      const px = a.x + dx * t, pz = a.z + dz * t;
+      const hw = lerp(a.hw, b.hw, t), sd = Math.hypot(x - px, z - pz) - hw;
+      if (sd < near.sd) { near.sd = sd; near.hw = hw; near.d = lerp(a.d, b.d, t); near.bank = lerp(a.bank, b.bank, t); near.x = px; near.z = pz; near.t = t; near.seg = id; }
+    }
+    return near;
+  }
+  function ellipse(e, x, z) {
+    const dx = x - e.c[0], dz = z - e.c[1], c = Math.cos(e.rot || 0), s = Math.sin(e.rot || 0);
+    const u = (dx * c + dz * s) / e.r[0], v = (-dx * s + dz * c) / e.r[1];
+    return Math.hypot(u, v);
+  }
+
+  // ============================================================================ field
+  // Open shapes: openness 1 inside the walkable core, 0 in the highland; floor height where open.
+  const SHAPES = [
+    ...PATHS.map(p => {
+      const xs = p.pts.map(q => q[0]), zs = p.pts.map(q => q[1]), pad = Math.max(...p.pts.map(q => q[3])) + p.m;
+      return { kind: 'path', ...p, box: [Math.min(...xs) - pad, Math.max(...xs) + pad, Math.min(...zs) - pad, Math.max(...zs) + pad] };
+    }),
+    ...ZONES.map(z => {
+      const pad = Math.max(z.r[0], z.r[1]) + z.m;
+      return { kind: 'zone', ...z, box: [z.c[0] - pad, z.c[0] + pad, z.c[1] - pad, z.c[1] + pad] };
+    })
+  ];
+  const shapeOut = { o: 0, y: 0, amp: 0, flat: false };
+  function shapeAt(sh, x, z) {
+    if (x < sh.box[0] || x > sh.box[1] || z < sh.box[2] || z > sh.box[3]) return null;
+    if (sh.kind === 'path') {
+      let best = Infinity, by = 0, bw = 0;
+      for (let i = 0; i < sh.pts.length - 1; i++) {
+        const a = sh.pts[i], b = sh.pts[i + 1];
+        const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
+        const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l2, 0, 1);
+        const w = lerp(a[3], b[3], t), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) - w;
+        if (d < best) { best = d; by = lerp(a[2], b[2], t); bw = w; }
+      }
+      // ragged rock edge: the wall line wanders by a few metres
+      const edge = best - 3.2 * (fbm(x / 23, z / 23, 2) - 0.5);
+      shapeOut.o = 1 - sstep(0, sh.m, edge);
+      shapeOut.y = by; shapeOut.amp = 0.35; shapeOut.flat = false;
+      return shapeOut.o > 0 ? shapeOut : null;
+    }
+    let r;
+    if (sh.rect) r = Math.max(Math.abs(x - sh.c[0]) / sh.r[0], Math.abs(z - sh.c[1]) / sh.r[1]);
+    else r = ellipse(sh, x, z) * (1 + (sh.flat ? 0 : 0.09 * (fbm(x / 60, z / 60, 2) - 0.5)));
+    const rmin = Math.min(sh.r[0], sh.r[1]);
+    shapeOut.o = 1 - sstep(1, 1 + sh.m / rmin, r);
+    shapeOut.y = sh.y; shapeOut.amp = sh.amp; shapeOut.flat = !!sh.flat;
+    return shapeOut.o > 0 ? shapeOut : null;
+  }
+  function massAt(x, z) {
+    // border ranges: everything beyond the playable rectangle rises (the river canyons cut through)
+    const out = Math.max(WORLD.minX + 60 - x, x - WORLD.maxX + 60, WORLD.minZ + 60 - z, z - WORLD.maxZ + 40);
+    let a = 68 + 90 * sstep(-40, 160, out);            // nothing outside the open shapes is flat: rugged highland (30–85 m)
+    for (const m of MASSES) {
+      const r = ellipse(m, x, z);
+      if (r < 1.35) { const v = m.a * (1 - sstep(0.82, 1.35, r)); if (v > a) a = v; }
+    }
+    return a;
+  }
+  // Land without water: open floor, highland relief where not open (landOpen: the openness found there).
+  let landOpen = 0;
+  function landAt(x, z) {
+    // zones (clearings, plains, courts) blend among themselves; a road owns its own corridor
+    let open = 0, wsum = 0, ysum = 0, amp = 0, flat = 0, pOpen = 0, pw = 0, py = 0;
+    for (const sh of SHAPES) {
+      const s = shapeAt(sh, x, z);
+      if (!s) continue;
+      const w = s.o * s.o * s.o * s.o + 1e-6;
+      if (sh.kind === 'path') { const wp = Math.pow(s.o, 12) + 1e-9; pw += wp; py += wp * s.y; if (s.o > pOpen) pOpen = s.o; }
+      else { wsum += w; ysum += w * s.y; amp += w * s.amp; if (s.flat) flat = Math.max(flat, s.o); }
+      if (s.o > open) open = s.o;
+    }
+    // ground level away from every shape: rolling lowland
+    const base = 7 + 6 * (fbm(x / 240, z / 240, 3) - 0.5);
+    let floor = wsum > 0 ? lerp(base, ysum / wsum, Math.min(1, wsum * 30)) : base;
+    const relief = (wsum > 0 ? amp / wsum : 2.5) * (1 - flat);
+    floor += relief * 2 * (fbm(x / 140 + 3.3, z / 140 - 1.7, 3) - 0.5);
+    if (pw > 0) floor = lerp(floor, py / pw + 0.2 * 2 * (fbm(x / 31, z / 31, 2) - 0.5), sstep(0.15, 0.95, pOpen));
+    const mass = massAt(x, z);
+    // sharp crests and gullies (two ridged scales), plus a little break-up of the surfaces
+    const m = mass * (0.42 + 0.5 * ridged(x / 190, z / 190) + 0.3 * ridged(x / 70 + 5.1, z / 70 - 2.3))
+      + 5 * (fbm(x / 46, z / 46, 2) - 0.5) * (mass > 30 ? 1 : 0.3);
+    const highland = Math.pow(1 - open, 1.25);
+    landOpen = open;
+    return Math.max(1.2, floor + highland * Math.max(0, m));
+  }
+  // Water bodies: river network, basins. Returns { sd (edge distance), bed, bank }.
+  const water = { sd: 0, bed: 0, bank: 0 };
+  function waterAt(x, z) {
+    const r = riverAt(x, z);
+    water.sd = r.sd; water.bank = r.bank;
+    water.bed = r.sd < 0 ? -r.d * Math.pow(sstep(0, Math.max(8, r.hw * 0.42), -r.sd), 0.8) : 0;
+    for (const b of BASINS) {
+      const q = ellipse(b, x, z), rmin = Math.min(b.r[0], b.r[1]);
+      const sd = (q - 1) * rmin * (1 + 0.05 * (fbm(x / 70, z / 70, 2) - 0.5));
+      if (sd < water.sd) { water.sd = sd; water.bank = b.bank; }
+      if (sd < 0) water.bed = Math.min(water.bed, -b.d * Math.pow(sstep(0, rmin * 0.38, -sd), 0.8));
+    }
+    return water;
+  }
+  function islandAt(x, z) {
+    let y = -Infinity;
+    for (const i of ISLANDS) {
+      const q = ellipse(i, x, z) * (1 + 0.12 * (fbm(x / 18, z / 18, 2) - 0.5));
+      // a low rocky mound with a walkable rim, then a shelf falling under the water
+      if (q < 1.8) y = Math.max(y, i.peak * sstep(1.06, 0.3, q) - 4.5 * clamp((q - 0.97) / 0.45, 0, 1));
+    }
+    return y;
+  }
+  // The terrain height at (x, z) in local metres.
+  function heightAt(x, z) {
+    const land = landAt(x, z), open = landOpen;
+    const w = waterAt(x, z);
+    let y;
+    if (w.sd < 0) y = w.bed;
+    else {
+      // highland shores: the relief is scaled down to the water (cliffs where the bank is narrow);
+      // walkable shores (landings, roads): the ground meets the water on a 10 m per bank-width beach
+      const s = clamp(w.sd / w.bank, 0, 1);
+      y = lerp(land * s, Math.min(land, w.sd * 10 / w.bank), sstep(0.3, 0.8, open));
+    }
+    const isl = islandAt(x, z);
+    return isl > y ? isl : y;
+  }
+
+  // ============================================================================ grid (4 m, whole kingdom)
+  const NX = WORLD.width / WORLD.cell + 1, NZ = WORLD.depth / WORLD.cell + 1;
+  function createGrid() { return { nx: NX, nz: NZ, cell: WORLD.cell, h: new Float32Array(NX * NZ), rows: 0 }; }
+  // Fill rows [j0, j1). The caller slices the work (async, while the transition is black).
+  function fillRows(grid, j0, j1) {
+    for (let j = j0; j < j1; j++) {
+      const z = -j * WORLD.cell;
+      for (let i = 0; i < NX; i++) grid.h[j * NX + i] = heightAt(WORLD.minX + i * WORLD.cell, z);
+    }
+    grid.rows = Math.max(grid.rows, j1);
+  }
+  // Same triangulation as the meshes: diagonal (x1, z0)–(x0, z1) of each 4 m cell.
+  function sampleGrid(grid, x, z) {
+    const gx = (x - WORLD.minX) / WORLD.cell, gz = -z / WORLD.cell;
+    if (gx < 0 || gz < 0 || gx > NX - 1 || gz > NZ - 1) return heightAt(x, z);
+    const i = Math.min(NX - 2, Math.floor(gx)), j = Math.min(NZ - 2, Math.floor(gz)), fx = gx - i, fz = gz - j;
+    const H = grid.h, a = H[j * NX + i], b = H[j * NX + i + 1], c = H[(j + 1) * NX + i], d = H[(j + 1) * NX + i + 1];
+    return fx + fz <= 1 ? a + (b - a) * fx + (c - a) * fz : d + (c - d) * (1 - fx) + (b - d) * (1 - fz);
+  }
+  function slopeGrid(grid, x, z) {
+    const e = 1.0;
+    const hx = sampleGrid(grid, x + e, z) - sampleGrid(grid, x - e, z);
+    const hz = sampleGrid(grid, x, z + e) - sampleGrid(grid, x, z - e);
+    return Math.hypot(hx, hz) / (2 * e);
+  }
+
+  // ============================================================================ structures (data)
+  // Oriented boxes: centre x/z, half extents, yaw (rotation of the box's local +X toward world, like Three),
+  // y range. Platforms: walkable tops (flat or ramped) over an oriented box or a circle.
+  function obb(cx, cz, hx, hz, yaw, y0, y1, tag) { return { cx, cz, hx, hz, yaw, c: Math.cos(yaw), s: Math.sin(yaw), y0, y1, tag }; }
+  function toBox(b, x, z) {                     // world → box local (u along the box's x, v along its z)
+    const dx = x - b.cx, dz = z - b.cz;
+    return [dx * b.c - dz * b.s, dx * b.s + dz * b.c];
+  }
+  // rotate a local offset (u, v) by yaw into world
+  const rot = (yaw, u, v) => [u * Math.cos(yaw) + v * Math.sin(yaw), -u * Math.sin(yaw) + v * Math.cos(yaw)];
+  function pathDirection(pts, at) {
+    const p = pts.findIndex(q => Math.hypot(q[0] - at[0], q[1] - at[2]) < 0.5);
+    const a = pts[Math.max(0, p - 1)], b = pts[Math.min(pts.length - 1, p + 1)];
+    return Math.atan2(b[0] - a[0], b[1] - a[1]);
+  }
+  function routeOf(points) { return points.flatMap((id, k) => PATHS.find(p => p.id === id).pts.slice(k ? 1 : 0)); }
+  const GATE_ROUTE = routeOf(['U4-road', 'U5-a', 'U5-b', 'U5-c', 'U5-d', 'U5-e', 'U5-f', 'U5-g', 'U6-ramp']);
+
+  function buildPlan() {
+    const solids = [], platforms = [], visuals = [], landmarks = {};
+    // ---- the sealed gate behind the threshold (closed, U1 side): wall, frame, two leaves
+    visuals.push({ kind: 'backGate', x: 0, z: 2.5, y: 40 });
+    solids.push(obb(0, 3.2, 16, 1.6, 0, 40, 72, 'back-gate'));
+    // ---- Seven Gates
+    const gates = ['G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7'].map((id, k) => {
+      const [x, y, z] = ANCHOR[id];
+      const yaw = pathDirection(GATE_ROUTE, [x, y, z]);         // passage axis (gate local +Z along the route)
+      const W = GATE.width / 2, D = GATE.depth / 2, side = (W - GATE.openW / 2) / 2, off = GATE.openW / 2 + side;
+      for (const sgn of [-1, 1]) {
+        const [ox, oz] = rot(yaw, sgn * off, 0);
+        solids.push(obb(x + ox, z + oz, side, D, yaw, y - 2, y + GATE.height, id + '-pylon'));
+      }
+      const wall = GATE_WALLS[k], walls = [];
+      for (const [i, sgn] of [[0, -1], [1, 1]]) {
+        // side wall: from the pylon's outer face outward, bent toward the slope, 3 m thick
+        const len = wall.len[i], a = yaw + sgn * wall.bend[i], [ox, oz] = rot(yaw, sgn * W, 0), [dx, dz] = rot(a, sgn * len / 2, 0);
+        const b = obb(x + ox + dx, z + oz + dz, len / 2, 1.5, a, y - 6, y + wall.h[i], id + '-wall');
+        solids.push(b); walls.push(b);
+      }
+      return { id, x, y, z, yaw, walls, index: k + 1 };
+    });
+    landmarks.gates = gates;
+    // ---- U6 Judgment Dais: court Ø100 at y 52, dais Ø30 × 2 m, two ramps, seven seats on the far arc
+    {
+      const [x, y, z] = ANCHOR.U6, r = DAIS.diameter / 2, top = y + DAIS.height;
+      const entry = Math.atan2(ANCHOR.G7[0] - x, ANCHOR.G7[2] - z), exit = Math.atan2(ANCHOR.U7[0] - x, ANCHOR.U7[2] - z);
+      const ramps = [entry, exit].map(a => {
+        const len = 17, [ox, oz] = [Math.sin(a) * (r + len / 2 - 0.5), Math.cos(a) * (r + len / 2 - 0.5)];
+        // box local +X across, +Z along a (outward); top falls from the dais to the court
+        return { kind: 'ramp', b: obb(x + ox, z + oz, 4.5, len / 2, a + Math.PI / 2 - Math.PI / 2, y, top), from: top, to: y, a };
+      });
+      platforms.push({ kind: 'disc', x, z, r, top });
+      for (const p of ramps) platforms.push(p);
+      // seats: opposite both entrances, a half circle facing the dais
+      const far = Math.atan2(-(Math.sin(entry) + Math.sin(exit)), -(Math.cos(entry) + Math.cos(exit)));
+      const seats = [];
+      for (let k = 0; k < DAIS.seats; k++) {
+        const a = far + (k - 3) * 0.44, sx = x + Math.sin(a) * 40, sz = z + Math.cos(a) * 40;
+        const b = obb(sx, sz, 4, 5, a, y, y + 13, 'seat');
+        solids.push(b); seats.push(b);
+      }
+      landmarks.dais = { x, y, z, r, top, ramps, seats };
+    }
+    // ---- U7 Ganzir: stepped Babylonian mass, 210 × 100 × 48, front (west) toward the dais, throne hall inside
+    {
+      const [x, y, z] = ANCHOR.U7, parts = [];
+      // palace frame: w into the palace (world +X), u across (world Z)
+      const box = (u0, u1, w0, w1, y0, y1, tag = 'palace') => {
+        const b = obb(x + (w0 + w1) / 2, z + (u0 + u1) / 2, (w1 - w0) / 2, (u1 - u0) / 2, 0, y + y0, y + y1, tag);
+        parts.push(b); solids.push(b); return b;
+      };
+      const HW = 23, H0 = 20;
+      box(-105, -HW, -50, 50, 0, H0); box(HW, 105, -50, 50, 0, H0);          // tier 1 wings
+      box(-HW, HW, 18, 50, 0, H0);                                            // behind the throne hall
+      box(-HW, -8, -50, -44, 0, H0); box(8, HW, -50, -44, 0, H0);             // front wall either side of the door
+      box(-8, 8, -50, -44, 16, H0);                                           // lintel over the 16 × 16 m entrance
+      box(-HW, HW, -44, 18, H0, H0 + 2);                                      // hall roof
+      box(-36, -HW, -58, -44, 0, 30); box(HW, 36, -58, -44, 0, 30);           // entrance towers
+      box(-75, 75, -35, 45, H0, 34);                                          // tier 2
+      box(-45, 45, -20, 40, 34, 44);                                          // tier 3
+      box(-20, 20, 0, 30, 44, PALACE.height);                                 // crown
+      box(-6, 6, 6, 16, 0, 1.2, 'throne-dais'); box(-1.6, 1.6, 11, 14, 1.2, 4.6, 'throne');
+      landmarks.palace = { x, y, z, parts, hall: { w0: -44, w1: 18, u: HW, height: H0 }, entrance: [x - 50, y, z] };
+    }
+    // ---- moorings: snapped to the real water edge
+    const moorings = MOORINGS.map(m => {
+      const size = m.kind === 'main' ? MOORING_MAIN : MOORING_SUB;
+      let px, pz;
+      if (m.island) { const i = ISLANDS.find(q => q.id === m.island); [px, pz] = i.c; }
+      else { const r = riverAt(m.near[0], m.near[1]); [px, pz] = [r.x, r.z]; }      // the channel centre nearest the guide point
+      // island: from its centre toward the channel, the first point under water; bank: from the channel
+      // centre toward the land side, the first point above water
+      const tx = m.toward[0] - px, tz = m.toward[1] - pz, tl = Math.hypot(tx, tz), ux = tx / tl, uz = tz / tl;
+      let sx = px, sz = pz;
+      for (let d = 0; d < 400; d += 0.5) {
+        sx = px + ux * d; sz = pz + uz * d;
+        if (m.island ? heightAt(sx, sz) < 0 : heightAt(sx, sz) > 0) break;
+      }
+      // the deck runs from 4 m inland out over the water, along the outward direction
+      const out = m.island ? Math.atan2(ux, uz) : Math.atan2(-ux, -uz);
+      const len = size[0], [cx, cz] = [sx + Math.sin(out) * (len / 2 - 4), sz + Math.cos(out) * (len / 2 - 4)];
+      const b = obb(cx, cz, size[1] / 2, len / 2, out, -6, 0.5, 'mooring');
+      platforms.push({ kind: 'deck', b, top: 0.5 });
+      const tip = [sx + Math.sin(out) * (len - 4.5), sz + Math.cos(out) * (len - 4.5)];
+      return { ...m, size, shore: [sx, sz], yaw: out, b, tip, offset: Math.hypot(sx - (m.near || [px, pz])[0], sz - (m.near || [px, pz])[1]) };
+    });
+    landmarks.moorings = moorings;
+    return { solids, platforms, visuals, landmarks };
+  }
+  const PLAN = buildPlan();
+
+  // ============================================================================ queries (local metres)
+  function inBox(b, x, z, pad = 0) { const [u, v] = toBox(b, x, z); return Math.abs(u) <= b.hx + pad && Math.abs(v) <= b.hz + pad; }
+  function platformTop(p, x, z) {
+    if (p.kind === 'disc') return Math.hypot(x - p.x, z - p.z) <= p.r ? p.top : null;
+    if (!inBox(p.b, x, z)) return null;
+    if (p.kind === 'deck') return p.top;
+    const [, v] = toBox(p.b, x, z);                     // ramp: v from -len/2 (dais side) to +len/2 (court)
+    return lerp(p.from, p.to, clamp((v + p.b.hz) / (2 * p.b.hz), 0, 1));
+  }
+  // Highest walkable surface under (x, z) reachable from feet height y (terrain or platform top).
+  function surfaceAt(grid, x, z, y) {
+    let s = sampleGrid(grid, x, z), plat = false;
+    for (const p of PLAN.platforms) {
+      const t = platformTop(p, x, z);
+      if (t != null && t > s && t <= y + 0.62) { s = t; plat = true; }
+    }
+    return { y: s, platform: plat };
+  }
+  function solidHit(x, z, feet, radius) {
+    for (const b of PLAN.solids) {
+      if (b.y0 >= feet + 1.9 || b.y1 <= feet + 0.08) continue;
+      const [u, v] = toBox(b, x, z);
+      const du = Math.max(0, Math.abs(u) - b.hx), dv = Math.max(0, Math.abs(v) - b.hz);
+      if (du * du + dv * dv < radius * radius) return b;
+    }
+    return null;
+  }
+  const inWorld = (x, z) => x > WORLD.minX + 8 && x < WORLD.maxX - 8 && z > WORLD.minZ + 8 && z < 6;
+  // Movement rule (hero): bounded world, no deep water, no step over 0.6 m, no slope over 0.62 on terrain.
+  const MAX_SLOPE = 0.62, MAX_STEP = 0.6, WADE = -0.65;
+  function blocked(grid, x, z, px, pz, feet, radius = 0.32) {
+    if (!inWorld(x, z)) return 'bounds';
+    const from = surfaceAt(grid, px, pz, feet), to = surfaceAt(grid, x, z, from.y);
+    if (to.y < WADE) return 'water';
+    if (Math.abs(to.y - from.y) > MAX_STEP) return 'step';
+    // a platform out of a step's reach (the dais, a ramp's side) is a wall
+    for (const p of PLAN.platforms) { const t = platformTop(p, x, z); if (t != null && t > to.y + MAX_STEP) return 'step'; }
+    if (!to.platform) {
+      const s = slopeGrid(grid, x, z);
+      if (s > MAX_SLOPE && !(slopeGrid(grid, px, pz) > MAX_SLOPE && s <= slopeGrid(grid, px, pz))) return 'slope';
+    }
+    if (solidHit(x, z, to.y, radius)) return 'solid';
+    return null;
+  }
+  // Boat: every hull probe must float over 1 m of water, clear of every deck and solid.
+  function boatClear(grid, x, z, yaw) {
+    const L = BOAT.length / 2 + 0.4, B = BOAT.beam / 2 + 0.3;
+    for (const [u, v] of [[0, L], [0, -L], [B, L * 0.5], [-B, L * 0.5], [B, -L * 0.5], [-B, -L * 0.5], [B, 0], [-B, 0]]) {
+      const [ox, oz] = rot(yaw, u, v), qx = x + ox, qz = z + oz;
+      if (!(qx > WORLD.minX && qx < WORLD.maxX && qz > WORLD.minZ && qz < 0)) return false;
+      if (sampleGrid(grid, qx, qz) > -1.0) return false;
+      for (const p of PLAN.platforms) if (p.kind === 'deck' && inBox(p.b, qx, qz, 0.2)) return false;
+    }
+    return true;
+  }
+
+  // ============================================================================ registry (sin-areas.js)
+  // Area spawns are local Irkalla metres { irk: [x, y, z], yaw } (yaw 0 = local +Z). The chapter boots
+  // through the sealed-chapter loader (PalaceInterior.enterR3Direct), the same loader as the gate crossing.
+  const AREAS = [
+    ['U2_ReturnlessRoad', 'طريق اللاعودة', 'Road of No Return', [0, 40, -14], Math.PI],
+    ['U3_HuburRiver', 'نهر هوبور', 'Hubur River', null, 0],
+    ['U4_Kurnugi', 'أرض اللاعودة (كورنوغي)', 'Kurnugi, Land of No Return', [ANCHOR.U4[0], ANCHOR.U4[1], ANCHOR.U4[2] + 40], Math.PI],
+    ['U5_SevenGates', 'البوابات السبع', 'The Seven Gates', [700, 21, -1003], -2.1],
+    ['U6_JudgmentDais', 'منصة القضاء', 'Judgment Dais', [860, 52, -262], 0],
+    ['U7_Ganzir', 'قصر غانزير', 'Ganzir Palace', [990, 58, -160], Math.PI / 2]
+  ];
+  function areaSpawn(id) {
+    const a = AREAS.find(q => q[0] === id);
+    if (id === 'U3_HuburRiver') {
+      // on the A mooring deck, beside the moored test boat
+      const m = PLAN.landmarks.moorings.find(q => q.id === 'A');
+      const [x, z] = [m.shore[0] + Math.sin(m.yaw) * 14, m.shore[1] + Math.cos(m.yaw) * 14];
+      return { irk: [x, 0.5, z], yaw: m.yaw };
+    }
+    return { irk: a[3], yaw: a[4] };
+  }
+  if (root.SinAreas) {
+    const boot = (ctx, area) => root.PalaceInterior.enterR3Direct(ctx, { chapter: 'irkalla' }, area);
+    root.SinAreas.chapter({ stage: 'irkalla', order: 50, ar: 'مملكة إركالا', en: 'Kingdom of Irkalla',
+      boundary: 'Gate of Irkalla (U1-03 → Irkalla, one-way)', boot,
+      preview: view => root.PalaceInterior.previewR3(view) }, 'irkalla-world');
+    root.SinAreas.group('irkalla', 'مملكة إركالا (المرحلة 01)', 'Kingdom of Irkalla (phase 01)', 72);
+    for (const [id, ar, en] of AREAS) root.SinAreas.register({ id, stage: 'irkalla', group: 'irkalla', ar, en, spawn: areaSpawn(id) }, 'irkalla-world');
+  }
+
+  // ============================================================================ runtime (Three.js)
+  function mount(T, opts) {
+    const threshold = opts.threshold;                  // stage-space [x, y, z] of the U1 gate threshold
+    const yaw0 = opts.yaw ?? -Math.PI / 2;               // local -Z → crossing direction (stage +X)
+    const rootNode = new T.Group();
+    rootNode.name = WORLD.name;
+    rootNode.rotation.y = yaw0;
+    rootNode.position.set(threshold[0], threshold[1] - ANCHOR.threshold[1], threshold[2]);
+    rootNode.updateMatrix();
+    const cosY = Math.cos(yaw0), sinY = Math.sin(yaw0);
+    // stage space ⇄ local
+    const toLocal = (x, z) => { const dx = x - rootNode.position.x, dz = z - rootNode.position.z; return [dx * cosY - dz * sinY, dx * sinY + dz * cosY]; };
+    const toStage = (x, y, z) => [rootNode.position.x + x * cosY + z * sinY, rootNode.position.y + y, rootNode.position.z - x * sinY + z * cosY];
+    const oy = () => rootNode.position.y;
+
+    const grid = createGrid();
+    let stageOrigin = opts.origin || { x: 0, y: 0, z: 0 };   // world offset of stage space (the sealed-chapter envelope)
+    const materials = {
+      terrain: new T.MeshLambertMaterial({ vertexColors: true, name: 'IRK_Terrain' }),
+      water: new T.MeshLambertMaterial({ color: 0x2f6f8f, transparent: true, opacity: 0.84, depthWrite: false, name: 'IRK_Water' }),
+      stone: new T.MeshLambertMaterial({ color: 0x9a9286, name: 'IRK_Stone' }),
+      palace: new T.MeshLambertMaterial({ color: 0xa69a84, name: 'IRK_Palace' }),
+      dark: new T.MeshLambertMaterial({ color: 0x6d675e, name: 'IRK_DarkStone' }),
+      wood: new T.MeshLambertMaterial({ color: 0x6e5a42, name: 'IRK_Wood' }),
+      boat: new T.MeshLambertMaterial({ color: 0x8a6a44, name: 'IRK_Boat' })
+    };
+    const groups = { terrain: new T.Group(), structures: new T.Group(), water: new T.Group() };
+    groups.terrain.name = 'IRK_Sectors'; groups.structures.name = 'IRK_Structures'; groups.water.name = 'IRK_Water';
+    rootNode.add(groups.terrain, groups.structures, groups.water);
+    const stats = { built: 0, disposed: 0, buildMs: 0, maxBuildMs: 0, gridMs: 0, resident: { 0: 0, 1: 0, 2: 0 }, geometryBytes: 0, peakBytes: 0 };
+
+    // ---------------------------------------------------------------- terrain colours
+    const C = { low: [0.53, 0.47, 0.35], grass: [0.47, 0.45, 0.33], rock: [0.43, 0.41, 0.38], high: [0.52, 0.50, 0.47], sand: [0.63, 0.57, 0.43], bed: [0.25, 0.31, 0.32] };
+    function colour(out, o, y, ny) {
+      let c;
+      const steep = sstep(0.83, 0.68, ny);
+      if (y < -0.2) c = C.bed;
+      else if (y < 1.6) c = C.sand;
+      else c = null;
+      for (let k = 0; k < 3; k++) {
+        let v = c ? c[k] : lerp(lerp(C.low[k], C.grass[k], sstep(4, 16, y)), lerp(C.rock[k], C.high[k], sstep(40, 110, y)), steep);
+        out[o + k] = v;
+      }
+    }
+
+    // ---------------------------------------------------------------- sector meshes from the grid
+    const SPC = WORLD.sector / WORLD.cell;              // 50 cells per sector
+    const STEP = [1, 2, 5], SKIRT = [6, 12, 24];
+    const SX = WORLD.width / WORLD.sector, SZ = WORLD.depth / WORLD.sector;
+    const H = (i, j) => grid.h[clamp(j, 0, NZ - 1) * NX + clamp(i, 0, NX - 1)];
+    function buildSector(si, sj, lod) {
+      const t0 = performance.now();
+      const st = STEP[lod], n = SPC / st + 1, i0 = si * SPC, j0 = sj * SPC;
+      const edge = 4 * (n - 1), count = n * n + edge;
+      const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3);
+      const idx = [];
+      for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
+        const i = i0 + a * st, j = j0 + b * st, k = (b * n + a) * 3, y = H(i, j);
+        pos[k] = WORLD.minX + i * WORLD.cell; pos[k + 1] = y; pos[k + 2] = -j * WORLD.cell;
+        const dx = (H(i + st, j) - H(i - st, j)) / (2 * st * WORLD.cell), dz = (H(i, j + st) - H(i, j - st)) / (-2 * st * WORLD.cell);
+        const l = Math.hypot(dx, 1, dz);
+        nor[k] = -dx / l; nor[k + 1] = 1 / l; nor[k + 2] = -dz / l;
+        colour(col, k, y, nor[k + 1]);
+      }
+      for (let b = 0; b < n - 1; b++) for (let a = 0; a < n - 1; a++) {
+        const p = b * n + a, q = p + 1, r = p + n, s = r + 1;   // p=(i,j) q=(i+1,j) r=(i,j+1) s=(i+1,j+1)
+        idx.push(p, q, r, r, q, s);
+      }
+      // skirts: every border vertex dropped by SKIRT, stitched to its neighbour along the border
+      const ring = [];
+      for (let a = 0; a < n - 1; a++) ring.push(a);
+      for (let b = 0; b < n - 1; b++) ring.push(b * n + n - 1);
+      for (let a = n - 1; a > 0; a--) ring.push((n - 1) * n + a);
+      for (let b = n - 1; b > 0; b--) ring.push(b * n);
+      ring.forEach((v, e) => {
+        const k = (n * n + e) * 3;
+        pos[k] = pos[v * 3]; pos[k + 1] = pos[v * 3 + 1] - SKIRT[lod]; pos[k + 2] = pos[v * 3 + 2];
+        nor[k] = nor[v * 3]; nor[k + 1] = nor[v * 3 + 1]; nor[k + 2] = nor[v * 3 + 2];
+        col[k] = col[v * 3] * 0.8; col[k + 1] = col[v * 3 + 1] * 0.8; col[k + 2] = col[v * 3 + 2] * 0.8;
+      });
+      for (let e = 0; e < ring.length; e++) {
+        const a = ring[e], b = ring[(e + 1) % ring.length], a2 = n * n + e, b2 = n * n + (e + 1) % ring.length;
+        idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2);      // both windings: visible from either side
+      }
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.BufferAttribute(pos, 3));
+      g.setAttribute('normal', new T.BufferAttribute(nor, 3));
+      g.setAttribute('color', new T.BufferAttribute(col, 3));
+      g.setIndex(count > 65535 ? new T.Uint32BufferAttribute(idx, 1) : new T.Uint16BufferAttribute(idx, 1));
+      g.computeBoundingSphere(); g.computeBoundingBox();
+      const mesh = new T.Mesh(g, materials.terrain);
+      mesh.name = 'IRK_S' + si + '_' + sj + '_L' + lod;
+      mesh.matrixAutoUpdate = false;
+      const bytes = pos.byteLength + nor.byteLength + col.byteLength + idx.length * (count > 65535 ? 4 : 2);
+      mesh.userData.bytes = bytes;
+      const ms = performance.now() - t0;
+      stats.built++; stats.buildMs += ms; stats.maxBuildMs = Math.max(stats.maxBuildMs, ms);
+      return mesh;
+    }
+    const sectors = [];
+    for (let sj = 0; sj < SZ; sj++) for (let si = 0; si < SX; si++) {
+      sectors.push({ si, sj, x0: WORLD.minX + si * WORLD.sector, z0: -sj * WORLD.sector, mesh: [null, null, null], want: 2, show: -1, lastUse: 0 });
+    }
+    const sectorOf = (x, z) => sectors[clamp(Math.floor(-z / WORLD.sector), 0, SZ - 1) * SX + clamp(Math.floor((x - WORLD.minX) / WORLD.sector), 0, SX - 1)];
+    function ensure(s, lod) {
+      if (s.mesh[lod]) return false;
+      const m = buildSector(s.si, s.sj, lod);
+      s.mesh[lod] = m; groups.terrain.add(m);
+      stats.geometryBytes += m.userData.bytes; stats.peakBytes = Math.max(stats.peakBytes, stats.geometryBytes);
+      stats.resident[lod]++;
+      return true;
+    }
+    function drop(s, lod) {
+      const m = s.mesh[lod];
+      if (!m) return;
+      m.removeFromParent(); m.geometry.dispose();
+      stats.geometryBytes -= m.userData.bytes; stats.resident[lod]--; stats.disposed++;
+      s.mesh[lod] = null;
+    }
+    function present(s) {
+      // show the finest built level at or above the wanted one; the coarse level stays as the HLOD fallback
+      let show = -1;
+      for (let l = s.want; l <= 2; l++) if (s.mesh[l]) { show = l; break; }
+      if (show < 0) for (let l = s.want - 1; l >= 0; l--) if (s.mesh[l]) { show = l; break; }
+      if (show !== s.show) { for (let l = 0; l <= 2; l++) if (s.mesh[l]) s.mesh[l].visible = l === show; s.show = show; }
+    }
+
+    // ---------------------------------------------------------------- horizon ring (one mesh, 40 m) + water
+    function buildRing() {
+      const step = 40, x0 = -3200, x1 = 3200, z0 = 1600, z1 = -3600;
+      const nx = (x1 - x0) / step + 1, nz = (z0 - z1) / step + 1;
+      const hs = new Float32Array(nx * nz);
+      for (let b = 0; b < nz; b++) for (let a = 0; a < nx; a++) hs[b * nx + a] = heightAt(x0 + a * step, z0 - b * step);
+      const pos = [], nor = [], col = [], idx = [], c3 = [0, 0, 0];
+      const hv = (a, b) => hs[clamp(b, 0, nz - 1) * nx + clamp(a, 0, nx - 1)];
+      for (let b = 0; b < nz; b++) for (let a = 0; a < nx; a++) {
+        const y = hv(a, b);
+        pos.push(x0 + a * step, y, z0 - b * step);
+        const dx = (hv(a + 1, b) - hv(a - 1, b)) / (2 * step), dz = (hv(a, b + 1) - hv(a, b - 1)) / (-2 * step), l = Math.hypot(dx, 1, dz);
+        nor.push(-dx / l, 1 / l, -dz / l);
+        colour(c3, 0, y, 1 / l); col.push(c3[0] * 0.92, c3[1] * 0.92, c3[2] * 0.92);
+      }
+      for (let b = 0; b < nz - 1; b++) for (let a = 0; a < nx - 1; a++) {
+        const cx = x0 + (a + 0.5) * step, cz = z0 - (b + 0.5) * step;
+        if (cx > WORLD.minX && cx < WORLD.maxX && cz < WORLD.maxZ && cz > WORLD.minZ) continue;   // the playable rectangle
+        const p = b * nx + a, q = p + 1, r = p + nx, s = r + 1;
+        idx.push(p, q, r, r, q, s);
+      }
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+      g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
+      g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+      g.setIndex(idx);
+      g.computeBoundingSphere();
+      const m = new T.Mesh(g, materials.terrain);
+      m.name = 'IRK_HorizonRing';
+      m.matrixAutoUpdate = false;
+      stats.ringBytes = (pos.length * 3 + idx.length) * 4;
+      return m;
+    }
+    function buildWater() {
+      const g = new T.PlaneGeometry(6400, 5200, 1, 1);
+      g.rotateX(-Math.PI / 2);
+      g.translate(0, WORLD.water, -1000);
+      const m = new T.Mesh(g, materials.water);
+      m.name = 'IRK_HuburSurface';
+      m.renderOrder = 2;
+      m.matrixAutoUpdate = false;
+      return m;
+    }
+
+    // ---------------------------------------------------------------- structures (greybox primitives)
+    function boxGeo(b) {
+      // an oriented box in the root frame
+      const g = new T.BoxGeometry(2 * b.hx, b.y1 - b.y0, 2 * b.hz);
+      const m = new T.Matrix4().makeRotationY(b.yaw).setPosition(b.cx, (b.y0 + b.y1) / 2, b.cz);
+      return g.applyMatrix4(m);
+    }
+    function merge(list) {
+      let count = 0;
+      for (const g of list) count += g.index ? g.index.count : g.attributes.position.count;
+      const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
+      let o = 0;
+      for (const g0 of list) {
+        const g = g0.index ? g0.toNonIndexed() : g0;
+        pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3);
+        o += g.attributes.position.count;
+        if (g !== g0) g.dispose();
+        g0.dispose();
+      }
+      const out = new T.BufferGeometry();
+      out.setAttribute('position', new T.BufferAttribute(pos, 3));
+      out.setAttribute('normal', new T.BufferAttribute(nor, 3));
+      out.computeBoundingSphere();
+      return out;
+    }
+    function mesh(name, geo, mat) { const m = new T.Mesh(geo, mat); m.name = name; return m; }
+    function buildStructures() {
+      const L = PLAN.landmarks;
+      // gates: one shared core geometry (two pylons + lintel), instanced seven times; side walls merged
+      const W = GATE.width / 2, D = GATE.depth / 2, side = (W - GATE.openW / 2) / 2, off = GATE.openW / 2 + side;
+      const core = merge([
+        boxGeo(obb(-off, 0, side, D, 0, -2, GATE.height)), boxGeo(obb(off, 0, side, D, 0, -2, GATE.height)),
+        boxGeo(obb(0, 0, GATE.openW / 2, D * 0.9, 0, GATE.openH, GATE.height - 1)),
+        boxGeo(obb(0, 0, W + 1, D + 1, 0, GATE.height - 1, GATE.height + 1.5))
+      ]);
+      const gates = new T.InstancedMesh(core, materials.stone, L.gates.length);
+      gates.name = 'IRK_SevenGates';
+      const mtx = new T.Matrix4();
+      L.gates.forEach((g, k) => gates.setMatrixAt(k, mtx.makeRotationY(g.yaw).setPosition(g.x, g.y, g.z)));
+      gates.computeBoundingSphere();
+      groups.structures.add(gates);
+      groups.structures.add(mesh('IRK_GateWalls', merge(L.gates.flatMap(g => g.walls.map(boxGeo))), materials.dark));
+      // dais, ramps, seats
+      const d = L.dais;
+      const disc = new T.CylinderGeometry(d.r, d.r + 0.6, d.top - d.y + 1, 40, 1);
+      disc.translate(d.x, (d.top + d.y - 1) / 2, d.z);
+      const ramps = d.ramps.map(r => {
+        const g = new T.BufferGeometry(), len = 2 * r.b.hz, w = r.b.hx;
+        // wedge: high at v = -len/2 (dais), low at +len/2 (court)
+        const v = [[-w, r.from, -len / 2], [w, r.from, -len / 2], [w, r.to, len / 2], [-w, r.to, len / 2],
+          [-w, r.to - 1, -len / 2], [w, r.to - 1, -len / 2], [w, r.to - 1, len / 2], [-w, r.to - 1, len / 2]];
+        const faces = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]];
+        const p = [];
+        for (const f of faces) for (const k of [0, 1, 2, 0, 2, 3]) p.push(...v[f[k]]);
+        g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
+        g.computeVertexNormals();
+        return g.applyMatrix4(new T.Matrix4().makeRotationY(r.b.yaw).setPosition(r.b.cx, 0, r.b.cz));
+      });
+      groups.structures.add(mesh('IRK_JudgmentDais', merge([disc, ...ramps]), materials.stone));
+      const seatGeo = new T.BoxGeometry(8, 13, 10);
+      seatGeo.translate(0, 6.5, 0);
+      const seats = new T.InstancedMesh(seatGeo, materials.dark, d.seats.length);
+      seats.name = 'IRK_SevenSeats';
+      d.seats.forEach((b, k) => seats.setMatrixAt(k, mtx.makeRotationY(b.yaw).setPosition(b.cx, b.y0, b.cz)));
+      seats.computeBoundingSphere();
+      groups.structures.add(seats);
+      // palace
+      groups.structures.add(mesh('IRK_Ganzir', merge(L.palace.parts.map(boxGeo)), materials.palace));
+      // moorings: decks + instanced posts
+      groups.structures.add(mesh('IRK_Moorings', merge(L.moorings.map(m => boxGeo(obb(m.b.cx, m.b.cz, m.b.hx, m.b.hz, m.b.yaw, 0.0, 0.5)))), materials.wood));
+      const posts = [];
+      for (const m of L.moorings) for (let k = 0; k * 6 <= m.size[0] - 4; k++) for (const sgn of [-1, 1]) {
+        const [ox, oz] = rot(m.yaw, sgn * (m.b.hx - 0.3), -m.b.hz + 3 + k * 6);
+        posts.push([m.b.cx + ox, m.b.cz + oz]);
+      }
+      const postGeo = new T.CylinderGeometry(0.22, 0.25, 6, 6);
+      postGeo.translate(0, -2.2, 0);
+      const pm = new T.InstancedMesh(postGeo, materials.wood, posts.length);
+      pm.name = 'IRK_MooringPosts';
+      posts.forEach(([x, z], k) => pm.setMatrixAt(k, mtx.makeTranslation(x, 0, z)));
+      pm.computeBoundingSphere();
+      groups.structures.add(pm);
+      // the sealed gate behind the threshold: frame + two closed leaves (the way back is shut)
+      const bg = merge([boxGeo(obb(-12, 3.2, 4, 2, 0, 40, 70)), boxGeo(obb(12, 3.2, 4, 2, 0, 40, 70)),
+        boxGeo(obb(0, 3.2, 16, 2, 0, 64, 72)), boxGeo(obb(-4, 3.6, 4, 0.6, 0, 40, 64)), boxGeo(obb(4, 3.6, 4, 0.6, 0, 40, 64))]);
+      groups.structures.add(mesh('IRK_SealedGate', bg, materials.dark));
+      groups.structures.traverse(o => { if (o.isMesh) o.matrixAutoUpdate = false; });
+    }
+
+    // ---------------------------------------------------------------- the test boat
+    const boat = { x: 0, z: 0, yaw: 0, speed: 0, sailing: false, push: 0, node: null, distance: 0, maxSpeed: 0, docked: 'A' };
+    function buildBoat() {
+      const g = new T.Group();
+      g.name = 'IRK_TestBoat';
+      const hull = new T.BoxGeometry(BOAT.beam, 0.9, BOAT.length - 1.6);
+      hull.translate(0, 0.1, 0);
+      const bow = new T.CylinderGeometry(0.01, BOAT.beam / 2, 1.6, 4, 1);
+      bow.rotateX(Math.PI / 2); bow.rotateY(Math.PI / 4); bow.scale(1, 0.45, 1); bow.translate(0, 0.1, BOAT.length / 2 - 0.8);
+      const seat = new T.BoxGeometry(BOAT.beam - 0.3, 0.12, 0.6);
+      seat.translate(0, 0.45, -2.4);
+      g.add(mesh('IRK_BoatHull', merge([hull, bow, seat]), materials.boat));
+      boat.node = g;
+      // moored alongside the A deck
+      const m = PLAN.landmarks.moorings.find(q => q.id === 'A');
+      const [ox, oz] = rot(m.yaw, m.b.hx + BOAT.beam / 2 + 1.4, m.b.hz - 4.5);   // the outer, deep end of the deck
+      boat.x = m.b.cx + ox; boat.z = m.b.cz + oz; boat.yaw = m.yaw;
+      g.position.set(boat.x, 0, boat.z); g.rotation.y = boat.yaw;
+      groups.water.add(g);
+    }
+    const deck = () => [boat.x, 0.55, boat.z];
+
+    // ---------------------------------------------------------------- streaming
+    const RADIUS = [300, 720], KEEP = [380, 860];          // LOD0 / LOD1 build and keep distances (m)
+    const BUDGET = { buildsPerFrame: 1, frameMs: 6, bytes: 40 * 1024 * 1024, lod0: 20, lod1: 56 };
+    const focus = { x: 0, z: 0, vx: 0, vz: 0, px: null, pz: null, t: 0 };
+    let frame = 0;
+    function distTo(s, x, z) {
+      const dx = Math.max(s.x0 - x, 0, x - (s.x0 + WORLD.sector)), dz = Math.max(z - s.z0, 0, (s.z0 - WORLD.sector) - z);
+      return Math.hypot(dx, dz);
+    }
+    function stream(x, z, dt, force) {
+      frame++;
+      if (focus.px != null && dt > 0) {
+        const k = 1 - Math.exp(-dt * 3);
+        focus.vx += ((x - focus.px) / dt - focus.vx) * k; focus.vz += ((z - focus.pz) / dt - focus.vz) * k;
+      }
+      focus.px = x; focus.pz = z;
+      const ax = x + focus.vx * 2.2, az = z + focus.vz * 2.2;        // two seconds ahead (walk, run or boat)
+      const here = sectorOf(x, z), boatHere = sectorOf(boat.x, boat.z);
+      const todo = [];
+      for (const s of sectors) {
+        const d = Math.min(distTo(s, x, z), distTo(s, ax, az));
+        s.want = s === here || s === boatHere || d < RADIUS[0] ? 0 : d < RADIUS[1] ? 1 : 2;
+        s.d = d;
+        if (s.want < 2 && !s.mesh[s.want]) todo.push(s);
+        if (s.want < 2) s.lastUse = frame;
+      }
+      // nearest first; occupied sectors before anything else
+      todo.sort((a, b) => (a === here ? -1 : 0) - (b === here ? -1 : 0) || a.d - b.d);
+      const t0 = performance.now();
+      let builds = 0;
+      for (const s of todo) {
+        if (!force && (builds >= BUDGET.buildsPerFrame || performance.now() - t0 > BUDGET.frameMs)) break;
+        if (ensure(s, s.want)) builds++;
+      }
+      // eviction: beyond the keep distance, or over the residency budget (oldest, farthest first)
+      for (const s of sectors) {
+        if (s === here || s === boatHere) continue;
+        if (s.mesh[0] && s.d > KEEP[0] && s.want > 0) drop(s, 0);
+        if (s.mesh[1] && s.d > KEEP[1] && s.want > 1) drop(s, 1);
+      }
+      for (const lod of [0, 1]) {
+        if (stats.resident[lod] <= BUDGET['lod' + lod] && stats.geometryBytes <= BUDGET.bytes) continue;
+        const list = sectors.filter(s => s.mesh[lod] && s !== here && s !== boatHere && s.want > lod).sort((a, b) => b.d - a.d);
+        for (const s of list) { if (stats.resident[lod] <= BUDGET['lod' + lod] && stats.geometryBytes <= BUDGET.bytes) break; drop(s, lod); }
+      }
+      for (const s of sectors) present(s);
+    }
+
+    // ---------------------------------------------------------------- boat control
+    let boardHandle = null;
+    function nearestDeck(x, z) {
+      let best = null, bd = Infinity;
+      for (const m of PLAN.landmarks.moorings) {
+        const [u, v] = toBox(m.b, x, z), du = Math.max(0, Math.abs(u) - m.b.hx), dv = Math.max(0, Math.abs(v) - m.b.hz);
+        const d = Math.hypot(du, dv);
+        if (d < bd) { bd = d; best = m; }
+      }
+      return { m: best, d: bd };
+    }
+    function sail(dt, stick, setFacing, hero) {
+      // stick: world-space move intent (camera relative) → local
+      const sx = stick ? stick.x : 0, sz = stick ? stick.z : 0, mag = stick ? Math.min(1, stick.mag || Math.hypot(sx, sz)) : 0;
+      let lx = sx * cosY - sz * sinY, lz = sx * sinY + sz * cosY;
+      let thrust = 0, turn = 0;
+      if (mag > 0.12) {
+        const want = Math.atan2(lx, lz), err = Math.atan2(Math.sin(want - boat.yaw), Math.cos(want - boat.yaw));
+        if (Math.cos(err) < -0.55) { thrust = -mag; turn = 0; }           // pull back: reverse
+        else { turn = clamp(err * 1.4, -1, 1); thrust = mag * Math.max(0, Math.cos(err)); }
+      }
+      const target = thrust >= 0 ? thrust * BOAT.speed : thrust * BOAT.reverse;
+      boat.speed += clamp(target - boat.speed, -1.6 * dt, 1.1 * dt);
+      const turnRate = 0.62 * clamp(Math.abs(boat.speed) / 2 + 0.25, 0, 1);
+      const nyaw = boat.yaw + turn * turnRate * dt;
+      const nx = boat.x + Math.sin(nyaw) * boat.speed * dt, nz = boat.z + Math.cos(nyaw) * boat.speed * dt;
+      if (boatClear(grid, nx, nz, nyaw)) {
+        boat.distance += Math.hypot(nx - boat.x, nz - boat.z);
+        boat.x = nx; boat.z = nz; boat.yaw = nyaw;
+      } else if (boatClear(grid, boat.x, boat.z, nyaw)) { boat.yaw = nyaw; boat.speed *= 0.4; }
+      else boat.speed = 0;
+      // at a standstill the oar turns her on the spot (only where the hull stays afloat)
+      if (Math.abs(boat.speed) < 0.15 && Math.abs(turn) > 0.2) {
+        const ryaw = boat.yaw + Math.sign(turn) * 0.35 * dt;
+        if (boatClear(grid, boat.x, boat.z, ryaw)) boat.yaw = ryaw;
+      }
+      boat.maxSpeed = Math.max(boat.maxSpeed, Math.abs(boat.speed));
+      boat.node.position.set(boat.x, 0.02 * Math.sin(performance.now() / 900), boat.z);
+      boat.node.rotation.y = boat.yaw;
+      boat.node.updateMatrixWorld();
+      // Sîn stands on the deck, facing the bow
+      const [wx, wy, wz] = toStage(...deck());
+      hero.position.set(stageOrigin.x + wx, stageOrigin.y + wy, stageOrigin.z + wz);
+      setFacing(boat.yaw + yaw0);
+      // step ashore: within reach of a deck, slow, the stick held toward its nearest point for 0.35 s
+      const { m, d } = nearestDeck(boat.x, boat.z);
+      if (m && d < 5.2 && Math.abs(boat.speed) < 0.9 && mag > 0.3) {
+        const [u, v] = toBox(m.b, boat.x, boat.z);
+        const [ox, oz] = rot(m.yaw, clamp(u, -m.b.hx, m.b.hx), clamp(v, -m.b.hz, m.b.hz));
+        const tx = m.b.cx + ox - boat.x, tz = m.b.cz + oz - boat.z, tl = Math.hypot(tx, tz) || 1;
+        if ((lx * tx + lz * tz) / tl > 0.45 * mag) boat.push += dt; else boat.push = 0;
+        if (boat.push > 0.35) disembark(m, hero, setFacing);
+      } else boat.push = 0;
+    }
+    function board(hero, setFacing) {
+      boat.sailing = true; boat.speed = 0; boat.push = 0; boat.docked = null;
+      const [wx, wy, wz] = toStage(...deck());
+      hero.position.set(stageOrigin.x + wx, stageOrigin.y + wy, stageOrigin.z + wz);
+      setFacing(boat.yaw + yaw0);
+    }
+    function disembark(m, hero, setFacing) {
+      boat.sailing = false; boat.speed = 0; boat.push = 0; boat.docked = m.id;
+      // onto the deck centre line, beside the boat
+      const [u, v] = toBox(m.b, boat.x, boat.z);
+      const [ox, oz] = rot(m.yaw, 0, clamp(v, -m.b.hz + 2, m.b.hz - 1.5));
+      const [wx, wy, wz] = toStage(m.b.cx + ox, 0.5, m.b.cz + oz);
+      hero.position.set(stageOrigin.x + wx, stageOrigin.y + wy, stageOrigin.z + wz);
+      setFacing(m.yaw + Math.PI + yaw0);
+      void u;
+    }
+
+    // ---------------------------------------------------------------- stage interface (stage space)
+    const local = { x: 0, y: 0, z: 0 };
+    function loc(x, z, y) { const [lx, lz] = toLocal(x, z); local.x = lx; local.z = lz; local.y = y - oy(); return local; }
+    function hallAt(x, z) {
+      const P = PLAN.landmarks.palace, w = x - P.x, u = z - P.z;
+      return w > P.hall.w0 && w < P.hall.w1 && Math.abs(u) < P.hall.u ? P.y + P.hall.height : Infinity;
+    }
+    let readyState = 'idle';
+    const stage = {
+      root: rootNode, world: WORLD, plan: PLAN, stats, boat, grid, chapter: 'irkalla',
+      budget: Object.freeze({ geometryBytes: BUDGET.bytes, lod0: BUDGET.lod0, lod1: BUDGET.lod1, memoryCapMB: 650 }),
+      cost: stats,
+      spawn: null,
+      toStage, toLocal,
+      local: (x, y, z) => { const l = loc(x, z, y); return [l.x, l.y, l.z]; },
+      nearFloor(x, z, y) {
+        const l = loc(x, z, y);
+        if (boat.sailing) {
+          const d = Math.hypot(l.x - boat.x, l.z - boat.z);
+          if (d < 2) return { y: 0.55 + oy(), ceiling: Infinity };
+        }
+        if (readyState !== 'ready' && grid.rows < NZ) return { y: l.y + oy(), ceiling: Infinity };
+        const s = surfaceAt(grid, l.x, l.z, l.y);
+        return { y: s.y + oy(), ceiling: hallAt(l.x, l.z) + oy() };
+      },
+      blocks(x, z, y, px, pz, radius) {
+        if (boat.sailing) return true;
+        const [lx, lz] = toLocal(x, z), [qx, qz] = toLocal(px, pz);
+        const why = blocked(grid, lx, lz, qx, qz, y - oy(), radius);
+        stage.lastBlock = why;
+        return !!why;
+      },
+      cameraSurfaceAt(x, z) {
+        const [lx, lz] = toLocal(x, z);
+        return { y: sampleGrid(grid, lx, lz) + oy(), ceiling: hallAt(lx, lz) + oy() };
+      },
+      cameraBoxesAt(x, z) {
+        const [lx, lz] = toLocal(x, z), out = [];
+        for (const b of PLAN.solids) {
+          if (Math.abs(b.cx - lx) > b.hx + b.hz + 30 || Math.abs(b.cz - lz) > b.hx + b.hz + 30) continue;
+          // world AABB of the oriented box
+          const ex = Math.abs(b.c) * b.hx + Math.abs(b.s) * b.hz, ez = Math.abs(b.s) * b.hx + Math.abs(b.c) * b.hz;
+          const [sx, sy, sz] = toStage(b.cx, b.y0, b.cz);
+          const wx = Math.abs(cosY) * ex + Math.abs(sinY) * ez, wz = Math.abs(sinY) * ex + Math.abs(cosY) * ez;
+          out.push({ minx: stageOrigin.x + sx - wx, maxx: stageOrigin.x + sx + wx, miny: stageOrigin.y + sy, maxy: stageOrigin.y + sy + (b.y1 - b.y0),
+            minz: stageOrigin.z + sz - wz, maxz: stageOrigin.z + sz + wz });
+        }
+        return out;
+      },
+      update(x, y, z, dt = 1 / 60) {
+        if (readyState !== 'ready') return;
+        const [lx, lz] = toLocal(x, z);
+        stream(boat.sailing ? boat.x : lx, boat.sailing ? boat.z : lz, dt, false);
+      },
+      // per-frame chapter tick (boat), called by the sealed-chapter loop with the game context
+      tickGate(dt, ctx) {
+        if (readyState !== 'ready') return;
+        if (!boardHandle && ctx.fighter?.interact) {
+          boardHandle = ctx.fighter.interact.register({
+            available: p => {
+              if (boat.sailing) return false;
+              const [lx, lz] = toLocal(p.x - stageOrigin.x, p.z - stageOrigin.z);
+              return Math.hypot(lx - boat.x, lz - boat.z) < 5.5;
+            },
+            activate: () => board(ctx.hero, ctx.setFacing)
+          });
+        }
+        if (boat.sailing) sail(dt, stage.testStick ? stage.testStick(boat) : ctx.stick, ctx.setFacing, ctx.hero);
+        else boat.node.position.y = 0.02 * Math.sin(performance.now() / 900);
+      },
+      gateActive: () => boat.sailing,                     // Sîn's own movement is locked while sailing
+      gateApproach: () => false,
+      preview({ show }) { show(rootNode, true); },
+      // test lighting only: the cavern sky of Irkalla, distance fog to the horizon ring
+      applyEnvironment(scene) {
+        scene.background = new T.Color(0x39444b);
+        scene.fog = new T.Fog(0x39444b, 260, 1150);
+      },
+      // async: grid (sliced, while the transition is black), horizon, water, structures, first sectors
+      async ready() {
+        readyState = 'loading';
+        const t0 = performance.now();
+        for (let j = 0; j < NZ; j += 25) {
+          fillRows(grid, j, Math.min(NZ, j + 25));
+          await new Promise(r => setTimeout(r, 0));
+        }
+        stats.gridMs = Math.round(performance.now() - t0);
+        const ring = buildRing(); groups.terrain.add(ring);
+        groups.water.add(buildWater());
+        buildStructures(); buildBoat();
+        // the coarse level of every sector (HLOD horizon), then the occupied surroundings at full detail
+        for (const s of sectors) ensure(s, 2);
+        readyState = 'ready';
+        // arrival: the area's own spawn (direct entry) or the threshold (the crossing keeps Sîn's own place)
+        const sp = opts.spawnLocal || [0, 40, -4];
+        stage.spawn = toStage(sp[0], surfaceAt(grid, sp[0], sp[2], sp[1] + 0.3).y, sp[2]);
+        stage.spawnFacing = (opts.spawnYaw ?? Math.PI) + yaw0;
+        stream(sp[0], sp[2], 0, true);
+        rootNode.updateMatrixWorld(true);
+        return stats;
+      },
+      // place Sîn at a local point (developer entry / tests)
+      place(hero, setFacing, irk, yaw = 0) {
+        const [wx, wy, wz] = toStage(irk[0], irk[1], irk[2]);
+        const s = surfaceAt(grid, irk[0], irk[2], irk[1] + 0.3);
+        hero.position.set(stageOrigin.x + wx, stageOrigin.y + s.y + oy(), stageOrigin.z + wz);
+        setFacing(yaw + yaw0);
+        stream(irk[0], irk[2], 0, true);
+      },
+      board: (hero, setFacing) => board(hero, setFacing),
+      setBoat(x, z, yaw) { boat.x = x; boat.z = z; boat.yaw = yaw; boat.node.position.set(x, 0, z); boat.node.rotation.y = yaw; },
+      dispose() {
+        boardHandle?.(); boardHandle = null;
+        rootNode.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+        for (const m of Object.values(materials)) m.dispose();
+        grid.h = new Float32Array(0);
+        readyState = 'disposed';
+      },
+      settled: () => Promise.resolve('ready'),
+      state: () => readyState,
+      testStick: null,                                   // test drivers only: () => world-space { x, z, mag }
+      sectorsInfo: () => sectors.map(s => ({ si: s.si, sj: s.sj, show: s.show, want: s.want, built: s.mesh.map(Boolean) }))
+    };
+    root.SinIrkalla.active = stage;
+    return stage;
+  }
+
+  // ============================================================================ measurements (plan report)
+  function measure() {
+    const width = s => s.hw * 2;
+    const seg = (a, b) => ROUTE.filter(p => p.u >= GUIDE0 + a && p.u <= GUIDE0 + b);
+    const widths = arr => arr.map(width);
+    return {
+      routeLength: +routeLength.toFixed(1),
+      mainCourseLength: +(MAIN[MAIN.length - 1].s).toFixed(1),
+      tributaryLength: TRIB_COURSES.map(c => +c[c.length - 1].s.toFixed(1)),
+      widths: {
+        main: [Math.min(...widths(seg(0, 2.5))), Math.max(...widths(seg(10.5, 14)))],
+        gorge: [Math.min(...widths(seg(7, 8.4))), Math.max(...widths(seg(7, 8.4)))],
+        basins: BASINS.map(b => [b.id, 2 * Math.min(...b.r), 2 * Math.max(...b.r)]),
+        tributaries: TRIBS.map(t => [t.id, t.w])
+      },
+      depth: [Math.min(...MAIN.map(p => p.d)), Math.max(...MAIN.map(p => p.d))]
+    };
+  }
+
+  root.SinIrkalla = { WORLD, ANCHOR, GATE, DAIS, PALACE, BOAT, MOORING_MAIN, MOORING_SUB, PATHS, ZONES, MASSES, BASINS, ISLANDS, TRIBS,
+    RIVER_GUIDE, MAIN, ROUTE, TRIB_COURSES, PLAN, AREAS, areaSpawn, heightAt, landAt, waterAt, riverAt, createGrid, fillRows,
+    sampleGrid, slopeGrid, surfaceAt, blocked, boatClear, solidHit, measure, mount, MAX_SLOPE, MAX_STEP, WADE, active: null };
+  if (typeof module === 'object' && module.exports) module.exports = root.SinIrkalla;
+})(typeof window !== 'undefined' ? window : globalThis);

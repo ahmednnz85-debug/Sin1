@@ -23,8 +23,9 @@
     stair: Object.freeze({ textureMiB: 48, glbMiB: 24, drawCalls: 110, trianglesInView: 900000 })
   });
 
-  function mount(THREE, passage, hall, origin, { entranceOnly = false, chapter } = {}) {
+  function mount(THREE, passage, hall, origin, { entranceOnly = false, chapter, entry } = {}) {
     if (chapter === 'u1') return mountUnderworld(THREE, passage, origin);
+    if (chapter === 'irkalla') return mountIrkalla(THREE, passage, origin, entry);
     const root = new THREE.Group();
     root.name = entranceOnly ? 'R3DoorStairEntrance' : 'R3_SealedZone';
     root.position.set(passage.position[0], 0, passage.position[2]);
@@ -882,6 +883,8 @@
       encounter: under.encounter,
       dispose() { under.encounter?.()?.dispose(); },
       tickGate: under.tickGate,
+      // point of no return: through the open Gate of Irkalla (stage space in, true once crossed)
+      crossing: (x, y, z) => under.crossed(uAt(x) - MAW_ENTRY, vAt(z) - MAW_LANE),
       gateActive: under.gateActive,
       gateApproach: under.gateApproach,
       gateCamera: under.gateCamera,
@@ -912,6 +915,21 @@
         return gateBoxes ? (fixed || []).concat(gateBoxes) : fixed;
       }
     };
+  }
+
+  // The kingdom of Irkalla (irkalla-world.js) begins at the threshold of the U1 gate: its local origin is
+  // tied to that threshold in this stage space, so the crossing is continuous. Nothing of U1 is mounted.
+  function irkallaThreshold(passage) {
+    const lift = window.SinR3Maw?.lift, gate = window.SinR3Underworld?.plan?.gate;
+    if (!lift || !gate) throw new Error('Irkalla: the U1 gate frame is unavailable');
+    return [passage.position[0] - (MAW_ENTRY + lift.center[0] + gate.x), MAW_LEVEL + lift.drop + gate.floor,
+      passage.position[2] + MAW_LANE + lift.center[1] + gate.z];
+  }
+  function mountIrkalla(THREE, passage, origin, entry = {}) {
+    if (!window.SinIrkalla) throw new Error('Irkalla world module is unavailable');
+    const spawn = entry.irkSpawn;
+    return window.SinIrkalla.mount(THREE, { threshold: irkallaThreshold(passage), origin,
+      spawnLocal: spawn ? spawn.irk : null, spawnYaw: spawn ? spawn.yaw : Math.PI });
   }
 
   // Collect owned resources from live roots and detached asset caches. Use
