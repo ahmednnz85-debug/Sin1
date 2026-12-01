@@ -239,7 +239,8 @@ html.sin-dev-clean #sin-dev-tool>button{opacity:.25}
     }
     root.location.href = link(id);
   }
-  const stageSpace = a => a.spawn.stageSpawn || typeof a.spawn.u === 'number';
+  // sealed-chapter spawns: R3/U1 stage space ({ u, v, y } / stageSpawn) or Irkalla local metres ({ irk: [x, y, z] })
+  const stageSpace = a => a.spawn.stageSpawn || typeof a.spawn.u === 'number' || Array.isArray(a.spawn.irk);
 
   // ---- boot hook (called by index.html) ---------------------------------------
   let session = null;
@@ -367,6 +368,16 @@ html.sin-dev-clean #sin-dev-tool>button{opacity:.25}
   }
   function spawnR3(a) {
     const s = a.spawn, f = session.r3, hero = game.hero(), cam = game.camera;
+    if (s.irk) {
+      // Irkalla: the stage resolves its own local frame (surface height, sector streaming)
+      const stage = root.PalaceInterior.irkalla?.();
+      if (!stage) throw new Error('Irkalla stage is not active');
+      stage.place(hero, face, s.irk, s.yaw || 0);
+      const p = hero.position, yaw = hero.rotation.y;
+      cam.position.set(p.x - Math.sin(yaw) * 4, p.y + 2.2, p.z - Math.cos(yaw) * 4);
+      cam.lookAt(p.x, p.y + 1.3, p.z);
+      return;
+    }
     if (s.stageSpawn) {
       // R3-01: the stage's own spawn (where the transition placed Sîn).
       if (session.r3Spawn) { hero.position.copy(session.r3Spawn); face(-Math.PI / 2); }

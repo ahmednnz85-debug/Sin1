@@ -1383,6 +1383,13 @@
       restoreGatePose: () => gate?.restore(),
       gateActive: () => encounter ? encounter.locked() : !!gate && gate.state.phase !== 'closed' && gate.state.phase !== 'open',
       gateApproach: () => gate?.state.phase === 'approach',
+      // The threshold of the gate (local frame) and the point of no return beyond it: once the leaves are
+      // open, Sîn walking 3 m past the hinge line inside the passage crosses into the kingdom of Irkalla.
+      threshold: L(gateX, gateFloor, gateZ),
+      crossed(x, z) {
+        if (!gate || gate.state.phase !== 'open') return false;
+        return x - A.x < gateX - 3 && x - A.x > gateBack && Math.abs(z - A.z - gateZ) < gateHalfWidth + .5;
+      },
       ready(renderer, architecture, hero) {
         if (!pending) pending = loadHarbor(renderer, architecture, hero).catch(error => {
           status.phase = 'failed';
@@ -1407,5 +1414,5 @@
     };
   }
 
-  root.SinR3Underworld = { create, plan: { discs: DISCS, paths: PATHS, spawns: SPAWNS } };
+  root.SinR3Underworld = { create, plan: { discs: DISCS, paths: PATHS, spawns: SPAWNS, gate: { x: gateX, z: gateZ, floor: gateFloor } } };
 })(window);

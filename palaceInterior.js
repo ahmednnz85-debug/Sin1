@@ -103,7 +103,8 @@
   let entranceLeft = 0;
   let state = 'IDLE';
   let r3Entry = null, r3Stage = null, r3Curtain = null, r3Fade = 0;
-  const r3Memory = {}, underworldMemory = {};
+  const r3Memory = {}, underworldMemory = {}, irkallaMemory = {};
+  const chapterMemory = chapter => chapter === 'u1' ? underworldMemory : chapter === 'irkalla' ? irkallaMemory : r3Memory;
   let r3Door = null, r3Alcove = null, r3Entrance = null, r3Preview = false;
   const R3_CLEARANCE = 0.32;
   const inR3 = () => r3Entry !== null;
@@ -4674,21 +4675,22 @@
   async function loadR3(ctx) {
     const R3 = window.SinR3SealedZone;
     const chapter = r3Entry.chapter || 'r3';
-    const memory = chapter === 'u1' ? underworldMemory : r3Memory;
+    const memory = chapterMemory(chapter);
     const releaseStage = retireBeforeChapter(ctx, R3, memory, r3Stage?.detachedAssets?.());
     r3Stage?.dispose?.();
     r3Stage = null;
     await releaseStage;
     const origin = new THREE.Vector3(portalX, floorY, portalFront);
-    const stage = R3.mount(THREE, r3Entry.passage, r3Entry.hall, origin, { chapter });
+    const stage = R3.mount(THREE, r3Entry.passage, r3Entry.hall, origin, { chapter, entry: r3Entry });
     const envelope = new THREE.Group();
-    envelope.name = chapter === 'u1' ? 'U1Stage' : 'R3Stage';
+    envelope.name = chapter === 'u1' ? 'U1Stage' : chapter === 'irkalla' ? 'IrkallaStage' : 'R3Stage';
     envelope.position.copy(origin);
     envelope.add(stage.root, new THREE.HemisphereLight(0xe9e9e9, 0x525252, 1.2));
     const key = new THREE.DirectionalLight(0xffffff, 1.35);
     key.position.set(3, 9, -4);
     envelope.add(key);
     ctx.scene.add(envelope);
+    stage.applyEnvironment?.(ctx.scene);
     await stage.ready(ctx.renderer, ctx.hero);
     r3Stage = stage;
     const arrival = r3Entry.arrival || stage.spawn;
@@ -4697,7 +4699,7 @@
     // curtain down until the deferred dressing there is complete.
     if (r3Entry.chapter && r3Entry.arrival) await stage.settled?.();
     ctx.hero.position.set(origin.x + arrival[0], origin.y + arrival[1], origin.z + arrival[2]);
-    const facing = r3Entry.facing ?? -Math.PI / 2;
+    const facing = r3Entry.facing ?? stage.spawnFacing ?? -Math.PI / 2;
     ctx.setFacing(facing);
     stage.update(...arrival);
     followCamera(ctx.camera, ctx.hero, facing, FOLLOW_PITCH, FOLLOW_DIST, 0.016, true, true);
@@ -4720,7 +4722,8 @@
       r3Curtain.id = 'r3-transition';
       document.body.appendChild(r3Curtain);
     }
-    r3Curtain.textContent = r3Entry?.chapter === 'u1' ? 'تعذّر تحميل العالم السفلي' : 'تعذّر عرض مقام العهد المدفون';
+    r3Curtain.textContent = r3Entry?.chapter === 'u1' ? 'تعذّر تحميل العالم السفلي' :
+      r3Entry?.chapter === 'irkalla' ? 'تعذّر تحميل مملكة إركالا' : 'تعذّر عرض مقام العهد المدفون';
     Object.assign(r3Curtain.style, {position:'fixed', inset:'0', zIndex:'12000', background:'#000', opacity:'1',
       display:'grid', placeItems:'center', color:'#fff'});
     console.error('[R3] transition failed', error);
@@ -4740,7 +4743,7 @@
       return;
     }
     if (state === 'R3_FADING_IN') {
-      r3Fade = Math.min(1, r3Fade + dt / (r3Entry.chapter === 'u1' ? 0.8 : 0.55));
+      r3Fade = Math.min(1, r3Fade + dt / (r3Entry.chapter === 'u1' || r3Entry.chapter === 'irkalla' ? 0.8 : 0.55));
       r3Curtain.style.opacity = String(1 - r3Fade);
       if (r3Fade === 1) {
         r3Curtain.remove();
@@ -4752,7 +4755,11 @@
       const p = ctx.hero.position;
       if (state === 'R3' && tickR3Lift(dt, ctx)) return;
       if (state === 'R3' && r3Stage.tickGate) r3Stage.tickGate(dt, ctx, ctx.gateMotion > .18);
-      r3Stage.update(p.x - portalX, p.y - floorY, p.z - portalFront);
+      if (state === 'R3' && r3Entry.chapter === 'u1' && r3Stage.crossing?.(p.x - portalX, p.y - floorY, p.z - portalFront)) {
+        beginIrkalla(ctx);
+        return;
+      }
+      r3Stage.update(p.x - portalX, p.y - floorY, p.z - portalFront, dt);
     }
   }
 
@@ -4782,6 +4789,25 @@
     state = 'R3_BLACK';
     requestAnimationFrame(() => loadR3(ctx).catch(failR3));
     return true;
+  }
+
+  // The Gate of Irkalla is the point of no return into the kingdom (irkalla-world.js). The curtain falls,
+  // the whole sealed chapter (U1 and everything still resident before it) is released by the same
+  // retirement as every chapter boundary, and Irkalla loads as a world of its own; Sîn, his equipment,
+  // controls and camera continue. Nothing leads back: no chapter before it is ever mounted again.
+  const IRKALLA_SAVE = 'sin:irkalla-world:v1';
+  function beginIrkalla(ctx) {
+    const p = ctx.hero.position;
+    irkallaMemory.before = r3Snapshot(ctx, 'irkalla-before');
+    Object.assign(r3Entry, { chapter: 'irkalla', arrival: [p.x - portalX, p.y - floorY, p.z - portalFront],
+      facing: ctx.hero.rotation.y, irkSpawn: null });
+    try { localStorage.setItem(IRKALLA_SAVE, JSON.stringify({ entered: true, at: Date.now() })); } catch (_) { /* storage off */ }
+    state = 'R3_FADING_OUT';
+    r3Fade = 0;
+    r3Curtain = document.createElement('div');
+    r3Curtain.id = 'r3-transition';
+    Object.assign(r3Curtain.style, { position: 'fixed', inset: '0', zIndex: '12000', background: '#000', opacity: '0', pointerEvents: 'auto' });
+    document.body.appendChild(r3Curtain);
   }
 
   function tickR3Door(dt, hero) {
@@ -5728,14 +5754,15 @@
       hall: { wallThickness: bake.hall.wallThickness, alcoveDepth: bake.hall.alcoveDepth }, chapter };
     // Arrive at the chosen area's own spawn (R3 stage space -> stage root).
     const s = area && area.spawn;
-    if (s && !s.stageSpawn) r3Entry.arrival = [passage.position[0] - s.u, s.y, passage.position[2] + s.v];
+    if (s && s.irk) r3Entry.irkSpawn = s;                   // Irkalla: local metres, resolved by its own stage
+    else if (s && !s.stageSpawn) r3Entry.arrival = [passage.position[0] - s.u, s.y, passage.position[2] + s.v];
     r3Curtain = document.createElement('div');
     r3Curtain.id = 'r3-transition';
     Object.assign(r3Curtain.style, { position: 'fixed', inset: '0', zIndex: '12000', background: '#000', opacity: '1', pointerEvents: 'auto' });
     document.body.appendChild(r3Curtain);
     lastContext = ctx;
     state = 'R3_BLACK';
-    const memory = chapter === 'u1' ? underworldMemory : r3Memory;
+    const memory = chapterMemory(chapter);
     memory.before = r3Snapshot(ctx, 'direct-' + chapter);
     await loadR3(ctx).catch(error => { failR3(error); throw error; });
     return waitState(() => state === 'R3');
@@ -5764,6 +5791,8 @@
     },
     r3Memory: () => structuredClone(r3Memory),
     underworldMemory: () => structuredClone(underworldMemory),
+    irkallaMemory: () => structuredClone(irkallaMemory),
+    irkalla: () => r3Entry?.chapter === 'irkalla' ? r3Stage : null,
     activeSealedChapter: () => r3Stage ? r3Entry.chapter || 'r3' : null,
     // Deferred R3 dressing (R3-03 streams in after arrival): resolves when complete.
     previewR3: view => r3Stage?.preview(view),
