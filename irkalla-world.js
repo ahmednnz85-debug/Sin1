@@ -327,7 +327,7 @@
     if (pw > 0) floor = lerp(floor, py / pw + 0.2 * 2 * (fbm(x / 31, z / 31, 2) - 0.5), sstep(0.15, 0.95, pOpen));
     const mass = massAt(x, z);
     // sharp crests and gullies (two ridged scales), plus a little break-up of the surfaces
-    const m = mass * (0.42 + 0.5 * ridged(x / 190, z / 190) + 0.3 * ridged(x / 70 + 5.1, z / 70 - 2.3))
+    const m = mass * (0.46 + 0.5 * ridged(x / 190, z / 190) + 0.2 * fbm(x / 80 + 5.1, z / 80 - 2.3, 3))
       + 5 * (fbm(x / 46, z / 46, 2) - 0.5) * (mass > 30 ? 1 : 0.3);
     const highland = Math.pow(1 - open, 1.25);
     landOpen = open;

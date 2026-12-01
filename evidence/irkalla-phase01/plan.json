@@ -1,0 +1,518 @@
+{
+ "gridMs": 1516,
+ "world": {
+  "width": 2400,
+  "depth": 2000,
+  "areaKm2": 4.8
+ },
+ "routeLength": 2543.4,
+ "mainCourseLength": 4659,
+ "tributaryLength": [
+  1950.5,
+  936.6
+ ],
+ "widths": {
+  "main": [
+   112,
+   128
+  ],
+  "gorge": [
+   50,
+   58
+  ],
+  "basins": [
+   [
+    "B",
+    300,
+    524
+   ],
+   [
+    "D",
+    296,
+    320
+   ],
+   [
+    "Tpool",
+    184,
+    224
+   ]
+  ],
+  "tributaries": [
+   [
+    "T1",
+    70
+   ],
+   [
+    "T2",
+    64
+   ]
+  ]
+ },
+ "depth": [
+  9,
+  18
+ ],
+ "paths": {
+  "U2-corridor": {
+   "length": 67.7,
+   "maxGrade": 2.7,
+   "from": 39.9,
+   "to": 40.6
+  },
+  "U2-ridge": {
+   "length": 267.8,
+   "maxGrade": 3.1,
+   "from": 40.6,
+   "to": 45
+  },
+  "U2-descent": {
+   "length": 430.1,
+   "maxGrade": 13.8,
+   "from": 45,
+   "to": 2.8
+  },
+  "U2-spur": {
+   "length": 226.6,
+   "maxGrade": 10.7,
+   "from": 28.9,
+   "to": 14.1
+  },
+  "U4-road": {
+   "length": 265.7,
+   "maxGrade": 9.8,
+   "from": 2.9,
+   "to": 18
+  },
+  "U4-east": {
+   "length": 514.3,
+   "maxGrade": 4,
+   "from": 18,
+   "to": 20
+  },
+  "U4-west": {
+   "length": 286.5,
+   "maxGrade": 4.9,
+   "from": 16.1,
+   "to": 22.1
+  },
+  "U5-a": {
+   "length": 296,
+   "maxGrade": 4.2,
+   "from": 18,
+   "to": 24
+  },
+  "U5-b": {
+   "length": 244.2,
+   "maxGrade": 4.1,
+   "from": 24,
+   "to": 20
+  },
+  "U5-c": {
+   "length": 226.1,
+   "maxGrade": 6.9,
+   "from": 20,
+   "to": 30
+  },
+  "U5-d": {
+   "length": 197.1,
+   "maxGrade": 5.4,
+   "from": 30,
+   "to": 25.9
+  },
+  "U5-e": {
+   "length": 242.5,
+   "maxGrade": 10.4,
+   "from": 25.9,
+   "to": 37.9
+  },
+  "U5-f": {
+   "length": 201.5,
+   "maxGrade": 4.2,
+   "from": 37.9,
+   "to": 34
+  },
+  "U5-g": {
+   "length": 190.8,
+   "maxGrade": 12.5,
+   "from": 34,
+   "to": 47.9
+  },
+  "U6-ramp": {
+   "length": 78,
+   "maxGrade": 9.3,
+   "from": 47.9,
+   "to": 51.9
+  },
+  "U7-road": {
+   "length": 111.1,
+   "maxGrade": 7.3,
+   "from": 52,
+   "to": 58
+  }
+ },
+ "anchors": {
+  "threshold": {
+   "spec": 40,
+   "terrain": 39.9
+  },
+  "U2": {
+   "spec": 45,
+   "terrain": 44.38
+  },
+  "A": {
+   "spec": 0.5,
+   "terrain": -2.89
+  },
+  "B": {
+   "spec": 0,
+   "terrain": -9
+  },
+  "C": {
+   "spec": 0,
+   "terrain": -17
+  },
+  "D": {
+   "spec": 0,
+   "terrain": -10
+  },
+  "E": {
+   "spec": 0.5,
+   "terrain": -10
+  },
+  "U4": {
+   "spec": 18,
+   "terrain": 17.97
+  },
+  "G1": {
+   "spec": 24,
+   "terrain": 24.01
+  },
+  "G2": {
+   "spec": 20,
+   "terrain": 20.04
+  },
+  "G3": {
+   "spec": 30,
+   "terrain": 29.97
+  },
+  "G4": {
+   "spec": 26,
+   "terrain": 25.93
+  },
+  "G5": {
+   "spec": 38,
+   "terrain": 37.9
+  },
+  "G6": {
+   "spec": 34,
+   "terrain": 33.97
+  },
+  "G7": {
+   "spec": 48,
+   "terrain": 47.9
+  },
+  "U6": {
+   "spec": 52,
+   "terrain": 52
+  },
+  "U7": {
+   "spec": 58,
+   "terrain": 58
+  }
+ },
+ "gorgeCliffs": [
+  60.5,
+  86
+ ],
+ "connectivity": {
+  "fromThreshold": {
+   "U2": true,
+   "A": true,
+   "E": false,
+   "U4": false,
+   "G1court": false,
+   "G2ravine": false,
+   "G3court": false,
+   "G4path": false,
+   "G5court": false,
+   "G6gorge": false,
+   "U6": false,
+   "U7hall": false,
+   "IB": false,
+   "ID": false,
+   "IT": false
+  },
+  "fromE": {
+   "U2": false,
+   "A": false,
+   "E": true,
+   "U4": true,
+   "G1court": true,
+   "G2ravine": true,
+   "G3court": true,
+   "G4path": true,
+   "G5court": true,
+   "G6gorge": true,
+   "U6": true,
+   "U7hall": true,
+   "IB": false,
+   "ID": false,
+   "IT": false
+  }
+ },
+ "islands": {
+  "IB": {
+   "cells": 337,
+   "areaM2": 5392,
+   "reachesMainland": false
+  },
+  "ID": {
+   "cells": 285,
+   "areaM2": 4560,
+   "reachesMainland": false
+  },
+  "IT": {
+   "cells": 200,
+   "areaM2": 3200,
+   "reachesMainland": false
+  }
+ },
+ "gateBypass": [
+  {
+   "gate": "G1",
+   "before": true,
+   "bypassed": false
+  },
+  {
+   "gate": "G2",
+   "before": true,
+   "bypassed": false
+  },
+  {
+   "gate": "G3",
+   "before": true,
+   "bypassed": false
+  },
+  {
+   "gate": "G4",
+   "before": true,
+   "bypassed": false
+  },
+  {
+   "gate": "G5",
+   "before": true,
+   "bypassed": false
+  },
+  {
+   "gate": "G6",
+   "before": true,
+   "bypassed": false
+  },
+  {
+   "gate": "G7",
+   "before": true,
+   "bypassed": false
+  }
+ ],
+ "floodMs": 132,
+ "boatRoute": {
+  "blocked": 0,
+  "firstBlocked": [],
+  "minCentreDepth": 9
+ },
+ "deckTips": [
+  {
+   "id": "A",
+   "kind": "main",
+   "size": [
+    30,
+    8
+   ],
+   "depthAtTip": 8.93,
+   "offsetFromGuide": 9.3
+  },
+  {
+   "id": "E",
+   "kind": "main",
+   "size": [
+    30,
+    8
+   ],
+   "depthAtTip": 9.93,
+   "offsetFromGuide": 71.5
+  },
+  {
+   "id": "IB",
+   "kind": "sub",
+   "size": [
+    18,
+    5
+   ],
+   "depthAtTip": 3.62,
+   "offsetFromGuide": 35
+  },
+  {
+   "id": "ID",
+   "kind": "sub",
+   "size": [
+    18,
+    5
+   ],
+   "depthAtTip": 3.76,
+   "offsetFromGuide": 33
+  },
+  {
+   "id": "IT",
+   "kind": "sub",
+   "size": [
+    18,
+    5
+   ],
+   "depthAtTip": 4.41,
+   "offsetFromGuide": 26.5
+  }
+ ],
+ "gates": [
+  {
+   "id": "G1",
+   "x": 600,
+   "y": 24,
+   "z": -940,
+   "yawDeg": -58,
+   "terrain": 24.01
+  },
+  {
+   "id": "G2",
+   "x": 400,
+   "y": 20,
+   "z": -800,
+   "yawDeg": -35.6,
+   "terrain": 20.04
+  },
+  {
+   "id": "G3",
+   "x": 440,
+   "y": 30,
+   "z": -580,
+   "yawDeg": 37.3,
+   "terrain": 29.97
+  },
+  {
+   "id": "G4",
+   "x": 620,
+   "y": 26,
+   "z": -500,
+   "yawDeg": 97.4,
+   "terrain": 25.93
+  },
+  {
+   "id": "G5",
+   "x": 800,
+   "y": 38,
+   "z": -620,
+   "yawDeg": 84.7,
+   "terrain": 37.9
+  },
+  {
+   "id": "G6",
+   "x": 960,
+   "y": 34,
+   "z": -500,
+   "yawDeg": 21.6,
+   "terrain": 33.97
+  },
+  {
+   "id": "G7",
+   "x": 860,
+   "y": 48,
+   "z": -340,
+   "yawDeg": -8.7,
+   "terrain": 47.9
+  }
+ ],
+ "dais": {
+  "centre": [
+   860,
+   52,
+   -208
+  ],
+  "diameter": 30,
+  "height": 2,
+  "seats": 7,
+  "court": 100
+ },
+ "palace": {
+  "depthX": 108,
+  "widthZ": 210,
+  "height": 48,
+  "base": 58
+ },
+ "areas": [
+  {
+   "id": "U2_ReturnlessRoad",
+   "spawn": {
+    "irk": [
+     0,
+     40,
+     -14
+    ],
+    "yaw": 3.141592653589793
+   }
+  },
+  {
+   "id": "U3_HuburRiver",
+   "spawn": {
+    "irk": [
+     -768.4456479249873,
+     0.5,
+     -446.56092490476703
+    ],
+    "yaw": -2.472534543826227
+   }
+  },
+  {
+   "id": "U4_Kurnugi",
+   "spawn": {
+    "irk": [
+     848,
+     18,
+     -1060
+    ],
+    "yaw": 3.141592653589793
+   }
+  },
+  {
+   "id": "U5_SevenGates",
+   "spawn": {
+    "irk": [
+     700,
+     21,
+     -1003
+    ],
+    "yaw": -2.1
+   }
+  },
+  {
+   "id": "U6_JudgmentDais",
+   "spawn": {
+    "irk": [
+     860,
+     52,
+     -262
+    ],
+    "yaw": 0
+   }
+  },
+  {
+   "id": "U7_Ganzir",
+   "spawn": {
+    "irk": [
+     990,
+     58,
+     -160
+    ],
+    "yaw": 1.5707963267948966
+   }
+  }
+ ]
+}
