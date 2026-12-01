@@ -1,0 +1,89 @@
+{
+ "sources": {
+  "assets/اصول درج السنين.glb": 20418076,
+  "assets/اصول قاعة الختم.glb": 17628956
+ },
+ "pieces": [
+  {
+   "name": "ColumnTall",
+   "source": "assets/اصول درج السنين.glb / Fluted_Stone_Column_Tall",
+   "triangles": [
+    19016,
+    5704
+   ]
+  },
+  {
+   "name": "Arch",
+   "source": "assets/اصول درج السنين.glb / Masonry_Archway_Large",
+   "triangles": [
+    21216,
+    6364
+   ]
+  },
+  {
+   "name": "ColumnShort",
+   "source": "assets/اصول درج السنين.glb / Fluted_Stone_Column_Short",
+   "triangles": [
+    19016,
+    5704
+   ]
+  },
+  {
+   "name": "StoneFragment",
+   "source": "assets/اصول درج السنين.glb / Detached_Rough_Stone_Fragment",
+   "triangles": [
+    1452,
+    1185
+   ]
+  },
+  {
+   "name": "MasonryRubble",
+   "source": "assets/اصول درج السنين.glb / Collapsed_Masonry_Rubble_Cluster",
+   "triangles": [
+    13344,
+    4650
+   ]
+  },
+  {
+   "name": "DrumRubble",
+   "source": "assets/اصول قاعة الختم.glb / Collapsed_Stone_And_Broken_Drum_Rubble",
+   "triangles": [
+    29700,
+    8910
+   ]
+  }
+ ],
+ "packed": 5901176,
+ "textures": [
+  {
+   "name": "Weathered_Ochre_Stone_BaseColor",
+   "mime": "image/ktx2",
+   "bytes": 832958
+  },
+  {
+   "name": "Weathered_Ochre_Stone_Normal",
+   "mime": "image/ktx2",
+   "bytes": 907276
+  },
+  {
+   "name": "Weathered_Ochre_Stone_AO_Roughness",
+   "mime": "image/ktx2",
+   "bytes": 189519
+  },
+  {
+   "name": "Weathered_Sandstone_BaseColor",
+   "mime": "image/ktx2",
+   "bytes": 882170
+  },
+  {
+   "name": "Weathered_Sandstone_Normal",
+   "mime": "image/ktx2",
+   "bytes": 907276
+  },
+  {
+   "name": "Weathered_Sandstone_AO_Roughness",
+   "mime": "image/ktx2",
+   "bytes": 189519
+  }
+ ]
+}
