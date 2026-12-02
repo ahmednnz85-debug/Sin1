@@ -121,19 +121,60 @@
     const key = envelope.children.find(o => o.isDirectionalLight);
     const fill = envelope.children.find(o => o.isHemisphereLight);
     const baseRotation = new T.Quaternion().setFromEuler(scene.backgroundRotation);
-    const targetSun = new T.Vector3(heading.x - heading.z * .58, .45, heading.z + heading.x * .58).normalize();
+    const targetSun = new T.Vector3(heading.x - heading.z * .39, .49, heading.z + heading.x * .39).normalize();
     const turn = new T.Quaternion().setFromUnitVectors(sky.sun, targetSun);
     const rotation = new T.Quaternion(), swing = new T.Quaternion(), sun = new T.Vector3();
-    const fog = scene.fog, baseFog = fog.color.clone(), dust = new T.Color(0x746c63);
+    const fog = scene.fog, baseFog = fog.color.clone(), dust = new T.Color(0x686570);
     const base = { sky: scene.backgroundIntensity, environment: scene.environmentIntensity, near: fog.near, far: fog.far,
       fill: fill?.intensity, key: key?.intensity };
+    const uniforms = { panorama: { value: sky.texture }, toPanorama: { value: new T.Matrix3() },
+      sunDirection: { value: sun }, valleyWeight: { value: 0 }, skyExposure: { value: base.sky } };
+    const clouds = new T.Mesh(new T.BoxGeometry(1, 1, 1), new T.ShaderMaterial({
+      uniforms, fog: false, side: T.BackSide, depthTest: false, depthWrite: false, toneMapped: false,
+      vertexShader: `varying vec3 direction;
+        void main() {
+          direction = position;
+          gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
+          gl_Position.z = gl_Position.w;
+        }`,
+      fragmentShader: `uniform sampler2D panorama;
+        uniform mat3 toPanorama;
+        uniform vec3 sunDirection;
+        uniform float valleyWeight, skyExposure;
+        varying vec3 direction;
+        void main() {
+          vec3 ray = normalize(direction), d = normalize(toPanorama * ray);
+          vec2 uv = vec2(atan(d.z, d.x) * 0.159154943 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.318309886 + 0.5);
+          vec3 original = texture2D(panorama, uv).rgb;
+          float lum = dot(original, vec3(0.2126, 0.7152, 0.0722));
+          vec3 overcast = vec3(.71, .83, .98) * (0.021 + pow(lum, 1.18) * 0.49);
+          float lit = smoothstep(.87, .985, dot(ray, sunDirection)) * smoothstep(.12, .59, lum);
+          vec3 opening = mix(vec3(lum), original, .7) * 1.1;
+          gl_FragColor = vec4(mix(original * skyExposure, mix(overcast, opening, lit), valleyWeight), 1.0);
+          #include <colorspace_fragment>
+        }`
+    }));
+    clouds.name = 'U2_CloudOpening';
+    clouds.visible = false;
+    clouds.frustumCulled = false;
+    clouds.renderOrder = -100000;
+    scene.add(clouds);
+    const matrix = new T.Matrix4();
     let last = 0;
-    return weight => {
+    function set(weight) {
       if (weight === last || (weight > 0 && weight < 1 && Math.abs(weight - last) < .008)) return;
       last = weight;
-      if (scene.background !== sky.texture) return;
+      if (scene.background !== sky.texture && !(clouds.visible && scene.background === null)) {
+        clouds.visible = false;
+        return;
+      }
+      clouds.visible = weight > 0;
+      scene.background = weight > 0 ? null : sky.texture;
       swing.identity().slerp(turn, weight);
       rotation.multiplyQuaternions(swing, baseRotation);
+      uniforms.toPanorama.value.setFromMatrix4(matrix.makeRotationFromQuaternion(rotation)).transpose();
+      uniforms.valleyWeight.value = weight;
+      sun.copy(sky.sun).applyQuaternion(swing);
       scene.backgroundRotation.setFromQuaternion(rotation);
       scene.environmentRotation.copy(scene.backgroundRotation);
       scene.backgroundIntensity = T.MathUtils.lerp(base.sky, .54, weight);
@@ -141,16 +182,16 @@
       if (scene.fog === fog) {
         fog.color.copy(baseFog).lerp(dust, weight);
         fog.near = T.MathUtils.lerp(base.near, -135, weight);
-        fog.far = T.MathUtils.lerp(base.far, 1550, weight);
+        fog.far = T.MathUtils.lerp(base.far, 1770, weight);
       }
       if (fill) fill.intensity = T.MathUtils.lerp(base.fill, 1.14, weight);
       if (key) {
         key.intensity = T.MathUtils.lerp(base.key, 3.12, weight);
-        sun.copy(sky.sun).applyQuaternion(swing);
         if (shadow) shadow.setDirection(sun);
         else key.position.copy(key.target.position).addScaledVector(sun, 400);
       }
-    };
+    }
+    return { set, dispose() { set(0); clouds.removeFromParent(); clouds.geometry.dispose(); clouds.material.dispose(); } };
   }
 
   function dispose(sky) {

@@ -110,24 +110,174 @@
     1024,
     1024
    ]
-  }
- ],
- "excluded": [
-  {
-   "name": "rock_face_01",
-   "source": "Poly Haven (CC0)",
-   "reason": "green lichen and a blue-grey tone: against the desert identity (no greenery)"
-  },
-  {
-   "name": "rock_face_02",
-   "source": "Poly Haven (CC0)",
-   "reason": "covered in green moss: against the desert identity (no greenery)"
   },
   {
    "name": "namaqualand_cliff_01",
-   "source": "Poly Haven (CC0)",
-   "reason": "rounded granite boulders with green lichen: not the jagged sandstone of the reference"
+   "front": [
+    0.0983,
+    0.9952
+   ],
+   "role": "broken near-bank rock",
+   "licence": "CC0 (Poly Haven)",
+   "size": [
+    8.28,
+    4.96,
+    4.39
+   ],
+   "triangles": {
+    "source": 94369,
+    "lods": [
+     9000,
+     2993,
+     1100,
+     400
+    ]
+   },
+   "bytes": {
+    "sourceZip": 11197628,
+    "glb": 1907564
+   },
+   "textures": [
+    {
+     "slot": "base",
+     "size": 1024,
+     "format": "ETC1S",
+     "before": 2651260,
+     "after": 246036
+    },
+    {
+     "slot": "normal",
+     "size": 1024,
+     "format": "UASTC",
+     "before": 3865130,
+     "after": 1300846
+    },
+    {
+     "slot": "arm",
+     "size": 1024,
+     "format": "ETC1S",
+     "before": 2497804,
+     "after": 215018
+    }
+   ],
+   "textureSize": [
+    1024,
+    1024,
+    1024
+   ]
   },
+  {
+   "name": "rock_face_01",
+   "front": [
+    -0.0438,
+    0.999
+   ],
+   "role": "fractured flank",
+   "licence": "CC0 (Poly Haven)",
+   "size": [
+    4.95,
+    3.56,
+    3.83
+   ],
+   "triangles": {
+    "source": 20174,
+    "lods": [
+     7999,
+     2800,
+     1000,
+     419
+    ]
+   },
+   "bytes": {
+    "sourceZip": 10210453,
+    "glb": 1862476
+   },
+   "textures": [
+    {
+     "slot": "base",
+     "size": 1024,
+     "format": "ETC1S",
+     "before": 3167302,
+     "after": 270809
+    },
+    {
+     "slot": "normal",
+     "size": 1024,
+     "format": "UASTC",
+     "before": 3970196,
+     "after": 1263696
+    },
+    {
+     "slot": "arm",
+     "size": 1024,
+     "format": "ETC1S",
+     "before": 2592972,
+     "after": 210999
+    }
+   ],
+   "textureSize": [
+    1024,
+    1024,
+    1024
+   ]
+  },
+  {
+   "name": "rock_face_02",
+   "front": [
+    -0.1322,
+    0.9912
+   ],
+   "role": "broken rock shelf",
+   "licence": "CC0 (Poly Haven)",
+   "size": [
+    2.71,
+    2.47,
+    2.13
+   ],
+   "triangles": {
+    "source": 29566,
+    "lods": [
+     7999,
+     2800,
+     1000,
+     419
+    ]
+   },
+   "bytes": {
+    "sourceZip": 11102651,
+    "glb": 1962784
+   },
+   "textures": [
+    {
+     "slot": "base",
+     "size": 1024,
+     "format": "ETC1S",
+     "before": 3399918,
+     "after": 281513
+    },
+    {
+     "slot": "normal",
+     "size": 1024,
+     "format": "UASTC",
+     "before": 4023813,
+     "after": 1313040
+    },
+    {
+     "slot": "arm",
+     "size": 1024,
+     "format": "ETC1S",
+     "before": 2973304,
+     "after": 240852
+    }
+   ],
+   "textureSize": [
+    1024,
+    1024,
+    1024
+   ]
+  }
+ ],
+ "excluded": [
   {
    "name": "huge_sandstone_cliff_vmjecjd",
    "source": "Quixel / Fab",

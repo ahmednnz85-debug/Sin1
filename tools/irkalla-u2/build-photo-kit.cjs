@@ -2,7 +2,7 @@
 /* U2 — Returnless Road: the photogrammetry rock kit (sources in assets/*.zip are only read).
 
    NODE_PATH=<dir with @gltf-transform/{core,extensions,functions}, meshoptimizer> \
-     node tools/irkalla-u2/build-photo-kit.cjs --basisu /path/to/basisu [--quixel]
+     node tools/irkalla-u2/build-photo-kit.cjs --basisu /path/to/basisu [--quixel] [--only name1,name2]
 
    Poly Haven (CC0, committed): rock_face_01, rock_face_02, mountainside, namaqualand_cliff_01, namaqualand_cliff_02
      → assets/irkalla/u2/kit/<name>.glb
@@ -28,19 +28,20 @@ const { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } = require('meshoptim
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const BASISU = opt('basisu'); if (!BASISU) { console.error('--basisu required'); process.exit(1); }
 const QUIXEL = args.includes('--quixel');
+const ONLY = new Set((opt('only') || '').split(',').filter(Boolean));
 const ROOT = path.join(__dirname, '..', '..');
 
 // name, archive, LOD triangle targets, texture size, role
 const POLYHAVEN = [
   // name, archive, LOD triangles, [colour, normal, ARM] texture sizes, role
   ['namaqualand_cliff_02', 'namaqualand_cliff_02_2k.gltf.zip', [12000, 4000, 1300, 380], [2048, 2048, 1024], 'long cliff wall'],
-  ['mountainside', 'mountainside_2k.gltf.zip', [12000, 4000, 1300, 380], [2048, 1024, 1024], 'mountain mass']
+  ['mountainside', 'mountainside_2k.gltf.zip', [12000, 4000, 1300, 380], [2048, 1024, 1024], 'mountain mass'],
+  ['namaqualand_cliff_01', 'namaqualand_cliff_01_2k.gltf.zip', [9000, 3000, 1100, 400], [1024, 1024, 1024], 'broken near-bank rock'],
+  ['rock_face_01', 'rock_face_01_2k.gltf.zip', [8000, 2800, 1000, 420], [1024, 1024, 1024], 'fractured flank'],
+  ['rock_face_02', 'rock_face_02_2k.gltf.zip', [8000, 2800, 1000, 420], [1024, 1024, 1024], 'broken rock shelf']
 ];
 // surveyed and left out (kit.json records why)
 const EXCLUDED = [
-  ['rock_face_01', 'Poly Haven (CC0)', 'green lichen and a blue-grey tone: against the desert identity (no greenery)'],
-  ['rock_face_02', 'Poly Haven (CC0)', 'covered in green moss: against the desert identity (no greenery)'],
-  ['namaqualand_cliff_01', 'Poly Haven (CC0)', 'rounded granite boulders with green lichen: not the jagged sandstone of the reference'],
   ['huge_sandstone_cliff_vmjecjd', 'Quixel / Fab', 'best visual match, but the Fab Standard License forbids redistributing it (raw or derived) from this public repository; build locally with --quixel only'],
   ['massive_sandstone_cliff_vmnmaax', 'Quixel / Fab', 'same licence restriction'],
   ['sandstone_cliff_vmiecie', 'Quixel / Fab', 'same licence restriction']
@@ -63,8 +64,20 @@ function resize(input, out, size) {
   await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
   MeshoptSimplifier.useExperimentalFeatures = true;
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
-  const sets = [...POLYHAVEN.map(a => [...a, 'kit']), ...(QUIXEL ? QUIXEL_SET.map(a => [...a, 'local']) : [])];
-  const report = { generated: 'tools/irkalla-u2/build-photo-kit.cjs', assets: [], excluded: EXCLUDED.map(([name, source, reason]) => ({ name, source, reason })) };
+  const sets = [...POLYHAVEN.map(a => [...a, 'kit']), ...(QUIXEL ? QUIXEL_SET.map(a => [...a, 'local']) : [])]
+    .filter(([name]) => !ONLY.size || ONLY.has(name));
+  if (!sets.length || [...ONLY].some(n => !sets.some(([name]) => name === n))) throw new Error('Unrecognized kit selection');
+  const reports = new Map();
+  function reportFor(dir) {
+    if (!reports.has(dir)) {
+      const file = path.join(ROOT, 'assets', 'irkalla', 'u2', dir, 'kit.json');
+      const old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { assets: [] };
+      const assets = old.assets.filter(a => !sets.some(([name]) => name === a.name));
+      reports.set(dir, { file, report: { generated: 'tools/irkalla-u2/build-photo-kit.cjs', assets,
+        excluded: dir === 'kit' ? EXCLUDED.map(([name, source, reason]) => ({ name, source, reason })) : [] } });
+    }
+    return reports.get(dir).report;
+  }
   for (const [name, zip, targets, texSize, role, outDir] of sets) {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'u2kit-'));
     execFileSync('unzip', ['-q', '-o', path.join(ROOT, 'assets', zip), '-d', tmp]);
@@ -147,11 +160,11 @@ function resize(input, out, size) {
     const file = path.join(dir, name + '.glb');
     await io.write(file, doc);
     const size = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]].map(v => +v.toFixed(2));
-    report.assets.push({ name, front, role, licence: outDir === 'kit' ? 'CC0 (Poly Haven)' : 'Fab Standard License (Quixel): local only', size,
+    reportFor(outDir).assets.push({ name, front, role, licence: outDir === 'kit' ? 'CC0 (Poly Haven)' : 'Fab Standard License (Quixel): local only', size,
       triangles: { source: srcTris, lods }, bytes: { sourceZip: fs.statSync(path.join(ROOT, 'assets', zip)).size, glb: fs.statSync(file).size },
       textures: Object.values(tex), textureSize: texSize });
     console.log(name, 'LODs', lods.join('/'), 'glb', fs.statSync(file).size);
     fs.rmSync(tmp, { recursive: true, force: true });
   }
-  fs.writeFileSync(path.join(ROOT, 'assets', 'irkalla', 'u2', 'kit', 'kit.json'), JSON.stringify(report, null, 1));
+  for (const { file, report } of reports.values()) fs.writeFileSync(file, JSON.stringify(report, null, 1) + '\n');
 })().catch(e => { console.error(e); process.exit(1); });

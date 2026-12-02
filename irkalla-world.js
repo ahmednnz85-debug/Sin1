@@ -1210,7 +1210,7 @@
             if (valley) {
               const [dx, dz] = valley.viewDirection;
               const heading = new T.Vector3(dx, 0, dz).applyQuaternion(rootNode.getWorldQuaternion(new T.Quaternion()));
-              valleyLook = { district: valley, set: Atmos.valleyLook(T, envScene, rootNode.parent || rootNode, sky, heading, shadowCtl) };
+              valleyLook = { district: valley, ...Atmos.valleyLook(T, envScene, rootNode.parent || rootNode, sky, heading, shadowCtl) };
             }
           } catch (err) { stats.atmosphereError = String(err && err.message || err); console.error('[Irkalla sky]', err); }
         }
@@ -1244,7 +1244,7 @@
       setBoat(x, z, yaw) { boat.x = x; boat.z = z; boat.yaw = yaw; boat.node.position.set(x, 0, z); boat.node.rotation.y = yaw; },
       dispose() {
         boardHandle?.(); boardHandle = null;
-        valleyLook?.set(0); valleyLook = null;
+        valleyLook?.dispose(); valleyLook = null;
         for (const d of districts) d.dispose();
         districts.length = 0; clearSolids();
         rootNode.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
