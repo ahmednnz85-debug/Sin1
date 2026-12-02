@@ -6,7 +6,7 @@
   const angle = x => Math.atan2(Math.sin(x), Math.cos(x));
   const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
   const BOARD_SECONDS = 1.38, EXIT_SECONDS = 1.28, HANDLE_SECONDS = .56;
-  const GRIP = -.57;
+  const GRIP = -.64;
 
   function controller(boat, limits, clear, splash) {
     let state = 'shore', time = 0, clock = 0, phase = 0, side = 1, yawSpeed = 0;

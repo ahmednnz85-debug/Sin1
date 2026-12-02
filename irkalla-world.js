@@ -1226,12 +1226,10 @@
       const s = lerp(1, view.reach, carry), power = view.power;
       const swap = 1 - Math.abs(s);
       const dip = Boat.ease((view.phase - .10) / .09) * (1 - Boat.ease((view.phase - .63) / .18));
-      oarPosition.set(
-        -s * (.66 + .23 * power) * BOAT_SCALE,
-        (1.24 - .07 * power + .47 * swap) * OAR_SCALE,
-        .38 + .14 * view.sweep * power
-      );
-      oarDirection.set(-s * .83, -(.45 + power * dip * .51) * (1 - .86 * swap), view.sweep * power * .85 + .38 * swap).normalize();
+      const immersion = power * dip;
+      // Clear the scaled gunwale before the short blade dips into the water.
+      oarPosition.set(-s * (.64 + .23 * power), 1.20 - .13 * immersion + .43 * swap, .38 + .14 * view.sweep * power);
+      oarDirection.set(-s * .83, -(.43 + .94 * immersion) * (1 - .86 * swap), view.sweep * power * .85 + .38 * swap).normalize();
       oarRotation.setFromUnitVectors(shaft, oarDirection);
       boat.handle.position.copy(oarRest).lerp(oarPosition, carry);
       boat.handle.quaternion.copy(oarRestRotation).slerp(oarRotation, carry);
