@@ -956,14 +956,14 @@
     const boat = { x: 0, z: 0, yaw: 0, speed: 0, sailing: false, node: null, oar: null, distance: 0, maxSpeed: 0, docked: 'A' };
     let boatMaterial = null;
     const Boat = root.SinIrkallaBoat || (typeof module === 'object' && require('./irkalla-boat.js'));
-    const driveBoat = Boat.controller(boat, BOAT, (x, z, yaw) => boatClear(grid, x, z, yaw), () => { splashPending = true; });
+    const driveBoat = Boat.controller(boat, BOAT, (x, z, yaw) => boatClear(grid, x, z, yaw), () => { splashPending = .34; });
     const oarRest = new T.Vector3(), oarRestRotation = new T.Quaternion();
     const seatWorld = new T.Vector3(), oarPosition = new T.Vector3(), oarDirection = new T.Vector3();
     const oarRotation = new T.Quaternion(), shaft = new T.Vector3(0, 0, 1);
     const from = new T.Vector3(), shore = new T.Vector3(), footTarget = new T.Vector3();
     const transitionDirection = new T.Vector3(), pinLeft = new T.Vector3(), pinRight = new T.Vector3();
     let fromYaw = 0, boardYaw = 0, pose = null, motion = null, motionRequest = null, motionRetryAt = 0, pendingBoard = false;
-    let mooring = null, berth = null, splashPending = false, dockRequest = false, dockOffer = false, dockCheck = 0;
+    let mooring = null, berth = null, splashPending = 0, dockRequest = false, dockOffer = false, dockCheck = 0;
     const ripples = [];
     let rippleIndex = 0, droplets, splashAge = 1;
     const waterPoint = new T.Vector3();
@@ -1132,12 +1132,12 @@
     function findBerth() {
       if (!driveBoat.steering || Math.abs(boat.speed) > 2.1) return null;
       const { m, d } = nearestDeck(boat.x, boat.z);
-      if (!m || d > 4.3) return null;
+      if (!m || d > 5.8) return null;
       const [u, v] = toBox(m.b, boat.x, boat.z);
       const [dx, dz] = rot(m.yaw, (u >= 0 ? 1 : -1) * (m.b.hx + BOAT.beam / 2 + .72), clamp(v, -m.b.hz + 4.6, m.b.hz - 4.6));
       const x = m.b.cx + dx, z = m.b.cz + dz;
       const yaw = m.yaw + (Math.abs(Boat.angle(m.yaw - boat.yaw)) > Math.PI / 2 ? Math.PI : 0);
-      if (!boatClear(grid, x, z, yaw) || Math.hypot(x - boat.x, z - boat.z) > 5.2) return null;
+      if (!boatClear(grid, x, z, yaw) || Math.hypot(x - boat.x, z - boat.z) > 6.9) return null;
       return { x, z, yaw, m };
     }
 
@@ -1161,12 +1161,13 @@
     }
 
     function ripplesAt(dt) {
-      if (splashPending) {
-        splashPending = false;
-        const ripple = ripples[rippleIndex++ % ripples.length];
+      if (splashPending > 0) {
+        splashPending -= dt;
         boat.handle.localToWorld(waterPoint.set(0, 0, 1.55));
         groups.water.worldToLocal(waterPoint);
         if (waterPoint.y < .19 && waterPoint.y > -.28 && Math.abs(boat.handle.position.x) > .58) {
+          splashPending = 0;
+          const ripple = ripples[rippleIndex++ % ripples.length];
           ripple.age = splashAge = 0;
           ripple.mark.position.set(waterPoint.x, .021, waterPoint.z);
           droplets.position.copy(ripple.mark.position);
