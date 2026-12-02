@@ -15,6 +15,8 @@
 /assets/Sin_Final_Animation_Data.json
 # Upload archives (photogrammetry scans, animation packs): the game never loads a .zip; the build tools read them.
 /assets/*.zip
+# U3 water: the raw noise upload (its packed, processed copy is assets/irkalla/u3/water-ripple.png).
+/assets/Water_Noise_1K.png.png
 # Source files read only by the build tools in tools/ (their processed outputs are what the game loads).
 /assets/R3_MawOfTheAbyss_Assets.glb
 /assets/مصعد فم الهاوية.glb

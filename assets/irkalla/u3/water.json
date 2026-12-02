@@ -1,0 +1,19 @@
+{
+ "generated": "tools/irkalla-u3/build-water-textures.py",
+ "licence": "CC0 (uploaded packs)",
+ "size": 1024,
+ "swell": {
+  "channels": "RG normal xy (OpenGL +Y), B foam mask",
+  "gain": 1.0
+ },
+ "ripple": {
+  "channels": "RG slope xy (OpenGL +Y, rebuilt from the height map) normalised, B noise",
+  "correlation": 0.24
+ },
+ "foamMean": 0.3034,
+ "noiseMean": 0.6033,
+ "bytes": {
+  "water-swell.png": 1327427,
+  "water-ripple.png": 1074636
+ }
+}
