@@ -781,6 +781,9 @@
       mesh.name = 'IRK_S' + si + '_' + sj + '_L' + lod;
       mesh.castShadow = lod < 2; mesh.receiveShadow = true;   // the cliffs shade the plazas; the far level casts nothing
       mesh.matrixAutoUpdate = false;
+      // in the river's mirror from its first frame (the water's periodic tagging would leave a streamed sector out
+      // of the reflection for ~45 frames: the banks behind it showed through as a pale band)
+      if (root.SinIrkallaWater) mesh.layers.enable(root.SinIrkallaWater.LAYER);
       const bytes = pos.byteLength + nor.byteLength + col.byteLength + idx.byteLength;
       mesh.userData.bytes = bytes;
       const ms = performance.now() - t0;
@@ -934,7 +937,7 @@
       // apron rather than stretching the whole sheet across the walkway.
       const decks = [];
       for (const m of L.moorings) {
-        const apron = boxGeo(obb(m.b.cx, m.b.cz, m.b.hx, m.b.hz, m.b.yaw, 0, .5));
+        const apron = boxGeo(obb(m.b.cx, m.b.cz, m.b.hx, m.b.hz, m.b.yaw, -1.6, .5));   // the stone runs on under the water
         decks.push(dockUV(apron, [.724,.886,.979,.949]));
         const nx = Math.ceil(m.size[1] / 2.5), nz = Math.ceil(m.size[0] / 2.5);
         const width = m.size[1] / nx, depth = m.size[0] / nz;
@@ -983,8 +986,9 @@
     const transitionDirection = new T.Vector3(), pinLeft = new T.Vector3(), pinRight = new T.Vector3();
     let fromYaw = 0, boardYaw = 0, pose = null, motion = null, motionRequest = null, motionRetryAt = 0, pendingBoard = false;
     let mooring = null, berth = null, splashPending = 0, dockRequest = false, dockOffer = false, dockCheck = 0;
-    const ripples = [];
-    let rippleIndex = 0, droplets, splashAge = 1;
+    const DROPS = 14;
+    let droplets, splashAge = 1, bladeIn = false, dragClock = 0, water = null;
+    const float = { pitch: 0, roll: 0 };
     const waterPoint = new T.Vector3();
 
     function buildBoat(model) {
@@ -1017,19 +1021,17 @@
       boat.handle = rest;
       oarRest.copy(rest.position);
       oarRestRotation.copy(rest.quaternion);
-      const rippleGeometry = new T.RingGeometry(.61, .71, 20).rotateX(-Math.PI / 2);
-      for (let i = 0; i < 4; i++) {
-        const mark = new T.Mesh(rippleGeometry, new T.MeshBasicMaterial({ color: 0xb9dbe0, transparent: true, depthWrite: false }));
-        mark.visible = false;
-        mark.renderOrder = 3;
-        groups.water.add(mark);
-        ripples.push({ mark, age: 1 });
+      // the water stays out of the hull: a depth-only cap just under the gunwale, drawn before the surface
+      if (water) {
+        const top = new T.Box3().setFromObject(hull).max.y;
+        g.add(water.hullMask(BOAT.length * 0.93, BOAT.beam * 0.88, top - 0.06));
       }
       boat.node = g;
       groups.water.add(g);
+      // paddle rings and froth are drawn by the water surface (irkalla-water.js); the droplets stay particles
       const splashGeo = new T.BufferGeometry();
-      splashGeo.setAttribute('position', new T.BufferAttribute(new Float32Array(6 * 3), 3));
-      droplets = new T.Points(splashGeo, new T.PointsMaterial({ color: 0xd3e6e3, size: .053, transparent: true, depthWrite: false }));
+      splashGeo.setAttribute('position', new T.BufferAttribute(new Float32Array(DROPS * 3), 3));
+      droplets = new T.Points(splashGeo, new T.PointsMaterial({ color: 0xd8e2dc, size: .075, transparent: true, depthWrite: false }));
       droplets.visible = droplets.frustumCulled = false;
       droplets.renderOrder = 3;
       groups.water.add(droplets);
@@ -1180,36 +1182,38 @@
       } else if (driveBoat.time > 6.5) driveBoat.enter('idle');
     }
 
+    const waterY = (x, z) => water ? water.heightAt(x, z) : 0;
     function ripplesAt(dt) {
+      // the blade tip in the water frame (the boat's own group is in the root frame)
+      const outboard = Math.abs(boat.handle.position.x) > .58 * BOAT_SCALE;
+      boat.handle.localToWorld(waterPoint.set(0, 0, 1.55));
+      groups.water.worldToLocal(waterPoint);
+      const surface = waterY(waterPoint.x, waterPoint.z);
       if (splashPending > 0) {
         splashPending -= dt;
-        boat.handle.localToWorld(waterPoint.set(0, 0, 1.55));
-        groups.water.worldToLocal(waterPoint);
-        if (waterPoint.y < .19 && waterPoint.y > -.28 && Math.abs(boat.handle.position.x) > .58 * BOAT_SCALE) {
-          splashPending = 0;
-          const ripple = ripples[rippleIndex++ % ripples.length];
-          ripple.age = splashAge = 0;
-          ripple.mark.position.set(waterPoint.x, .021, waterPoint.z);
-          droplets.position.copy(ripple.mark.position);
+        if (waterPoint.y < surface + .19 && waterPoint.y > surface - .28 && outboard) {
+          splashPending = 0; splashAge = 0;
+          droplets.position.set(waterPoint.x, surface + .02, waterPoint.z);
+          water?.addRing(waterPoint.x, waterPoint.z, 1);           // the catch: ring, froth
+          bladeIn = true; dragClock = 0;
         }
       }
+      if (driveBoat.active && outboard) {
+        const under = waterPoint.y < surface - .04;
+        if (bladeIn && under && (dragClock += dt) > .3) { dragClock = 0; water?.addRing(waterPoint.x, waterPoint.z, .35); }   // the pull: swirls
+        if (bladeIn && waterPoint.y > surface + .06) { bladeIn = false; water?.addRing(waterPoint.x, waterPoint.z, .6); }   // the release
+        if (!bladeIn && under && splashPending <= 0) { bladeIn = true; dragClock = 0; }
+      } else bladeIn = false;
       splashAge += dt;
-      droplets.visible = splashAge < .24;
+      droplets.visible = splashAge < .34;
       if (droplets.visible) {
-        const at = droplets.geometry.attributes.position;
+        const at = droplets.geometry.attributes.position, k = splashAge;
         for (let i = 0; i < at.count; i++) {
-          const a = i * 2.4;
-          at.setXYZ(i, Math.cos(a) * splashAge * 1.6, Math.max(0, splashAge * (1.3 + .08 * i) - 6 * splashAge ** 2), Math.sin(a) * splashAge);
+          const a = i * 2.39996, r = (.55 + .45 * ((i * 7) % 5) / 4) * k;
+          at.setXYZ(i, Math.cos(a) * r * 1.5, Math.max(0, k * (1.5 + .11 * (i % 6)) - 5.6 * k * k), Math.sin(a) * r);
         }
         at.needsUpdate = true;
-        droplets.material.opacity = .72 * (1 - splashAge / .24);
-      }
-      for (const ripple of ripples) {
-        ripple.age += dt;
-        ripple.mark.visible = ripple.age < .78;
-        if (!ripple.mark.visible) continue;
-        ripple.mark.scale.setScalar(.35 + ripple.age * 1.75);
-        ripple.mark.material.opacity = .38 * (1 - ripple.age / .78);
+        droplets.material.opacity = .78 * (1 - splashAge / .34);
       }
     }
 
@@ -1230,10 +1234,18 @@
       else if (dockCheck <= 0) { dockOffer = !!findBerth(); dockCheck = .16; }
       const view = driveBoat.view(), state = driveBoat.state, time = driveBoat.time;
       const wave = performance.now() * .001;
-      boat.node.position.set(boat.x, Math.sin(wave * 1.6) * .052, boat.z);
+      // buoyancy: the hull rides the drawn surface (the water's own swell, same clock): heave from the mean
+      // of four hull points, pitch from bow and stern, roll from the two sides; a light breathing on top
+      const fx = Math.sin(boat.yaw), fz = Math.cos(boat.yaw), hl = BOAT.length * .4, hb = BOAT.beam * .45;
+      const yBow = waterY(boat.x + fx * hl, boat.z + fz * hl), yStern = waterY(boat.x - fx * hl, boat.z - fz * hl);
+      const yRight = waterY(boat.x + fz * hb, boat.z - fx * hb), yLeft = waterY(boat.x - fz * hb, boat.z + fx * hb);
+      const heave = (yBow + yStern + yRight + yLeft) / 4, k = Boat.blend(dt, 9);
+      float.pitch += (-Math.atan2(yBow - yStern, 2 * hl) - float.pitch) * k;
+      float.roll += (Math.atan2(yRight - yLeft, 2 * hb) - float.roll) * k;
+      boat.node.position.set(boat.x, heave + Math.sin(wave * 1.6) * .012, boat.z);
       const alongside = boat.docked || state === 'board' || state === 'pickup' || state === 'stow' || state === 'exit';
-      const roll = alongside ? .008 : .024;
-      boat.node.rotation.set(Math.sin(wave * 1.3) * .016, boat.yaw, Math.sin(wave * 1.75) * roll - view.turn * .048, 'YXZ');
+      const roll = alongside ? .006 : .016;
+      boat.node.rotation.set(float.pitch + Math.sin(wave * 1.3) * .008, boat.yaw, float.roll + Math.sin(wave * 1.75) * roll - view.turn * .048, 'YXZ');
       boat.node.updateWorldMatrix(true, false);
       if (!driveBoat.active) { ripplesAt(dt); return; }
 
@@ -1295,6 +1307,45 @@
       hero.rotation.y = bodyYaw;
       hero.updateWorldMatrix(true, true);
       pose?.apply({ state, time, vessel: boat.node, oar: boat.handle, view, hands: reachOar, feet, pins, carry, reach: (1 - carry) * reachOar });
+    }
+
+    // ---------------------------------------------------------------- water field (bed + flow, 4 m)
+    // The bed is the ground the sectors show (a district's sculpted surface where there is one), so the
+    // water's depth, shoreline and absorption agree with the drawn banks; the flow follows the nearest channel
+    // (downstream along the course), faster in the narrows, still at the banks and in the basins' margins.
+    function flowAt(x, z, out) {
+      const r = riverAt(x, z);
+      out[0] = out[1] = 0;
+      if (r.seg < 0 || r.sd > 0) return out;
+      const [a, b] = SEG[r.seg], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
+      const speed = clamp(30 / Math.max(r.hw, 1), 0.2, 0.85) * sstep(0, Math.max(6, r.hw * 0.45), -r.sd);
+      out[0] = dx / l * speed; out[1] = dz / l * speed;
+      return out;
+    }
+    async function bakeWaterField() {
+      const n = NX * NZ, bed = new Float32Array(n), fx = new Float32Array(n), fz = new Float32Array(n), f = [0, 0];
+      for (let j = 0; j < NZ; j++) {
+        const z = -j * WORLD.cell;
+        for (let i = 0; i < NX; i++) {
+          const x = WORLD.minX + i * WORLD.cell, k = j * NX + i;
+          let h = visGrid.h[k];
+          if (detail) { const d = detailY(x, z); if (d !== null) h = d; }
+          bed[k] = h;
+          if (h < 1.5) { flowAt(x, z, f); fx[k] = f[0]; fz[k] = f[1]; }
+        }
+        if (j % 60 === 59) await new Promise(r => setTimeout(r, 0));
+      }
+      // the rock and the ruins standing in the water (districts): their contact with the surface
+      const contact = new Float32Array(n);
+      for (const d of districts) for (const c of (d.waterContacts ? d.waterContacts() : [])) {
+        const reach = c.r + 6, i0 = Math.max(0, Math.floor((c.x - reach - WORLD.minX) / WORLD.cell)), i1 = Math.min(NX - 1, Math.ceil((c.x + reach - WORLD.minX) / WORLD.cell));
+        const j0 = Math.max(0, Math.floor(-(c.z + reach) / WORLD.cell)), j1 = Math.min(NZ - 1, Math.ceil(-(c.z - reach) / WORLD.cell));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          const v = 1 - sstep(c.r * 0.75, c.r + 5, Math.hypot(WORLD.minX + i * WORLD.cell - c.x, -j * WORLD.cell - c.z)), k = j * NX + i;
+          if (v > contact[k]) contact[k] = v;
+        }
+      }
+      water.setField(bed, fx, fz, { minX: WORLD.minX, cell: WORLD.cell, nx: NX, nz: NZ }, contact);
     }
 
     // ---------------------------------------------------------------- stage interface (stage space)
@@ -1376,7 +1427,11 @@
           const [lx, lz] = toLocal(ctx.hero.position.x - stageOrigin.x, ctx.hero.position.z - stageOrigin.z);
           if (Math.hypot(lx - boat.x, lz - boat.z) < 18) preloadBoat();
         }
+        water?.frame(dt, ctx.camera, ctx.hero);
+        if (water) materials.terrain.userData.setTime?.(water.uniforms.uTime.value);
         tickBoat(dt, ctx);
+        water?.setBoat(boat.x, boat.z, boat.yaw, boat.speed, dt, driveBoat.active);
+        water?.render();                                   // the shared mirror, before the frame is drawn
       },
       boatState: () => driveBoat.state,
       boatSteering: () => driveBoat.steering,
@@ -1409,6 +1464,12 @@
           districts.push(root.SinIrkallaU2.create(T, { grid, material: () => materials.terrain, root: rootNode, renderer: () => renderer }));
         }
         for (const d of districts) if (d.visual) visGrid = Object.assign({}, grid, { h: d.visual });
+        // U3 Hubur River: the corridor's ground layers, rock rows, ruins and mist, on the shown surface
+        if (root.SinIrkallaU3 && Terrain) {
+          const u2 = districts.find(d => d.id === 'U2');
+          districts.push(root.SinIrkallaU3.create(T, { grid: visGrid, material: () => materials.terrain, root: rootNode, renderer: () => renderer,
+            water: () => water, avoid: u2 ? u2.comp.photo : [] }));
+        }
         // the shared terrain material: one kingdom normal texture from the shown surface (all LODs lit alike)
         if (Terrain) {
           materials.terrain.dispose();
@@ -1446,12 +1507,30 @@
           } catch (err) { stats.atmosphereError = String(err && err.message || err); console.error('[Irkalla sky]', err); }
         }
         const ring = buildRing(); ring.receiveShadow = true; groups.terrain.add(ring);
-        groups.water.add(buildWater());
+        // the Hubur: the custom river surface (irkalla-water.js); the flat plane only if the module is absent
+        let waterMaps = null;
+        if (root.SinIrkallaWater && renderer) {
+          water = root.SinIrkallaWater.create(T, { renderer, rootNode });
+          stage.water = water;
+          waterMaps = water.ready();
+          const t1 = performance.now();
+          await bakeWaterField();
+          stats.waterFieldMs = Math.round(performance.now() - t1);
+          if (readyState === 'disposed') return stats;
+          water.setEnvironment(envScene, sky);
+          groups.water.add(water.mesh);
+        } else groups.water.add(buildWater());
         const asset = name => root.__sinAsset ? root.__sinAsset(name) : encodeURI(name);
         const [boatModel, dockMap] = await Promise.all([
           new T.GLTFLoader().loadAsync(asset('assets/irkalla/boat.glb')),
-          new T.TextureLoader().loadAsync(asset('assets/خامات المرسى.JPG'))
+          new T.TextureLoader().loadAsync(asset('assets/خامات المرسى.JPG')),
+          waterMaps
         ]);
+        // the terrain under and along the water: the ripple map for the refraction and the caustics, the wet shore
+        if (water && materials.terrain.userData.setWater) {
+          const wet = new T.Color(water.colours.shore);
+          materials.terrain.userData.setWater({ map: water.uniforms.uRipple.value, wet: [wet.r, wet.g, wet.b].map(c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)) });
+        }
         if (readyState === 'disposed') {
           const textures = new Set();
           boatModel.scene.traverse(o => { if (!o.isMesh) return; o.geometry.dispose();
@@ -1497,7 +1576,8 @@
       dispose() {
         boardHandle?.(); boardHandle = null;
         pose?.restore(); pose = null; motion = null;
-        for (const { mark } of ripples) mark.material.dispose();
+        water?.dispose(); water = null; stage.water = null;
+        materials.terrain.userData.setWater?.(null);
         droplets?.material.dispose();
         droplets?.geometry.dispose();
         valleyLook?.dispose(); valleyLook = null;

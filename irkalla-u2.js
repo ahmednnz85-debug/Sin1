@@ -30,6 +30,9 @@
   // only the ground is dressed there
   const SPLAT = { x0: -1196, x1: 200, z0: 80, z1: -640, cell: 4, fade: 60 };
   const U2_PATHS = ['U2-corridor', 'U2-ridge', 'U2-descent', 'U2-spur'];
+  // physical tile sizes of the shared terrain layers (metres per repeat, by the size of the stones / cracks
+  // against Sîn's 1.9 m); every district that plugs the layer set in uses these
+  const GROUND_TILE = [3.0, 2.2, 2.4, 4.5, 3.4, 2.0], ROCK_TILE = [10, 18, 9, 10, 7, 4.5];
   // the lookout plaza (irkalla-world ZONES 'U2-lookout')
   const PLAZA = { c: [-322, -184], r: [70, 50], rot: -0.35 };
   // the reference view: an eye above the south-east rim of the plaza, looking down the valley of the descent
@@ -649,101 +652,34 @@
     const tmp = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), sc = new T.Vector3();
     const camLocal = new T.Vector3(), col = new T.Color();
 
-    async function decoder() {
-      if (root.MeshoptDecoder) return root.MeshoptDecoder;
-      await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'vendor/meshopt_decoder.js'; s.onload = ok; s.onerror = () => bad(new Error('meshopt decoder')); document.head.appendChild(s); });
-      return root.MeshoptDecoder;
-    }
     const url = p => root.__sinAsset ? root.__sinAsset(p) : p;
     const frame = () => new Promise(r => requestAnimationFrame(() => r()));
-    // every mesh of a pack with its node transform (KHR_mesh_quantization: the node matrix dequantises),
-    // keyed by the named node above it (<prefix><Piece>_LOD<k>)
-    function collect(scene, prefix, into) {
-      scene.updateMatrixWorld(true);
-      const re = new RegExp('^' + prefix + '(.+)_LOD(\\d)$');
-      scene.traverse(o => {
-        if (!o.isMesh) return;
-        let n = o; while (n && !re.test(n.name)) n = n.parent;
-        if (!n) return;
-        const key = n.name.replace(re, '$1_$2');
-        (into[key] = into[key] || []).push({ geometry: o.geometry, material: o.material, matrix: o.matrixWorld.clone() });
-        res.geometries.add(o.geometry);
-        if (o.material && !res.materials.includes(o.material)) res.materials.push(o.material);
-      });
-    }
-
-    function scanPalette(material, rockAlbedo, layer, strength) {
-      material.onBeforeCompile = shader => {
-        shader.uniforms.uRockSheet = { value: rockAlbedo };
-        shader.uniforms.uRockLayer = { value: layer };
-        shader.uniforms.uRockStrength = { value: strength };
-        shader.vertexShader = 'varying vec3 vScanPosition;\n' + shader.vertexShader.replace('#include <begin_vertex>',
-          '#include <begin_vertex>\nvScanPosition = (instanceMatrix * vec4(position, 1.0)).xyz;');
-        shader.fragmentShader = `
-          varying vec3 vScanPosition;
-          uniform highp sampler2DArray uRockSheet;
-          uniform float uRockLayer, uRockStrength;
-        ` + shader.fragmentShader.replace('#include <map_fragment>', `
-          #include <map_fragment>
-          vec3 rock = diffuseColor.rgb;
-          float green = smoothstep(.012, .082, rock.g - rock.r);
-          float lightness = dot(rock, vec3(.3, .59, .11));
-          rock = mix(rock, lightness * vec3(1.05, .96, .86), green);
-          vec3 n = abs(normalize(cross(dFdx(vScanPosition), dFdy(vScanPosition)) + vec3(1e-7)));
-          vec2 plane = n.y > max(n.x, n.z) ? vScanPosition.xz : n.x > n.z ? vScanPosition.zy : vScanPosition.xy;
-          float strength = uRockStrength * (1.0 - smoothstep(95.0, 260.0, length(vViewPosition)));
-          if (strength > .005) {
-            vec2 uv = plane * .14;
-            vec3 ore = textureGrad(uRockSheet, vec3(uv, uRockLayer), dFdx(plane) * .14, dFdy(plane) * .14).rgb;
-            rock = mix(rock, ore * (.58 + .8 * smoothstep(.025, .36, lightness)), strength);
-          }
-          diffuseColor.rgb = rock;
-        `);
-      };
-      material.customProgramCacheKey = () => 'u2-scan-sheet';
-    }
+    // the heavy resources (terrain layers, rock kit, relic and ruin packs) are shared with the other districts
+    // through the kingdom's reference-counted cache (irkalla-assets.js): this district holds them while loaded
+    const Assets = root.SinIrkallaAssets;
+    const held = [];
+    function hold(key, promise) { held.push(key); return promise; }
+    function releaseHeld() { while (held.length) Assets.release(held.pop()); }
 
     async function load() {
       const t0 = performance.now(), renderer = ctx.renderer();
       state.phase = 'loading';
-      const K = await root.SinIrkallaAtmosphere.ktx2(T, renderer);
-      const M = await decoder(); await M.ready;
-      const gltfLoader = new T.GLTFLoader().setMeshoptDecoder(M).setKTX2Loader(K);
       // terrain layers first (what the ground needs), then the objects
-      const [layerMeta, gAlb, gNrh, rAlb, rNrh] = await Promise.all([fetch(url(BASE + 'terrain-layers.json')).then(r => r.json()),
-        ...['ground-albedo', 'ground-nrh', 'rock-albedo', 'rock-nrh'].map(n => K.loadAsync(url(BASE + 'terrain-' + n + '.ktx2')))]);
-      const alb = gAlb, nrh = gNrh;      // (released with the rock pair below)
-      // world-space tiling, trilinear mips; 8× anisotropy on the grazing ground (measured: removes the moiré)
-      for (const t of [gAlb, gNrh, rAlb, rNrh]) { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; }
-      gAlb.colorSpace = rAlb.colorSpace = T.SRGBColorSpace; gNrh.colorSpace = rNrh.colorSpace = T.NoColorSpace;
+      const layers = await hold('terrain-layers', Assets.terrainLayers(T, renderer));
       await frame();
       const sp = splat(T, I, vgrid, comp);
       state.ms.terrain = Math.round(performance.now() - t0);
-      if (state.phase !== 'loading') { for (const t of [gAlb, gNrh, rAlb, rNrh, sp.splatA, sp.splatB]) t.dispose(); return; }
+      if (state.phase !== 'loading') { sp.splatA.dispose(); sp.splatB.dispose(); releaseHeld(); return; }
       // physical tile sizes (metres per repeat, by the size of the stones / cracks against Sîn's 1.9 m)
-      const GROUND_TILE = [3.0, 2.2, 2.4, 4.5, 3.4, 2.0], ROCK_TILE = [10, 18, 9, 10, 7, 4.5];
-      ctx.material().userData.setLayers({ groundAlbedo: gAlb, groundNrh: gNrh, rockAlbedo: rAlb, rockNrh: rNrh, splatA: sp.splatA, splatB: sp.splatB, rect: sp.rect,
-        groundTile: GROUND_TILE, rockTile: ROCK_TILE, groundMean: layerMeta.ground.map(l => l.meanLinear), rockMean: layerMeta.rock.map(l => l.meanLinear) });
-      res = { alb, nrh, splatA: sp.splatA, splatB: sp.splatB, textures: [rAlb, rNrh], materials: [], geometries: new Set(), sets: [] };
+      ctx.material().userData.setLayers({ groundAlbedo: layers.groundAlbedo, groundNrh: layers.groundNrh, rockAlbedo: layers.rockAlbedo, rockNrh: layers.rockNrh,
+        splatA: sp.splatA, splatB: sp.splatB, rect: sp.rect, groundTile: GROUND_TILE, rockTile: ROCK_TILE, groundMean: layers.groundMean, rockMean: layers.rockMean });
+      res = { splatA: sp.splatA, splatB: sp.splatB, textures: [], materials: [], geometries: new Set(), sets: [],
+        upload: [layers.groundAlbedo, layers.groundNrh, layers.rockAlbedo, layers.rockNrh] };
       await frame();
-      const [relicsGl, ruinsGl, base, normal] = await Promise.all([gltfLoader.loadAsync(url(BASE + 'u2-relics.glb')), gltfLoader.loadAsync(url(BASE + 'u2-ruins.glb')),
-        K.loadAsync(url(BASE + 'props-basecolor.ktx2')), K.loadAsync(url(BASE + 'props-normal.ktx2'))]);
-      if (state.phase !== 'loading') {
-        for (const g of [relicsGl, ruinsGl]) g.scene.traverse(o => { o.geometry?.dispose(); if (o.material) { for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) o.material[k]?.dispose(); o.material.dispose(); } });
-        base.dispose(); normal.dispose(); release(); return;
-      }
-      base.colorSpace = T.SRGBColorSpace; normal.colorSpace = T.NoColorSpace;
-      base.flipY = normal.flipY = false;
-      // the relic pack's own material, as authored: double-sided, glTF normal map (green up, derivative tangents:
-      // the same y flip three's GLTFLoader applies), roughness from its flat metal-roughness map (0.72, metal 0)
-      const mat = new T.MeshStandardMaterial({ name: 'U2_Relics', map: base, normalMap: normal, normalScale: new T.Vector2(1, -1),
-        roughness: 0.72, metalness: 0, side: T.DoubleSide, envMapIntensity: 1.0 });
-      res.textures.push(base, normal); res.materials.push(mat);
-      const parts = {};
-      collect(relicsGl.scene, 'U2_', parts);
-      collect(ruinsGl.scene, 'U2R_', parts);
-      // the ruins' own materials (their KTX2 maps): textures registered for release
-      for (const m of res.materials) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m[k] && !res.textures.includes(m[k])) res.textures.push(m[k]);
+      const P = await hold('props', Assets.props(T, renderer));
+      if (state.phase !== 'loading') { release(); return; }
+      const mat = P.relicMaterial, parts = P.parts;
+      res.upload.push(...P.textures);
       const lodOf = (name, k) => {
         const g = parts[name + '_' + k];
         if (!g) throw new Error('U2 packs: missing ' + name + ' LOD' + k);
@@ -805,13 +741,7 @@
       // Scanned silhouettes at every distance, with shared maps and one
       // instance bucket for each material, spatial cell and LOD.
       if (comp.photo.length) {
-        const local = new URLSearchParams(root.location?.search || '').get('u2RockKit') === 'local';
-        const readKit = async dir => {
-          const response = await fetch(url(BASE + dir + '/kit.json'));
-          if (!response.ok) throw new Error('U2 rock kit: ' + dir + ' (' + response.status + ')');
-          return (await response.json()).assets.map(a => [a.name, { ...a, dir }]);
-        };
-        const metadata = new Map((await Promise.all(['kit', ...(local ? ['local'] : [])].map(readKit))).flat());
+        const { local, assets: metadata } = await Assets.kitMeta();
         const list = comp.photo.map(p => {
           const asset = metadata.has(p.asset) ? p.asset : PUBLIC_ROCKS[p.asset], rock = metadata.get(asset);
           if (!rock) throw new Error('Missing U2 rock asset ' + p.asset);
@@ -822,27 +752,13 @@
             yaw: p.yaw - Math.atan2(rock.front[0], rock.front[1]) };
         });
         const names = [...new Set(list.map(p => p.asset))];
-        const gls = await Promise.all(names.map(n => gltfLoader.loadAsync(url(BASE + metadata.get(n).dir + '/' + n + '.glb'))));
-        if (state.phase !== 'loading') { for (const g of gls) g.scene.traverse(o => o.geometry?.dispose()); release(); return; }
+        const kits = await Promise.all(names.map(n => hold('kit:' + n, Assets.kit(T, renderer, n))));
+        if (state.phase !== 'loading') { release(); return; }
         res.photo = { cells: new Map(), assets: {}, list, dirty: true };
         names.forEach((n, ni) => {
-          const sc = gls[ni].scene; sc.updateMatrixWorld(true);
-          const levels = [];
-          sc.traverse(o => {
-            if (!o.isMesh) return;
-            const m = /_LOD(\d)$/.exec(o.name) || /_LOD(\d)$/.exec(o.parent?.name || '');
-            if (!m) return;
-            levels[+m[1]] = { geometry: o.geometry, material: o.material, matrix: o.matrixWorld.clone() };
-            res.geometries.add(o.geometry);
-            if (!res.materials.includes(o.material)) {
-              const moss = /rock_face|namaqualand_cliff_01/.test(n);
-              scanPalette(o.material, rAlb, /rock_face_02|sandstone/.test(n) ? 1 : 0, moss ? .62 : .28);
-              res.materials.push(o.material);
-            }
-            for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (o.material[k] && !res.textures.includes(o.material[k])) res.textures.push(o.material[k]);
-          });
-          res.photo.assets[n] = { levels: levels.filter(Boolean),
+          res.photo.assets[n] = { levels: kits[ni].levels,
             tint: n === 'namaqualand_cliff_02' ? [0.97, 0.94, 0.91] : [1.0, 0.97, 0.94] };
+          res.upload.push(...kits[ni].textures);
         });
         // the cells: one instanced mesh per (cell, asset, level), sized to the instances it may hold
         for (const it of res.photo.list) {
@@ -889,7 +805,7 @@
       veilFx = veils(T, comp); group.add(veilFx.mesh);
       ctx.root.add(group);
       // upload the textures now, spread over frames (no first-sight hitch)
-      for (const t of [alb, nrh, ...res.textures]) { renderer.initTexture?.(t); await frame(); }
+      for (const t of new Set(res.upload)) { renderer.initTexture?.(t); await frame(); }
       state.ms.total = Math.round(performance.now() - t0);
       state.counts = { ...state.counts, relics: comp.relics.length, ruins: comp.ruins.length, blocks: comp.blocks.length, stones: comp.pebbles.length, colliders: comp.colliders.length,
         splatTexels: sp.texels, sculpt: geo && geo.stats };
@@ -898,16 +814,17 @@
     }
     function release() {
       ctx.material().userData.setLayers(null);
-      if (!res) return;
+      if (!res) { releaseHeld(); return; }
       group.removeFromParent();
       group.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
       for (const g of res.geometries) g.dispose();
-      for (const t of [res.alb, res.nrh, res.splatA, res.splatB, ...res.textures]) t.dispose();
+      for (const t of [res.splatA, res.splatB, ...res.textures]) t.dispose();
       for (const m of res.materials) m.dispose();
       if (dustFx) { dustFx.points.geometry.dispose(); dustFx.points.material.dispose(); }
       if (veilFx) { veilFx.mesh.geometry.dispose(); veilFx.mesh.material.dispose(); }
       group.clear();
       res = null; dustFx = null; veilFx = null;
+      releaseHeld();                                      // the shared resources: disposed when no district holds them
     }
     function unload() { state.phase = 'idle'; release(); state.unloads++; }
 
@@ -1019,5 +936,5 @@
     };
   }
 
-  root.SinIrkallaU2 = { create, plan, PHOTO_KIT, SLICE, sliceDist, RECT, SPLAT, PLAZA, REF, TRAIL, LOAD, UNLOAD, CENTRE, compose, splat };
+  root.SinIrkallaU2 = { create, plan, PHOTO_KIT, SLICE, sliceDist, RECT, SPLAT, PLAZA, REF, TRAIL, LOAD, UNLOAD, CENTRE, compose, splat, veils, GROUND_TILE, ROCK_TILE };
 })(typeof window !== 'undefined' ? window : globalThis);
