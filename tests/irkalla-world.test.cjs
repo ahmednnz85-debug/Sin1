@@ -63,6 +63,18 @@ test('terrain meets the anchors; walkable routes stay gentle; the river is navig
   }
 });
 
+test('Hubur boat can berth alongside the dock and cannot cut through it', () => {
+  const { b, yaw } = I.PLAN.landmarks.moorings.find(m => m.id === 'A');
+  const alongside = gap => {
+    const u = b.hx + I.BOAT.beam / 2 + gap, v = b.hz - 4.5;
+    return [b.cx + u * Math.cos(yaw) + v * Math.sin(yaw), b.cz - u * Math.sin(yaw) + v * Math.cos(yaw)];
+  };
+  assert.ok(I.boatClear(grid, ...alongside(.06), yaw));
+  assert.ok(I.boatClear(grid, ...alongside(.06), yaw + Math.PI));
+  assert.equal(I.boatClear(grid, ...alongside(-.08), yaw), false);
+  assert.equal(I.boatClear(grid, ...alongside(.06), yaw + .12), false);
+});
+
 test('movement rules: no deep water, no cliff, no world edge, the gate leaves block, the dais only by its ramps', () => {
   const L = I.PLAN.landmarks;
   const deep = I.ROUTE[200];

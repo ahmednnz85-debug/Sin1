@@ -567,16 +567,33 @@
     if (solidHit(x, z, to.y, radius)) return 'solid';
     return null;
   }
-  // Boat: every hull probe must float over 1 m of water, clear of every deck and solid.
+  // Allow an alongside berth while retaining the wider bank probes for clearance in shallow water.
+  const BERTH_GAP = .06;
+  function berthPosition(m, side, along) {
+    const [dx, dz] = rot(m.yaw, side * (m.b.hx + BOAT.beam / 2 + BERTH_GAP), along);
+    return { x: m.b.cx + dx, z: m.b.cz + dz };
+  }
+
+  // Every hull probe must float over 1 m of water, and the hull must stay clear of the decks.
+  function hullOverlapsDeck(b, x, z, yaw) {
+    const [u, v] = toBox(b, x, z);
+    const c = Math.cos(yaw - b.yaw), s = Math.sin(yaw - b.yaw);
+    const ac = Math.abs(c), as = Math.abs(s);
+    const L = BOAT.length / 2 + .025, B = BOAT.beam / 2 + .025;
+    return Math.abs(u) < b.hx + B * ac + L * as &&
+      Math.abs(v) < b.hz + B * as + L * ac &&
+      Math.abs(u * c - v * s) < B + b.hx * ac + b.hz * as &&
+      Math.abs(u * s + v * c) < L + b.hx * as + b.hz * ac;
+  }
+
   function boatClear(grid, x, z, yaw) {
     const L = BOAT.length / 2 + 0.4, B = BOAT.beam / 2 + 0.3;
     for (const [u, v] of [[0, L], [0, -L], [B, L * 0.5], [-B, L * 0.5], [B, -L * 0.5], [-B, -L * 0.5], [B, 0], [-B, 0]]) {
       const [ox, oz] = rot(yaw, u, v), qx = x + ox, qz = z + oz;
       if (!(qx > WORLD.minX && qx < WORLD.maxX && qz > WORLD.minZ && qz < 0)) return false;
       if (sampleGrid(grid, qx, qz) > -1.0) return false;
-      for (const p of PLAN.platforms) if (p.kind === 'deck' && inBox(p.b, qx, qz, 0.2)) return false;
     }
-    return true;
+    return PLAN.landmarks.moorings.every(m => !hullOverlapsDeck(m.b, x, z, yaw));
   }
 
   // ============================================================================ registry (sin-areas.js)
@@ -1020,8 +1037,7 @@
     }
     function resetBoatAtStart() {
       const m = PLAN.landmarks.moorings.find(q => q.id === 'A');
-      const [ox, oz] = rot(m.yaw, m.b.hx + BOAT.beam / 2 + .72, m.b.hz - 4.5);
-      boat.x = m.b.cx + ox; boat.z = m.b.cz + oz; boat.yaw = m.yaw;
+      Object.assign(boat, berthPosition(m, 1, m.b.hz - 4.5), { yaw: m.yaw });
       boat.node.position.set(boat.x, 0, boat.z);
       boat.node.rotation.set(0, boat.yaw, 0);
       boat.handle.position.copy(oarRest);
@@ -1138,8 +1154,7 @@
       if (!m || d > 5.8) return null;
       const [u, v] = toBox(m.b, boat.x, boat.z);
       const bowClearance = BOAT.length / 2 + .6;
-      const [dx, dz] = rot(m.yaw, (u >= 0 ? 1 : -1) * (m.b.hx + BOAT.beam / 2 + .72), clamp(v, -m.b.hz + bowClearance, m.b.hz - bowClearance));
-      const x = m.b.cx + dx, z = m.b.cz + dz;
+      const { x, z } = berthPosition(m, u >= 0 ? 1 : -1, clamp(v, -m.b.hz + bowClearance, m.b.hz - bowClearance));
       const yaw = m.yaw + (Math.abs(Boat.angle(m.yaw - boat.yaw)) > Math.PI / 2 ? Math.PI : 0);
       if (!boatClear(grid, x, z, yaw) || Math.hypot(x - boat.x, z - boat.z) > 6.9) return null;
       return { x, z, yaw, m };
@@ -1156,12 +1171,13 @@
         if (boatClear(grid, nx, nz, boat.yaw)) Object.assign(boat, { x: nx, z: nz });
         if (boatClear(grid, boat.x, boat.z, nyaw)) boat.yaw = nyaw;
       }
-      if (driveBoat.time > 1.1 && Math.hypot(berth.x - boat.x, berth.z - boat.z) < .23 &&
-          Math.abs(Boat.angle(berth.yaw - boat.yaw)) < .09) {
+      if (driveBoat.time > 1.1 && Math.hypot(berth.x - boat.x, berth.z - boat.z) < .02 &&
+          Math.abs(Boat.angle(berth.yaw - boat.yaw)) < .01) {
+        Object.assign(boat, { x: berth.x, z: berth.z, yaw: berth.yaw });
         mooring = berth.m;
         deckPoint(mooring, boat.x, boat.z, shore);
         driveBoat.enter('stow');
-      } else if (driveBoat.time > 5.5) driveBoat.enter('idle');
+      } else if (driveBoat.time > 6.5) driveBoat.enter('idle');
     }
 
     function ripplesAt(dt) {
@@ -1215,7 +1231,9 @@
       const view = driveBoat.view(), state = driveBoat.state, time = driveBoat.time;
       const wave = performance.now() * .001;
       boat.node.position.set(boat.x, Math.sin(wave * 1.6) * .052, boat.z);
-      boat.node.rotation.set(Math.sin(wave * 1.3) * .016, boat.yaw, Math.sin(wave * 1.75) * .024 - view.turn * .048, 'YXZ');
+      const alongside = boat.docked || state === 'board' || state === 'pickup' || state === 'stow' || state === 'exit';
+      const roll = alongside ? .008 : .024;
+      boat.node.rotation.set(Math.sin(wave * 1.3) * .016, boat.yaw, Math.sin(wave * 1.75) * roll - view.turn * .048, 'YXZ');
       boat.node.updateWorldMatrix(true, false);
       if (!driveBoat.active) { ripplesAt(dt); return; }
 
