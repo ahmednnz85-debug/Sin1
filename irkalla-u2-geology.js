@@ -142,12 +142,12 @@
       const fade = sstep(0, rect.fade, edge) * sstep(8, 22, gate) * sstep(6, 12, h);
       const [dr, hw] = road(x, z), onRoad = 1 - sstep(0.7, 1.6, dr / hw);
       const wx = x + 30 * (fbm(x / 160, z / 160) - 0.5), wz = z + 30 * (fbm(x / 160 + 4, z / 160 - 2) - 0.5);
-      const swell = 2.6 * (fbm(wx / 70 + 1.7, wz / 70 - 3.1) - 0.5) * 2;
-      const mound = 1.3 * (fbm(wx / 28 - 6, wz / 28 + 2) - 0.5) * 2;
-      const rise = 0.5 * (fbm(wx / 11 + 9, wz / 11 + 4) - 0.5) * 2;
+      const swell = 2.15 * (fbm(wx / 70 + 1.7, wz / 70 - 3.1) - 0.5) * 2;
+      const mound = 1.38 * (fbm(wx / 28 - 6, wz / 28 + 2) - 0.5) * 2;
+      const rise = 0.67 * (fbm(wx / 11 + 9, wz / 11 + 4) - 0.5) * 2;
       // erosion gullies: narrow winding channels off the road (run-off from the walls toward the low ground)
-      const line = Math.abs(fbm(wx / 26 + 3.3, wz / 26 - 7.1) - 0.5), gully = 0.8 * (1 - sstep(0.0, 0.07, line)) * (1 - onRoad);
-      d[k] = fade * (swell * (1 - 0.55 * onRoad) + (mound + rise) * (1 - 0.75 * onRoad) - gully);
+      const line = Math.abs(fbm(wx / 34 + 3.3, wz / 19 - 7.1) - 0.5), gully = 1.04 * (1 - sstep(0.0, 0.07, line)) * (1 - onRoad);
+      d[k] = fade * clamp(swell * (1 - 0.55 * onRoad) + (mound + rise) * (1 - 0.75 * onRoad) - gully, -2.85, 2.85);
     }
     // relax: wherever a walkable cell would get steeper than 75 % of the limit, shrink the relief around it
     const limit = I.MAX_SLOPE * 0.75;
@@ -169,10 +169,48 @@
     return { changed, maxAbs: +maxAbs.toFixed(2) };
   }
 
+  function crestProfile(ridges) {
+    const segments = [];
+    for (const line of ridges) {
+      let lead = 0;
+      for (let i = 1; i < line.length; i++) {
+        const [x, z, h, w] = line[i - 1], [x1, z1, h1, w1] = line[i];
+        const dx = x1 - x, dz = z1 - z, length = Math.hypot(dx, dz);
+        const span = Math.max(w, w1) * 1.4;
+        segments.push({ x, z, h, w, h1, w1, dx, dz, length, lead, phase: line[0][0],
+          minX: Math.min(x, x1) - span, maxX: Math.max(x, x1) + span,
+          minZ: Math.min(z, z1) - span, maxZ: Math.max(z, z1) + span });
+        lead += length;
+      }
+    }
+    return (x, z) => {
+      let peak = 0;
+      for (const a of segments) {
+        if (x < a.minX || x > a.maxX || z < a.minZ || z > a.maxZ) continue;
+        const px = x - a.x, pz = z - a.z;
+        const t = clamp((px * a.dx + pz * a.dz) / (a.length * a.length), 0, 1);
+        const lead = a.lead + t * a.length;
+        const bluff = fbm(x / 28 + 21, z / 30 - 5);
+        const width = (a.w + (a.w1 - a.w) * t) * (.84 + .34 * bluff);
+        const d = Math.hypot(px - a.dx * t, pz - a.dz * t) / width;
+        if (d >= 1) continue;
+        const cleft = Math.abs(2 * noise(x / 19 + 4, z / 17 - 2) - 1);
+        const crest = a.h + (a.h1 - a.h) * t;
+        // Narrow crests, convex talus and irregular gullies, with sharp
+        // unequal teeth where the ribs meet the silhouette.
+        const shoulder = Math.pow(1 - d, 1.04 + .64 * bluff);
+        const teeth = .81 + .23 * cleft + .08 * Math.sin(lead * .33 + a.phase);
+        peak = Math.max(peak, crest * shoulder * teeth);
+      }
+      return peak;
+    };
+  }
+
   // rect: { x0, x1, z0, z1, fade } (local metres); seeds: points on the U2 roads and plazas
   function sculpt(I, grid, rect, seeds, opts = {}) {
     // calm(x, z) in [0, 1]: where the shown cliffs are real scans, the terrain is only their base (no sculpted teeth)
     const calm = opts.calm || (() => 1);
+    const ridge = crestProfile(opts.ridges || []);
     const cell = grid.cell, minX = I.WORLD.minX, nx = grid.nx;
     const field = reachField(I, grid, rect, seeds), { i0, j0, W, H: Hn } = field.box;
     // mass weight per grid vertex: 0 on and near reachable ground, 1 deep in the mountain; 0 outside the rect
@@ -183,7 +221,7 @@
       const edge = Math.min(x - rect.x0, rect.x1 - x, rect.z0 - z, z - rect.z1);
       // from just past the reachable cells (their own heights stay exact) to full strength 30 m in
       // how fast the mass rises off the ground varies along the rim: cliffs in places, long rocky slopes in others
-      const ramp = 12 + 48 * sstep(0.35, 0.7, fbm(x / 170 + 11, z / 170 - 4));
+      const ramp = 10 + 40 * sstep(0.35, 0.7, fbm(x / 170 + 11, z / 170 - 4));
       const w = sstep(3.5, 3.5 + ramp, d) * sstep(0, rect.fade, edge) * sstep(1.5, 6, h0);
       if (w <= 0) continue;
       wgt[gj * nx + gi] = w;
@@ -192,7 +230,8 @@
       const R = ridgedMF(qx / 170, qz / 170, 4), m = fbm(x / 420 - 2, z / 420 + 5);
       // the valley walls: steep, tall (the plate's cliffs rise far above the valley floor)
       const cm = calm(x, z), Rc = cm * R + (1 - cm) * 0.35;       // calmed: a broad mass instead of ridged peaks
-      const rise = w * (16 + 88 * Math.pow(Rc, 1.25) * (0.6 + 0.7 * m)) * (0.75 + 0.25 * sstep(20, 120, d));
+      const background = (5 + 32 * Math.pow(Rc, 1.5) * (.64 + .65 * m)) * (.53 + .47 * sstep(24, 125, d));
+      const rise = w * (background + ridge(x, z) * cm);
       vis[gj * nx + gi] = h0 + rise; raised++;
     }
     erode(vis, wgt, grid, i0, j0, W, Hn);

@@ -101,6 +101,7 @@
     const texel = 2 * half / size, sun = sky.sun.clone().normalize(), f = new T.Vector3();
     return {
       size, half,
+      setDirection(direction) { sun.copy(direction); },
       follow(x, y, z) {                               // envelope-local focus
         f.set(Math.round(x / texel) * texel, Math.round(y / texel) * texel, Math.round(z / texel) * texel);
         light.target.position.copy(f); light.position.copy(f).addScaledVector(sun, 400);
@@ -114,11 +115,49 @@
     };
   }
 
+  // Reorient the existing sky and key around the U2 lookout without another
+  // texture, light or shadow map. A zero weight gives the chapter look back.
+  function valleyLook(T, scene, envelope, sky, heading, shadow) {
+    const key = envelope.children.find(o => o.isDirectionalLight);
+    const fill = envelope.children.find(o => o.isHemisphereLight);
+    const baseRotation = new T.Quaternion().setFromEuler(scene.backgroundRotation);
+    const targetSun = new T.Vector3(heading.x - heading.z * .58, .45, heading.z + heading.x * .58).normalize();
+    const turn = new T.Quaternion().setFromUnitVectors(sky.sun, targetSun);
+    const rotation = new T.Quaternion(), swing = new T.Quaternion(), sun = new T.Vector3();
+    const fog = scene.fog, baseFog = fog.color.clone(), dust = new T.Color(0x746c63);
+    const base = { sky: scene.backgroundIntensity, environment: scene.environmentIntensity, near: fog.near, far: fog.far,
+      fill: fill?.intensity, key: key?.intensity };
+    let last = 0;
+    return weight => {
+      if (weight === last || (weight > 0 && weight < 1 && Math.abs(weight - last) < .008)) return;
+      last = weight;
+      if (scene.background !== sky.texture) return;
+      swing.identity().slerp(turn, weight);
+      rotation.multiplyQuaternions(swing, baseRotation);
+      scene.backgroundRotation.setFromQuaternion(rotation);
+      scene.environmentRotation.copy(scene.backgroundRotation);
+      scene.backgroundIntensity = T.MathUtils.lerp(base.sky, .54, weight);
+      scene.environmentIntensity = T.MathUtils.lerp(base.environment, .44, weight);
+      if (scene.fog === fog) {
+        fog.color.copy(baseFog).lerp(dust, weight);
+        fog.near = T.MathUtils.lerp(base.near, -135, weight);
+        fog.far = T.MathUtils.lerp(base.far, 1550, weight);
+      }
+      if (fill) fill.intensity = T.MathUtils.lerp(base.fill, 1.14, weight);
+      if (key) {
+        key.intensity = T.MathUtils.lerp(base.key, 3.12, weight);
+        sun.copy(sky.sun).applyQuaternion(swing);
+        if (shadow) shadow.setDirection(sun);
+        else key.position.copy(key.target.position).addScaledVector(sun, 400);
+      }
+    };
+  }
+
   function dispose(sky) {
     if (!sky) return;
     sky.texture.dispose(); sky.env.dispose();
   }
   function disposeLoader() { loader?.dispose(); loader = null; loaderPromise = null; }
 
-  root.SinIrkallaAtmosphere = { GREYBOX_EXPOSURE, load, apply, shadows, dispose, ktx2, disposeLoader, directionOf };
+  root.SinIrkallaAtmosphere = { GREYBOX_EXPOSURE, load, apply, shadows, valleyLook, dispose, ktx2, disposeLoader, directionOf };
 })(typeof window !== 'undefined' ? window : globalThis);

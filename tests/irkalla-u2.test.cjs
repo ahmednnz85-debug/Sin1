@@ -154,14 +154,15 @@ test('photogrammetry kit: CC0 assets only in the repository, sizes, LODs, KTX2',
 });
 
 test('the slice: scanned cliffs from base to summit, faces to the road, seated, routes clear', () => {
-  assert.ok(comp.photo.length >= 20, 'photo pieces ' + comp.photo.length);
-  for (const k of ['wall', 'upper', 'slope']) assert.ok(comp.photo.some(p => p.kind === k), k);
-  for (const p of comp.photo) {
+  const slice = comp.photo.filter(p => !p.lookout);
+  assert.ok(slice.length >= 20, 'slice pieces ' + slice.length);
+  for (const k of ['wall', 'upper', 'slope']) assert.ok(slice.some(p => p.kind === k), k);
+  for (const p of slice) {
     assert.ok(U2.sliceDist(p.cx, p.cz) < U2.SLICE.radius + 45, 'outside the slice and its bordering mountains: ' + p.cx + ',' + p.cz);
     assert.ok(p.y <= I.sampleGrid(vgrid, p.cx, p.cz) + 0.5, p.kind + ' floating at ' + p.cx.toFixed(0) + ',' + p.cz.toFixed(0));
   }
   // walls: their front stays at the walkable edge (the scan never narrows the road)
-  for (const p of comp.photo.filter(q => q.kind === 'wall')) {
+  for (const p of slice.filter(q => q.kind === 'wall')) {
     const [w, h, d] = U2.PHOTO_KIT[p.asset], fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
     const front = [p.x + fx * d * p.s * 0.5, p.z + fz * d * p.s * 0.5];
     // at least 5 m of clear half-width from the route's centre line (the corridor is ~12 m wide between its walls)
@@ -169,4 +170,19 @@ test('the slice: scanned cliffs from base to summit, faces to the road, seated, 
   }
   // no curtain chain is built inside the slice any more (the scans are the cliff there)
   assert.ok(!comp.kit.some(b => b.tier >= 0), 'only scree remains of the block kit');
+});
+
+test('the lookout: two-sided scan buttresses remain embedded away from traversable ground', () => {
+  const scans = comp.photo.filter(p => p.lookout), { eye, r } = comp.frame;
+  assert.ok(scans.length >= 8 && scans.length <= 24, 'lookout pieces ' + scans.length);
+  const sides = new Set();
+  for (const p of scans) {
+    const [distance, width] = comp.road(p.x, p.z);
+    assert.ok(distance >= width + 13 * p.s);
+    assert.ok(SinIrkallaGeology.distAt(geo, I, p.x, p.z) >= 10);
+    assert.ok(p.y < geo.visualHeight(p.x, p.z));
+    assert.ok(U2.PHOTO_KIT[p.asset]);
+    sides.add(Math.sign((p.x - eye[0]) * r[0] + (p.z - eye[1]) * r[1]));
+  }
+  assert.deepEqual(sides, new Set([-1, 1]));
 });
