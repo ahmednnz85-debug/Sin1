@@ -972,10 +972,11 @@
       oar.geometry.translate(-pivot.x, -pivot.y, -pivot.z);
       const rest = new T.Group();
       rest.name = 'IRK_BoatOarRest';
-      rest.position.set(.72, .94, -.5);
+      rest.position.set(.36, 0, -.45);
       rest.rotation.y = -.12;
       oar.quaternion.setFromUnitVectors(new T.Vector3(.592, -.806, .0036).normalize(), new T.Vector3(0, 0, 1));
       oar.scale.setScalar(5.2);
+      rest.position.y = .85 - oarBounds.setFromObject(oar, true).min.y;
       oar.receiveShadow = true;
       rest.add(oar);
       g.add(rest);
