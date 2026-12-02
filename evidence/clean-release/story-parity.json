@@ -1,0 +1,62 @@
+{
+ "note": "tools/story-regression.cjs (Developer Hub removed) on the approved build and on the isolated clean release",
+ "scenarios": {
+  "normal": {
+   "errors": [
+    0,
+    0
+   ],
+   "assetsIdentical": true,
+   "checks": [
+    null,
+    null
+   ]
+  },
+  "palace": {
+   "errors": [
+    0,
+    0
+   ],
+   "assetsIdentical": true,
+   "checks": [
+    {
+     "palaceIsolated": true
+    },
+    {
+     "palaceIsolated": true
+    }
+   ],
+   "steps": [
+    "palace"
+   ]
+  },
+  "story": {
+   "errors": [
+    0,
+    0
+   ],
+   "assetsIdentical": true,
+   "checks": [
+    {
+     "palaceIsolated": true,
+     "r3Isolated": true,
+     "u1Isolated": true,
+     "liftArrived": true
+    },
+    {
+     "palaceIsolated": true,
+     "r3Isolated": true,
+     "u1Isolated": true,
+     "liftArrived": true
+    }
+   ],
+   "steps": [
+    "palace",
+    "r3-door",
+    "passage-L0",
+    "r3",
+    "lift"
+   ]
+  }
+ }
+}

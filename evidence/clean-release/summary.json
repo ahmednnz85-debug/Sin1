@@ -1,0 +1,56 @@
+{
+ "commit": "f5ac077147ddff33765411f1bacf48d38806cc5d",
+ "traces": [
+  "tools/release/data/traces/approved-80b8b9b.json"
+ ],
+ "tracedPaths": 160,
+ "repository": {
+  "gitDirMB": 1309.4,
+  "trackedFiles": 1189,
+  "trackedMB": 1157.5
+ },
+ "release": {
+  "files": 637,
+  "MB": 813,
+  "reductionVsTrackedPct": 29.8
+ },
+ "classes": {
+  "runtime": {
+   "files": 535,
+   "MB": 732.9
+  },
+  "uncertain": {
+   "files": 99,
+   "MB": 47.8
+  },
+  "development": {
+   "files": 494,
+   "MB": 96
+  },
+  "source": {
+   "files": 36,
+   "MB": 203.7
+  },
+  "unused": {
+   "files": 25,
+   "MB": 77.1
+  }
+ },
+ "generated": [
+  {
+   "file": "assets/Sin_Final_Enhanced.glb",
+   "bytes": 31979920
+  },
+  {
+   "file": "assets/Sin_Final_Animation_Data.json",
+   "bytes": 299231
+  }
+ ],
+ "missing": [],
+ "preexisting": [],
+ "pagesLimit": {
+  "limitMB": 1000,
+  "verifyCapMB": 950,
+  "fits": true
+ }
+}

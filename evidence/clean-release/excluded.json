@@ -1,0 +1,3332 @@
+[
+ {
+  "file": "assets/R3_MawOfTheAbyss_Assets.glb",
+  "MB": 25.1,
+  "class": "source",
+  "reason": "read only by build tools / tests: tools/r3-maw-assets.py, tools/r3-maw-elevator.py"
+ },
+ {
+  "file": "assets/اربع اعمده مختلفة.glb",
+  "MB": 23.9,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "assets/Sin_Final_Enhanced.zip",
+  "MB": 22.8,
+  "class": "source",
+  "reason": "hero source archive: tools/prepare-hero.py extracts the hero model and animation data into the release"
+ },
+ {
+  "file": "assets/Sin_combat_FINAL3_axe.glb",
+  "MB": 17,
+  "class": "source",
+  "reason": "hero source: the game loads its trimmed runtime copy assets/Sin_hero_runtime.glb (tools/trim-hero-clips.py)"
+ },
+ {
+  "file": "assets/الزقورات والمدن البعيدة.glb",
+  "MB": 16,
+  "class": "source",
+  "reason": "read only by build tools / tests: tests/babylon-exterior.test.cjs, tools/babylon-assets.py"
+ },
+ {
+  "file": "assets/namaqualand_cliff_02_2k.gltf.zip",
+  "MB": 15.5,
+  "class": "source",
+  "reason": "no runtime loader for .zip; read by tools/irkalla-u2/build-photo-kit.cjs"
+ },
+ {
+  "file": "assets/mountainside_2k.gltf.zip",
+  "MB": 15.4,
+  "class": "source",
+  "reason": "no runtime loader for .zip; read by tools/irkalla-u2/build-photo-kit.cjs"
+ },
+ {
+  "file": "assets/مباني واكشاك.glb",
+  "MB": 13.5,
+  "class": "source",
+  "reason": "read only by build tools / tests: tests/babylon-exterior.test.cjs, tools/babylon-assets.py"
+ },
+ {
+  "file": "assets/namaqualand_cliff_01_2k.gltf.zip",
+  "MB": 11.2,
+  "class": "source",
+  "reason": "no runtime loader for .zip (upload archive / raw source)"
+ },
+ {
+  "file": "assets/rock_face_02_2k.gltf.zip",
+  "MB": 11.1,
+  "class": "source",
+  "reason": "no runtime loader for .zip (upload archive / raw source)"
+ },
+ {
+  "file": "assets/rock_face_01_2k.gltf.zip",
+  "MB": 10.2,
+  "class": "source",
+  "reason": "no runtime loader for .zip (upload archive / raw source)"
+ },
+ {
+  "file": "assets/غبار.glb",
+  "MB": 9.5,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "assets/البنايات البعيدة.glb",
+  "MB": 9.3,
+  "class": "source",
+  "reason": "read only by build tools / tests: tools/u1-harbor-mesh.cjs, tools/u1-harbor-textures.py"
+ },
+ {
+  "file": "assets/اثاث طريق اللاعودة.glb",
+  "MB": 9.3,
+  "class": "source",
+  "reason": "read only by build tools / tests: tests/irkalla-u2.test.cjs, tools/irkalla-u2-check.cjs, tools/irkalla-u2/build-props.cjs"
+ },
+ {
+  "file": "assets/جزيئات.glb",
+  "MB": 8.4,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "evidence/guardian-covenant/encounter.mp4",
+  "MB": 6.8,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-01-stair/R3-01-stair-tour.mp4",
+  "MB": 6.4,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/قارب ومجداف.glb",
+  "MB": 5.8,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "assets/ارضية غرفة الملوك.PNG",
+  "MB": 4.6,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "evidence/combat-overhaul/combat-new.mp4",
+  "MB": 4.4,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/خامات ارضية 22.PNG",
+  "MB": 4.4,
+  "class": "source",
+  "reason": "read only by build tools / tests: tests/irkalla-u2.test.cjs, tools/irkalla-u2/build-terrain-layers.py"
+ },
+ {
+  "file": "evidence/dev-hub/dev-hub-demo.mp4",
+  "MB": 4.3,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/مصعد فم الهاوية.glb",
+  "MB": 4.2,
+  "class": "source",
+  "reason": "read only by build tools / tests: tests/r3-maw.test.cjs, tools/r3-maw-elevator.py"
+ },
+ {
+  "file": "evidence/vfx-engine/video/weapons-motion.mp4",
+  "MB": 3.7,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/خامات الجبال 11.PNG",
+  "MB": 3.5,
+  "class": "source",
+  "reason": "read only by build tools / tests: tests/irkalla-u2.test.cjs, tools/irkalla-u2/build-terrain-layers.py"
+ },
+ {
+  "file": "evidence/u1-harbor/preview.mp4",
+  "MB": 3.4,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/babylon-exterior/preview.mp4",
+  "MB": 3.4,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/market_pots.glb",
+  "MB": 3.4,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "assets/جدارية المرأة.PNG",
+  "MB": 3.3,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "assets/market_pot.glb",
+  "MB": 3.3,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "evidence/combat-overhaul/combat-new-slow.mp4",
+  "MB": 3.2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/درع سين.glb",
+  "MB": 3.1,
+  "class": "source",
+  "reason": "read only by build tools / tests: tests/shield-preview.html"
+ },
+ {
+  "file": "evidence/vfx-engine/video/duel.mp4",
+  "MB": 3.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/k5-woman-balcony-mural-red.png",
+  "MB": 3,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "evidence/combat-overhaul/old-vs-new.mp4",
+  "MB": 2.7,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/vfx-engine/video/guardian-staff.mp4",
+  "MB": 2.7,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/0A9D3E21-25A7-4290-9722-B68258367588.png",
+  "MB": 2.7,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "evidence/combat-vfx/combat-vfx-preview.mp4",
+  "MB": 2.6,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/architecture/preview.mp4",
+  "MB": 2.6,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/combat-overhaul/old-vs-new-slow.mp4",
+  "MB": 2.6,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/1F9C927B-4439-48C5-86A6-F5E9C8C2C7BD.png",
+  "MB": 2.4,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "evidence/guardian-covenant/combat-preview.mp4",
+  "MB": 2.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/grounding/preview.mp4",
+  "MB": 2.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/vfx-engine/video/impacts.mp4",
+  "MB": 2.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/vfx-engine/video/sin-axe.mp4",
+  "MB": 2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/vfx-engine/video/guardian-slams.mp4",
+  "MB": 1.9,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-02-hall/R3-02-hall-tour.mp4",
+  "MB": 1.9,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/irkalla-phase01/ortho-kingdom.png",
+  "MB": 1.8,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/سماء مملكة اركالا.PNG",
+  "MB": 1.7,
+  "class": "source",
+  "reason": "read only by build tools / tests: tests/irkalla-u2.test.cjs, tools/irkalla-u2/build-textures.py"
+ },
+ {
+  "file": "evidence/vfx-engine/video/seal-enraged.mp4",
+  "MB": 1.7,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/sandstone_cliff_vmiecie_ue_low.zip",
+  "MB": 1.6,
+  "class": "source",
+  "reason": "no runtime loader for .zip; read by tools/irkalla-u2/build-photo-kit.cjs"
+ },
+ {
+  "file": "assets/3F580150-FF2A-4AD4-A87E-599574FB4ABA.png",
+  "MB": 1.6,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "assets/huge_sandstone_cliff_vmjecjd_ue_low.zip",
+  "MB": 1.6,
+  "class": "source",
+  "reason": "no runtime loader for .zip; read by tools/irkalla-u2/build-photo-kit.cjs"
+ },
+ {
+  "file": "assets/massive_sandstone_cliff_vmnmaax_ue_low.zip",
+  "MB": 1.5,
+  "class": "source",
+  "reason": "no runtime loader for .zip; read by tools/irkalla-u2/build-photo-kit.cjs"
+ },
+ {
+  "file": "evidence/r3-03-maw/R3-03-maw-preview.mp4",
+  "MB": 1.4,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/سجاد الاستقبال.jpg",
+  "MB": 1.4,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "evidence/vfx-engine/video/bursts.mp4",
+  "MB": 1.4,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/اسد مجنح .glb",
+  "MB": 1.4,
+  "class": "source",
+  "reason": "read only by build tools / tests: tools/u1-harbor-mesh.cjs, tools/u1-irkalla-textures.py"
+ },
+ {
+  "file": "evidence/hero_locomotion/axe_gate_cmp.png",
+  "MB": 1.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/irkalla-phase01/plan-generated.png",
+  "MB": 1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/hero_locomotion/attackFromRun.gif",
+  "MB": 0.9,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/gate/preview.mp4",
+  "MB": 0.9,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/SIN_Boat_Animations.zip",
+  "MB": 0.9,
+  "class": "source",
+  "reason": "no runtime loader for .zip (upload archive / raw source)"
+ },
+ {
+  "file": "assets/اصول المرسى.glb",
+  "MB": 0.8,
+  "class": "source",
+  "reason": "read only by build tools / tests: tools/u1-harbor-mesh.cjs"
+ },
+ {
+  "file": "evidence/hero_locomotion/turn180Walk.gif",
+  "MB": 0.8,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/combat_retarget/slowmo_Finisher_Jump.png",
+  "MB": 0.7,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/hero_locomotion/stopRun.gif",
+  "MB": 0.6,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/خامات طريق اللاعودة.JPG",
+  "MB": 0.6,
+  "class": "source",
+  "reason": "read only by build tools / tests: tests/irkalla-u2.test.cjs"
+ },
+ {
+  "file": "assets/grass_lawn.jpg",
+  "MB": 0.6,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "evidence/combat_retarget/final_grip_Finisher_Heavy.png",
+  "MB": 0.5,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/hero_locomotion/CMP_atkRun.png",
+  "MB": 0.5,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/hero_locomotion/CMP_stopWalk.png",
+  "MB": 0.5,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/hero_locomotion/CMP_stopRun.png",
+  "MB": 0.4,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/irkalla-phase01/comparison.jpg",
+  "MB": 0.4,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/grass_dark.jpg",
+  "MB": 0.4,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "assets/grass_moss.jpg",
+  "MB": 0.4,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "assets/السجاد.JPG",
+  "MB": 0.4,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/R3-03-maw-fix-preview.mp4",
+  "MB": 0.4,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/نقوش جدارية.JPG",
+  "MB": 0.4,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "assets/سقف الملك.JPG",
+  "MB": 0.3,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "assets/نقوش جدارية 2.JPG",
+  "MB": 0.3,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "assets/ارضية الملك.JPG",
+  "MB": 0.3,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "assets/skyline_ring_a.jpg",
+  "MB": 0.3,
+  "class": "source",
+  "reason": "read only by build tools / tests: tests/sin-cache.test.cjs"
+ },
+ {
+  "file": "evidence/u1-irkalla/grounding/comparison.jpg",
+  "MB": 0.3,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/skyline_ring_b.jpg",
+  "MB": 0.3,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "assets/خامات البداية.JPG",
+  "MB": 0.3,
+  "class": "source",
+  "reason": "read only by build tools / tests: tools/babylon-assets.py"
+ },
+ {
+  "file": "assets/جدارية الملك.JPG",
+  "MB": 0.3,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "evidence/u1-irkalla/gate/frames.jpg",
+  "MB": 0.3,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/combat-overhaul/side-guardian-swing-right.jpg",
+  "MB": 0.3,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/l4-observatory/interior.jpg",
+  "MB": 0.2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/vfx-engine/weapons/_contact-sheet.jpg",
+  "MB": 0.2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/combat-overhaul/side-guardian-swing-left.jpg",
+  "MB": 0.2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/l4-observatory/entry.jpg",
+  "MB": 0.2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/خامات المرسى.JPG",
+  "MB": 0.2,
+  "class": "source",
+  "reason": "read only by build tools / tests: tools/u1-harbor-textures.py"
+ },
+ {
+  "file": "evidence/combat-overhaul/side-guardian-claw.jpg",
+  "MB": 0.2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/t5-royal-offerings/incense.jpg",
+  "MB": 0.2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/t5-royal-offerings/arches.jpg",
+  "MB": 0.2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/نقوش وخامات الارواح.JPG",
+  "MB": 0.2,
+  "class": "source",
+  "reason": "read only by build tools / tests: tools/u1-irkalla-textures.py"
+ },
+ {
+  "file": "evidence/combat-overhaul/side-sin-diagonal-cleave.jpg",
+  "MB": 0.2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/t3-sacred-columns/hall.jpg",
+  "MB": 0.2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/t3-sacred-columns/ceiling.jpg",
+  "MB": 0.2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/t5-royal-offerings/composition.jpg",
+  "MB": 0.2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/combat-vfx/weapon-surface-angles.jpg",
+  "MB": 0.2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/l4-observatory/oculus.jpg",
+  "MB": 0.2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/l4-observatory/column-ceiling.jpg",
+  "MB": 0.2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/vfx/preview/energy-atlas.jpg",
+  "MB": 0.2,
+  "class": "source",
+  "reason": "read only by build tools / tests: tools/vfx/build-atlas.py"
+ },
+ {
+  "file": "assets/نقوش سقف المرسى.JPG",
+  "MB": 0.2,
+  "class": "source",
+  "reason": "read only by build tools / tests: tools/u1-harbor-textures.py"
+ },
+ {
+  "file": "docs/t3-sacred-columns/torches-water.jpg",
+  "MB": 0.2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/vfx/preview/stone-atlas-over-checker.jpg",
+  "MB": 0.2,
+  "class": "source",
+  "reason": "read only by build tools / tests: tools/vfx/build-atlas.py"
+ },
+ {
+  "file": "assets/نقوش قاعة الختم.JPG",
+  "MB": 0.2,
+  "class": "source",
+  "reason": "read only by build tools / tests: tools/r3-hall-textures.py"
+ },
+ {
+  "file": "tools/release/data/traces/approved-80b8b9b.json",
+  "MB": 0.2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/combat_retarget/FINAL_Axe_CombatIdle.jpg",
+  "MB": 0.2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/t3-sacred-columns/between-columns.jpg",
+  "MB": 0.2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/خامات قاعة الختم.JPG",
+  "MB": 0.2,
+  "class": "source",
+  "reason": "read only by build tools / tests: tools/r3-hall-textures.py"
+ },
+ {
+  "file": "docs/t3-sacred-columns/column-torches.jpg",
+  "MB": 0.2,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/combat_retarget/FINAL_Finisher_Heavy.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/combat_retarget/FINAL_Attack_Left.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/combat_retarget/FINAL_Attack_Right.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/combat_retarget/FINAL_Finisher_Jump.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/vfx/preview/stone-glow-mask.jpg",
+  "MB": 0.1,
+  "class": "source",
+  "reason": "read only by build tools / tests: tools/vfx/build-atlas.py"
+ },
+ {
+  "file": "docs/l4-observatory/sconce.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-harbor/dais-engravings.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/grounding/bridge-soffit.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-sealed-door/mural-alignment.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-sealed-door/front-closed.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/reference.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/l2-archive/doorway-after.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/maw/reference.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/babylon-exterior/start.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-sealed-door/front-open.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/babylon-exterior/gate.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/l2-archive/room-after.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-sealed-door/into-stair.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/t3-sacred-columns/recess.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-harbor/harbor-right.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw/reference.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-harbor/harbor.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/babylon-exterior/rear-wall.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-01-stair/03-walk-turn-landing.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-01-stair/02-run-flight1.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/babylon-exterior/braziers/market.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-harbor/harbor-vista.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-sealed-door/back-open.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-01-stair/06-walk-lower-landing.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/babylon-exterior/paving.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/dev-hub/level-K3.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-01-stair/04-walk-flight2-head.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/vfx-engine/weapons/axe_idle_back.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-sealed-door/back-closed.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/dev-hub/level-T4.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-01-stair/05-run-flight2.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-harbor/harbor-cabin.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-02-hall/03-sin-platform.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-01-stair/01-walk-head.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/babylon-exterior/city.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "wings-engine-first-stage.png",
+  "MB": 0.1,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ },
+ {
+  "file": "docs/t3-sacred-columns/game.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/babylon-exterior/braziers/ishtar-front.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/dev-hub/level-OUT-GATE.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/maw-lift-doorway.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/architecture/court.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/guardian-covenant/film-timeline.json",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-sealed-door/down-the-stair.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/dev-hub-chapters/direct-before-after.json",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/vfx-engine/weapons/staff_crown.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/vfx-engine/weapons/sin_finH.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/dev-hub/level-R3-01.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/library-streaming/l2-entrance.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/irkalla-phase01/cross-1-u1-gate.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/library-streaming/l2.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw/corridor-03-abyss-reveal.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/vfx-engine/weapons/axe_idle_front.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/before-wide.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/vfx-engine/weapons/staff_blade.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/vfx-engine/weapons/gdn_slam_hit.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-01-stair/07-walk-hall-arch.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/vfx-engine/weapons/sin_attackR.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/maw-lift-front.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/vfx-engine/weapons/axe_charge.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/t5-royal-offerings/game.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/vfx-engine/weapons/gdn_swingR.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/dev-hub/list-desktop.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/corridor-02-first-landing.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/library-streaming/l1.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/corridor-05-abyss-reveal.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-harbor/maw-lift.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw/corridor-02-turn-and-ramp.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/corridor-04-drop.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/corridor-01-from-hall.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-02-hall/02-sin-basin.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-02-hall/05-guardian-and-seal.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/vfx-engine/weapons/staff_full.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/babylon-exterior/braziers/ishtar-rear.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/t5-royal-offerings/facade.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/vfx-engine/weapons/gdn_overhead.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/corridor-03-second-landing.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/architecture/causeway.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-02-hall/01-sin-arrival.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/wide.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/vfx-engine/weapons/gdn_slam_prep.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/maw/first-frame.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/approach.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/first-frame.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/sin-perspective.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-02-hall/04-hall-reference-angle.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw/corridor-01-from-hall.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/architecture/arches.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/maw/corridor-05-abyss-reveal.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/maw/left.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw/approach.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw/sin-perspective.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/before-corridor.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/left.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/vfx/preview/shapes-over-checker.jpg",
+  "MB": 0.1,
+  "class": "source",
+  "reason": "read only by build tools / tests: tools/vfx/build-atlas.py"
+ },
+ {
+  "file": "evidence/u1-irkalla/maw/deck.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/maw/wide.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/maw-lift-crown.jpg",
+  "MB": 0.1,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/t5-royal-offerings/ceiling.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw/left.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/SIN_HERO_OVERHAUL_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/deck.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/rim.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/l2-archive/doorway-before.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/combat_retarget/threejs_r187.png",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/babylon-exterior/braziers/fire.mp4",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/arrival-cabin.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw/rim.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw/deck.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/irkalla-u2-check.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/dev-hub/level-R3-02.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/dev-hub/list-phone.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/zone-streamer.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/irkalla-phase01/area-U3_HuburRiver-sin.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/t3-sacred-columns/reflection-check.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/t3-sacred-columns/hall-before.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/dev-hub/level-R3-03.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/irkalla-phase01/area-U5_SevenGates-sin.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/irkalla-phase01/area-U6_JudgmentDais-sin.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/irkalla-phase01/area-U6_JudgmentDais-aerial.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/irkalla-phase01/boat-arrival-E.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/dev-hub/gate-desktop.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/irkalla-phase01/area-U4_Kurnugi-sin.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/irkalla-phase01/east-ganzir-hall.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/irkalla-phase01/area-U2_ReturnlessRoad-sin.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/irkalla-phase01/area-U7_Ganzir-aerial.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/irkalla-phase01/cross-2-irkalla-arrival.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/anchorage.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/irkalla-phase01/area-U7_Ganzir-sin.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/combat-vfx/duel-performance.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/down.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/t5-royal-offerings/before.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "ADDING_CONTENT.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/before-first-frame.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/sprint-10min/sprint.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/combat_retarget/build.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/SIX_POINT_REPORT.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "COMBAT_OVERHAUL_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/dev-hub/gate-phone.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/dev-hub-check.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/vfx/build-atlas.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "HERO_DIRECTIONAL_LOCOMOTION_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/irkalla-check.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/irkalla-phase01/area-U5_SevenGates-aerial.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/road-of-the-dead.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/hero-loco-directions.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "ASSET_MAPPING.csv",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/irkalla-phase01/area-U3_HuburRiver-aerial.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "PALACE_STREAMING_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/irkalla-phase01/area-U4_Kurnugi-aerial.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "DEVELOPER_GUIDE.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/adaptive-prewarm/room-samples.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/u1-harbor-check.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/palace-route-sim.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/r3-door-tour.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "VFX_ENGINE_GUIDE_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/bridge.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "VFX_ENGINE_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/overview.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/irkalla-phase01/area-U2_ReturnlessRoad-aerial.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/release/build-release.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/gate-of-irkalla.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/l2-archive/room-before.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "docs/library-streaming/l3.jpg",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/vfx/lab-check.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/combat-vfx/effect-laboratory.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "IRKALLA_PHASE01_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/visbefore-fix/stick.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/guardian-covenant/browser-check.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/r3-maw-tour.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/outdoor-perf.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/palace-stream-probe.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/vfx/game-combat-check.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-01-stair/tour.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/story-regression.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "PROJECT_INVENTORY.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/r3-stair-textures.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "HERO_LOCOMOTION_CAMERA_RESTORE_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/hero-motion-audit.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/u1-harbor-mesh.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/palace-room-manager.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/babylon-tour.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/babylon-exterior/direct.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/memory-budget.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/r2_sin_vfx.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-sealed-door/report.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/irkalla-u2.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/estimate-room-budget.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/dev-hub.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "R3_01_STAIR_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/irkalla-u2/build-props.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "L2_ARCHIVE_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/hero-controller.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/irkalla-u2/build-photo-kit.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "HERO_DEVELOPMENT_PROTOCOL.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/__pycache__/r3-maw-assets.cpython-313.pyc",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/fixtures/palace-graph.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/scale-zones.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "PALACE_ROOM_MANAGER_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/r3-maw.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/process-memory.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/combat-check.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/hero-enhanced-run.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/r3-stair-tour.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/r3-hall-tour.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/vfx-engine.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/vfx-engine/report.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "T3_SACRED_COLUMNS_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/babylon-assets.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-harbor/measurements.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "AGENTS.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/ktx2-pack.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "T5_ROYAL_OFFERINGS_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/light-rig.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "DEV_HUB_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/hero-lab.html",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/budget-sprint.html",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/dev-hub/direct-report.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/irkalla-plan.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "CLAUDE.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/mixamo/retarget_guardian.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/irkalla-u2/build-terrain-layers.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/mixamo/retarget.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/combat-video.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/palace-requested-changes.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "T1_TEXTURE_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/tour.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/wing-completeness.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/architecture/story.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/fixtures/lights_fragment_begin.r187.glsl",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/combat_retarget/rt_core.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/maw/tour.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/guardian-covenant/story-boundaries.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "GUARDIAN_COVENANT_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "HERO_COMBAT_CONTROLLER_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-harbor/REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/r3-hall-props.mjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/r3-maw-assets.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw/tour.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "‎⁨تقرير_تحسين_الأداء⁩.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/grounding/direct.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/dev-hub-chapters/REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/shield-preview.html",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/r3-stair-lab.html",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/r3-sealed-door.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "COMBAT_VFX_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/extract_t1_textures.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/guardian-covenant/attack-contacts.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-02-hall/tour.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/babylon-exterior/story.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw/REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "PALACE_LIGHTING_DIAGNOSIS.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/wing-visibility.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/irkalla-phase01/plan.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/u1-underworld-tour.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/u1-harbor-textures.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/babylon-exterior/REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/irkalla-world.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "R3_ARCHITECTURE_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/release/compare-release.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "vfx-lab.html",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "L4_OBSERVATORY_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/release/trace-areas.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/combat-design.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/r3-stair-dressing.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-sealed-door/REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/irkalla-u2/build-ruins.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/combat_retarget/grip_solve.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/combat-vfx/contact-tests.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-02-hall/REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "PERFORMANCE_OPTIMIZATION_REPORT.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/wing-gpu-residency.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "PHASE2_VALIDATION_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/mixamo-preview.html",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/irkalla-u2/build-textures.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/palace-room-shots.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/architecture/walk.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/first-frame-metrics-cycle.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/ext-wing-pass.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "PALACE_SLOTS.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/visual-loading.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/palace-collider-bake.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/grounding/walk.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/sealed-front-wall.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/performance-debug.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "COMBAT_RETARGET_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/sprint-5min/sprint.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/hero-round2.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/vfx/regions.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/r3-stair-lods.mjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/bake-palace-colliders.js",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/ios-crash-gate.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/mixamo/audit/lab-audit.js",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/device-profile.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/combat_retarget/check.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/visbefore-fix/teleport.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "wings-test.html",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/hero_locomotion/motion_audit_before.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/hero_locomotion/motion_audit_after.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "LIBRARY_STREAMING_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "static-server.mjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/mesh-stream-cull.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/hall-doors-fix/result.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/hero-lab-run.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/adaptive-prewarm/REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/final-verify.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/sin-cache.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/browser-audit.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/lunar-discoveries.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "README.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/architecture/REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/trim-hero-clips.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "تقرير_تحميل_موارد_القصر.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/babylon-exterior.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "HERO_WEAPON_LOCOMOTION_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/r3-hall-textures.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "ORIGINAL_CAMERA_AXE_TRANSITION_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/u1-irkalla-textures.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/sky-hall-maps.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/king-sprint/sprint.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/sin-combat.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/combat_retarget/splice.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/ktx2-textures.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/instance-frustum-cull.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/combat_retarget/sheet.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/babylon-exterior/palace-release.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/palace-entry-5x/summary.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/outdoor-ssim-views/report.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "CHANGES_new_trees_grass.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "HERO_PHASES_2_10_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/k5-king-wing.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/grounding/REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/dev-hub-chapters/story-regression/this-branch.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/cinematic-api.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/dev-hub-chapters/story-regression/origin-main.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/temple-doors.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "UPGRADE_PLAN.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/dynamic-resolution.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/dev-hub-chapters/u1-ride-up.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "HERO_MIXAMO_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/r3-maw-elevator.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/irkalla-plan-map.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/babylon-lods.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/device-diag.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/guardian-covenant/swiftshader-baseline.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/guardian-covenant/swiftshader-covenant.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "MESH_COST_REPORT.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/t3-channels.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/palace-routes.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/city-freed.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/prepare-hero.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/palace-lighting-zone.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/room-budget-ci.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-sealed-door/gltf-inspection.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-02-hall/gltf-validation.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/r3-maw-chain-lod.mjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/sprint-10min/visits.csv",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": ".github/workflows/pages.yml",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "HEAVIEST_ASSETS_REPORT.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/t2-purification.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/t4-sanctuary.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "HERO_ROUND2_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/guardian-covenant/dev-hub-check.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/dev-hub-chapters/story-regression/REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "HERO_HOTFIX_REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw/unit-tests.txt",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/t5-offerings.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/architecture/direct.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/list-areas.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/constraint-guard.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/babylon-exterior/braziers/REPORT_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/t1-texture-test.html",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/release-pipeline.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/t1-textures.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "CHANGES_trees_grass.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/combat-vfx/spin-coverage.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/smart-memory-manager.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/palace-teardown-gate.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/palace-route-sim.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/babylon-exterior/perimeter.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/guardian-mixamo-preview.html",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/compare-shots.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/prior-failures/playthrough-4-report.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/prior-failures/playthrough-6-report.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/prior-failures/playthrough-5-report.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/playthrough-8/report.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/playthrough-7/report.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw/asset-validation.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/tour.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/combat_retarget/combat_meta.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/stamp-build.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/dev-hub-chapters/normal-play.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/mixamo/audit/stance.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "CHANGES_corridors.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": ".github/pages/stage.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": ".github/workflows/release-build.yml",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": ".github/pages/verify-bundle.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-03-maw-fix/dev-hub-check.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/mixamo/audit/st2.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/palace-entry-camera.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/combat_retarget/pops.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/palace-ssim/report.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-sealed-door/registered-sections.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/max-slice-name.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/adaptive-prewarm/stage-after.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/adaptive-prewarm/functional.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/babylon-exterior/benchmark.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/dev-hub-chapters/comparison.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/adaptive-prewarm/stage-before.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/gate/result.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/mixamo/audit/edges.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/architecture/after.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/architecture/before.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/mixamo/pack.mjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/babylon-exterior/gltf-validation.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/grounding/after.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/babylon-exterior/free-fly.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/lod/README.md",
+  "MB": 0,
+  "class": "source",
+  "reason": "no runtime loader for .md (upload archive / raw source)"
+ },
+ {
+  "file": "evidence/r3-03-maw/dev-hub-check.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/combat_retarget/export_new.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tests/wing-render-budget.test.cjs",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/combat_retarget/grip_solution.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-irkalla/grounding/before.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/u1-harbor/story-boundary.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/r3-02-hall/tour-checks.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "tools/mixamo/audit/edges-report.py",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/adaptive-prewarm/palace-walk-before.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/adaptive-prewarm/archive-return.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/adaptive-prewarm/palace-walk-after.json",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "README_AR.md",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": ".github/pages/exclude.txt",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "evidence/sprint-5min/visits.csv",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": ".gitignore",
+  "MB": 0,
+  "class": "development",
+  "reason": "development folder / file (tests, tools, docs, evidence, reports, lab pages)"
+ },
+ {
+  "file": "assets/.gitkeep",
+  "MB": 0,
+  "class": "unused",
+  "reason": "not named by the game, a model, the build tools or tests, and never requested in the traces"
+ }
+]

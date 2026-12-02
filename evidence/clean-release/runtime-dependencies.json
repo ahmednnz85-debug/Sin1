@@ -1,0 +1,8422 @@
+{
+ "index.html": [
+  {
+   "kind": "entry",
+   "from": "pipeline"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/lod/outdoor-hlod.json"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/lod/outdoor-lod.json"
+  },
+  {
+   "kind": "path",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "path",
+   "from": "cinematic.js"
+  },
+  {
+   "kind": "path",
+   "from": "dev-hub.js"
+  },
+  {
+   "kind": "stem",
+   "from": "great-library.js"
+  },
+  {
+   "kind": "stem",
+   "from": "guardian-encounter.css"
+  },
+  {
+   "kind": "stem",
+   "from": "guardian-encounter.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-u2.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-world.js"
+  },
+  {
+   "kind": "stem",
+   "from": "light-rig.js"
+  }
+ ],
+ "build.json": [
+  {
+   "kind": "entry",
+   "from": "pipeline"
+  },
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/irkalla/u2/kit/kit.json"
+  },
+  {
+   "kind": "stem",
+   "from": "dev-hub.js"
+  },
+  {
+   "kind": "stem",
+   "from": "great-library.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-atmosphere.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-u2-geology.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-u2.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-world.js"
+  },
+  {
+   "kind": "stem",
+   "from": "light-rig.js"
+  },
+  {
+   "kind": "stem",
+   "from": "lunar-discoveries.js"
+  },
+  {
+   "kind": "stem",
+   "from": "lunar-sanctuary.js"
+  }
+ ],
+ "favicon.ico": [
+  {
+   "kind": "entry",
+   "from": "pipeline"
+  }
+ ],
+ "assets/Sin_Mixamo_Anims.glb": [
+  {
+   "kind": "stem",
+   "from": "index.html"
+  },
+  {
+   "kind": "path",
+   "from": "sin-hero.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/Sin_Shield.glb": [
+  {
+   "kind": "stem",
+   "from": "index.html"
+  },
+  {
+   "kind": "path",
+   "from": "sin-hero.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/braziers.glb": [
+  {
+   "kind": "stem",
+   "from": "index.html"
+  },
+  {
+   "kind": "name",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "cinematic.js"
+  },
+  {
+   "kind": "stem",
+   "from": "light-rig.js"
+  },
+  {
+   "kind": "stem",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wings.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/city.glb": [
+  {
+   "kind": "stem",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/lod/outdoor-hlod.json"
+  },
+  {
+   "kind": "name",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "cinematic.js"
+  },
+  {
+   "kind": "stem",
+   "from": "dev-hub.js"
+  },
+  {
+   "kind": "stem",
+   "from": "great-library.js"
+  },
+  {
+   "kind": "stem",
+   "from": "guardian-encounter.css"
+  },
+  {
+   "kind": "stem",
+   "from": "guardian-encounter.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-world.js"
+  },
+  {
+   "kind": "stem",
+   "from": "lunar-discoveries.js"
+  },
+  {
+   "kind": "stem",
+   "from": "memory-overlay.js"
+  },
+  {
+   "kind": "stem",
+   "from": "palaceInterior.js"
+  }
+ ],
+ "assets/babylon/lion.webp": [
+  {
+   "kind": "stem",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "great-library.js"
+  },
+  {
+   "kind": "stem",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "stem",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "purification-hall.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "stem",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wings.js"
+  },
+  {
+   "kind": "stem",
+   "from": "outdoor-perf.js"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/babylon/market.glb": [
+  {
+   "kind": "stem",
+   "from": "index.html"
+  },
+  {
+   "kind": "name",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "zone-streamer.js"
+  },
+  {
+   "kind": "stem",
+   "from": "outdoor-perf.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/distant_city_ring.jpg": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "assets/irkalla/sky.json": [
+  {
+   "kind": "stem",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/irkalla/u2/textures.json"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/lod/outdoor-hlod.json"
+  },
+  {
+   "kind": "stem",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "great-library.js"
+  },
+  {
+   "kind": "path",
+   "from": "irkalla-atmosphere.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-terrain.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-u2.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-world.js"
+  },
+  {
+   "kind": "stem",
+   "from": "light-rig.js"
+  },
+  {
+   "kind": "stem",
+   "from": "observatory.js"
+  },
+  {
+   "kind": "stem",
+   "from": "palace-private-rooms.js"
+  }
+ ],
+ "assets/irkalla/sky.ktx2": [
+  {
+   "kind": "stem",
+   "from": "index.html"
+  },
+  {
+   "kind": "name",
+   "from": "assets/irkalla/u2/textures.json"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/lod/outdoor-hlod.json"
+  },
+  {
+   "kind": "stem",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "great-library.js"
+  },
+  {
+   "kind": "path",
+   "from": "irkalla-atmosphere.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-terrain.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-u2.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-world.js"
+  },
+  {
+   "kind": "stem",
+   "from": "light-rig.js"
+  },
+  {
+   "kind": "stem",
+   "from": "observatory.js"
+  },
+  {
+   "kind": "stem",
+   "from": "palace-private-rooms.js"
+  }
+ ],
+ "assets/irkalla/u2/kit/kit.json": [
+  {
+   "kind": "stem",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/lod/outdoor-hlod.json"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/lod/outdoor-lod.json"
+  },
+  {
+   "kind": "stem",
+   "from": "dev-hub.js"
+  },
+  {
+   "kind": "stem",
+   "from": "great-library.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-u2-geology.js"
+  },
+  {
+   "kind": "path",
+   "from": "irkalla-u2.js"
+  },
+  {
+   "kind": "stem",
+   "from": "lunar-discoveries.js"
+  },
+  {
+   "kind": "stem",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "stem",
+   "from": "process-memory.js"
+  },
+  {
+   "kind": "stem",
+   "from": "purification-hall.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-maw-approach.js"
+  }
+ ],
+ "assets/irkalla/u2/textures.json": [
+  {
+   "kind": "stem",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/irkalla/u2/kit/kit.json"
+  },
+  {
+   "kind": "stem",
+   "from": "dev-hub.js"
+  },
+  {
+   "kind": "stem",
+   "from": "device-profile.js"
+  },
+  {
+   "kind": "stem",
+   "from": "great-library.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-atmosphere.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-terrain.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-u2.js"
+  },
+  {
+   "kind": "stem",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "stem",
+   "from": "light-rig.js"
+  },
+  {
+   "kind": "stem",
+   "from": "lunar-sanctuary.js"
+  },
+  {
+   "kind": "stem",
+   "from": "memory-overlay.js"
+  }
+ ],
+ "assets/lod/outdoor-hlod.json": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "path",
+   "from": "outdoor-perf.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START"
+  }
+ ],
+ "assets/lod/outdoor-lod.json": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "path",
+   "from": "outdoor-perf.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START"
+  }
+ ],
+ "assets/marble.webp": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/palace-glimpse.webp": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/palace.glb": [
+  {
+   "kind": "name",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "cinematic.js"
+  },
+  {
+   "kind": "stem",
+   "from": "dev-hub.js"
+  },
+  {
+   "kind": "stem",
+   "from": "device-profile.js"
+  },
+  {
+   "kind": "stem",
+   "from": "dynamic-resolution.js"
+  },
+  {
+   "kind": "stem",
+   "from": "great-library.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-world.js"
+  },
+  {
+   "kind": "stem",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "stem",
+   "from": "light-rig.js"
+  },
+  {
+   "kind": "stem",
+   "from": "lunar-sanctuary.js"
+  },
+  {
+   "kind": "stem",
+   "from": "memory-overlay.js"
+  }
+ ],
+ "assets/palm.glb": [
+  {
+   "kind": "stem",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/lod/outdoor-lod.json"
+  },
+  {
+   "kind": "stem",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "stem",
+   "from": "purification-hall.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "stem",
+   "from": "royal-offerings.js"
+  },
+  {
+   "kind": "stem",
+   "from": "sacred-columns.js"
+  },
+  {
+   "kind": "stem",
+   "from": "sin-hero.js"
+  },
+  {
+   "kind": "stem",
+   "from": "t1-entrance.js"
+  },
+  {
+   "kind": "stem",
+   "from": "temple-doors.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wings.js"
+  }
+ ],
+ "assets/r3/harbor/architecture.glb": [
+  {
+   "kind": "stem",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "great-library.js"
+  },
+  {
+   "kind": "stem",
+   "from": "guardian-encounter.js"
+  },
+  {
+   "kind": "stem",
+   "from": "purification-hall.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-sealed-zone.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "name",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "stem",
+   "from": "sacred-columns.js"
+  },
+  {
+   "kind": "stem",
+   "from": "sin-areas.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wing-architecture.js"
+  }
+ ],
+ "assets/بوابة عشتار.glb": [
+  {
+   "kind": "stem",
+   "from": "index.html"
+  },
+  {
+   "kind": "path",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/درج.glb": [
+  {
+   "kind": "stem",
+   "from": "index.html"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-sealed-zone.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wings.js"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/irkalla/u2/u2-ruins.json"
+  },
+  {
+   "kind": "name",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/سماء سين.JPG": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "path",
+   "from": "observatory.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "assets/مجسم الباب.glb": [
+  {
+   "kind": "stem",
+   "from": "index.html"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/مدينة بعيدة.JPG": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  }
+ ],
+ "babylon-exterior.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "cinematic.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "guardian-encounter.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-atmosphere.js"
+  },
+  {
+   "kind": "stem",
+   "from": "lunar-discoveries.js"
+  },
+  {
+   "kind": "path",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "sin-hero.js"
+  },
+  {
+   "kind": "stem",
+   "from": "sin-hud.css"
+  },
+  {
+   "kind": "path",
+   "from": "three-compat.js"
+  },
+  {
+   "kind": "stem",
+   "from": "outdoor-perf.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "dev-hub.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "device-profile.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "dynamic-resolution.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "cinematic.js"
+  },
+  {
+   "kind": "stem",
+   "from": "process-memory.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "great-library.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "guardian-encounter.css": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx-combat.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "guardian-encounter.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "path",
+   "from": "vfx/sin-vfx-combat.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "irkalla-atmosphere.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "irkalla-terrain.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "path",
+   "from": "irkalla-u2.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "irkalla-u2-geology.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "path",
+   "from": "irkalla-u2.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "irkalla-u2.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "build.json"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/irkalla/u2/kit/kit.json"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-atmosphere.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "irkalla-world.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "path",
+   "from": "irkalla-u2.js"
+  },
+  {
+   "kind": "path",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "path",
+   "from": "r3-sealed-zone.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "ktx2-textures.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "path",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "path",
+   "from": "three-compat.js"
+  },
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "light-rig.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "path",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "loco-debug.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "lunar-discoveries.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "lunar-sanctuary.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "memory-overlay.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "observatory.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "great-library.js"
+  },
+  {
+   "kind": "stem",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wing-architecture.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wings.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "palace-private-rooms.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "palace-room-manager.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "palace-routes.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "palaceInterior.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "sin-areas.js"
+  },
+  {
+   "kind": "path",
+   "from": "three-compat.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wings.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "performance-debug.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "process-memory.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "cinematic.js"
+  },
+  {
+   "kind": "stem",
+   "from": "memory-overlay.js"
+  },
+  {
+   "kind": "stem",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "purification-hall.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "r3-hall-dressing.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "r3-maw-approach.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "r3-maw-dressing.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "r3-maw-geology.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "r3-sealed-door.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "r3-sealed-zone.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "path",
+   "from": "r3-maw-approach.js"
+  },
+  {
+   "kind": "path",
+   "from": "sin-areas.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "r3-stair-dressing.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "r3-underworld.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "royal-archive.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "royal-offerings.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "sacred-columns.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "sin-areas.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "path",
+   "from": "dev-hub.js"
+  },
+  {
+   "kind": "path",
+   "from": "irkalla-world.js"
+  },
+  {
+   "kind": "path",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "path",
+   "from": "r3-sealed-zone.js"
+  },
+  {
+   "kind": "path",
+   "from": "wing-architecture.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "sin-combat-vfx.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "sin-combat.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "sin-hero.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "path",
+   "from": "vfx/vfx-lab.js"
+  },
+  {
+   "kind": "path",
+   "from": "vfx/data/combat-bindings.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "sin-hud.css": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "t1-entrance.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "temple-doors.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "three-compat.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "vendor/clipper.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "dir",
+   "from": "irkalla-atmosphere.js"
+  },
+  {
+   "kind": "dir",
+   "from": "irkalla-u2.js"
+  },
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "dir",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "three-compat.js"
+  },
+  {
+   "kind": "name",
+   "from": "wing-architecture.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wings.js"
+  }
+ ],
+ "vendor/meshopt_decoder.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "dir",
+   "from": "irkalla-atmosphere.js"
+  },
+  {
+   "kind": "path",
+   "from": "irkalla-u2.js"
+  },
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "path",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "three-compat.js"
+  },
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "stem",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "vfx/effects/guardian.json": [
+  {
+   "kind": "stem",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "dev-hub.js"
+  },
+  {
+   "kind": "stem",
+   "from": "guardian-encounter.css"
+  },
+  {
+   "kind": "stem",
+   "from": "guardian-encounter.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-u2.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "stem",
+   "from": "sacred-columns.js"
+  },
+  {
+   "kind": "stem",
+   "from": "t1-entrance.js"
+  },
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx-combat.js"
+  }
+ ],
+ "vfx/sin-vfx-combat.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "path",
+   "from": "guardian-encounter.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/data/combat-bindings.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "vfx/sin-vfx-weapons.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "dir",
+   "from": "guardian-encounter.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "path",
+   "from": "vfx/vfx-lab.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/data/combat-bindings.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "vfx/sin-vfx.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "guardian-encounter.js"
+  },
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx-combat.js"
+  },
+  {
+   "kind": "path",
+   "from": "vfx/vfx-lab.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/data/combat-bindings.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "vfx/vfx-lab.js": [
+  {
+   "kind": "dir",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "dev-hub.js"
+  },
+  {
+   "kind": "dir",
+   "from": "guardian-encounter.js"
+  },
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/data/combat-bindings.json"
+  },
+  {
+   "kind": "name",
+   "from": "vfx/data/guardian-combat-events.json"
+  }
+ ],
+ "wing-architecture.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "path",
+   "from": "sin-areas.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "wing-gpu-residency.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "wing-visibility.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "wings.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "cinematic.js"
+  },
+  {
+   "kind": "stem",
+   "from": "dev-hub.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-world.js"
+  },
+  {
+   "kind": "stem",
+   "from": "memory-overlay.js"
+  },
+  {
+   "kind": "stem",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "sin-hero.js"
+  },
+  {
+   "kind": "path",
+   "from": "three-compat.js"
+  },
+  {
+   "kind": "path",
+   "from": "wing-architecture.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wing-visibility.js"
+  },
+  {
+   "kind": "path",
+   "from": "zone-streamer.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "zone-streamer.js": [
+  {
+   "kind": "path",
+   "from": "index.html"
+  },
+  {
+   "kind": "path",
+   "from": "palace-room-manager.js"
+  },
+  {
+   "kind": "path",
+   "from": "wing-visibility.js"
+  },
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:START approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE"
+  }
+ ],
+ "ارضيات وسقوف/optimized/marble.webp": [
+  {
+   "kind": "name",
+   "from": "index.html"
+  },
+  {
+   "kind": "stem",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wings.js"
+  },
+  {
+   "kind": "name",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/درج.glb": [
+  {
+   "kind": "stem",
+   "from": "index.html"
+  },
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-sealed-zone.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wings.js"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/irkalla/u2/u2-ruins.json"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/r3/stair/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/مجسم الباب.glb": [
+  {
+   "kind": "stem",
+   "from": "index.html"
+  },
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "assets/babylon/sandstone.webp": [
+  {
+   "kind": "stem",
+   "from": "assets/irkalla/u2/kit/kit.json"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/irkalla/u2/textures.json"
+  },
+  {
+   "kind": "stem",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "great-library.js"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-u2.js"
+  },
+  {
+   "kind": "stem",
+   "from": "lunar-sanctuary.js"
+  },
+  {
+   "kind": "stem",
+   "from": "observatory.js"
+  },
+  {
+   "kind": "stem",
+   "from": "purification-hall.js"
+  },
+  {
+   "kind": "stem",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "stem",
+   "from": "royal-offerings.js"
+  },
+  {
+   "kind": "stem",
+   "from": "temple-doors.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/irkalla/u2/kit/mountainside.glb": [
+  {
+   "kind": "stem",
+   "from": "assets/irkalla/u2/kit/kit.json"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-u2.js"
+  }
+ ],
+ "assets/irkalla/u2/kit/namaqualand_cliff_02.glb": [
+  {
+   "kind": "stem",
+   "from": "assets/irkalla/u2/kit/kit.json"
+  },
+  {
+   "kind": "stem",
+   "from": "irkalla-u2.js"
+  }
+ ],
+ "assets/irkalla/u2/props-basecolor.ktx2": [
+  {
+   "kind": "name",
+   "from": "assets/irkalla/u2/textures.json"
+  },
+  {
+   "kind": "name",
+   "from": "irkalla-u2.js"
+  }
+ ],
+ "assets/irkalla/u2/props-normal.ktx2": [
+  {
+   "kind": "name",
+   "from": "assets/irkalla/u2/textures.json"
+  },
+  {
+   "kind": "name",
+   "from": "irkalla-u2.js"
+  }
+ ],
+ "assets/babylonian_wall.glb": [
+  {
+   "kind": "path",
+   "from": "assets/lod/outdoor-lod.json"
+  },
+  {
+   "kind": "stem",
+   "from": "outdoor-perf.js"
+  }
+ ],
+ "assets/grass_tuft_a.glb": [
+  {
+   "kind": "path",
+   "from": "assets/lod/outdoor-lod.json"
+  }
+ ],
+ "assets/grass_tuft_b.glb": [
+  {
+   "kind": "path",
+   "from": "assets/lod/outdoor-lod.json"
+  }
+ ],
+ "assets/palm_new.glb": [
+  {
+   "kind": "path",
+   "from": "assets/lod/outdoor-lod.json"
+  },
+  {
+   "kind": "path",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/binding-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/binding-rough.webp": [
+  {
+   "kind": "dir",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/binding.webp": [
+  {
+   "kind": "stem",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "sin-combat-vfx.js"
+  },
+  {
+   "kind": "stem",
+   "from": "vfx/effects/guardian.json"
+  },
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "stem",
+   "from": "vfx/vfx-lab.js"
+  },
+  {
+   "kind": "stem",
+   "from": "vfx/data/combat-bindings.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/brick-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/brick-rough.webp": [
+  {
+   "kind": "dir",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/brick.webp": [
+  {
+   "kind": "stem",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/lion-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/lion-rough.webp": [
+  {
+   "kind": "dir",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/lotus-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/lotus-rough.webp": [
+  {
+   "kind": "dir",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/lotus.webp": [
+  {
+   "kind": "stem",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "great-library.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/medallion-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/medallion-rough.webp": [
+  {
+   "kind": "dir",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/medallion.webp": [
+  {
+   "kind": "stem",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "great-library.js"
+  },
+  {
+   "kind": "stem",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "stem",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wings.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/paving-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/paving-rough.webp": [
+  {
+   "kind": "dir",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/paving.webp": [
+  {
+   "kind": "stem",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "observatory.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "stem",
+   "from": "sacred-columns.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/rosette-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/rosette-rough.webp": [
+  {
+   "kind": "dir",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/rosette.webp": [
+  {
+   "kind": "stem",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "lunar-sanctuary.js"
+  },
+  {
+   "kind": "stem",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-maw-approach.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "stem",
+   "from": "royal-offerings.js"
+  },
+  {
+   "kind": "stem",
+   "from": "sacred-columns.js"
+  },
+  {
+   "kind": "stem",
+   "from": "t1-entrance.js"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/r3/stair/manifest.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/sandstone-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/babylon/sandstone-rough.webp": [
+  {
+   "kind": "dir",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/r3/harbor/paving.webp": [
+  {
+   "kind": "stem",
+   "from": "babylon-exterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "observatory.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "stem",
+   "from": "sacred-columns.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "outdoor-perf.js": [
+  {
+   "kind": "stem",
+   "from": "cinematic.js"
+  }
+ ],
+ "assets/vfx/atlas.json": [
+  {
+   "kind": "stem",
+   "from": "great-library.js"
+  },
+  {
+   "kind": "stem",
+   "from": "lunar-sanctuary.js"
+  },
+  {
+   "kind": "stem",
+   "from": "observatory.js"
+  },
+  {
+   "kind": "stem",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "stem",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "purification-hall.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-sealed-door.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "stem",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "stem",
+   "from": "royal-offerings.js"
+  },
+  {
+   "kind": "stem",
+   "from": "sacred-columns.js"
+  },
+  {
+   "kind": "stem",
+   "from": "t1-entrance.js"
+  }
+ ],
+ "assets/ارضية المكتبة الكبرى.JPG": [
+  {
+   "kind": "path",
+   "from": "great-library.js"
+  }
+ ],
+ "assets/ارضية.JPG": [
+  {
+   "kind": "stem",
+   "from": "great-library.js"
+  },
+  {
+   "kind": "stem",
+   "from": "lunar-sanctuary.js"
+  },
+  {
+   "kind": "name",
+   "from": "observatory.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "purification-hall.js"
+  },
+  {
+   "kind": "stem",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "stem",
+   "from": "royal-offerings.js"
+  },
+  {
+   "kind": "stem",
+   "from": "sacred-columns.js"
+  },
+  {
+   "kind": "stem",
+   "from": "t1-entrance.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wings.js"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/المكتبة الكبرى l1 2.glb": [
+  {
+   "kind": "path",
+   "from": "great-library.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/المكتبة الكبرى l1.glb": [
+  {
+   "kind": "path",
+   "from": "great-library.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/حجر المكتبة الكبرى.JPG": [
+  {
+   "kind": "path",
+   "from": "great-library.js"
+  },
+  {
+   "kind": "path",
+   "from": "observatory.js"
+  }
+ ],
+ "assets/نقوش صغيرة.PNG": [
+  {
+   "kind": "path",
+   "from": "great-library.js"
+  }
+ ],
+ "ارضيات وسقوف/optimized/ارضية.webp": [
+  {
+   "kind": "stem",
+   "from": "great-library.js"
+  },
+  {
+   "kind": "stem",
+   "from": "lunar-sanctuary.js"
+  },
+  {
+   "kind": "stem",
+   "from": "observatory.js"
+  },
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "purification-hall.js"
+  },
+  {
+   "kind": "stem",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "stem",
+   "from": "royal-offerings.js"
+  },
+  {
+   "kind": "stem",
+   "from": "sacred-columns.js"
+  },
+  {
+   "kind": "stem",
+   "from": "t1-entrance.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/Guardian_Mixamo_Anims.glb": [
+  {
+   "kind": "path",
+   "from": "guardian-encounter.js"
+  }
+ ],
+ "assets/Guardian_of_the_Covenant.glb": [
+  {
+   "kind": "path",
+   "from": "guardian-encounter.js"
+  },
+  {
+   "kind": "path",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "vendor/basis/basis_transcoder.js": [
+  {
+   "kind": "dir",
+   "from": "irkalla-atmosphere.js"
+  },
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "vendor/basis/basis_transcoder.wasm": [
+  {
+   "kind": "dir",
+   "from": "irkalla-atmosphere.js"
+  },
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "vfx/shaders/common.glsl": [
+  {
+   "kind": "stem",
+   "from": "irkalla-terrain.js"
+  },
+  {
+   "kind": "stem",
+   "from": "lunar-discoveries.js"
+  },
+  {
+   "kind": "stem",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "stem",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "purification-hall.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "stem",
+   "from": "temple-doors.js"
+  },
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wings.js"
+  }
+ ],
+ "assets/irkalla/u2/terrain-ground-albedo.ktx2": [
+  {
+   "kind": "dir",
+   "from": "irkalla-u2.js"
+  }
+ ],
+ "assets/irkalla/u2/terrain-ground-nrh.ktx2": [
+  {
+   "kind": "dir",
+   "from": "irkalla-u2.js"
+  }
+ ],
+ "assets/irkalla/u2/terrain-layers.json": [
+  {
+   "kind": "name",
+   "from": "irkalla-u2.js"
+  }
+ ],
+ "assets/irkalla/u2/terrain-rock-albedo.ktx2": [
+  {
+   "kind": "dir",
+   "from": "irkalla-u2.js"
+  }
+ ],
+ "assets/irkalla/u2/terrain-rock-nrh.ktx2": [
+  {
+   "kind": "dir",
+   "from": "irkalla-u2.js"
+  }
+ ],
+ "assets/irkalla/u2/u2-relics.glb": [
+  {
+   "kind": "path",
+   "from": "irkalla-u2.js"
+  }
+ ],
+ "assets/irkalla/u2/u2-relics.json": [
+  {
+   "kind": "stem",
+   "from": "irkalla-u2.js"
+  }
+ ],
+ "assets/irkalla/u2/u2-ruins.glb": [
+  {
+   "kind": "path",
+   "from": "irkalla-u2.js"
+  }
+ ],
+ "assets/irkalla/u2/u2-ruins.json": [
+  {
+   "kind": "stem",
+   "from": "irkalla-u2.js"
+  }
+ ],
+ "assets/ktx2/1195r-p94s0p-8sxfnv.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/11fc8-7h8fkz-1xle9hf.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/123su-lb5c8a-o1n05x.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/128px-3iw37f-18q2q29.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/14a1-jk9zs4-no20i2.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/14oo-1gp8ci1-114bx7t.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/16ke-uzpup4-vw12dg.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/16rc-3hequ0-irb5cr.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/17s7r-bm3fnr-ouv5ts.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/19re-srh0g9-1y77rng.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/19ta-o4cyup-1he37fi.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1aqui-1p56yj6-osfb39.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1ay-1wvpi1a-1gt0b56.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1cb7n-hlllgf-1q43349.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1cvi-1buoi0g-1vwehrr.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1dbw-126w419-wrs6s4.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1dgqw-1rklw2y-szu7zq.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1ein3-1bm3l0e-18s84mo.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1fxjo-hpmt0f-1m8qnvx.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1ldb6-6q93dp-qq1syc.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1ltu-19cbpm5-1jonxt1.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1m6q-18yznt5-1nxhvcz.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1mgn0-b4gjik-yzt472.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1oy4-l2lgj3-5vo3ji.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1pff6-sb2ri4-a7xepr.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1rw8f-1jcpbk3-ib2p69.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1slk-por5yo-4ehet8.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1slm-bjufsk-1obpicf.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1ssy-wkgyr5-1uyccc5.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1sxgx-2h0aui-ljv4sn.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1tus8-g7b99c-1qzotju.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1tyy-u1ccnz-13uexq3.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1ul07-1ip3c7s-2boo7h.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1unfn-zervej-1i1m7mo.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1v7o-eiy745-nvc2c0.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1w28-myjnk-1pt6m0q.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1wmnw-1pgqap0-1lzcdlk.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1xd4-wa4ykp-1nt0val.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/1z4lq-rb7ai7-t1u02d.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/23ok-1bubijc-1o9q79z.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/24uo-llv3n0-ruhg1s.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/255y-yrbgxj-mgo5iy.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/27iw-pet8gu-sciso.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/2b63-oqrz3k-dy7kg0.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/2f2w-tslsst-94j6xd.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/2ful-15odia9-8jrmkw.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/2iks-1l0g4sa-112kjox.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/2j5e-qsqqk8-s92a2q.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/2jno0-fa3shu-17gqzey.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/2mwo-hjatmk-lowidc.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/2p7y-1b9jib0-v93xlt.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/2yxy-1s5gepi-ectqdv.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/357y-hbwjn9-1ptces6.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/368g-19ehqxw-169aljd.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/3btf-ftri56-1ooudrh.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/3cb4-8dvual-1010u6o.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/3iyo-1oityam-1ogoj6z.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/3jck-1ilpo49-ssbgb2.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/3jju-6v9lyc-hoen9i.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/3nyi-bw0af4-mzfgc5.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/424u-ej5892-tnz17n.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/45y6-meklji-n2zrj1.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/48m0-13svedp-12mdn9g.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/4cv0-rx5sve-1r31vq4.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/4feo-lj11g2-1gagy29.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/4hfc-m6ogpd-1767lqi.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/4i4g-c6fgcl-kmncwl.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/4irg-7n6051-1aid0kh.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/4kq-av3ehe-1q3q6z2.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/4n72-b5t5b7-rs24ob.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/4nku-dcf3l6-2jrj58.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/4omu-1cd9l5g-11k6dgs.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/4sd6-10dwtp8-189m1pk.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/4wg-1ktqm0o-1qjkgi6.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/4xe0-1f5e2kz-1eoirka.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/4zu6-1f7eyy6-actz3y.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/51w2-j4gdrs-1g9gfuc.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/55zu-1neswsb-11mx2hi.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/5cci-10ft5lb-18j7de7.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/5hw4-1i0c7qu-1kwc697.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/5qge-1nk8ue2-16ge5ps.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/5v26-17oijkg-1cjfyjm.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/63vi-z7pref-7ju09c.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/66ky-8juguy-15g2nrq.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/6ao-73w6e6-1pbj0qw.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/6bro-bcc2z8-6gniru.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/6ei-1qulfrh-1ae8onh.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/6kwl-42n4kn-134kg4h.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/6lxs-c7hkbm-f50xda.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/6mx8-1wd7kpt-p0m7n5.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/6myi-5btqv3-1xql5s1.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/6nig-ab4tqc-1suxz70.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/6w1o-1epz8ff-1i70lsf.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/6yz2-15c5e3y-1l7om6f.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/750e-91zcqz-jkp4ch.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/771c-19lhmdn-11wsesg.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/7a0-kk1zzm-1ove4mr.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/7qe-14elwue-1530f9o.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/7qne-yq23fu-1qq9s1k.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/7w0s-u8jvj3-7541mt.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/7wer-1i7nxqf-18ileh4.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/88ws-rz1d7b-bmj5p1.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/8fz4-1r4n3yz-ud2j5y.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/8j4i-4r3vw9-thmgfc.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/8n8p-12vlq5z-1w3tn0r.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/8no8-yvk9ki-i5bnjx.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/8va-mvhgkr-1nnwl7i.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/90ww-j3f592-l8n0pm.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/93n7-1udzbpv-zxrp3o.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/9jdy-10ep2lp-m8v5bc.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/9q9t-1uznd8u-1hsq3o8.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/9qe2-hihadc-1d7zk3s.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/aepi-ge0ddm-1erchjx.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/aoo8-o7up9d-1jbenb.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/atzk-1okozn-1xjz99w.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/aw4-m0ppu8-18zecc7.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/blic-ybw2m5-1uf6nji.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/c900-ecp3xg-vrjxih.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/cvt2-1dygrg5-tfbtby.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/demq-r6tnzh-dz0m61.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/dym2-x7bytq-180m02z.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/e02j-qnvby9-quumd.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/e0wu-1ajudpq-1n1ssyf.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/e14-sa8u0c-1z0eagd.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/ecc-1asn3bq-16pmum3.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/essy-1h93ipx-1l97wnj.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/eysw-1j64ulh-qv5d9c.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/f1cy-bbc5ug-2gk8tf.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/f2k-kztx06-1ylg1n6.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/f562-1p9fj9w-x3brkh.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/fh32-s558oo-mxmnh3.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/fipe-r45qog-1dy1cc2.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/flu-1e5dq4p-t6dyij.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/flv4-1q6f5mp-v299j4.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/gaz6-14tbnlz-ted7h4.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/gcl4-aq30re-vfw5z5.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/gywo-tseiqd-2e9wof.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/hcyk-91o7p2-1wzuffi.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/hlt9-uqi09l-bmcgbs.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/hp1w-4ohw1a-a69p1y.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/j4yy-14arkji-1gzn5pv.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/jwt8-149itwr-7gylqb.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/jyw-19sndxn-1plezsz.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/k2nu-6irt01-41jg04.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/kea6-1yoj6mn-107dx5c.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/kkce-yn6aoq-q70hwm.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/kv8k-1qzm2e2-ys3hdg.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/kvom-1rsew5g-150yhqw.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/kyaf-107tleb-1ahwk5s.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/l6a8-ur2vl1-18wd21l.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/m8m-1d41eun-17ha89z.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/manifest.json": [
+  {
+   "kind": "path",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "name",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "stem",
+   "from": "three-compat.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wings.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "assets/ktx2/mkv-17bltip-1v8eegz.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/n4rk-1o48gze-ygu4b0.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/ncmm-12vhmgl-r50x0j.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/ny9-1ss8kkx-28l1bq.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/ol2-1osvcjl-1ei4n3m.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/oq8c-nbnrro-1iixsnd.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/p56-10n131o-pgw11l.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/ptu4-1vfh4d5-1b5ce6d.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/qa1z-1qc5lyg-107gytq.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/r5y-8r0ei9-kq8z05.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/rrj2-tph4bz-1dv1ow9.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/rwik-2gyrr1-1ocqqo9.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/s51-1l2vdg4-aeb2n8.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/scu4-1nk6vxl-st924w.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/skhy-1tzca30-wlzep6.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/sx93-1kv8jyv-1vfr5ie.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/t82v-1nujrou-1rgfmte.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/tmm-5jl4u7-8d3fyh.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/us66-1akbjrm-1xb3vkv.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/vec-1crgje0-1r2ttzj.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/w4vj-1mv1n7j-14yv5w9.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/whi-1b693gm-1t7lv38.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/wmdg-1q27cgz-ixt77r.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/xfvm-1ou1ob1-1t1ndtj.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/xxc-unj469-tccp4l.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/yeul-s44kre-c5jorz.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/ypk-1gs2rcr-vjkpz0.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/z6ai-16vjyz8-10w4ivd.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/zmo-100y9p6-1hzqa7r.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ktx2/zwuk-1jk5xe8-1huhumn.ktx2": [
+  {
+   "kind": "dir",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/r3/stair/manifest.json": [
+  {
+   "kind": "name",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "name",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "stem",
+   "from": "three-compat.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wings.js"
+  }
+ ],
+ "assets/textures/rooms/T1/manifest.json": [
+  {
+   "kind": "name",
+   "from": "ktx2-textures.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "name",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "stem",
+   "from": "three-compat.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wings.js"
+  }
+ ],
+ "assets/سجل القمر .glb": [
+  {
+   "kind": "path",
+   "from": "lunar-discoveries.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "assets/لوح المحاق.glb": [
+  {
+   "kind": "path",
+   "from": "lunar-discoveries.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:K3"
+  }
+ ],
+ "assets/اثاث الحرم المقدس.glb": [
+  {
+   "kind": "path",
+   "from": "lunar-sanctuary.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ارضية الحرم المقدس.JPG": [
+  {
+   "kind": "path",
+   "from": "lunar-sanctuary.js"
+  },
+  {
+   "kind": "path",
+   "from": "purification-hall.js"
+  },
+  {
+   "kind": "path",
+   "from": "t1-entrance.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:K3 approved-80b8b9b:L1 approved-80b8b9b:L3"
+  }
+ ],
+ "assets/سقف الحرم المقدم.JPG": [
+  {
+   "kind": "path",
+   "from": "lunar-sanctuary.js"
+  },
+  {
+   "kind": "path",
+   "from": "purification-hall.js"
+  },
+  {
+   "kind": "path",
+   "from": "t1-entrance.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:K3 approved-80b8b9b:L1 approved-80b8b9b:L3"
+  }
+ ],
+ "assets/نقوش الحرم المقدس.JPG": [
+  {
+   "kind": "path",
+   "from": "lunar-sanctuary.js"
+  }
+ ],
+ "assets/اثاث المرصد.glb": [
+  {
+   "kind": "path",
+   "from": "observatory.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/الجدارية.glb": [
+  {
+   "kind": "stem",
+   "from": "observatory.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "name",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "name",
+   "from": "data/palace-colliders.json"
+  }
+ ],
+ "assets/سقف المرصد.JPG": [
+  {
+   "kind": "path",
+   "from": "observatory.js"
+  }
+ ],
+ "assets/نقوش الجدارية والارضية.JPG": [
+  {
+   "kind": "path",
+   "from": "observatory.js"
+  }
+ ],
+ "ارضيات وسقوف/optimized/الجدارية.glb": [
+  {
+   "kind": "stem",
+   "from": "observatory.js"
+  },
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "path",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "assets/اثاث غرفة المكتبة.glb": [
+  {
+   "kind": "path",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:L3"
+  }
+ ],
+ "assets/اعمدة.glb": [
+  {
+   "kind": "name",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "name",
+   "from": "sacred-columns.js"
+  },
+  {
+   "kind": "name",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ستارة الشرفة.glb": [
+  {
+   "kind": "path",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/سقف الارشيف.JPG": [
+  {
+   "kind": "path",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "path",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "assets/سقف جناح ملك.JPG": [
+  {
+   "kind": "path",
+   "from": "palace-private-rooms.js"
+  }
+ ],
+ "assets/سماء الشرفة.JPG": [
+  {
+   "kind": "path",
+   "from": "palace-private-rooms.js"
+  }
+ ],
+ "assets/نقوش جناح ملك.JPG": [
+  {
+   "kind": "path",
+   "from": "palace-private-rooms.js"
+  }
+ ],
+ "assets/نقوش غرفة المكتبة .JPG": [
+  {
+   "kind": "path",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:L3"
+  }
+ ],
+ "assets/نقوش قاعة العرش.JPG": [
+  {
+   "kind": "path",
+   "from": "palace-private-rooms.js"
+  }
+ ],
+ "ارضيات وسقوف/optimized/K1_RoyalReceptionHall.glb": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "dir",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "name",
+   "from": "wing-architecture.js"
+  },
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  }
+ ],
+ "ارضيات وسقوف/optimized/K1_RoyalReceptionHall_lod25.glb": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "dir",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/floor-orm.webp": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/lion_winged-lod1.glb": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/lion_winged.glb": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/palace-manifest.json": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "dir",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "dir",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  }
+ ],
+ "ارضيات وسقوف/optimized/props-set.glb": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/اربع اعمده مختلفة.glb": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "dir",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "dir",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  }
+ ],
+ "ارضيات وسقوف/optimized/اعمدة-lod1.glb": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/اعمدة.glb": [
+  {
+   "kind": "path",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "name",
+   "from": "sacred-columns.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/السجاد.webp": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "dir",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "dir",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  }
+ ],
+ "ارضيات وسقوف/optimized/المباخر-lod1.glb": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/المباخر.glb": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "performance-debug.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/المدالية المركزية.webp": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "dir",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  }
+ ],
+ "ارضيات وسقوف/optimized/ثريا-المجلس.glb": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "dir",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  }
+ ],
+ "ارضيات وسقوف/optimized/جدار-المجلس.webp": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "dir",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "dir",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  }
+ ],
+ "ارضيات وسقوف/optimized/جدار-خلف-العرش.webp": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/جدران-الباب.webp": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/سجاد-الارضية.webp": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/سقف-القصر.webp": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/سقف-المجلس.glb": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "dir",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  }
+ ],
+ "ارضيات وسقوف/optimized/سقف-الممرات.webp": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "dir",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "dir",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/شتله.glb": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "dir",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/عرش البطل.glb": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/عمود-المجلس.glb": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "dir",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  }
+ ],
+ "ارضيات وسقوف/optimized/لمحة-القصر.webp": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "dir",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "dir",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  }
+ ],
+ "ارضيات وسقوف/optimized/مشعل اسود.glb": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "dir",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/مشعل خشب.glb": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "dir",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/نقوش جدارية 2.webp": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "dir",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "dir",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  }
+ ],
+ "ارضيات وسقوف/optimized/نقوش جدارية.webp": [
+  {
+   "kind": "dir",
+   "from": "palace-private-rooms.js"
+  },
+  {
+   "kind": "dir",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "dir",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "dir",
+   "from": "data/palace-colliders.json"
+  }
+ ],
+ "assets/IMG_2962.JPG": [
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  }
+ ],
+ "assets/lion_winged.glb.glb": [
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "wings.js"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/السقف.JPG": [
+  {
+   "kind": "stem",
+   "from": "palaceInterior.js"
+  }
+ ],
+ "assets/المباخر.glb": [
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "performance-debug.js"
+  },
+  {
+   "kind": "name",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/المدالية المركزية.JPG": [
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  }
+ ],
+ "assets/جدار خلف عرش البطل.PNG": [
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  }
+ ],
+ "assets/جدران الباب.PNG": [
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  }
+ ],
+ "assets/سجاد الارضية.jpg": [
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "path",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "assets/سقف القصر .PNG": [
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  }
+ ],
+ "assets/عرش البطل.glb": [
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "name",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/مجموعة غراض.glb": [
+  {
+   "kind": "name",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "data/palace-colliders.json": [
+  {
+   "kind": "path",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "path",
+   "from": "wing-architecture.js"
+  },
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/data/combat-bindings.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:OUT-START approved-80b8b9b:OUT-GATE approved-80b8b9b:OUT-MARKET"
+  }
+ ],
+ "vendor/draco/DRACOLoader.js": [
+  {
+   "kind": "path",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "path",
+   "from": "three-compat.js"
+  },
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "vendor/draco/draco_decoder.wasm": [
+  {
+   "kind": "dir",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "three-compat.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "name",
+   "from": "vendor/draco/DRACOLoader.js"
+  },
+  {
+   "kind": "name",
+   "from": "vendor/draco/draco_wasm_wrapper.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "vendor/draco/draco_wasm_wrapper.js": [
+  {
+   "kind": "dir",
+   "from": "palaceInterior.js"
+  },
+  {
+   "kind": "dir",
+   "from": "three-compat.js"
+  },
+  {
+   "kind": "dir",
+   "from": "wings.js"
+  },
+  {
+   "kind": "name",
+   "from": "vendor/draco/DRACOLoader.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "assets/اثاث التطهير.glb": [
+  {
+   "kind": "path",
+   "from": "purification-hall.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/نقوش وحجر التطهير.JPG": [
+  {
+   "kind": "path",
+   "from": "purification-hall.js"
+  }
+ ],
+ "assets/r3/hall/arch-base.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/arch-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/arch-rough.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/ashlar-base.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/ashlar-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/ashlar-rough.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/cuneiform-base.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/cuneiform-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/cuneiform-rough.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/dust-base.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/dust-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/dust-rough.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/paving-base.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/paving-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  }
+ ],
+ "assets/r3/hall/paving-rough.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  }
+ ],
+ "assets/r3/hall/procession-base.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/procession-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/procession-rough.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/prop-lod.bin": [
+  {
+   "kind": "name",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/rail-base.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/rail-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/rail-rough.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/seal-base.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/seal-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/seal-rough.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/sin-base.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/sin-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/sin-rough.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/ziggurat-base.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/ziggurat-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/hall/ziggurat-rough.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/اصول قاعة الختم.glb": [
+  {
+   "kind": "path",
+   "from": "r3-hall-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/irkalla/u2/u2-ruins.json"
+  }
+ ],
+ "assets/r3/maw/abyss-ruins.glb": [
+  {
+   "kind": "name",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/maw/elevator.glb": [
+  {
+   "kind": "path",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/maw/left-guardian.glb": [
+  {
+   "kind": "name",
+   "from": "r3-maw-dressing.js"
+  }
+ ],
+ "assets/r3/stair/ashlar_wall_albedo.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/ashlar_wall_normal.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/ashlar_wall_orm.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/band_cuneiform_albedo.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/band_cuneiform_normal.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/band_rosettes_albedo.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/band_rosettes_normal.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/coursed_rib_albedo.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/coursed_rib_normal.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/coursed_rib_orm.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/dust_rubble_albedo.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/dust_rubble_normal.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/dust_rubble_orm.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/eroded_block_albedo.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/eroded_block_normal.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/eroded_block_orm.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/eroded_vault_albedo.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/eroded_vault_normal.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/eroded_vault_orm.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/fluted_pier_albedo.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/fluted_pier_normal.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/fluted_pier_orm.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/frieze_band_albedo.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/frieze_band_normal.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/frieze_band_orm.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/frieze_offerings_albedo.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/frieze_offerings_normal.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/frieze_procession_albedo.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/frieze_procession_normal.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/moons_albedo.png": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "name",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/moons_normal.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "name",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/props_lod1.glb": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "name",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/relief_lamassu_court_albedo.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/relief_lamassu_court_normal.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/relief_sin_moon_albedo.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/relief_sin_moon_normal.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/slab_landing_albedo.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/slab_landing_normal.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/slab_landing_orm.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/worn_tread_albedo.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/worn_tread_normal.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/stair/worn_tread_orm.jpg": [
+  {
+   "kind": "dir",
+   "from": "r3-maw-dressing.js"
+  },
+  {
+   "kind": "dir",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/الباب المختوم.glb": [
+  {
+   "kind": "path",
+   "from": "r3-sealed-door.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "assets/اصول درج السنين.glb": [
+  {
+   "kind": "path",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/irkalla/u2/u2-ruins.json"
+  }
+ ],
+ "assets/خامات درج السنين.JPG": [
+  {
+   "kind": "stem",
+   "from": "r3-stair-dressing.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/r3/harbor/dais-border-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/dais-border.webp": [
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/dais-gold-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/dais-gold.webp": [
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/distant-ruins.glb": [
+  {
+   "kind": "name",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/floor-inlay.webp": [
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "stem",
+   "from": "royal-offerings.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/paving-normal.webp": [
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/paving-rough.webp": [
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/road-edge.webp": [
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/road-guardians.glb": [
+  {
+   "kind": "name",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/road-medallion.webp": [
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/road-palms.webp": [
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/road-rail-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/road-rail.webp": [
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/road-relief-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/road-relief.webp": [
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/road-script.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/road-stars-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/road-stars.webp": [
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/road-stone-normal.webp": [
+  {
+   "kind": "dir",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "path",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/road-stone-rough.webp": [
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "path",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/road-stone.webp": [
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "path",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "path",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/roof-band.webp": [
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/roof-oculus.webp": [
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/roof-rib.webp": [
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/r3/harbor/roof-stone.webp": [
+  {
+   "kind": "stem",
+   "from": "r3-underworld.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "dir",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "assets/بوابة اركالا.glb": [
+  {
+   "kind": "path",
+   "from": "r3-underworld.js"
+  }
+ ],
+ "assets/اثاث الارشيف.glb": [
+  {
+   "kind": "path",
+   "from": "royal-archive.js"
+  }
+ ],
+ "assets/اثاث ونقوش.glb": [
+  {
+   "kind": "path",
+   "from": "royal-archive.js"
+  }
+ ],
+ "assets/حجر الارشيف.JPG": [
+  {
+   "kind": "path",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "assets/رفوف الارشيف.glb": [
+  {
+   "kind": "path",
+   "from": "royal-archive.js"
+  }
+ ],
+ "ارضيات وسقوف/optimized/library/archive-furniture.glb": [
+  {
+   "kind": "name",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/library/archive-ornaments.glb": [
+  {
+   "kind": "name",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "ارضيات وسقوف/optimized/library/archive-shelves.glb": [
+  {
+   "kind": "name",
+   "from": "royal-archive.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "assets/اثاث القرابين.glb": [
+  {
+   "kind": "path",
+   "from": "royal-offerings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ارضية القرابين.JPG": [
+  {
+   "kind": "path",
+   "from": "royal-offerings.js"
+  }
+ ],
+ "assets/جدار الاقواس.JPG": [
+  {
+   "kind": "path",
+   "from": "royal-offerings.js"
+  }
+ ],
+ "assets/جدار الامامي للقرابين.glb": [
+  {
+   "kind": "path",
+   "from": "royal-offerings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/سقف القرابين.JPG": [
+  {
+   "kind": "path",
+   "from": "royal-offerings.js"
+  }
+ ],
+ "assets/نقوش القرابين.JPG": [
+  {
+   "kind": "path",
+   "from": "royal-offerings.js"
+  }
+ ],
+ "assets/اثاث قاعة الاعمدة.glb": [
+  {
+   "kind": "path",
+   "from": "sacred-columns.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ارضية قاعة الاعمدة.JPG": [
+  {
+   "kind": "path",
+   "from": "sacred-columns.js"
+  }
+ ],
+ "assets/سقف قاعة الاعمدة.JPG": [
+  {
+   "kind": "path",
+   "from": "sacred-columns.js"
+  }
+ ],
+ "assets/نقوش قاعة الاعمدة.JPG": [
+  {
+   "kind": "path",
+   "from": "sacred-columns.js"
+  }
+ ],
+ "assets/اثاث المدخل المقدس.glb": [
+  {
+   "kind": "path",
+   "from": "t1-entrance.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:K3 approved-80b8b9b:L1 approved-80b8b9b:L3"
+  }
+ ],
+ "assets/نقوش وحجر المدخل .JPG": [
+  {
+   "kind": "path",
+   "from": "t1-entrance.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:K3 approved-80b8b9b:L1 approved-80b8b9b:L3"
+  }
+ ],
+ "assets/باب جناح المعبد.glb": [
+  {
+   "kind": "path",
+   "from": "temple-doors.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "assets/باب جناح المكتبة.glb": [
+  {
+   "kind": "path",
+   "from": "temple-doors.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "assets/vfx/vfx-energy-1k.webp": [
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  }
+ ],
+ "assets/vfx/vfx-energy-r2-1k.webp": [
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "name",
+   "from": "assets/vfx/atlas.json"
+  }
+ ],
+ "assets/vfx/vfx-energy-r2.webp": [
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "name",
+   "from": "assets/vfx/atlas.json"
+  }
+ ],
+ "assets/vfx/vfx-energy.webp": [
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/vfx/atlas.json"
+  }
+ ],
+ "assets/vfx/vfx-noise.webp": [
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "name",
+   "from": "assets/vfx/atlas.json"
+  }
+ ],
+ "assets/vfx/vfx-ramps-r2.png": [
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "name",
+   "from": "assets/vfx/atlas.json"
+  },
+  {
+   "kind": "name",
+   "from": "vfx/effects/sin-axe.json"
+  }
+ ],
+ "assets/vfx/vfx-ramps.png": [
+  {
+   "kind": "name",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "stem",
+   "from": "assets/vfx/atlas.json"
+  },
+  {
+   "kind": "stem",
+   "from": "vfx/effects/sin-axe.json"
+  }
+ ],
+ "assets/vfx/vfx-shapes.webp": [
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "name",
+   "from": "assets/vfx/atlas.json"
+  }
+ ],
+ "assets/vfx/vfx-stone-aux.webp": [
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "name",
+   "from": "assets/vfx/atlas.json"
+  }
+ ],
+ "assets/vfx/vfx-stone.webp": [
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "name",
+   "from": "assets/vfx/atlas.json"
+  }
+ ],
+ "vfx/effects/sin-axe.json": [
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "stem",
+   "from": "vfx/effects/sin-axe.v1.json"
+  }
+ ],
+ "vfx/effects/sin-axe.v1.json": [
+  {
+   "kind": "dir",
+   "from": "vfx/sin-vfx.js"
+  },
+  {
+   "kind": "name",
+   "from": "vfx/effects/sin-axe.json"
+  }
+ ],
+ "vfx/effects/surface-impacts.json": [
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx.js"
+  }
+ ],
+ "vfx/shaders/blur.frag.glsl": [
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx.js"
+  }
+ ],
+ "vfx/shaders/composite.frag.glsl": [
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx.js"
+  }
+ ],
+ "vfx/shaders/decal.frag.glsl": [
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx.js"
+  }
+ ],
+ "vfx/shaders/decal.vert.glsl": [
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx.js"
+  }
+ ],
+ "vfx/shaders/fullscreen.vert.glsl": [
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx.js"
+  }
+ ],
+ "vfx/shaders/particle.frag.glsl": [
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx.js"
+  }
+ ],
+ "vfx/shaders/particle.vert.glsl": [
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx.js"
+  }
+ ],
+ "vfx/shaders/ribbon.frag.glsl": [
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx.js"
+  }
+ ],
+ "vfx/shaders/ribbon.vert.glsl": [
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx.js"
+  }
+ ],
+ "vfx/shaders/shockwave.frag.glsl": [
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx.js"
+  }
+ ],
+ "vfx/shaders/shockwave.vert.glsl": [
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx.js"
+  }
+ ],
+ "vfx/shaders/weapon.frag.glsl": [
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx.js"
+  }
+ ],
+ "vfx/shaders/weapon.vert.glsl": [
+  {
+   "kind": "stem",
+   "from": "vfx/sin-vfx.js"
+  }
+ ],
+ "assets/K1_RoyalReceptionHall.glb": [
+  {
+   "kind": "name",
+   "from": "wing-architecture.js"
+  },
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "name",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/الاستقبال.glb": [
+  {
+   "kind": "stem",
+   "from": "wing-architecture.js"
+  },
+  {
+   "kind": "name",
+   "from": "wings.js"
+  }
+ ],
+ "assets/اثاث الخزانة 2.glb": [
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/اثاث_الخرائط.glb": [
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:K3"
+  }
+ ],
+ "assets/اجتماعات .glb": [
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/ارضية الخرائط.JPG": [
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:K3"
+  }
+ ],
+ "assets/ارضية المجلس.PNG": [
+  {
+   "kind": "path",
+   "from": "wings.js"
+  }
+ ],
+ "assets/ارضية الممرات.JPG": [
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "assets/باب الاجنحة.glb": [
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "assets/ثريا المجلس .glb": [
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/جدار الخرائط 2.JPG": [
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:K3"
+  }
+ ],
+ "assets/جدار الخرائط.JPG": [
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:K3"
+  }
+ ],
+ "assets/جدار المجلس .PNG": [
+  {
+   "kind": "stem",
+   "from": "wings.js"
+  }
+ ],
+ "assets/جدار الممرات.jpg": [
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "assets/درج السرير.glb": [
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/سجاد الممرات.JPG": [
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:HALL approved-80b8b9b:K1 approved-80b8b9b:K2"
+  }
+ ],
+ "assets/سرير الملك.glb": [
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/سقف الخرائط .JPG": [
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:K3"
+  }
+ ],
+ "assets/سقف المجلس.glb": [
+  {
+   "kind": "stem",
+   "from": "wings.js"
+  }
+ ],
+ "assets/سقف الممرات.PNG": [
+  {
+   "kind": "path",
+   "from": "wings.js"
+  }
+ ],
+ "assets/شتله.glb": [
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "name",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/طاولة الخرائط.glb": [
+  {
+   "kind": "path",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:K3"
+  }
+ ],
+ "assets/مشعل اسود.glb": [
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "name",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/مشعل خشب.glb": [
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "name",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "ارضيات وسقوف/optimized/k4/k4_front_mural.glb": [
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:K4"
+  }
+ ],
+ "ارضيات وسقوف/optimized/k4/k4_kit_a.glb": [
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:K4"
+  }
+ ],
+ "ارضيات وسقوف/optimized/k4/k4_kit_b.glb": [
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:K4"
+  }
+ ],
+ "ارضيات وسقوف/optimized/k4/k4_kit_c.glb": [
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:K4"
+  }
+ ],
+ "ارضيات وسقوف/optimized/k4/ارضية-الخزانة.jpg": [
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "dir",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:K4"
+  }
+ ],
+ "ارضيات وسقوف/optimized/k4/جدارية-ايمن-الخزانة.jpg": [
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "dir",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:K4"
+  }
+ ],
+ "ارضيات وسقوف/optimized/k4/سقف-الخزانة.jpg": [
+  {
+   "kind": "name",
+   "from": "wings.js"
+  },
+  {
+   "kind": "dir",
+   "from": "assets/ktx2/manifest.json"
+  },
+  {
+   "kind": "traced",
+   "from": "approved-80b8b9b:K4"
+  }
+ ],
+ "assets/Sin_hero_runtime.glb": [
+  {
+   "kind": "path",
+   "from": "vfx/vfx-lab.js"
+  },
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/vfx/preview/stone-normal.jpg": [
+  {
+   "kind": "stem",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "vfx/data/combat-bindings.json": [
+  {
+   "kind": "path",
+   "from": "vfx/vfx-lab.js"
+  }
+ ],
+ "vfx/data/guardian-combat-events.json": [
+  {
+   "kind": "path",
+   "from": "vfx/vfx-lab.js"
+  },
+  {
+   "kind": "path",
+   "from": "vfx/data/combat-bindings.json"
+  }
+ ],
+ "assets/vfx/source/energy-sheet.png": [
+  {
+   "kind": "stem",
+   "from": "assets/vfx/atlas.json"
+  }
+ ],
+ "assets/vfx/source/metal-sparks-sheet.png": [
+  {
+   "kind": "stem",
+   "from": "assets/vfx/atlas.json"
+  }
+ ],
+ "assets/vfx/source/round2/frost_burst.jpg": [
+  {
+   "kind": "name",
+   "from": "assets/vfx/atlas.json"
+  },
+  {
+   "kind": "stem",
+   "from": "vfx/effects/sin-axe.json"
+  }
+ ],
+ "assets/vfx/source/round2/frost_ring.jpg": [
+  {
+   "kind": "name",
+   "from": "assets/vfx/atlas.json"
+  },
+  {
+   "kind": "stem",
+   "from": "vfx/effects/sin-axe.json"
+  }
+ ],
+ "assets/vfx/source/round2/frost_slash.jpg": [
+  {
+   "kind": "name",
+   "from": "assets/vfx/atlas.json"
+  },
+  {
+   "kind": "stem",
+   "from": "vfx/effects/sin-axe.json"
+  }
+ ],
+ "assets/vfx/source/round2/rage_burst.jpg": [
+  {
+   "kind": "name",
+   "from": "assets/vfx/atlas.json"
+  },
+  {
+   "kind": "stem",
+   "from": "vfx/effects/sin-axe.json"
+  }
+ ],
+ "assets/vfx/source/round2/rage_flame.jpg": [
+  {
+   "kind": "name",
+   "from": "assets/vfx/atlas.json"
+  },
+  {
+   "kind": "stem",
+   "from": "vfx/effects/sin-axe.json"
+  }
+ ],
+ "assets/vfx/source/round2/rage_slash.jpg": [
+  {
+   "kind": "name",
+   "from": "assets/vfx/atlas.json"
+  },
+  {
+   "kind": "stem",
+   "from": "vfx/effects/sin-axe.json"
+  }
+ ],
+ "assets/vfx/source/stone-cracks-sheet.png": [
+  {
+   "kind": "stem",
+   "from": "assets/vfx/atlas.json"
+  }
+ ],
+ "assets/مجموعة غراض غير متلاصقة.glb": [
+  {
+   "kind": "path",
+   "from": "assets/ktx2/manifest.json"
+  }
+ ],
+ "assets/نقوش درج السنين .JPG": [
+  {
+   "kind": "path",
+   "from": "assets/r3/stair/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/maps/t1_beam.webp": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/maps/t1_brazier.webp": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/maps/t1_capital.webp": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/maps/t1_ceiling.webp": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/maps/t1_column.webp": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/maps/t1_column_base.webp": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/maps/t1_door.webp": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/maps/t1_door_frame.webp": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/maps/t1_door_relief.webp": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/maps/t1_floor.webp": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/maps/t1_frieze.webp": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/maps/t1_gallery.webp": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/maps/t1_inlay.webp": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/maps/t1_metal.webp": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/maps/t1_mosaic.webp": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/maps/t1_mosaic_moon.webp": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/maps/t1_portal.webp": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/maps/t1_relief.webp": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/maps/t1_wall_tile.webp": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/maps/t1_window.webp": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/source/t1_beam.png": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/source/t1_brazier.png": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/source/t1_capital.png": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/source/t1_ceiling.png": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/source/t1_column.png": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/source/t1_column_base.png": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/source/t1_door.png": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/source/t1_door_frame.png": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/source/t1_door_relief.png": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/source/t1_floor.png": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/source/t1_frieze.png": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/source/t1_gallery.png": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/source/t1_inlay.png": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/source/t1_metal.png": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/source/t1_mosaic.png": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/source/t1_mosaic_moon.png": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/source/t1_portal.png": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/source/t1_relief.png": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/source/t1_wall_tile.png": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/textures/rooms/T1/source/t1_window.png": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ],
+ "assets/خامات T1.PNG": [
+  {
+   "kind": "path",
+   "from": "assets/textures/rooms/T1/manifest.json"
+  }
+ ]
+}
