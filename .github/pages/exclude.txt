@@ -13,3 +13,14 @@
 /assets/Sin_Final_Enhanced.zip
 /assets/Sin_Final_Enhanced.glb
 /assets/Sin_Final_Animation_Data.json
+# Upload archives (photogrammetry scans, animation packs): the game never loads a .zip; the build tools read them.
+/assets/*.zip
+# Source files read only by the build tools in tools/ (their processed outputs are what the game loads).
+/assets/R3_MawOfTheAbyss_Assets.glb
+/assets/مصعد فم الهاوية.glb
+/assets/الزقورات والمدن البعيدة.glb
+/assets/مباني واكشاك.glb
+/assets/البنايات البعيدة.glb
+/assets/اثاث طريق اللاعودة.glb
+/assets/خامات ارضية 22.PNG
+/assets/خامات الجبال 11.PNG
