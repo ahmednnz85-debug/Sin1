@@ -1,0 +1,2705 @@
+{
+ "summary": {
+  "scenarios": 36,
+  "flagged": [
+   "K3",
+   "L2",
+   "L3",
+   "T1",
+   "T3",
+   "T4",
+   "T5",
+   "KC12",
+   "REAR",
+   "KC1",
+   "KC3",
+   "TR1",
+   "LC4"
+  ],
+  "absentFromRelease": [],
+  "sameRequestSet": 18,
+  "httpErrorsInRelease": 0,
+  "sceneDigestEqual": 23
+ },
+ "rows": [
+  {
+   "id": "START",
+   "status": [
+    "menu",
+    "menu"
+   ],
+   "assets": {
+    "original": 61,
+    "release": 61,
+    "onlyRelease": [],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     0,
+     0
+    ],
+    "meshes": [
+     0,
+     0
+    ],
+    "visibleMeshes": [
+     0,
+     0
+    ],
+    "materials": [
+     0,
+     0
+    ],
+    "textures": [
+     0,
+     0
+    ]
+   },
+   "meshDigest": [
+    "da39a3ee5e6b",
+    "da39a3ee5e6b"
+   ],
+   "render": {
+    "calls": [
+     0,
+     0
+    ],
+    "triangles": [
+     0,
+     0
+    ],
+    "geometries": [
+     0,
+     0
+    ],
+    "rendererTextures": [
+     0,
+     0
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 0,
+     "gpuMB": 10.3
+    },
+    {
+     "cpuMB": 0,
+     "gpuMB": 10.3
+    }
+   ],
+   "seconds": [
+    7,
+    7
+   ],
+   "image": {
+    "mad": 0.0,
+    "off24": 0.0,
+    "psnr": 99,
+    "psnr8": 99
+   },
+   "flags": []
+  },
+  {
+   "id": "OUT-START",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 98,
+    "release": 98,
+    "onlyRelease": [],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     451,
+     451
+    ],
+    "meshes": [
+     340,
+     340
+    ],
+    "visibleMeshes": [
+     131,
+     131
+    ],
+    "materials": [
+     28,
+     28
+    ],
+    "textures": [
+     57,
+     57
+    ]
+   },
+   "meshDigest": [
+    "9cff2b0feb88",
+    "9cff2b0feb88"
+   ],
+   "render": {
+    "calls": [
+     108,
+     108
+    ],
+    "triangles": [
+     2638518,
+     2638518
+    ],
+    "geometries": [
+     56,
+     56
+    ],
+    "rendererTextures": [
+     61,
+     61
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 99.8,
+     "gpuMB": 229
+    },
+    {
+     "cpuMB": 99.8,
+     "gpuMB": 229
+    }
+   ],
+   "seconds": [
+    50,
+    77
+   ],
+   "image": null,
+   "flags": []
+  },
+  {
+   "id": "OUT-GATE",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 98,
+    "release": 98,
+    "onlyRelease": [],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     451,
+     451
+    ],
+    "meshes": [
+     340,
+     340
+    ],
+    "visibleMeshes": [
+     140,
+     140
+    ],
+    "materials": [
+     28,
+     28
+    ],
+    "textures": [
+     57,
+     57
+    ]
+   },
+   "meshDigest": [
+    "9cff2b0feb88",
+    "9cff2b0feb88"
+   ],
+   "render": {
+    "calls": [
+     105,
+     105
+    ],
+    "triangles": [
+     2445502,
+     2445006
+    ],
+    "geometries": [
+     57,
+     57
+    ],
+    "rendererTextures": [
+     61,
+     61
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 99.8,
+     "gpuMB": 229
+    },
+    {
+     "cpuMB": 99.8,
+     "gpuMB": 229
+    }
+   ],
+   "seconds": [
+    55,
+    73
+   ],
+   "image": null,
+   "flags": []
+  },
+  {
+   "id": "OUT-MARKET",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 98,
+    "release": 98,
+    "onlyRelease": [],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     451,
+     451
+    ],
+    "meshes": [
+     340,
+     340
+    ],
+    "visibleMeshes": [
+     137,
+     137
+    ],
+    "materials": [
+     28,
+     28
+    ],
+    "textures": [
+     57,
+     57
+    ]
+   },
+   "meshDigest": [
+    "9cff2b0feb88",
+    "9cff2b0feb88"
+   ],
+   "render": {
+    "calls": [
+     87,
+     87
+    ],
+    "triangles": [
+     1940247,
+     1940247
+    ],
+    "geometries": [
+     59,
+     59
+    ],
+    "rendererTextures": [
+     61,
+     61
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 99.8,
+     "gpuMB": 229
+    },
+    {
+     "cpuMB": 99.8,
+     "gpuMB": 229
+    }
+   ],
+   "seconds": [
+    53,
+    62
+   ],
+   "image": {
+    "mad": 4.73,
+    "off24": 2.18,
+    "psnr": 30.6,
+    "psnr8": 42.6
+   },
+   "flags": []
+  },
+  {
+   "id": "OUT-PLAZA",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 98,
+    "release": 98,
+    "onlyRelease": [],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     451,
+     451
+    ],
+    "meshes": [
+     340,
+     340
+    ],
+    "visibleMeshes": [
+     119,
+     119
+    ],
+    "materials": [
+     28,
+     28
+    ],
+    "textures": [
+     57,
+     57
+    ]
+   },
+   "meshDigest": [
+    "9cff2b0feb88",
+    "9cff2b0feb88"
+   ],
+   "render": {
+    "calls": [
+     50,
+     51
+    ],
+    "triangles": [
+     1348484,
+     1388945
+    ],
+    "geometries": [
+     58,
+     58
+    ],
+    "rendererTextures": [
+     61,
+     61
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 99.8,
+     "gpuMB": 227.9
+    },
+    {
+     "cpuMB": 99.8,
+     "gpuMB": 229
+    }
+   ],
+   "seconds": [
+    37,
+    65
+   ],
+   "image": {
+    "mad": 5.62,
+    "off24": 3.36,
+    "psnr": 29.2,
+    "psnr8": 39.3
+   },
+   "flags": []
+  },
+  {
+   "id": "OUT-PALACE",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 98,
+    "release": 98,
+    "onlyRelease": [],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     451,
+     451
+    ],
+    "meshes": [
+     340,
+     340
+    ],
+    "visibleMeshes": [
+     122,
+     122
+    ],
+    "materials": [
+     28,
+     28
+    ],
+    "textures": [
+     57,
+     57
+    ]
+   },
+   "meshDigest": [
+    "9cff2b0feb88",
+    "9cff2b0feb88"
+   ],
+   "render": {
+    "calls": [
+     33,
+     33
+    ],
+    "triangles": [
+     1131587,
+     1131587
+    ],
+    "geometries": [
+     56,
+     56
+    ],
+    "rendererTextures": [
+     61,
+     61
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 99.8,
+     "gpuMB": 228.2
+    },
+    {
+     "cpuMB": 99.8,
+     "gpuMB": 229
+    }
+   ],
+   "seconds": [
+    34,
+    63
+   ],
+   "image": {
+    "mad": 2.99,
+    "off24": 0.25,
+    "psnr": 35.0,
+    "psnr8": 46.0
+   },
+   "flags": []
+  },
+  {
+   "id": "HALL",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 103,
+    "release": 103,
+    "onlyRelease": [],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     1004,
+     1004
+    ],
+    "meshes": [
+     699,
+     699
+    ],
+    "visibleMeshes": [
+     694,
+     694
+    ],
+    "materials": [
+     89,
+     89
+    ],
+    "textures": [
+     110,
+     110
+    ]
+   },
+   "meshDigest": [
+    "ed94cb9cb7ba",
+    "ed94cb9cb7ba"
+   ],
+   "render": {
+    "calls": [
+     219,
+     223
+    ],
+    "triangles": [
+     1887689,
+     1887697
+    ],
+    "geometries": [
+     184,
+     188
+    ],
+    "rendererTextures": [
+     120,
+     120
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 95.4,
+     "gpuMB": 448.5
+    },
+    {
+     "cpuMB": 95.4,
+     "gpuMB": 448.5
+    }
+   ],
+   "seconds": [
+    110,
+    168
+   ],
+   "image": null,
+   "flags": []
+  },
+  {
+   "id": "K1",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 103,
+    "release": 107,
+    "onlyRelease": [
+     "assets/اثاث المدخل المقدس.glb",
+     "assets/ارضية الحرم المقدس.JPG",
+     "assets/سقف الحرم المقدم.JPG",
+     "assets/نقوش وحجر المدخل .JPG"
+    ],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     1004,
+     1064
+    ],
+    "meshes": [
+     699,
+     750
+    ],
+    "visibleMeshes": [
+     689,
+     738
+    ],
+    "materials": [
+     89,
+     111
+    ],
+    "textures": [
+     110,
+     126
+    ]
+   },
+   "meshDigest": [
+    "ed94cb9cb7ba",
+    "8a6a499776dd"
+   ],
+   "render": {
+    "calls": [
+     125,
+     125
+    ],
+    "triangles": [
+     559966,
+     559966
+    ],
+    "geometries": [
+     171,
+     223
+    ],
+    "rendererTextures": [
+     122,
+     138
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 86.1,
+     "gpuMB": 455.6
+    },
+    {
+     "cpuMB": 88.7,
+     "gpuMB": 500.9
+    }
+   ],
+   "seconds": [
+    133,
+    134
+   ],
+   "image": null,
+   "flags": []
+  },
+  {
+   "id": "K2",
+   "status": [
+    "timeout",
+    "timeout"
+   ],
+   "assets": {
+    "original": 103,
+    "release": 103,
+    "onlyRelease": [],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     951,
+     951
+    ],
+    "meshes": [
+     655,
+     655
+    ],
+    "visibleMeshes": [
+     560,
+     560
+    ],
+    "materials": [
+     75,
+     75
+    ],
+    "textures": [
+     95,
+     95
+    ]
+   },
+   "meshDigest": [
+    "fe3844b569f7",
+    "fe3844b569f7"
+   ],
+   "render": {
+    "calls": [
+     28,
+     28
+    ],
+    "triangles": [
+     166112,
+     166112
+    ],
+    "geometries": [
+     202,
+     202
+    ],
+    "rendererTextures": [
+     108,
+     108
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 430.8
+    },
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 431.2
+    }
+   ],
+   "seconds": [
+    447,
+    440
+   ],
+   "image": {
+    "mad": 0.95,
+    "off24": 0.06,
+    "psnr": 43.0,
+    "psnr8": 50.5
+   },
+   "flags": []
+  },
+  {
+   "id": "K5",
+   "status": [
+    "timeout",
+    "timeout"
+   ],
+   "assets": {
+    "original": 103,
+    "release": 103,
+    "onlyRelease": [],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     951,
+     951
+    ],
+    "meshes": [
+     655,
+     655
+    ],
+    "visibleMeshes": [
+     560,
+     560
+    ],
+    "materials": [
+     75,
+     75
+    ],
+    "textures": [
+     95,
+     95
+    ]
+   },
+   "meshDigest": [
+    "fe3844b569f7",
+    "fe3844b569f7"
+   ],
+   "render": {
+    "calls": [
+     15,
+     15
+    ],
+    "triangles": [
+     155184,
+     155184
+    ],
+    "geometries": [
+     111,
+     124
+    ],
+    "rendererTextures": [
+     106,
+     106
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 77.6,
+     "gpuMB": 420.1
+    },
+    {
+     "cpuMB": 77.6,
+     "gpuMB": 420.1
+    }
+   ],
+   "seconds": [
+    440,
+    435
+   ],
+   "image": {
+    "mad": 0.0,
+    "off24": 0.0,
+    "psnr": 99,
+    "psnr8": 99
+   },
+   "flags": []
+  },
+  {
+   "id": "K3",
+   "status": [
+    "ready",
+    "timeout"
+   ],
+   "assets": {
+    "original": 114,
+    "release": 103,
+    "onlyRelease": [],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": [
+     "assets/اثاث المدخل المقدس.glb",
+     "assets/اثاث_الخرائط.glb",
+     "assets/ارضية الحرم المقدس.JPG",
+     "assets/ارضية الخرائط.JPG",
+     "assets/جدار الخرائط 2.JPG",
+     "assets/جدار الخرائط.JPG",
+     "assets/سقف الحرم المقدم.JPG",
+     "assets/سقف الخرائط .JPG",
+     "assets/طاولة الخرائط.glb",
+     "assets/لوح المحاق.glb",
+     "assets/نقوش وحجر المدخل .JPG"
+    ]
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     986,
+     951
+    ],
+    "meshes": [
+     673,
+     655
+    ],
+    "visibleMeshes": [
+     579,
+     560
+    ],
+    "materials": [
+     82,
+     75
+    ],
+    "textures": [
+     108,
+     95
+    ]
+   },
+   "meshDigest": [
+    "17e7c35062f0",
+    "fe3844b569f7"
+   ],
+   "render": {
+    "calls": [
+     28,
+     24
+    ],
+    "triangles": [
+     483725,
+     225918
+    ],
+    "geometries": [
+     133,
+     132
+    ],
+    "rendererTextures": [
+     120,
+     107
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 84.1,
+     "gpuMB": 491.1
+    },
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 425.4
+    }
+   ],
+   "seconds": [
+    445,
+    439
+   ],
+   "image": null,
+   "flags": [
+    "status"
+   ]
+  },
+  {
+   "id": "K4",
+   "status": [
+    "timeout",
+    "timeout"
+   ],
+   "assets": {
+    "original": 110,
+    "release": 110,
+    "onlyRelease": [],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     1032,
+     954
+    ],
+    "meshes": [
+     684,
+     658
+    ],
+    "visibleMeshes": [
+     560,
+     560
+    ],
+    "materials": [
+     83,
+     78
+    ],
+    "textures": [
+     111,
+     98
+    ]
+   },
+   "meshDigest": [
+    "74958711d387",
+    "0cae1c400497"
+   ],
+   "render": {
+    "calls": [
+     13,
+     13
+    ],
+    "triangles": [
+     123297,
+     123297
+    ],
+    "geometries": [
+     121,
+     121
+    ],
+    "rendererTextures": [
+     106,
+     106
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 100.9,
+     "gpuMB": 424.7
+    },
+    {
+     "cpuMB": 83.8,
+     "gpuMB": 420.5
+    }
+   ],
+   "seconds": [
+    448,
+    449
+   ],
+   "image": {
+    "mad": 0.97,
+    "off24": 0.08,
+    "psnr": 41.1,
+    "psnr8": 49.2
+   },
+   "flags": []
+  },
+  {
+   "id": "L1",
+   "status": [
+    "timeout",
+    "timeout"
+   ],
+   "assets": {
+    "original": 100,
+    "release": 103,
+    "onlyRelease": [
+     "assets/حجر الارشيف.JPG",
+     "assets/سجاد الارضية.jpg",
+     "assets/سجل القمر .glb",
+     "assets/سقف الارشيف.JPG",
+     "ارضيات وسقوف/optimized/library/archive-furniture.glb",
+     "ارضيات وسقوف/optimized/library/archive-ornaments.glb",
+     "ارضيات وسقوف/optimized/library/archive-shelves.glb"
+    ],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": [
+     "assets/اثاث المدخل المقدس.glb",
+     "assets/ارضية الحرم المقدس.JPG",
+     "assets/سقف الحرم المقدم.JPG",
+     "assets/نقوش وحجر المدخل .JPG"
+    ]
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     954,
+     954
+    ],
+    "meshes": [
+     658,
+     658
+    ],
+    "visibleMeshes": [
+     653,
+     653
+    ],
+    "materials": [
+     75,
+     75
+    ],
+    "textures": [
+     95,
+     95
+    ]
+   },
+   "meshDigest": [
+    "d0a998a81a48",
+    "d0a998a81a48"
+   ],
+   "render": {
+    "calls": [
+     269,
+     269
+    ],
+    "triangles": [
+     1745463,
+     1745463
+    ],
+    "geometries": [
+     199,
+     199
+    ],
+    "rendererTextures": [
+     108,
+     108
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 78.7,
+     "gpuMB": 436.2
+    },
+    {
+     "cpuMB": 78.7,
+     "gpuMB": 436.2
+    }
+   ],
+   "seconds": [
+    475,
+    468
+   ],
+   "image": null,
+   "flags": []
+  },
+  {
+   "id": "L2",
+   "status": [
+    "ready",
+    "timeout"
+   ],
+   "assets": {
+    "original": 103,
+    "release": 107,
+    "onlyRelease": [
+     "assets/اثاث المدخل المقدس.glb",
+     "assets/ارضية الحرم المقدس.JPG",
+     "assets/سقف الحرم المقدم.JPG",
+     "assets/نقوش وحجر المدخل .JPG"
+    ],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     1001,
+     1001
+    ],
+    "meshes": [
+     696,
+     696
+    ],
+    "visibleMeshes": [
+     599,
+     560
+    ],
+    "materials": [
+     89,
+     89
+    ],
+    "textures": [
+     110,
+     110
+    ]
+   },
+   "meshDigest": [
+    "3594460f7035",
+    "3594460f7035"
+   ],
+   "render": {
+    "calls": [
+     43,
+     24
+    ],
+    "triangles": [
+     491965,
+     281494
+    ],
+    "geometries": [
+     158,
+     168
+    ],
+    "rendererTextures": [
+     118,
+     121
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 94.4,
+     "gpuMB": 432.8
+    },
+    {
+     "cpuMB": 85,
+     "gpuMB": 444.9
+    }
+   ],
+   "seconds": [
+    121,
+    445
+   ],
+   "image": null,
+   "flags": [
+    "status"
+   ]
+  },
+  {
+   "id": "L3",
+   "status": [
+    "ready",
+    "timeout"
+   ],
+   "assets": {
+    "original": 109,
+    "release": 103,
+    "onlyRelease": [],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": [
+     "assets/اثاث المدخل المقدس.glb",
+     "assets/اثاث غرفة المكتبة.glb",
+     "assets/ارضية الحرم المقدس.JPG",
+     "assets/سقف الحرم المقدم.JPG",
+     "assets/نقوش غرفة المكتبة .JPG",
+     "assets/نقوش وحجر المدخل .JPG"
+    ]
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     992,
+     951
+    ],
+    "meshes": [
+     690,
+     655
+    ],
+    "visibleMeshes": [
+     594,
+     560
+    ],
+    "materials": [
+     92,
+     75
+    ],
+    "textures": [
+     107,
+     95
+    ]
+   },
+   "meshDigest": [
+    "a6b531f58025",
+    "fe3844b569f7"
+   ],
+   "render": {
+    "calls": [
+     48,
+     24
+    ],
+    "triangles": [
+     295851,
+     281494
+    ],
+    "geometries": [
+     152,
+     130
+    ],
+    "rendererTextures": [
+     119,
+     107
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 76.2,
+     "gpuMB": 446.6
+    },
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 425.4
+    }
+   ],
+   "seconds": [
+    372,
+    444
+   ],
+   "image": {
+    "mad": 53.2,
+    "off24": 89.83,
+    "psnr": 11.7,
+    "psnr8": 12.4
+   },
+   "flags": [
+    "status"
+   ]
+  },
+  {
+   "id": "L4",
+   "status": [
+    "timeout",
+    "timeout"
+   ],
+   "assets": {
+    "original": 103,
+    "release": 103,
+    "onlyRelease": [],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     951,
+     951
+    ],
+    "meshes": [
+     655,
+     655
+    ],
+    "visibleMeshes": [
+     650,
+     650
+    ],
+    "materials": [
+     75,
+     75
+    ],
+    "textures": [
+     95,
+     95
+    ]
+   },
+   "meshDigest": [
+    "fe3844b569f7",
+    "fe3844b569f7"
+   ],
+   "render": {
+    "calls": [
+     260,
+     260
+    ],
+    "triangles": [
+     1127961,
+     1127961
+    ],
+    "geometries": [
+     198,
+     198
+    ],
+    "rendererTextures": [
+     108,
+     108
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 431.2
+    },
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 431.2
+    }
+   ],
+   "seconds": [
+    465,
+    474
+   ],
+   "image": null,
+   "flags": []
+  },
+  {
+   "id": "T1",
+   "status": [
+    "ready",
+    "timeout"
+   ],
+   "assets": {
+    "original": 100,
+    "release": 103,
+    "onlyRelease": [
+     "assets/حجر الارشيف.JPG",
+     "assets/سجاد الارضية.jpg",
+     "assets/سجل القمر .glb",
+     "assets/سقف الارشيف.JPG",
+     "ارضيات وسقوف/optimized/library/archive-furniture.glb",
+     "ارضيات وسقوف/optimized/library/archive-ornaments.glb",
+     "ارضيات وسقوف/optimized/library/archive-shelves.glb"
+    ],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": [
+     "assets/اثاث المدخل المقدس.glb",
+     "assets/ارضية الحرم المقدس.JPG",
+     "assets/سقف الحرم المقدم.JPG",
+     "assets/نقوش وحجر المدخل .JPG"
+    ]
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     1014,
+     954
+    ],
+    "meshes": [
+     709,
+     658
+    ],
+    "visibleMeshes": [
+     698,
+     653
+    ],
+    "materials": [
+     97,
+     75
+    ],
+    "textures": [
+     111,
+     95
+    ]
+   },
+   "meshDigest": [
+    "9e1feb32b94b",
+    "d0a998a81a48"
+   ],
+   "render": {
+    "calls": [
+     105,
+     218
+    ],
+    "triangles": [
+     484796,
+     1542331
+    ],
+    "geometries": [
+     103,
+     167
+    ],
+    "rendererTextures": [
+     120,
+     108
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 81.3,
+     "gpuMB": 439.1
+    },
+    {
+     "cpuMB": 78.7,
+     "gpuMB": 436.2
+    }
+   ],
+   "seconds": [
+    132,
+    477
+   ],
+   "image": null,
+   "flags": [
+    "status"
+   ]
+  },
+  {
+   "id": "T2",
+   "status": [
+    "timeout",
+    "timeout"
+   ],
+   "assets": {
+    "original": 100,
+    "release": 103,
+    "onlyRelease": [
+     "assets/حجر الارشيف.JPG",
+     "assets/سجاد الارضية.jpg",
+     "assets/سجل القمر .glb",
+     "assets/سقف الارشيف.JPG",
+     "ارضيات وسقوف/optimized/library/archive-furniture.glb",
+     "ارضيات وسقوف/optimized/library/archive-ornaments.glb",
+     "ارضيات وسقوف/optimized/library/archive-shelves.glb"
+    ],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": [
+     "assets/اثاث المدخل المقدس.glb",
+     "assets/ارضية الحرم المقدس.JPG",
+     "assets/سقف الحرم المقدم.JPG",
+     "assets/نقوش وحجر المدخل .JPG"
+    ]
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     951,
+     null
+    ],
+    "meshes": [
+     655,
+     null
+    ],
+    "visibleMeshes": [
+     653,
+     null
+    ],
+    "materials": [
+     75,
+     null
+    ],
+    "textures": [
+     95,
+     null
+    ]
+   },
+   "meshDigest": [
+    "fe3844b569f7",
+    "da39a3ee5e6b"
+   ],
+   "render": {
+    "calls": [
+     267,
+     null
+    ],
+    "triangles": [
+     1751748,
+     null
+    ],
+    "geometries": [
+     194,
+     null
+    ],
+    "rendererTextures": [
+     108,
+     null
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 431.2
+    },
+    null
+   ],
+   "seconds": [
+    479,
+    217
+   ],
+   "image": null,
+   "flags": []
+  },
+  {
+   "id": "T3",
+   "missing_in_release_run": true
+  },
+  {
+   "id": "T4",
+   "missing_in_release_run": true
+  },
+  {
+   "id": "T5",
+   "missing_in_release_run": true
+  },
+  {
+   "id": "KC12",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 103,
+    "release": 103,
+    "onlyRelease": [],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     951,
+     951
+    ],
+    "meshes": [
+     655,
+     655
+    ],
+    "visibleMeshes": [
+     560,
+     560
+    ],
+    "materials": [
+     75,
+     75
+    ],
+    "textures": [
+     95,
+     95
+    ]
+   },
+   "meshDigest": [
+    "fe3844b569f7",
+    "fe3844b569f7"
+   ],
+   "render": {
+    "calls": [
+     95,
+     97
+    ],
+    "triangles": [
+     515368,
+     519548
+    ],
+    "geometries": [
+     130,
+     130
+    ],
+    "rendererTextures": [
+     107,
+     107
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 425.9
+    },
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 425.9
+    }
+   ],
+   "seconds": [
+    86,
+    89
+   ],
+   "image": {
+    "mad": 27.15,
+    "off24": 60.05,
+    "psnr": 15.7,
+    "psnr8": 16.4
+   },
+   "flags": [
+    "image"
+   ]
+  },
+  {
+   "id": "REAR",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 103,
+    "release": 100,
+    "onlyRelease": [
+     "assets/اثاث المدخل المقدس.glb",
+     "assets/ارضية الحرم المقدس.JPG",
+     "assets/سقف الحرم المقدم.JPG",
+     "assets/نقوش وحجر المدخل .JPG"
+    ],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": [
+     "assets/حجر الارشيف.JPG",
+     "assets/سجاد الارضية.jpg",
+     "assets/سجل القمر .glb",
+     "assets/سقف الارشيف.JPG",
+     "ارضيات وسقوف/optimized/library/archive-furniture.glb",
+     "ارضيات وسقوف/optimized/library/archive-ornaments.glb",
+     "ارضيات وسقوف/optimized/library/archive-shelves.glb"
+    ]
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     951,
+     951
+    ],
+    "meshes": [
+     655,
+     655
+    ],
+    "visibleMeshes": [
+     560,
+     560
+    ],
+    "materials": [
+     75,
+     75
+    ],
+    "textures": [
+     95,
+     95
+    ]
+   },
+   "meshDigest": [
+    "fe3844b569f7",
+    "fe3844b569f7"
+   ],
+   "render": {
+    "calls": [
+     25,
+     25
+    ],
+    "triangles": [
+     580857,
+     580857
+    ],
+    "geometries": [
+     128,
+     128
+    ],
+    "rendererTextures": [
+     107,
+     107
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 425.9
+    },
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 425.9
+    }
+   ],
+   "seconds": [
+    79,
+    96
+   ],
+   "image": {
+    "mad": 20.26,
+    "off24": 36.57,
+    "psnr": 17.9,
+    "psnr8": 22.8
+   },
+   "flags": [
+    "image"
+   ]
+  },
+  {
+   "id": "KC2",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 103,
+    "release": 103,
+    "onlyRelease": [],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     951,
+     951
+    ],
+    "meshes": [
+     655,
+     655
+    ],
+    "visibleMeshes": [
+     560,
+     560
+    ],
+    "materials": [
+     75,
+     75
+    ],
+    "textures": [
+     95,
+     95
+    ]
+   },
+   "meshDigest": [
+    "fe3844b569f7",
+    "fe3844b569f7"
+   ],
+   "render": {
+    "calls": [
+     38,
+     21
+    ],
+    "triangles": [
+     730159,
+     619347
+    ],
+    "geometries": [
+     140,
+     128
+    ],
+    "rendererTextures": [
+     107,
+     107
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 425.9
+    },
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 425.9
+    }
+   ],
+   "seconds": [
+    91,
+    106
+   ],
+   "image": null,
+   "flags": []
+  },
+  {
+   "id": "KC1",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 103,
+    "release": 103,
+    "onlyRelease": [],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     951,
+     951
+    ],
+    "meshes": [
+     655,
+     655
+    ],
+    "visibleMeshes": [
+     560,
+     560
+    ],
+    "materials": [
+     75,
+     75
+    ],
+    "textures": [
+     95,
+     95
+    ]
+   },
+   "meshDigest": [
+    "fe3844b569f7",
+    "fe3844b569f7"
+   ],
+   "render": {
+    "calls": [
+     39,
+     38
+    ],
+    "triangles": [
+     727607,
+     727563
+    ],
+    "geometries": [
+     140,
+     127
+    ],
+    "rendererTextures": [
+     107,
+     107
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 425.9
+    },
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 425.9
+    }
+   ],
+   "seconds": [
+    95,
+    109
+   ],
+   "image": {
+    "mad": 18.37,
+    "off24": 35.6,
+    "psnr": 19.0,
+    "psnr8": 23.6
+   },
+   "flags": [
+    "image"
+   ]
+  },
+  {
+   "id": "KC3",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 103,
+    "release": 103,
+    "onlyRelease": [],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     951,
+     951
+    ],
+    "meshes": [
+     655,
+     655
+    ],
+    "visibleMeshes": [
+     560,
+     560
+    ],
+    "materials": [
+     75,
+     75
+    ],
+    "textures": [
+     95,
+     95
+    ]
+   },
+   "meshDigest": [
+    "fe3844b569f7",
+    "fe3844b569f7"
+   ],
+   "render": {
+    "calls": [
+     26,
+     26
+    ],
+    "triangles": [
+     226006,
+     226006
+    ],
+    "geometries": [
+     138,
+     127
+    ],
+    "rendererTextures": [
+     107,
+     107
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 425.9
+    },
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 425.9
+    }
+   ],
+   "seconds": [
+    86,
+    103
+   ],
+   "image": {
+    "mad": 20.88,
+    "off24": 45.99,
+    "psnr": 18.2,
+    "psnr8": 21.5
+   },
+   "flags": [
+    "image"
+   ]
+  },
+  {
+   "id": "KC4",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 103,
+    "release": 103,
+    "onlyRelease": [],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     951,
+     951
+    ],
+    "meshes": [
+     655,
+     655
+    ],
+    "visibleMeshes": [
+     653,
+     653
+    ],
+    "materials": [
+     75,
+     75
+    ],
+    "textures": [
+     95,
+     95
+    ]
+   },
+   "meshDigest": [
+    "fe3844b569f7",
+    "fe3844b569f7"
+   ],
+   "render": {
+    "calls": [
+     228,
+     228
+    ],
+    "triangles": [
+     1573547,
+     1573547
+    ],
+    "geometries": [
+     195,
+     195
+    ],
+    "rendererTextures": [
+     108,
+     108
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 431.2
+    },
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 431.2
+    }
+   ],
+   "seconds": [
+    121,
+    158
+   ],
+   "image": null,
+   "flags": []
+  },
+  {
+   "id": "KC5R",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 103,
+    "release": 100,
+    "onlyRelease": [
+     "assets/اثاث المدخل المقدس.glb",
+     "assets/ارضية الحرم المقدس.JPG",
+     "assets/سقف الحرم المقدم.JPG",
+     "assets/نقوش وحجر المدخل .JPG"
+    ],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": [
+     "assets/حجر الارشيف.JPG",
+     "assets/سجاد الارضية.jpg",
+     "assets/سجل القمر .glb",
+     "assets/سقف الارشيف.JPG",
+     "ارضيات وسقوف/optimized/library/archive-furniture.glb",
+     "ارضيات وسقوف/optimized/library/archive-ornaments.glb",
+     "ارضيات وسقوف/optimized/library/archive-shelves.glb"
+    ]
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     951,
+     951
+    ],
+    "meshes": [
+     655,
+     655
+    ],
+    "visibleMeshes": [
+     653,
+     653
+    ],
+    "materials": [
+     75,
+     75
+    ],
+    "textures": [
+     95,
+     95
+    ]
+   },
+   "meshDigest": [
+    "fe3844b569f7",
+    "fe3844b569f7"
+   ],
+   "render": {
+    "calls": [
+     210,
+     210
+    ],
+    "triangles": [
+     2036657,
+     2036657
+    ],
+    "geometries": [
+     183,
+     183
+    ],
+    "rendererTextures": [
+     108,
+     108
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 431.2
+    },
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 431.2
+    }
+   ],
+   "seconds": [
+    121,
+    172
+   ],
+   "image": null,
+   "flags": []
+  },
+  {
+   "id": "TR1",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 100,
+    "release": 103,
+    "onlyRelease": [
+     "assets/حجر الارشيف.JPG",
+     "assets/سجاد الارضية.jpg",
+     "assets/سجل القمر .glb",
+     "assets/سقف الارشيف.JPG",
+     "ارضيات وسقوف/optimized/library/archive-furniture.glb",
+     "ارضيات وسقوف/optimized/library/archive-ornaments.glb",
+     "ارضيات وسقوف/optimized/library/archive-shelves.glb"
+    ],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": [
+     "assets/اثاث المدخل المقدس.glb",
+     "assets/ارضية الحرم المقدس.JPG",
+     "assets/سقف الحرم المقدم.JPG",
+     "assets/نقوش وحجر المدخل .JPG"
+    ]
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     1011,
+     1001
+    ],
+    "meshes": [
+     706,
+     696
+    ],
+    "visibleMeshes": [
+     699,
+     690
+    ],
+    "materials": [
+     97,
+     89
+    ],
+    "textures": [
+     111,
+     110
+    ]
+   },
+   "meshDigest": [
+    "84111a07cc8c",
+    "3594460f7035"
+   ],
+   "render": {
+    "calls": [
+     51,
+     53
+    ],
+    "triangles": [
+     765997,
+     766117
+    ],
+    "geometries": [
+     189,
+     178
+    ],
+    "rendererTextures": [
+     123,
+     122
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 76.3,
+     "gpuMB": 451.5
+    },
+    {
+     "cpuMB": 81,
+     "gpuMB": 450.6
+    }
+   ],
+   "seconds": [
+    91,
+    117
+   ],
+   "image": {
+    "mad": 19.51,
+    "off24": 34.56,
+    "psnr": 18.0,
+    "psnr8": 23.2
+   },
+   "flags": [
+    "image"
+   ]
+  },
+  {
+   "id": "TC12",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 103,
+    "release": 103,
+    "onlyRelease": [],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     1001,
+     1001
+    ],
+    "meshes": [
+     696,
+     696
+    ],
+    "visibleMeshes": [
+     600,
+     600
+    ],
+    "materials": [
+     89,
+     89
+    ],
+    "textures": [
+     110,
+     110
+    ]
+   },
+   "meshDigest": [
+    "3594460f7035",
+    "3594460f7035"
+   ],
+   "render": {
+    "calls": [
+     38,
+     37
+    ],
+    "triangles": [
+     314804,
+     295868
+    ],
+    "geometries": [
+     169,
+     169
+    ],
+    "rendererTextures": [
+     122,
+     122
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 81,
+     "gpuMB": 450.6
+    },
+    {
+     "cpuMB": 81,
+     "gpuMB": 450.6
+    }
+   ],
+   "seconds": [
+    95,
+    129
+   ],
+   "image": null,
+   "flags": []
+  },
+  {
+   "id": "TC23",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 103,
+    "release": 100,
+    "onlyRelease": [
+     "assets/اثاث المدخل المقدس.glb",
+     "assets/ارضية الحرم المقدس.JPG",
+     "assets/سقف الحرم المقدم.JPG",
+     "assets/نقوش وحجر المدخل .JPG"
+    ],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": [
+     "assets/حجر الارشيف.JPG",
+     "assets/سجاد الارضية.jpg",
+     "assets/سجل القمر .glb",
+     "assets/سقف الارشيف.JPG",
+     "ارضيات وسقوف/optimized/library/archive-furniture.glb",
+     "ارضيات وسقوف/optimized/library/archive-ornaments.glb",
+     "ارضيات وسقوف/optimized/library/archive-shelves.glb"
+    ]
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     951,
+     951
+    ],
+    "meshes": [
+     655,
+     655
+    ],
+    "visibleMeshes": [
+     560,
+     560
+    ],
+    "materials": [
+     75,
+     75
+    ],
+    "textures": [
+     95,
+     95
+    ]
+   },
+   "meshDigest": [
+    "fe3844b569f7",
+    "fe3844b569f7"
+   ],
+   "render": {
+    "calls": [
+     36,
+     36
+    ],
+    "triangles": [
+     314564,
+     314564
+    ],
+    "geometries": [
+     129,
+     129
+    ],
+    "rendererTextures": [
+     107,
+     107
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 425.9
+    },
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 425.9
+    }
+   ],
+   "seconds": [
+    93,
+    123
+   ],
+   "image": null,
+   "flags": []
+  },
+  {
+   "id": "TC34",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 103,
+    "release": 100,
+    "onlyRelease": [
+     "assets/اثاث المدخل المقدس.glb",
+     "assets/ارضية الحرم المقدس.JPG",
+     "assets/سقف الحرم المقدم.JPG",
+     "assets/نقوش وحجر المدخل .JPG"
+    ],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": [
+     "assets/حجر الارشيف.JPG",
+     "assets/سجاد الارضية.jpg",
+     "assets/سجل القمر .glb",
+     "assets/سقف الارشيف.JPG",
+     "ارضيات وسقوف/optimized/library/archive-furniture.glb",
+     "ارضيات وسقوف/optimized/library/archive-ornaments.glb",
+     "ارضيات وسقوف/optimized/library/archive-shelves.glb"
+    ]
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     951,
+     951
+    ],
+    "meshes": [
+     655,
+     655
+    ],
+    "visibleMeshes": [
+     560,
+     560
+    ],
+    "materials": [
+     75,
+     75
+    ],
+    "textures": [
+     95,
+     95
+    ]
+   },
+   "meshDigest": [
+    "fe3844b569f7",
+    "fe3844b569f7"
+   ],
+   "render": {
+    "calls": [
+     35,
+     36
+    ],
+    "triangles": [
+     314552,
+     314564
+    ],
+    "geometries": [
+     21,
+     128
+    ],
+    "rendererTextures": [
+     102,
+     107
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 401.8
+    },
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 425.9
+    }
+   ],
+   "seconds": [
+    79,
+    129
+   ],
+   "image": null,
+   "flags": []
+  },
+  {
+   "id": "TC5",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 103,
+    "release": 107,
+    "onlyRelease": [
+     "assets/اثاث المدخل المقدس.glb",
+     "assets/ارضية الحرم المقدس.JPG",
+     "assets/سقف الحرم المقدم.JPG",
+     "assets/نقوش وحجر المدخل .JPG"
+    ],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     951,
+     1011
+    ],
+    "meshes": [
+     655,
+     706
+    ],
+    "visibleMeshes": [
+     560,
+     609
+    ],
+    "materials": [
+     75,
+     97
+    ],
+    "textures": [
+     95,
+     111
+    ]
+   },
+   "meshDigest": [
+    "fe3844b569f7",
+    "84111a07cc8c"
+   ],
+   "render": {
+    "calls": [
+     35,
+     36
+    ],
+    "triangles": [
+     295628,
+     295812
+    ],
+    "geometries": [
+     128,
+     180
+    ],
+    "rendererTextures": [
+     107,
+     123
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 425.9
+    },
+    {
+     "cpuMB": 76.3,
+     "gpuMB": 451.5
+    }
+   ],
+   "seconds": [
+    88,
+    133
+   ],
+   "image": null,
+   "flags": []
+  },
+  {
+   "id": "LC2",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 103,
+    "release": 103,
+    "onlyRelease": [],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": []
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     1001,
+     1001
+    ],
+    "meshes": [
+     696,
+     696
+    ],
+    "visibleMeshes": [
+     600,
+     600
+    ],
+    "materials": [
+     89,
+     89
+    ],
+    "textures": [
+     110,
+     110
+    ]
+   },
+   "meshDigest": [
+    "3594460f7035",
+    "3594460f7035"
+   ],
+   "render": {
+    "calls": [
+     36,
+     36
+    ],
+    "triangles": [
+     408312,
+     408312
+    ],
+    "geometries": [
+     172,
+     172
+    ],
+    "rendererTextures": [
+     122,
+     122
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 81,
+     "gpuMB": 450.6
+    },
+    {
+     "cpuMB": 81,
+     "gpuMB": 450.6
+    }
+   ],
+   "seconds": [
+    94,
+    140
+   ],
+   "image": null,
+   "flags": []
+  },
+  {
+   "id": "LC3",
+   "status": [
+    "ready",
+    "ready"
+   ],
+   "assets": {
+    "original": 103,
+    "release": 100,
+    "onlyRelease": [
+     "assets/اثاث المدخل المقدس.glb",
+     "assets/ارضية الحرم المقدس.JPG",
+     "assets/سقف الحرم المقدم.JPG",
+     "assets/نقوش وحجر المدخل .JPG"
+    ],
+    "absentFromRelease": [],
+    "notRequestedInThisRun": [
+     "assets/حجر الارشيف.JPG",
+     "assets/سجاد الارضية.jpg",
+     "assets/سجل القمر .glb",
+     "assets/سقف الارشيف.JPG",
+     "ارضيات وسقوف/optimized/library/archive-furniture.glb",
+     "ارضيات وسقوف/optimized/library/archive-ornaments.glb",
+     "ارضيات وسقوف/optimized/library/archive-shelves.glb"
+    ]
+   },
+   "httpErrors": [],
+   "newErrors": [],
+   "scene": {
+    "objects": [
+     1001,
+     951
+    ],
+    "meshes": [
+     696,
+     655
+    ],
+    "visibleMeshes": [
+     600,
+     560
+    ],
+    "materials": [
+     89,
+     75
+    ],
+    "textures": [
+     110,
+     95
+    ]
+   },
+   "meshDigest": [
+    "3594460f7035",
+    "fe3844b569f7"
+   ],
+   "render": {
+    "calls": [
+     36,
+     36
+    ],
+    "triangles": [
+     408312,
+     408312
+    ],
+    "geometries": [
+     171,
+     131
+    ],
+    "rendererTextures": [
+     122,
+     107
+    ]
+   },
+   "memory": [
+    {
+     "cpuMB": 81,
+     "gpuMB": 450.6
+    },
+    {
+     "cpuMB": 73.6,
+     "gpuMB": 425.9
+    }
+   ],
+   "seconds": [
+    93,
+    134
+   ],
+   "image": null,
+   "flags": []
+  },
+  {
+   "id": "LC4",
+   "missing_in_release_run": true
+  }
+ ]
+}

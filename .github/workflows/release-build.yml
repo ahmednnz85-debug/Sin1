@@ -1,0 +1,43 @@
+name: Build clean release (test artifact)
+
+# Builds the clean release with tools/release/build-release.cjs and uploads it as a workflow artifact.
+# It does NOT deploy: the live GitHub Pages workflow (pages.yml) and its settings are unchanged.
+on:
+  push:
+    branches:
+      - codex/clean-release-pipeline
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clean-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build the release and verify its dependencies
+        run: node tools/release/build-release.cjs --out "$RUNNER_TEMP/sin1-release" --report "$RUNNER_TEMP/sin1-release-report" --check
+      - name: Verify the runtime files the page loads at start
+        run: python3 .github/pages/verify-bundle.py "$RUNNER_TEMP/sin1-release"
+      - name: Upload the release report
+        uses: actions/upload-artifact@v4
+        with:
+          name: sin1-release-report
+          path: ${{ runner.temp }}/sin1-release-report
+          retention-days: 14
+      - name: Upload the release
+        uses: actions/upload-artifact@v4
+        with:
+          name: sin1-release
+          path: ${{ runner.temp }}/sin1-release
+          include-hidden-files: true
+          retention-days: 7
