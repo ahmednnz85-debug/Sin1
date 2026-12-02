@@ -674,7 +674,10 @@
     function buildSector(si, sj, lod) {
       const t0 = performance.now();
       const fine = overDetail(si, sj);
-      const st = fine && lod === 0 ? 0.5 : STEP[lod], n = SPC / st + 1, i0 = si * SPC, j0 = sj * SPC;
+      // the sculpted surface keeps the plan's 4 m geometry at LOD0 (measured: the 2 m mesh cost ~15 k triangles per
+      // sector and in the U2 slice the cliffs are scans); its 2 m detail lives on in the normal texture and in the
+      // sampled heights every level shares
+      const st = STEP[lod], n = SPC / st + 1, i0 = si * SPC, j0 = sj * SPC;
       // height at a (possibly fractional) grid index: the sculpted surface where there is one, else the grid
       const Y = (i, j) => { if (fine) { const y = detailY(WORLD.minX + i * WORLD.cell, -j * WORLD.cell); if (y !== null) return y; } return H(Math.round(i), Math.round(j)); };
       const edge = 4 * (n - 1), count = n * n + edge;
@@ -719,7 +722,7 @@
       g.computeBoundingSphere(); g.computeBoundingBox();
       const mesh = new T.Mesh(g, materials.terrain);
       mesh.name = 'IRK_S' + si + '_' + sj + '_L' + lod;
-      mesh.castShadow = mesh.receiveShadow = true;       // the cliffs shade the plazas (sun shadow map, chapter only)
+      mesh.castShadow = lod < 2; mesh.receiveShadow = true;   // the cliffs shade the plazas; the far level casts nothing
       mesh.matrixAutoUpdate = false;
       const bytes = pos.byteLength + nor.byteLength + col.byteLength + idx.byteLength;
       mesh.userData.bytes = bytes;

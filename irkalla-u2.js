@@ -403,6 +403,126 @@
     return { mesh, uniforms, count: N };
   }
 
+  // ---------------------------------------------------------------- the photogrammetry cliffs (data)
+  // Kit sizes in metres (assets/irkalla/u2/kit/kit.json; the scans are shells, their scanned face is +Z).
+  const PHOTO_KIT = { namaqualand_cliff_02: [20.23, 7.18, 6.59], mountainside: [10.21, 10.52, 5.25] };
+  // Modular rock composition along every cliff foot of the slice, from fixed rules (no random draws):
+  //   • base wall: namaqualand_cliff_02, scaled to the face, its scanned face turned to the walkable ground, its
+  //     front 0.3 m behind the edge, sunk 0.8 m, consecutive pieces overlapping by a third;
+  //   • upper mass: mountainside above it where the face is taller than the wall, set back on the face profile;
+  //   • slope masses: mountainside embedded half-deep in the rocky slopes of the ridge opening (fixed 16 m lattice
+  //     with a hashed offset), facing down the slope.
+  // Each entry: { asset, x, y, z, s (uniform scale), yaw, lean, h (height m), cx, cz (centre), collide }.
+  function photoCompose(I, geo, chains, keep) {
+    const out = [], Geo = root.SinIrkallaGeology, VH = geo.visualHeight;
+    const lines = [...I.PATHS.filter(p => U2_PATHS.includes(p.id)).map(p => p.pts), TRAIL];
+    function roadNearest(x, z) {
+      let best = { d: Infinity, x, z, hw: 8 };
+      for (const pts of lines) for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
+        const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l2, 0, 1), qx = a[0] + dx * t, qz = a[1] + dz * t, d = Math.hypot(x - qx, z - qz);
+        if (d < best.d) best = { d, x: qx, z: qz, hw: a[3] + (b[3] - a[3]) * t };
+      }
+      return best;
+    }
+    for (const chain of chains) {
+      let acc = 0, next = 0;
+      for (let k = 0; k < chain.length; k++) {
+        const c = chain[k];
+        if (k) acc += Math.hypot(c.x - chain[k - 1].x, c.z - chain[k - 1].z);
+        if (!keep(c.x, c.z) || acc < next) continue;
+        const r = i => hash(Math.round(c.x * 7) + i * 131, Math.round(c.z * 7) - i * 71), rise = c.top - c.foot;
+        const yaw = Math.atan2(c.nx, c.nz) + (r(1) - 0.5) * 0.35;           // the scanned face (+Z) toward the road
+        // base wall
+        const [bw, bh, bd] = PHOTO_KIT.namaqualand_cliff_02, s0 = clamp(rise * 0.62 / bh, 1.4, 3.2) * (0.92 + r(2) * 0.16);
+        const back0 = bd * s0 * 0.5 + 0.3;
+        out.push({ kind: 'wall', asset: 'namaqualand_cliff_02', x: c.x - c.nx * back0, z: c.z - c.nz * back0, y: c.foot - 0.8, s: s0, yaw, lean: -0.06 - r(3) * 0.06,
+          h: bh * s0, cx: c.x - c.nx * back0, cz: c.z - c.nz * back0, collide: 0 });
+        next = acc + bw * s0 * (0.5 + r(4) * 0.08);
+        // a second wall row on tall faces, set back on the face at the first row's shoulder
+        if (rise > 20) {
+          const yb = c.foot - 0.8 + bh * s0 * 0.75, s0b = s0 * (0.85 + r(12) * 0.25);
+          let t = 0; while (t < c.prof.length - 1 && c.prof[t] < yb) t++;
+          const backb = t + bd * s0b * 0.5;
+          out.push({ kind: 'wall', asset: 'namaqualand_cliff_02', x: c.x - c.nx * backb + c.nz * (r(13) - 0.5) * 8, z: c.z - c.nz * backb - c.nx * (r(13) - 0.5) * 8,
+            y: yb, s: s0b, yaw: yaw + (r(14) - 0.5) * 0.4, lean: -0.1, h: bh * s0b, cx: c.x - c.nx * backb, cz: c.z - c.nz * backb, collide: 0, row: 2 });
+        }
+        // summit: a large mass on the crest line behind (every other column), the skyline made of rock
+        const top = c.prof[c.prof.length - 1];
+        if (r(8) < 0.6 && top - c.foot > 12) {
+          const [mw, mh, md] = PHOTO_KIT.mountainside, s2 = clamp((top - c.foot) * 0.32 / mh + 1.6, 2.2, 5) * (0.9 + r(9) * 0.2);
+          let t = 0; while (t < c.prof.length - 1 && c.prof[t] < top - 4) t++;
+          const back2 = t + md * s2 * 0.4;
+          out.push({ kind: 'upper', asset: 'mountainside', x: c.x - c.nx * back2 + c.nz * (r(10) - 0.5) * 10, z: c.z - c.nz * back2 - c.nx * (r(10) - 0.5) * 10,
+            y: top - mh * s2 * 0.55, s: s2, yaw: yaw + (r(11) - 0.5) * 0.9, lean: -0.05, h: mh * s2, cx: c.x - c.nx * back2, cz: c.z - c.nz * back2, collide: 0 });
+        }
+        // upper mass
+        const wallTop = c.foot - 0.8 + bh * s0;
+        if (c.top - wallTop > 4) {
+          const [mw, mh, md] = PHOTO_KIT.mountainside, s1 = clamp((c.top - wallTop + 6) / mh, 1.2, 4.5) * (0.9 + r(5) * 0.2);
+          let t = 0; while (t < c.prof.length - 1 && c.prof[t] < wallTop - 2) t++;
+          const back1 = t + md * s1 * 0.5;
+          out.push({ kind: 'upper', asset: 'mountainside', x: c.x - c.nx * back1 + c.nz * (r(6) - 0.5) * 6, z: c.z - c.nz * back1 - c.nx * (r(6) - 0.5) * 6, y: wallTop - 3,
+            s: s1, yaw: yaw + (r(7) - 0.5) * 0.5, lean: -0.08, h: mh * s1, cx: c.x - c.nx * back1, cz: c.z - c.nz * back1, collide: 0 });
+        }
+      }
+    }
+    // foreground: rock masses on the walkable side slopes (the corridor's flanks), clear of the road by 2.5 m, sunk
+    // 35 %, faced to the road; they get colliders (three along a long wall piece), so the walkable area follows them
+    const R0 = geo.rect;
+    for (let z = R0.z0; z > R0.z1; z -= 9) for (let x = R0.x0; x < R0.x1; x += 9) {
+      const hx = hash(Math.round(x) + 41, Math.round(z) - 17), hz = hash(Math.round(x) - 23, Math.round(z) + 29);
+      const px = x + (hx - 0.5) * 7, pz = z + (hz - 0.5) * 7;
+      if (!keep(px, pz) || Geo.distAt(geo, I, px, pz) !== 0) continue;
+      const gx = (VH(px + 2, pz) - VH(px - 2, pz)) / 4, gz = (VH(px, pz + 2) - VH(px, pz - 2)) / 4, sl = Math.hypot(gx, gz);
+      if (sl < 0.2 || sl > 0.62) continue;
+      const near = roadNearest(px, pz);
+      const long = hx < 0.55, asset = long ? 'namaqualand_cliff_02' : 'mountainside', [w, h, d] = PHOTO_KIT[asset];
+      const sc = long ? 0.45 + hz * 0.4 : 0.5 + hz * 0.4, half = Math.max(w, d) * sc * 0.5;
+      if (near.d - half * 0.55 < near.hw + 2.5) continue;
+      if (out.some(o => Math.hypot(o.cx - px, o.cz - pz) < 7 + half * 0.5)) continue;
+      const yaw = Math.atan2(near.x - px, near.z - pz) + (hz - 0.5) * 0.5;   // the scanned face (+Z) toward the road
+      let lo = Infinity;
+      for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) lo = Math.min(lo, VH(px + a * w * sc * 0.4, pz + b * d * sc * 0.4));
+      const piece = { kind: 'fg', asset, x: px, z: pz, y: lo - h * sc * 0.35, s: sc, yaw, lean: -0.05, h: h * sc, cx: px, cz: pz, collide: 0, colliders: [] };
+      // colliders: along the piece's width (its local X), radius from its depth
+      const ax = Math.cos(yaw), az = -Math.sin(yaw), n = long ? 3 : 1;
+      for (let k = 0; k < n; k++) {
+        const f = n === 1 ? 0 : (k / (n - 1) - 0.5) * w * sc * 0.7;
+        piece.colliders.push({ x: px + ax * f, z: pz + az * f, r: Math.min(w, d) * sc * 0.38, y0: piece.y - 1, y1: piece.y + h * sc });
+      }
+      out.push(piece);
+      if (out.filter(o => o.kind === 'fg').length >= 16) break;
+    }
+    // seat the upper, summit and slope masses on the lowest shown ground under their footprint, sunk 15 % of their
+    // height (nothing floats where the crest falls away)
+    for (const o of out) {
+      if (o.kind === 'wall') continue;
+      const [w, h, d] = PHOTO_KIT[o.asset], fx = Math.sin(o.yaw), fz = Math.cos(o.yaw), hw = w * o.s * 0.42, hd = d * o.s * 0.42;
+      let lo = Infinity;
+      for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]])
+        lo = Math.min(lo, VH(o.x + fz * a * hw + fx * b * hd, o.z - fx * a * hw + fz * b * hd));
+      o.y = Math.min(o.y, lo - h * o.s * 0.15);
+    }
+    // slope masses in the rocky slopes (5–40 m from the walkable ground, not where a wall already stands)
+    const R = geo.rect;
+    for (let z = R.z0; z > R.z1; z -= 16) for (let x = R.x0; x < R.x1; x += 16) {
+      const hx = hash(Math.round(x) + 5, Math.round(z) - 9), hz = hash(Math.round(x) - 3, Math.round(z) + 11);
+      const px = x + (hx - 0.5) * 12, pz = z + (hz - 0.5) * 12;
+      if (!keep(px, pz)) continue;
+      const d = Geo.distAt(geo, I, px, pz);
+      if (d < 6 || d > 40) continue;
+      const gx = (VH(px + 3, pz) - VH(px - 3, pz)) / 6, gz = (VH(px, pz + 3) - VH(px, pz - 3)) / 6, sl = Math.hypot(gx, gz);
+      if (sl < 0.25 || sl > 1.4) continue;
+      if (out.some(o => Math.hypot(o.cx - px, o.cz - pz) < o.s * 6)) continue;
+      const [mw, mh, md] = PHOTO_KIT.mountainside, s = 0.9 + hx * 1.3;
+      // the scanned face down the slope (toward the walkable ground below)
+      out.push({ kind: 'slope', asset: 'mountainside', x: px, z: pz, y: Math.min(VH(px, pz), VH(px + 3, pz), VH(px - 3, pz), VH(px, pz + 3), VH(px, pz - 3)) - mh * s * 0.45, s, yaw: Math.atan2(-gx, -gz) + (hz - 0.5) * 0.6, lean: -0.1,
+        h: mh * s, cx: px, cz: pz, collide: 0 });
+    }
+    return out;
+  }
+
   // distance to the U2 roads and the plaza trail (for the ground relief, before any composition)
   function roadOnly(I) {
     const lines = [...I.PATHS.filter(p => U2_PATHS.includes(p.id)).map(p => p.pts), TRAIL];
@@ -431,14 +551,46 @@
     // the U2 ground itself first (the plan grid: walking and collision follow), then the mountains' shown surface
     const relief = Geo && !grid.u2Relief ? Geo.groundRelief(I, grid, RECT, roadOnly(I)) : null;
     if (relief) grid.u2Relief = relief;
-    const geo = Geo ? Geo.sculpt(I, grid, RECT, seeds) : null;
+    const geo = Geo ? Geo.sculpt(I, grid, RECT, seeds, { calm: (x, z) => 0.3 + 0.7 * sstep(SLICE.radius, SLICE.radius + 30, sliceDist(x, z)) }) : null;
     if (geo) geo.stats.groundRelief = grid.u2Relief;
     const vgrid = geo ? Object.assign({}, grid, { h: geo.vis }) : grid;
     const reachAt = geo ? (x, z) => Geo.distAt(geo, I, x, z) === 0 : (x, z) => I.slopeGrid(grid, x, z) <= I.MAX_SLOPE;
     const comp = compose(I, vgrid, reachAt);
     // the slice's rock faces: block columns along its cliff feet (data; colliders for the foot blocks)
     comp.chains = geo ? Geo.cliffChains(I, geo) : [];
-    comp.kit = geo ? [...Geo.kitbash(comp.chains, inSlice), ...Geo.outcrops(I, geo, inSlice)] : [];
+    // the slice's scree at the cliff feet (small fallen fragments); its cliffs are the photogrammetry kit below
+    comp.kit = geo ? Geo.kitbash(comp.chains, inSlice).filter(b => b.tier === -1) : [];
+    comp.photo = geo ? photoCompose(I, geo, comp.chains, inSlice) : [];
+    // the scans are the visible cliff: behind each wall / upper mass, the shown terrain sinks under a steep plane
+    // starting at the scan's front (walking and collision keep the plan's grid)
+    if (geo && comp.photo.length) {
+      // foreground pieces stand on walkable ground (sunk into it): the shown ground there stays the plan's
+      const carves = comp.photo.filter(p => p.kind !== 'fg').map(p => {
+        const [w, h, d] = PHOTO_KIT[p.asset], fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+        return { front: p.kind === 'wall' || p.kind === 'upper', fx, fz, px: p.x, pz: p.z, ox: p.x + fx * d * p.s * 0.5, oz: p.z + fz * d * p.s * 0.5,
+          hw: w * p.s * 0.5, hd: d * p.s * 0.5, depth: d * p.s, foot: p.y + 0.6, cap: p.y + h * p.s * 0.5, h: h * p.s, r: Math.hypot(w * p.s, d * p.s) };
+      });
+      const vh0 = geo.visualHeight;
+      geo.visualHeight = (x, z) => {
+        let v = vh0(x, z);
+        for (const c of carves) {
+          const dx = x - c.px, dz = z - c.pz;
+          if (dx * dx + dz * dz > c.r * c.r) continue;
+          // in the piece's frame: u across its width, a along its depth (both −1 … 1 inside its footprint)
+          const u = Math.abs(dx * c.fz - dz * c.fx) / c.hw, a = (dx * c.fx + dz * c.fz) / c.hd;
+          if (u > 1.05 || Math.abs(a) > 1.05) continue;
+          const rr = Math.max(u, Math.abs(a));
+          // the scan emerges: the terrain stays under half its height inside the footprint, rising toward its rim
+          let lim = c.cap + c.h * 0.6 * sstep(0.75, 1.05, rr);
+          // walls and upper masses: below a steep plane from the scanned front (the scan is the visible face)
+          if (c.front) { const b = (c.hd - (dx * c.fx + dz * c.fz)); lim = Math.min(lim, c.foot + Math.max(0, b) * 2.5 + Math.pow(Math.min(u, 1), 4) * 40); }
+          if (lim < v) v = lim;
+        }
+        return v;
+      };
+      comp.carves = carves.length;
+    }
+    for (const p of comp.photo) for (const c of p.colliders || []) comp.colliders.push({ ...c, tag: 'u2-rock' });
     for (const b of comp.kit) if (b.collide) comp.colliders.push({ x: b.x, z: b.z, r: b.collide, y0: b.y - 1, y1: b.y + b.h, tag: 'u2-rock' });
     return { geo, vgrid, comp };
   }
@@ -546,9 +698,9 @@
         group.add(lod);
       };
       // switch distances by screen size (measured at the iPhone viewport): the near level only while it reads
-      for (const r of comp.relics) lodObject(r.name, [[0, 0], [1, 28], [2, 90]], r, null, mat);
+      for (const r of comp.relics) lodObject(r.name, [[0, 0], [1, 20], [2, 70]], r, null, mat);
       const fixes = {};
-      for (const r of comp.ruins) lodObject(r.name, [[0, 0], [1, 26]], r, fixes[r.name] = fixes[r.name] || pivot(r.name));
+      for (const r of comp.ruins) lodObject(r.name, [[0, 0], [1, 12]], r, fixes[r.name] = fixes[r.name] || pivot(r.name));   // LOD0 is 13–30 k triangles: near only
       // the slice's rock faces: block columns, instanced per piece and level, the terrain's tri-planar rock material
       if (comp.kit.length) {
         const rockMat = root.SinIrkallaTerrain.createCliffMaterial(T, ctx.material());
@@ -564,12 +716,53 @@
           const raw = box.getSize(new T.Vector3());
           const levels = [0, 1, 2].map(k => lodOf(kind, k).map(p => {
             const m = new T.InstancedMesh(p.geometry, rockMat, list.length);
-            m.name = 'U2_Kit_' + kind + '_I' + k; m.count = 0; m.frustumCulled = false;
+            m.name = 'U2_Kit_' + kind + '_I' + k; m.count = 0;      // culled by its instances' bounds (computed per update)
             m.userData.local = fix.clone().multiply(p.matrix);
-            m.castShadow = k < 2; m.receiveShadow = true; group.add(m); return m;
+            m.castShadow = false; m.receiveShadow = true; group.add(m); return m;   // scree: contact shading, no shadow pass
           }));
           res.kit.push({ kind, list, raw, levels });
         }
+      }
+      // the photogrammetry cliffs: the scans' own materials (their maps and UVs), instanced per 64 m cell, per
+      // asset and per level, so a visible rock never draws the far ones; LOD by apparent size (see photoLod)
+      if (comp.photo.length) {
+        const names = [...new Set(comp.photo.map(p => p.asset))];
+        const gls = await Promise.all(names.map(n => gltfLoader.loadAsync(url(BASE + 'kit/' + n + '.glb'))));
+        if (state.phase !== 'loading') { for (const g of gls) g.scene.traverse(o => o.geometry?.dispose()); release(); return; }
+        res.photo = { cells: new Map(), assets: {}, list: comp.photo.map(p => ({ ...p, lod: -1, px: 0 })), dirty: true };
+        names.forEach((n, ni) => {
+          const sc = gls[ni].scene; sc.updateMatrixWorld(true);
+          const levels = [];
+          sc.traverse(o => {
+            if (!o.isMesh) return;
+            const m = /_LOD(\d)$/.exec(o.name) || /_LOD(\d)$/.exec(o.parent?.name || '');
+            if (!m) return;
+            levels[+m[1]] = { geometry: o.geometry, material: o.material, matrix: o.matrixWorld.clone() };
+            res.geometries.add(o.geometry);
+            if (!res.materials.includes(o.material)) res.materials.push(o.material);
+            for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (o.material[k] && !res.textures.includes(o.material[k])) res.textures.push(o.material[k]);
+          });
+          const size = PHOTO_KIT[n];
+          res.photo.assets[n] = { levels: levels.filter(Boolean), radius: Math.max(...size) / 2,
+            tint: n === 'namaqualand_cliff_02' ? [0.97, 0.94, 0.91] : [1.0, 0.97, 0.94] };
+        });
+        // the cells: one instanced mesh per (cell, asset, level), sized to the instances it may hold
+        for (const it of res.photo.list) {
+          const key = Math.floor(it.cx / 64) + ',' + Math.floor(it.cz / 64) + ',' + it.asset;
+          if (!res.photo.cells.has(key)) res.photo.cells.set(key, { asset: it.asset, items: [], meshes: [] });
+          res.photo.cells.get(key).items.push(it);
+        }
+        for (const cell of res.photo.cells.values()) {
+          const A = res.photo.assets[cell.asset];
+          cell.meshes = A.levels.map((L, k) => {
+            const m = new T.InstancedMesh(L.geometry, L.material, cell.items.length);
+            m.name = 'U2_Photo_' + cell.asset + '_L' + k; m.count = 0;
+            m.castShadow = k === 0; m.receiveShadow = true;     // only the near level casts (the shadow map covers ±75 m)
+            m.setColorAt(0, col.setRGB(1, 1, 1)); m.userData.local = L.matrix;
+            group.add(m); return m;
+          });
+        }
+        state.counts.photo = { pieces: res.photo.list.length, cells: res.photo.cells.size };
       }
       // fallen blocks and rubble: instanced per kind, LOD buckets by distance
       const inst = (name, list, material, fix, levels) => levels.map(k => {
@@ -578,9 +771,9 @@
           const m = new T.InstancedMesh(p.geometry, material || p.material, Math.max(1, list.length));
           m.name = 'U2_' + name + '_I' + k; m.count = 0;
           m.userData.local = fix ? fix.clone().multiply(p.matrix) : p.matrix;
-          m.castShadow = k < 2; m.receiveShadow = true;
+          m.castShadow = k === 0; m.receiveShadow = true;
           m.setColorAt(0, col.setRGB(1, 1, 1));
-          m.frustumCulled = false; group.add(m); return m;
+          group.add(m); return m;                               // culled by its instances' bounds (computed per update)
         });
       });
       // stones: one low-poly rock (displaced icosahedron, flattened), one instanced draw within 70 m
@@ -595,7 +788,7 @@
         res.materials.push(pm);
         const im = new T.InstancedMesh(pg, pm, Math.max(1, comp.pebbles.length));
         im.name = 'U2_Stones_I0'; im.count = 0; im.userData.local = new T.Matrix4(); im.castShadow = false; im.receiveShadow = true;
-        im.setColorAt(0, col.setRGB(1, 1, 1)); im.frustumCulled = false; group.add(im);
+        im.setColorAt(0, col.setRGB(1, 1, 1)); group.add(im);
         res.sets.push({ kind: 'Stones', list: comp.pebbles, levels: [[im]] });
       }
       for (const kind of ['StoneFragment', 'MasonryRubble', 'Rubble']) {
@@ -604,37 +797,8 @@
         const ruin = kind !== 'Rubble';
         res.sets.push({ kind, list, levels: inst(kind, list, ruin ? null : mat, ruin ? pivot(kind) : null, ruin ? [0, 1] : [0, 1, 2]) });
       }
-      // the cliff faces: rock curtains along every cliff foot the U2 routes see, in 48 m chunks, LOD0 / LOD1
-      if (geo && root.SinIrkallaGeology.cliffChains) {
-        const Geo = root.SinIrkallaGeology, cliffMat = root.SinIrkallaTerrain.createCliffMaterial(T, ctx.material());
-        res.materials.push(cliffMat);
-        const chains = comp.chains, CH = 32;
-        let tris = 0, chunks = 0, tChunk = performance.now();
-        for (const chain of chains) {
-          // only what the U2 roads see (other areas' cliffs inside the rectangle stay as they are)
-          const runs = []; let run = [];
-          // (inside the vertical slice the walls are built from rock blocks instead)
-          for (const c of chain) { if (comp.road(c.x, c.z)[0] < 130) run.push(c); else { if (run.length >= 6) runs.push(run); run = []; } }
-          if (run.length >= 6) runs.push(run);
-          for (const r of runs) for (let k = 0; k < r.length - 1; k += CH) {
-            const slice = r.slice(k, Math.min(r.length, k + CH + 1));
-            if (slice.length < 3) continue;
-            const lod = new T.LOD(); lod.name = 'U2_Cliff_' + chunks++;
-            // the vertical slice: the quality model (finer rows, every chain point, deeper relief)
-            const sl = inSlice(slice[slice.length >> 1].x, slice[slice.length >> 1].z);
-            (sl ? [[1.0, 1, 0, 1.8], [2.5, 2, 70, 1.8], [5, 4, 180, 1.8]] : [[2.0, 1, 0, 1], [4.5, 3, 140, 1]]).forEach(([rowStep, stride, dist, gain], level) => {
-              const c = Geo.curtain(slice, rowStep, stride, gain), g = new T.BufferGeometry();
-              g.setAttribute('position', new T.BufferAttribute(c.position, 3));
-              g.setIndex(new T.BufferAttribute(c.index, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
-              const m = new T.Mesh(g, cliffMat); m.castShadow = level === 0; m.receiveShadow = true; m.matrixAutoUpdate = false;
-              res.geometries.add(g); lod.addLevel(m, dist); if (!level) tris += c.index.length / 3;
-            });
-            group.add(lod);
-            if (performance.now() - tChunk > 8) { await frame(); tChunk = performance.now(); }   // spread the build
-          }
-        }
-        state.counts.cliffChunks = chunks; state.counts.cliffTris = tris;
-      }
+      // (the procedural rock curtains are retired: the slice's cliffs are photogrammetry scans; the rest of U2 keeps
+      //  its sculpted terrain until the slice is approved and the method is extended)
       dustFx = dust(T); group.add(dustFx.points);
       veilFx = veils(T, comp); group.add(veilFx.mesh);
       const far = backdrop(T, I); group.add(far);
@@ -679,7 +843,44 @@
         }
         counts[k]++;
       }
-      set.levels.forEach((ms, k) => ms.forEach(m => { m.count = counts[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }));
+      set.levels.forEach((ms, k) => ms.forEach(m => { m.count = counts[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; if (counts[k]) m.computeBoundingSphere(); }));
+      return counts;
+    }
+
+    // Photogrammetry LOD by apparent size (pixels of the piece's height on screen), with hysteresis: a piece moves
+    // to a finer level above 1.15 × the threshold, back to a coarser one below 0.87 ×, so it never flickers.
+    const PHOTO_PX = [360, 140, 50];
+    function photoLod(cam, cx, cy, cz) {
+      const P = res.photo, K = (innerHeight || 720) / (2 * Math.tan((cam.fov || 50) * Math.PI / 360));
+      let changed = P.dirty;
+      const counts = [0, 0, 0, 0];
+      for (const it of P.list) {
+        const A = P.assets[it.asset], n = A.levels.length;
+        const d = Math.max(1, Math.hypot(it.cx - cx, it.y + it.h * 0.5 - cy, it.cz - cz)), px = it.h / d * K;
+        let k = it.lod < 0 ? 0 : it.lod;
+        if (it.lod < 0) { k = 0; while (k < n - 1 && px < PHOTO_PX[Math.min(k, 2)]) k++; }
+        else {
+          while (k > 0 && px > PHOTO_PX[k - 1] * 1.15) k--;
+          while (k < n - 1 && px < PHOTO_PX[Math.min(k, 2)] * 0.87) k++;
+        }
+        if (k !== it.lod) { it.lod = k; changed = true; }
+        counts[k]++;
+      }
+      if (changed) {
+        for (const cell of P.cells.values()) {
+          const A = P.assets[cell.asset], cnt = cell.meshes.map(() => 0);
+          for (const it of cell.items) {
+            const m = cell.meshes[it.lod];
+            q.setFromEuler(e.set(it.lean, it.yaw, 0, 'YXZ'));
+            tmp.compose(v.set(it.x, it.y, it.z), q, sc.setScalar(it.s)).multiply(m.userData.local);
+            const tv = 0.96 + hash(Math.round(it.x * 13), Math.round(it.z * 13)) * 0.08;
+            m.setColorAt(cnt[it.lod], col.setRGB(A.tint[0] * tv, A.tint[1] * tv, A.tint[2] * tv));
+            m.setMatrixAt(cnt[it.lod]++, tmp);
+          }
+          cell.meshes.forEach((m, k) => { m.count = cnt[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; if (cnt[k]) m.computeBoundingSphere(); });
+        }
+        P.dirty = false;
+      }
       return counts;
     }
 
@@ -687,14 +888,15 @@
     function kitBucket(set, cx, cz) {
       const counts = [0, 0, 0];
       for (const it of set.list) {
-        const dd = Math.hypot(it.x - cx, it.z - cz), k = dd < 45 ? 0 : dd < 160 ? 1 : dd < 1500 ? 2 : -1;
+        // scree: small pieces, the light levels suffice (measured: LOD0 cost 106 k triangles for 84 stones)
+        const dd = Math.hypot(it.x - cx, it.z - cz), k = dd < 20 ? 1 : dd < 220 ? 2 : -1;
         if (k < 0) continue;
         q.setFromEuler(e.set(it.dip, it.yaw, it.roll, 'YXZ'));
         sc.set(it.w / set.raw.x, it.h / set.raw.y, it.d / set.raw.z);
         for (const m of set.levels[k]) { tmp.compose(v.set(it.x, it.y, it.z), q, sc).multiply(m.userData.local); m.setMatrixAt(counts[k], tmp); }
         counts[k]++;
       }
-      set.levels.forEach((ms, k) => ms.forEach(m => { m.count = counts[k]; m.instanceMatrix.needsUpdate = true; }));
+      set.levels.forEach((ms, k) => ms.forEach(m => { m.count = counts[k]; m.instanceMatrix.needsUpdate = true; if (counts[k]) m.computeBoundingSphere(); }));
       return counts;
     }
 
@@ -718,10 +920,11 @@
         dustFx.uniforms.uTime.value += dt;
         veilFx.uniforms.uTime.value += dt;
         dustFx.uniforms.uCam.value.copy(camLocal);
-        if (!lastBucket || Math.hypot(camLocal.x - lastBucket[0], camLocal.z - lastBucket[1]) > 6) {
+        if (!lastBucket || Math.hypot(camLocal.x - lastBucket[0], camLocal.z - lastBucket[1]) > 3) {
           lastBucket = [camLocal.x, camLocal.z];
           if (res.kit) state.counts.kitLod = res.kit.map(sk => kitBucket(sk, camLocal.x, camLocal.z));
-          state.counts.blockLod = res.sets.map(s => bucket(s, camLocal.x, camLocal.z, s.kind === 'Stones' ? [55] : s.levels.length === 3 ? [30, 110, 600] : [22, 400]));
+          if (res.photo) state.counts.photoLod = photoLod(camera, camLocal.x, camLocal.y, camLocal.z);
+          state.counts.blockLod = res.sets.map(s => bucket(s, camLocal.x, camLocal.z, s.kind === 'Stones' ? [55] : s.levels.length === 3 ? [30, 110, 250] : [22, 250]));
         }
       },
       ready: () => pending || Promise.resolve(),
@@ -729,5 +932,5 @@
     };
   }
 
-  root.SinIrkallaU2 = { create, plan, RECT, SPLAT, PLAZA, REF, TRAIL, LOAD, UNLOAD, CENTRE, compose, splat };
+  root.SinIrkallaU2 = { create, plan, PHOTO_KIT, SLICE, sliceDist, RECT, SPLAT, PLAZA, REF, TRAIL, LOAD, UNLOAD, CENTRE, compose, splat };
 })(typeof window !== 'undefined' ? window : globalThis);

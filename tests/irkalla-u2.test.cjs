@@ -133,3 +133,40 @@ test('wiring: scripts load before the world, the build id moves, no developer-mo
   for (const f of ['irkalla-terrain.js', 'irkalla-atmosphere.js', 'irkalla-u2-geology.js', 'irkalla-u2.js']) { assert.ok(at(f) > 0, f); assert.ok(at(f) < at('irkalla-world.js'), f + ' before the world'); }
   for (const f of ['irkalla-terrain.js', 'irkalla-atmosphere.js', 'irkalla-u2-geology.js', 'irkalla-u2.js']) assert.ok(!/SinDevHub/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f);
 });
+
+test('photogrammetry kit: CC0 assets only in the repository, sizes, LODs, KTX2', () => {
+  const kit = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/irkalla/u2/kit/kit.json'), 'utf8'));
+  for (const a of kit.assets) {
+    assert.match(a.licence, /CC0/, a.name + ' must be CC0 to be committed');
+    assert.deepEqual(U2.PHOTO_KIT[a.name], a.size, a.name);
+    for (let k = 1; k < a.triangles.lods.length; k++) assert.ok(a.triangles.lods[k] < a.triangles.lods[k - 1], a.name + ' LOD' + k);
+    const b = fs.readFileSync(path.join(ROOT, 'assets/irkalla/u2/kit', a.name + '.glb')), jl = b.readUInt32LE(12), j = JSON.parse(b.slice(20, 20 + jl).toString());
+    assert.ok(j.images.every(im => im.mimeType === 'image/ktx2'), a.name + ' textures');
+    assert.ok((j.extensionsUsed || []).includes('EXT_meshopt_compression'));
+    // UVs never quantised (the earlier atlas distortion): TEXCOORD_0 stays float
+    for (const m of j.meshes) for (const p of m.primitives) assert.equal(j.accessors[p.attributes.TEXCOORD_0].componentType, 5126, a.name);
+  }
+  // the Quixel / Fab scans are never committed (public repository): only the git-ignored local folder may hold them
+  assert.ok(kit.excluded.some(e => /Quixel/.test(e.source)));
+  const ignore = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
+  assert.ok(/assets\/irkalla\/u2\/local\//.test(ignore));
+  for (const f of fs.readdirSync(path.join(ROOT, 'assets/irkalla/u2/kit'))) assert.ok(!/vmjecjd|vmnmaax|vmiecie/.test(f), f);
+});
+
+test('the slice: scanned cliffs from base to summit, faces to the road, seated, routes clear', () => {
+  assert.ok(comp.photo.length >= 20, 'photo pieces ' + comp.photo.length);
+  for (const k of ['wall', 'upper', 'slope']) assert.ok(comp.photo.some(p => p.kind === k), k);
+  for (const p of comp.photo) {
+    assert.ok(U2.sliceDist(p.cx, p.cz) < U2.SLICE.radius + 45, 'outside the slice and its bordering mountains: ' + p.cx + ',' + p.cz);
+    assert.ok(p.y <= I.sampleGrid(vgrid, p.cx, p.cz) + 0.5, p.kind + ' floating at ' + p.cx.toFixed(0) + ',' + p.cz.toFixed(0));
+  }
+  // walls: their front stays at the walkable edge (the scan never narrows the road)
+  for (const p of comp.photo.filter(q => q.kind === 'wall')) {
+    const [w, h, d] = U2.PHOTO_KIT[p.asset], fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+    const front = [p.x + fx * d * p.s * 0.5, p.z + fz * d * p.s * 0.5];
+    // at least 5 m of clear half-width from the route's centre line (the corridor is ~12 m wide between its walls)
+    assert.ok(comp.road(front[0], front[1])[0] >= 5, 'wall front intrudes on the road at ' + front.map(v => v.toFixed(1)));
+  }
+  // no curtain chain is built inside the slice any more (the scans are the cliff there)
+  assert.ok(!comp.kit.some(b => b.tier >= 0), 'only scree remains of the block kit');
+});

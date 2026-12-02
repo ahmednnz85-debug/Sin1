@@ -1,0 +1,147 @@
+{
+ "generated": "tools/irkalla-u2/build-photo-kit.cjs",
+ "assets": [
+  {
+   "name": "namaqualand_cliff_02",
+   "front": [
+    -0.093,
+    0.9957
+   ],
+   "role": "long cliff wall",
+   "licence": "CC0 (Poly Haven)",
+   "size": [
+    20.23,
+    7.18,
+    6.59
+   ],
+   "triangles": {
+    "source": 194080,
+    "lods": [
+     12000,
+     3999,
+     1299,
+     884
+    ]
+   },
+   "bytes": {
+    "sourceZip": 15518827,
+    "glb": 6478600
+   },
+   "textures": [
+    {
+     "slot": "base",
+     "size": 2048,
+     "format": "ETC1S",
+     "before": 2845716,
+     "after": 876544
+    },
+    {
+     "slot": "normal",
+     "size": 2048,
+     "format": "UASTC",
+     "before": 4125317,
+     "after": 5165126
+    },
+    {
+     "slot": "arm",
+     "size": 1024,
+     "format": "ETC1S",
+     "before": 2846951,
+     "after": 225728
+    }
+   ],
+   "textureSize": [
+    2048,
+    2048,
+    1024
+   ]
+  },
+  {
+   "name": "mountainside",
+   "front": [
+    0.0758,
+    0.9971
+   ],
+   "role": "mountain mass",
+   "licence": "CC0 (Poly Haven)",
+   "size": [
+    10.21,
+    10.52,
+    5.25
+   ],
+   "triangles": {
+    "source": 153472,
+    "lods": [
+     11998,
+     4000,
+     1299,
+     379
+    ]
+   },
+   "bytes": {
+    "sourceZip": 15368010,
+    "glb": 2702608
+   },
+   "textures": [
+    {
+     "slot": "base",
+     "size": 2048,
+     "format": "ETC1S",
+     "before": 3557566,
+     "after": 967299
+    },
+    {
+     "slot": "normal",
+     "size": 1024,
+     "format": "UASTC",
+     "before": 4568125,
+     "after": 1338267
+    },
+    {
+     "slot": "arm",
+     "size": 1024,
+     "format": "ETC1S",
+     "before": 2829509,
+     "after": 226444
+    }
+   ],
+   "textureSize": [
+    2048,
+    1024,
+    1024
+   ]
+  }
+ ],
+ "excluded": [
+  {
+   "name": "rock_face_01",
+   "source": "Poly Haven (CC0)",
+   "reason": "green lichen and a blue-grey tone: against the desert identity (no greenery)"
+  },
+  {
+   "name": "rock_face_02",
+   "source": "Poly Haven (CC0)",
+   "reason": "covered in green moss: against the desert identity (no greenery)"
+  },
+  {
+   "name": "namaqualand_cliff_01",
+   "source": "Poly Haven (CC0)",
+   "reason": "rounded granite boulders with green lichen: not the jagged sandstone of the reference"
+  },
+  {
+   "name": "huge_sandstone_cliff_vmjecjd",
+   "source": "Quixel / Fab",
+   "reason": "best visual match, but the Fab Standard License forbids redistributing it (raw or derived) from this public repository; build locally with --quixel only"
+  },
+  {
+   "name": "massive_sandstone_cliff_vmnmaax",
+   "source": "Quixel / Fab",
+   "reason": "same licence restriction"
+  },
+  {
+   "name": "sandstone_cliff_vmiecie",
+   "source": "Quixel / Fab",
+   "reason": "same licence restriction"
+  }
+ ]
+}

@@ -204,6 +204,9 @@ async function place(page, p, yaw) {
         await page.evaluate(() => { const st = window.PalaceInterior.irkalla(); st.root.getObjectByName('IRK_Sectors').visible = false; });
         await shot(page, tag + '-k1-kitonly.jpg', { at: [45, 115, 35], look: [-35, 40, -55], fov: 55 });
         await shot(page, tag + '-k2-kitonly.jpg', { at: [-6, 41.5, -30], look: [14, 52, -20], fov: 60 });
+        await shot(page, tag + '-k3-top.jpg', { at: [-30, 260, -45], look: [-30, 40, -46], fov: 45 });
+        await page.evaluate(() => { const st = window.PalaceInterior.irkalla(); st.root.getObjectByName('IRK_Sectors').visible = true; });
+        await shot(page, tag + '-k4-top-terrain.jpg', { at: [-30, 260, -45], look: [-30, 40, -46], fov: 45 });
         await page.evaluate(() => { const st = window.PalaceInterior.irkalla(); st.root.getObjectByName('IRK_Sectors').visible = true; });
       }
       console.log('slice shots', tag);
@@ -211,7 +214,8 @@ async function place(page, p, yaw) {
     if (run('budget')) {
       // triangles in the main view by category (frustum-visible), at the reference eye and on the plaza
       report.budget = [];
-      for (const [name, p, yaw] of [['reference-eye', [U2.REF.eye[0], 45, U2.REF.eye[1]], -2.07], ['plaza', [C[0] + 30, 45, C[1] + 5], -Math.PI / 2]]) {
+      for (const [name, p, yaw] of [['reference-eye', [U2.REF.eye[0], 45, U2.REF.eye[1]], -2.07], ['plaza', [C[0] + 30, 45, C[1] + 5], -Math.PI / 2],
+        ['slice-gate', [0, 40, -5], Math.PI], ['slice-exit', [-34, 40.6, -54], Math.atan2(-36, -30)]].filter(v => !opt('views') || opt('views').split(',').includes(v[0]))) {
         await place(page, p, yaw);
         await page.waitForFunction(() => window.PalaceInterior.irkalla().sectorsInfo().filter(s => s.want === 0).every(s => s.built[0]), null, { timeout: 300000 });
         await waitGame(page, 1);
@@ -225,7 +229,7 @@ async function place(page, p, yaw) {
             let lodHidden = false; for (let q = o.parent; q; q = q.parent) if (q.visible === false) lodHidden = true; if (lodHidden) return;
             const tris = (geo.index ? geo.index.count : geo.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1);
             const n = o.name || o.parent?.name || o.type;
-            const cat = /^IRK_S\d/.test(n) ? 'terrain sectors' : /U2_Cliff/.test(n + (o.parent?.parent?.name || '')) ? 'cliff curtains' : /U2_Stones/.test(n) ? 'stones' : /U2_(StoneFragment|MasonryRubble|Rubble)_I/.test(n) ? 'blocks (instanced)'
+            const cat = /^IRK_S\d/.test(n) ? 'terrain sectors' : /U2_Photo/.test(n) ? 'photogrammetry' : /U2_Kit/.test(n) ? 'scree' : /U2_Cliff/.test(n + (o.parent?.parent?.name || '')) ? 'cliff curtains' : /U2_Stones/.test(n) ? 'stones' : /U2_(StoneFragment|MasonryRubble|Rubble)_I/.test(n) ? 'blocks (instanced)'
               : /FarRanges/.test(n) ? 'far ranges' : /Ring|horizon/i.test(n) ? 'horizon ring' : o.isSkinnedMesh ? 'hero' : 'relics, ruins, other';
             out[cat] = (out[cat] || 0) + Math.round(tris);
           });
@@ -292,7 +296,7 @@ async function place(page, p, yaw) {
     }
     if (run('rocks')) {
       // the repository's large rock kits, each mesh alone under the studio light (asset survey)
-      const shots = await page.evaluate(async () => {
+      const shots = await page.evaluate(async (surveyArg) => {
         const g = window.SinDevHub.game(), r = g.renderer, T = THREE;
         const { KTX2Loader } = await T.loadKTX2Loader();
         const k2 = new KTX2Loader().setTranscoderPath('vendor/basis/').detectSupport(r);
@@ -304,13 +308,15 @@ async function place(page, p, yaw) {
         const size = r.getSize(new T.Vector2()), ratio = r.getPixelRatio();
         r.setPixelRatio(1); r.setSize(512, 512, false);
         const out = {};
-        const survey = [['assets/' + encodeURIComponent('اصول درج السنين.glb'), ['Masonry_Archway_Large', 'Masonry_Archway_Small', 'Fluted_Stone_Column_Tall', 'Fluted_Stone_Column_Short',
+        // --survey a,b,c: whole GLB files (asset survey); default: the stone sets checked earlier
+        const survey = surveyArg ? surveyArg.split(',').map(f => [f, ['*']]) : [['assets/' + encodeURIComponent('اصول درج السنين.glb'), ['Masonry_Archway_Large', 'Masonry_Archway_Small', 'Fluted_Stone_Column_Tall', 'Fluted_Stone_Column_Short',
           'Collapsed_Masonry_Rubble_Cluster', 'Detached_Rough_Stone_Fragment', 'Inscribed_Broken_Column_Drum']],
           ['assets/' + encodeURIComponent('اصول قاعة الختم.glb'), ['Collapsed_Stone_And_Broken_Drum_Rubble']]];
         for (const [file, names] of survey) {
           const gl = await loader.loadAsync(file); gl.scene.updateMatrixWorld(true);
-          for (const n of names) {
-            const o = gl.scene.getObjectByName(n); if (!o) { out['missing-' + n] = ''; continue; }
+          for (let n of names) {
+            const o = n === '*' ? (gl.scene.children.find(c => /_LOD0$/.test(c.name)) || gl.scene) : gl.scene.getObjectByName(n); if (!o) { out['missing-' + n] = ''; continue; }
+            if (n === '*') n = file.replace(/^assets\/irkalla\/u2\//, '').replace(/\//g, '_').replace('.glb', '');
             const c = o.clone(); c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); c.scale.copy(o.getWorldScale(new T.Vector3())); c.updateMatrixWorld(true);
             const box = new T.Box3().setFromObject(c), ctr = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3());
             scene.add(c);
@@ -326,7 +332,7 @@ async function place(page, p, yaw) {
         }
         r.setSize(size.x, size.y, false); r.setPixelRatio(ratio);
         return out;
-      });
+      }, opt('survey') || null);
       for (const [k, v] of Object.entries(shots)) { if (/-size$|^missing/.test(k)) { console.log(k, v); continue; } fs.writeFileSync(path.join(OUT, 'rock-' + k + '.jpg'), Buffer.from(v.split(',')[1], 'base64')); }
     }
     if (run('diag')) {
@@ -468,7 +474,16 @@ async function place(page, p, yaw) {
           u.irkLayersOn.value = keep; ts.sort((a, b) => a - b);
           return { frameMsMedian: +ts[30].toFixed(1) };
         });
-        report.perf.push({ name, ...m, layersOffMs: off.frameMsMedian, geometries: i.geometries, textures: i.textures, gpuMB: i.gpuMB, cpuMB: i.cpuMB, lod: { ...i.district.counts, sculpt: undefined } });
+        // main pass alone (the shadow map not re-rendered for one frame) vs. the full frame: the shadow passes' share
+        const split = await page.evaluate(async () => {
+          const r = window.SinDevHub.game().renderer, raf = () => new Promise(res => requestAnimationFrame(res));
+          await raf(); const full = { tris: r.info.render.triangles, calls: r.info.render.calls };
+          r.shadowMap.autoUpdate = false; await raf(); await raf();
+          const main = { tris: r.info.render.triangles, calls: r.info.render.calls };
+          r.shadowMap.autoUpdate = true; await raf();
+          return { mainTriangles: main.tris, mainCalls: main.calls, shadowTriangles: full.tris - main.tris, shadowCalls: full.calls - main.calls };
+        });
+        report.perf.push({ name, ...m, ...split, layersOffMs: off.frameMsMedian, geometries: i.geometries, textures: i.textures, gpuMB: i.gpuMB, cpuMB: i.cpuMB, lod: { ...i.district.counts, sculpt: undefined } });
         console.log('perf', name, JSON.stringify(report.perf[report.perf.length - 1]));
       }
       save();

@@ -170,7 +170,9 @@
   }
 
   // rect: { x0, x1, z0, z1, fade } (local metres); seeds: points on the U2 roads and plazas
-  function sculpt(I, grid, rect, seeds) {
+  function sculpt(I, grid, rect, seeds, opts = {}) {
+    // calm(x, z) in [0, 1]: where the shown cliffs are real scans, the terrain is only their base (no sculpted teeth)
+    const calm = opts.calm || (() => 1);
     const cell = grid.cell, minX = I.WORLD.minX, nx = grid.nx;
     const field = reachField(I, grid, rect, seeds), { i0, j0, W, H: Hn } = field.box;
     // mass weight per grid vertex: 0 on and near reachable ground, 1 deep in the mountain; 0 outside the rect
@@ -189,7 +191,8 @@
       const qx = x + 70 * (fbm(x / 300, z / 300) - 0.5), qz = z + 70 * (fbm(x / 300 + 7, z / 300 - 3) - 0.5);
       const R = ridgedMF(qx / 170, qz / 170, 4), m = fbm(x / 420 - 2, z / 420 + 5);
       // the valley walls: steep, tall (the plate's cliffs rise far above the valley floor)
-      const rise = w * (16 + 88 * Math.pow(R, 1.25) * (0.6 + 0.7 * m)) * (0.75 + 0.25 * sstep(20, 120, d));
+      const cm = calm(x, z), Rc = cm * R + (1 - cm) * 0.35;       // calmed: a broad mass instead of ridged peaks
+      const rise = w * (16 + 88 * Math.pow(Rc, 1.25) * (0.6 + 0.7 * m)) * (0.75 + 0.25 * sstep(20, 120, d));
       vis[gj * nx + gi] = h0 + rise; raised++;
     }
     erode(vis, wgt, grid, i0, j0, W, Hn);
@@ -208,7 +211,7 @@
       const g0 = bil(grid.h, x, z);
       const wx = x + 26 * (fbm(x / 80 + 3, z / 80) - 0.5), wz = z + 26 * (fbm(x / 80, z / 80 - 5) - 0.5);
       let v = base;
-      // gullies: soft furrows down the slopes (the sharp joints are the rock curtains' work)
+      // gullies: soft furrows down the slopes
       v -= w * 3.0 * Math.pow(clamp((ridgedMF(wx / 40 + 7.7, wz / 28 + 1.9, 2) - 0.5) / 0.5, 0, 1), 1.5);
       // beds: broken ledges, present only in patches, their level tilted and warped
       const bedOn = sstep(0.42, 0.7, fbm(x / 150 - 6, z / 150 + 2));
@@ -225,7 +228,7 @@
       return Math.max(v, g0);
     }
     const visualHeight = (x, z) => {
-      const w = bil(wgt, x, z);
+      const w = bil(wgt, x, z) * (0.25 + 0.75 * calm(x, z));
       return w > 0.001 ? detail(x, z, bil(vis, x, z), w) : bil(grid.h, x, z);
     };
     return { vis, wgt, dist: field.dist, reach: field.reach, box: field.box, visualHeight,
@@ -238,13 +241,11 @@
     return sc.dist[j * sc.box.W + i];
   }
 
-  // ---------------------------------------------------------------- cliff faces (rock curtains)
-  // A height field cannot draw a vertical cliff. Along every cliff foot (the edge of the reachable ground
-  // where the shown surface rises steeply behind it) a curtain of rock is generated from the foot to the
-  // crest: each row follows the sculpted face at its height, then is displaced along the face's outward
-  // normal by the geology: overhanging bed ledges (thickness varying along the cliff), vertical joints,
-  // blocky fractures. Its foot stays on the edge (no displacement within 2.5 m of the ground), so walkable
-  // ground never changes. Pure data: positions + indices per chunk, two levels of detail.
+  // ---------------------------------------------------------------- cliff feet
+  // The cliff feet of the walkable ground: contours of the reachable field (marching squares), smoothed and
+  // resampled every 1.5 m, each point with its outward normal (toward the walkable ground) and the profile of the
+  // shown face behind it (heights along the inward normal, 1 m steps, monotone), its foot and the top of its
+  // steep band. The district composes its rock along these (photogrammetry walls and masses, scree).
   function cliffChains(I, sc, opts = {}) {
     const { reach, box } = sc, { i0, j0, W, H: Hn } = box, cell = 4, minX = I.WORLD.minX, VH = sc.visualHeight;
     const P = (i, j) => [minX + (i0 + i) * cell, -(j0 + j) * cell];
@@ -310,9 +311,7 @@
         // into the mass: the sculpted face (envelope of the visual heights along the inward ray)
         const foot = VH(x + nx * 1.5, z + nz * 1.5), prof = [];
         for (let t = 0; t <= 36; t += 1) prof.push(Math.max(VH(x - nx * t, z - nz * t), prof.length ? prof[prof.length - 1] : -Infinity));
-        // the face: from the foot while it stays steep (rise over the next 3 m above 1.4 m per m); the curtain
-        // ends where the slope lies back (no sheets stretched over the gentle top)
-        // the steep band: allow a gentler foot and short gaps; it ends after 5 m that are no longer steep
+        // the steep band of the face: allow a gentler foot and short gaps; it ends after 5 m that are no longer steep
         let tTop = 0, seen = false, calm = 0;
         for (let t = 0; t < prof.length - 3; t++) {
           if ((prof[t + 3] - prof[t]) / 3 > 0.9) { seen = true; calm = 0; tTop = t + 3; }
@@ -326,74 +325,6 @@
       flush();
     }
     return chains;
-  }
-
-  // Geometry of one chain (or a slice of it): rows every `rowStep` m from the foot to the crest.
-  // Returns { position: Float32Array, index: Uint32Array } in the Irkalla local frame.
-  function curtain(chain, rowStep, colStride, gain = 1) {
-    const cols = [];
-    for (let k = 0; k < chain.length; k += colStride) cols.push(chain[k]);
-    if (cols[cols.length - 1] !== chain[chain.length - 1]) cols.push(chain[chain.length - 1]);
-    const yLo = Math.min(...cols.map(c => c.foot)) - 1.5, yHi = Math.max(...cols.map(c => c.top));
-    const rows = Math.max(2, Math.ceil((yHi - yLo) / rowStep) + 1);
-    const pos = new Float32Array(cols.length * rows * 3), idx = [];
-    const C = cols.length, OUT = new Float32Array(C * rows), TF = new Float32Array(C * rows), Y = new Float32Array(C * rows), HID = new Uint8Array(C * rows);
-    let u = 0;
-    // pass 1: where the sculpted face is at each level, and the geology's displacement along its normal
-    cols.forEach((c, ci) => {
-      if (ci) u += Math.hypot(c.x - cols[ci - 1].x, c.z - cols[ci - 1].z);
-      const endT = Math.min(ci, C - 1 - ci) * (chain.length > 1 ? 1 : 0);
-      for (let r = 0; r < rows; r++) {
-        // shared absolute levels (no slanted triangles between columns of different heights); a level above this
-        // column's crest, or below its foot, sinks back into the mountain where the terrain hides it
-        const yRow = yLo + (yHi - yLo) * r / (rows - 1), hidden = yRow > c.top || yRow < c.foot - 1.5;
-        const y = clamp(yRow, c.foot - 1.5, c.top) - (hidden ? 2.5 : 0);
-        let t = 0; while (t < c.prof.length - 1 && c.prof[t] < y) t++;
-        const tPrev = Math.max(0, t - 1), hA = c.prof[tPrev], hB = c.prof[t], tf = hB > hA ? tPrev + clamp((y - hA) / (hB - hA), 0, 1) : t;
-        // the geology, along the face (u) and up it (y): bed ledges, joints, blocks, buttresses
-        const wu = u + 9 * (fbm(u / 40, y / 40) - 0.5), bedT = 3.8 + 3 * fbm(u / 90 + 2, 3.3);
-        const fy = (y + 6 * fbm(u / 70, 1.7)) / bedT, bf = fy - Math.floor(fy);
-        const ledge = 1.9 * sstep(0.5, 0.88, bf) * (1 - sstep(0.88, 1, bf)) * (0.5 + fbm(wu / 25, Math.floor(fy)));
-        const joint = -1.6 * Math.pow(ridgedMF(wu / 11 + 3.1, Math.floor(fy) * 0.37, 2), 3);
-        const blocks = 1.1 * (fbm(wu / 4.5, y / 3.5) - 0.5) + 0.5 * (fbm(wu / 1.7, y / 1.4) - 0.5);
-        const tall = clamp((c.top - c.foot) / 40, 0.4, 1.6);
-        const mass = tall * (6.5 * (fbm(wu / 26 + 4.1, y / 34) - 0.5) + 3 * (fbm(wu / 9 - 2, y / 12) - 0.5));
-        const lift = sstep(0, 2.5, y - c.foot) * sstep(0, 3, c.top - y) * Math.min(1, endT / 3);
-        const k = ci * rows + r;
-        OUT[k] = hidden ? -4 : ((ledge + joint) * (0.7 + 0.6 * tall) + blocks + mass) * lift * gain;
-        TF[k] = tf; Y[k] = y; HID[k] = hidden ? 1 : 0;
-      }
-    });
-    // pass 2: smooth the displacement (3 × 3, twice) and cap its change between neighbours: ledges overhang,
-    // nothing folds back into shards
-    const tmpA = new Float32Array(OUT.length);
-    for (let it = 0; it < 1; it++) {
-      for (let ci = 0; ci < C; ci++) for (let r = 0; r < rows; r++) {
-        const k = ci * rows + r; if (HID[k]) { tmpA[k] = OUT[k]; continue; }
-        let sum = 0, n = 0;
-        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-          const cc = ci + a, rr = r + b; if (cc < 0 || cc >= C || rr < 0 || rr >= rows) continue;
-          const q = cc * rows + rr; if (HID[q]) continue;
-          const wgt = a === 0 && b === 0 ? 4 : 1; sum += OUT[q] * wgt; n += wgt;
-        }
-        tmpA[k] = sum / n;
-      }
-      OUT.set(tmpA);
-    }
-    const capR = rowStep * 1.1;
-    for (let ci = 0; ci < C; ci++) for (let r = 1; r < rows; r++) {
-      const k = ci * rows + r; if (HID[k] || HID[k - 1]) continue;
-      const d = OUT[k] - OUT[k - 1]; if (Math.abs(d) > capR) OUT[k] = OUT[k - 1] + Math.sign(d) * capR;
-    }
-    for (let ci = 0; ci < C; ci++) for (let r = 0; r < rows; r++) {
-      const k = ci * rows + r, c = cols[ci], back = TF[k] - OUT[k];   // metres into the mass from the foot line
-      pos[3 * k] = c.x - c.nx * back; pos[3 * k + 1] = Y[k]; pos[3 * k + 2] = c.z - c.nz * back;
-    }
-    for (let ci = 0; ci < cols.length - 1; ci++) for (let r = 0; r < rows - 1; r++) {
-      const a = ci * rows + r, b = a + rows;
-      idx.push(a, b, a + 1, a + 1, b, b + 1);
-    }
-    return { position: pos, index: Uint32Array.from(idx), cols: cols.length, rows };
   }
 
   // ---------------------------------------------------------------- rock faces built from blocks (kitbash)
@@ -414,7 +345,7 @@
         if (!keep(c.x, c.z)) continue;
         // scree at the foot, every ~2.5 m
         const hs = hash(Math.round(c.x * 3), Math.round(c.z * 3));
-        if (hs < 0.45) {
+        if (hs < 0.25) {
           const sz = 0.7 + hs * 2.2, off = 0.4 + hs * 1.2;
           out.push({ kind: 'StoneFragment', tier: -1, x: c.x - c.nx * off, z: c.z - c.nz * off, y: c.foot - sz * 0.3,
             w: sz * 1.2, h: sz * 0.75, d: sz, yaw: hs * 40, dip: 0, roll: 0, collide: 0 });
@@ -431,7 +362,7 @@
         let y = c.foot - h * 0.25;
         out.push({ kind: 'Rubble', tier: 0, x: c.x - c.nx * (d * 0.5 - 0.2), z: c.z - c.nz * (d * 0.5 - 0.2), y, w, h, d,
           yaw: yawF + (r(5) - 0.5) * 0.6, dip, roll: (r(6) - 0.5) * 0.18, collide: d * 0.42 });
-        // (the face itself is the rock curtain: no blocks stacked up it)
+        // (the face itself is the photogrammetry wall: no blocks stacked up it)
         for (let tier = 1; tier < 1; tier++) {
           y += h * (0.55 + r(10 + tier) * 0.15);
           if (y > top - 3) break;
@@ -451,7 +382,7 @@
     return out;
   }
 
-  // Rock outcrops breaking through the rocky slopes (not on walkable ground, not on the curtained cliffs):
+  // Rock outcrops breaking through the rocky slopes (not on walkable ground, not on the cliff faces):
   // on a fixed 7 m lattice with a hashed offset, where the shown slope is rocky (0.3–1.3) and 5–40 m from the
   // walkable ground; each a block sunk ~half its height, the column dip shared with the cliffs, sizes 3–9 m.
   function outcrops(I, sc, keep, limit = 90) {
@@ -475,5 +406,5 @@
     return out;
   }
 
-  root.SinIrkallaGeology = { groundRelief, sculpt, distAt, fbm, ridgedMF, cliffChains, curtain, kitbash, outcrops };
+  root.SinIrkallaGeology = { groundRelief, sculpt, distAt, fbm, ridgedMF, cliffChains, kitbash, outcrops };
 })(typeof window !== 'undefined' ? window : globalThis);
