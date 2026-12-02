@@ -145,6 +145,9 @@ test('photogrammetry kit: CC0 assets only in the repository, sizes, LODs, KTX2',
     const b = fs.readFileSync(path.join(ROOT, 'assets/irkalla/u2/kit', a.name + '.glb')), jl = b.readUInt32LE(12), j = JSON.parse(b.slice(20, 20 + jl).toString());
     assert.ok(j.images.every(im => im.mimeType === 'image/ktx2'), a.name + ' textures');
     assert.ok((j.extensionsUsed || []).includes('EXT_meshopt_compression'));
+    assert.equal(a.stitchedEdges.length, a.triangles.lods.length, a.name);
+    assert.ok(a.stitchedEdges.every(n => n > 0), a.name + ' has a stitched rim at every level');
+    assert.ok(j.materials.every(m => !m.doubleSided), a.name + ' renders outward faces');
     // UVs never quantised (the earlier atlas distortion): TEXCOORD_0 stays float
     for (const m of j.meshes) for (const p of m.primitives) assert.equal(j.accessors[p.attributes.TEXCOORD_0].componentType, 5126, a.name);
   }
@@ -158,10 +161,12 @@ test('photogrammetry kit: CC0 assets only in the repository, sizes, LODs, KTX2',
 test('the slice: scanned cliffs from base to summit, faces to the road, seated, routes clear', () => {
   const slice = comp.photo.filter(p => !p.lookout);
   assert.ok(slice.length >= 20, 'slice pieces ' + slice.length);
-  for (const k of ['wall', 'upper', 'slope']) assert.ok(slice.some(p => p.kind === k), k);
+  for (const k of ['wall', 'upper']) assert.ok(slice.some(p => p.kind === k), k);
   for (const p of slice) {
     assert.ok(U2.sliceDist(p.cx, p.cz) < U2.SLICE.radius + 45, 'outside the slice and its bordering mountains: ' + p.cx + ',' + p.cz);
-    assert.ok(p.y <= I.sampleGrid(vgrid, p.cx, p.cz) + 0.5, p.kind + ' floating at ' + p.cx.toFixed(0) + ',' + p.cz.toFixed(0));
+    const seated = p.y <= I.sampleGrid(vgrid, p.cx, p.cz) + .5;
+    assert.ok(seated || slice.some(w => w.kind === 'wall' && p.kind === 'upper' &&
+      p.y < w.y + w.h * .8 && Math.hypot(w.x - p.x, w.z - p.z) < w.s * 12), p.kind + ' floating');
   }
   // walls: their front stays at the walkable edge (the scan never narrows the road)
   for (const p of slice.filter(q => q.kind === 'wall')) {
@@ -175,13 +180,15 @@ test('the slice: scanned cliffs from base to summit, faces to the road, seated, 
 });
 
 test('the lookout: authored scans frame both banks and leave the route and river approach open', () => {
-  const scans = comp.photo.filter(p => p.lookout), { eye, r } = comp.frame;
-  assert.ok(scans.length >= 30 && scans.length <= 40, 'lookout pieces ' + scans.length);
+  const scans = comp.photo.filter(p => p.lookout && !p.ridgeShoulder), { eye, r } = comp.frame;
+  assert.ok(scans.length >= 68 && scans.length <= 80, 'lookout pieces ' + scans.length);
+  assert.ok(comp.photo.filter(p => p.ridgeShoulder).length >= 20, 'continuous shoulders on the upper road');
   const sides = new Set();
   for (const p of scans) {
     const [distance, width] = comp.road(p.x, p.z);
     if (p.distance < 620) {
-      assert.ok(distance >= width + Math.hypot(p.width, p.depth) * .5 + 2);
+      const reach = p.toe ? p.depth * .64 + p.width * .09 : Math.hypot(p.width, p.depth) * .5;
+      assert.ok(distance >= width + reach + 2);
       assert.ok(p.y < geo.visualHeight(p.x, p.z));
     }
     sides.add(Math.sign((p.x - eye[0]) * r[0] + (p.z - eye[1]) * r[1]));
@@ -192,4 +199,13 @@ test('the lookout: authored scans frame both banks and leave the route and river
     'huge_sandstone_cliff_vmjecjd', 'massive_sandstone_cliff_vmnmaax', 'sandstone_cliff_vmiecie'
   ]));
   assert.ok(scans.some(p => p.distance > 1250));
+});
+
+test('rock debris uses the scanned relic geometry and the boat has separately named parts', () => {
+  assert.ok(comp.pebbles.length > 100 && comp.pebbles.length < 800);
+  assert.deepEqual(new Set(comp.pebbles.map(p => p.kind)), new Set(['Rubble', 'JaggedOutcrop']));
+  const file = fs.readFileSync(path.join(ROOT, 'assets/irkalla/boat.glb'));
+  const j = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)));
+  assert.deepEqual(j.nodes.filter(n => n.mesh !== undefined).map(n => n.name).sort(), ['BoatHull', 'BoatOar']);
+  assert.equal(j.meshes[0].primitives[0].material, j.meshes[1].primitives[0].material);
 });

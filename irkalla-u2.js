@@ -213,26 +213,26 @@
       block(kind, a[0] + ux * len * f - uz * off, a[1] + uz * len * f + ux * off, scale, (i * 97 + f * 360 + side * 40) * Math.PI / 180);
     }
     const veils = VEILS.map(([s, t, w, h]) => [...at(s, t), w, h]);
-    // stones (visual only, no collider): a directed field, not a scatter. Densest at the feet of the cliffs
-    // (steep visual ground within 6 m), along the road edges, in the scree patches of the open ground;
-    // never on the road, never under the tableau. Fixed by position (hash), sizes 0.15–0.6 m.
-    const pebbles = [], keepOff = [...relics.map(q => [q.x, q.z, q.collide + 1.5]), ...ruins.map(q => [q.x, q.z, 2.5 * q.scale]), ...blocks.map(q => [q.x, q.z, q.s])];
-    const S = (x, z) => I.slopeGrid(grid, x, z);
-    let bx0 = Infinity, bx1 = -Infinity, bz0 = Infinity, bz1 = -Infinity;
-    for (const p of paths) for (const q of p.pts) { bx0 = Math.min(bx0, q[0]); bx1 = Math.max(bx1, q[0]); bz0 = Math.min(bz0, q[1]); bz1 = Math.max(bz1, q[1]); }
-    {
-      for (let z = Math.floor((bz0 - 60) / 2.5) * 2.5; z < bz1 + 40; z += 2.5) for (let x = Math.floor((bx0 - 40) / 2.5) * 2.5; x < bx1 + 40; x += 2.5) {
-        const hsh = hash(Math.round(x * 4), Math.round(z * 4)), px = x + (hash(Math.round(x * 4) + 7, Math.round(z * 4)) - 0.5) * 2.4, pz = z + (hash(Math.round(x * 4), Math.round(z * 4) + 9) - 0.5) * 2.4;
-        if (hsh > 0.75 || !reachAt(px, pz)) continue;
-        const [dr, hw] = road(px, pz), pd = dr / hw;
-        if (pd < 0.85 || dr > 70) continue;
-        const foot = Math.max(S(px + 5, pz), S(px - 5, pz), S(px, pz + 5), S(px, pz - 5)) > 0.45 ? 1 : 0;
-        const edge = pd < 1.7 ? 1 : 0, patch = noise(px / 9 + 2, pz / 9 - 4) > 0.62 ? 1 : 0;
-        const dens = Math.max(foot * 0.75, edge * 0.45, patch * 0.35, 0.05);
-        if (hsh > dens) continue;
-        if (keepOff.some(([ox, oz, rr]) => Math.hypot(px - ox, pz - oz) < rr)) continue;
-        const sz = 0.15 + Math.pow(hash(Math.round(px * 9), Math.round(pz * 9)), 2) * (foot ? 0.55 : 0.35);
-        pebbles.push({ x: px, z: pz, y: H(px, pz) - sz * 0.3, s: sz, yaw: hsh * 40, tint: 0.75 + hash(Math.round(pz * 7), Math.round(px * 7)) * 0.4 });
+    // Small deposits downhill from real outcrops and masonry. Leave the
+    // walking line, antiquities and open ground between deposits clear.
+    const pebbles = [];
+    const keepOff = [...relics.map(q => [q.x, q.z, q.collide + .8]), ...ruins.map(q => [q.x, q.z, q.scale * 2])];
+    for (const [i, rock] of blocks.entries()) {
+      const h = H(rock.x, rock.z);
+      let angle = rock.yaw, low = h;
+      for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4, y = H(rock.x + Math.sin(a) * 3, rock.z + Math.cos(a) * 3);
+        if (y < low) { low = y; angle = a; }
+      }
+      for (let k = 0; k < 13; k++) {
+        const a = angle + (rnd(i, k + 20) - .5) * 1.65;
+        const radius = rock.s * .55 + .5 + rnd(i + k, 21) * (2 + rock.s * 1.6);
+        const x = rock.x + Math.sin(a) * radius, z = rock.z + Math.cos(a) * radius;
+        const [d, w] = road(x, z);
+        if (d < w * .83 || !reachAt(x, z) || keepOff.some(([px,pz,r]) => Math.hypot(x - px, z - pz) < r)) continue;
+        const scale = .07 + .23 * rnd(i + k, 22) ** 2;
+        pebbles.push({ kind: k % 4 ? 'Rubble' : 'JaggedOutcrop', x, z, y: H(x, z) - scale * .24,
+          s: scale, yaw: rnd(i * 13 + k, 23) * Math.PI * 2, tint: .85 + .2 * rnd(i + k, 24) });
       }
     }
     return { relics, ruins, blocks, pebbles, colliders, veils, road, H, frame: { eye: REF.eye, d, r } };
@@ -390,18 +390,8 @@
   //   • slope masses: mountainside embedded half-deep in the rocky slopes of the ridge opening (fixed 16 m lattice
   //     with a hashed offset), facing down the slope.
   // Each entry: { asset, x, y, z, s (uniform scale), yaw, lean, h (height m), cx, cz (centre), collide }.
-  function photoCompose(I, geo, chains, keep) {
-    const out = [], Geo = root.SinIrkallaGeology, VH = geo.visualHeight;
-    const lines = [...I.PATHS.filter(p => U2_PATHS.includes(p.id)).map(p => p.pts), TRAIL];
-    function roadNearest(x, z) {
-      let best = { d: Infinity, x, z, hw: 8 };
-      for (const pts of lines) for (let i = 0; i < pts.length - 1; i++) {
-        const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
-        const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l2, 0, 1), qx = a[0] + dx * t, qz = a[1] + dz * t, d = Math.hypot(x - qx, z - qz);
-        if (d < best.d) best = { d, x: qx, z: qz, hw: a[3] + (b[3] - a[3]) * t };
-      }
-      return best;
-    }
+  function photoCompose(chains, keep) {
+    const out = [];
     for (const chain of chains) {
       let acc = 0, next = 0;
       for (let k = 0; k < chain.length; k++) {
@@ -415,7 +405,7 @@
         const back0 = bd * s0 * 0.5 + 0.3;
         out.push({ kind: 'wall', asset: 'namaqualand_cliff_02', x: c.x - c.nx * back0, z: c.z - c.nz * back0, y: c.foot - 0.8, s: s0, yaw, lean: -0.06 - r(3) * 0.06,
           h: bh * s0, cx: c.x - c.nx * back0, cz: c.z - c.nz * back0, collide: 0 });
-        next = acc + bw * s0 * (0.5 + r(4) * 0.08);
+        next = acc + bw * s0 * .40;
         // a second wall row on tall faces, set back on the face at the first row's shoulder
         if (rise > 20) {
           const yb = c.foot - 0.8 + bh * s0 * 0.75, s0b = s0 * (0.85 + r(12) * 0.25);
@@ -444,61 +434,8 @@
         }
       }
     }
-    // foreground: rock masses on the walkable side slopes (the corridor's flanks), clear of the road by 2.5 m, sunk
-    // 35 %, faced to the road; they get colliders (three along a long wall piece), so the walkable area follows them
-    const R0 = geo.rect;
-    for (let z = R0.z0; z > R0.z1; z -= 9) for (let x = R0.x0; x < R0.x1; x += 9) {
-      const hx = hash(Math.round(x) + 41, Math.round(z) - 17), hz = hash(Math.round(x) - 23, Math.round(z) + 29);
-      const px = x + (hx - 0.5) * 7, pz = z + (hz - 0.5) * 7;
-      if (!keep(px, pz) || Geo.distAt(geo, I, px, pz) !== 0) continue;
-      const gx = (VH(px + 2, pz) - VH(px - 2, pz)) / 4, gz = (VH(px, pz + 2) - VH(px, pz - 2)) / 4, sl = Math.hypot(gx, gz);
-      if (sl < 0.2 || sl > 0.62) continue;
-      const near = roadNearest(px, pz);
-      const long = hx < 0.55, asset = long ? 'namaqualand_cliff_02' : 'mountainside', [w, h, d] = PHOTO_KIT[asset];
-      const sc = long ? 0.45 + hz * 0.4 : 0.5 + hz * 0.4, half = Math.max(w, d) * sc * 0.5;
-      if (near.d - half * 0.55 < near.hw + 2.5) continue;
-      if (out.some(o => Math.hypot(o.cx - px, o.cz - pz) < 7 + half * 0.5)) continue;
-      const yaw = Math.atan2(near.x - px, near.z - pz) + (hz - 0.5) * 0.5;   // the scanned face (+Z) toward the road
-      let lo = Infinity;
-      for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) lo = Math.min(lo, VH(px + a * w * sc * 0.4, pz + b * d * sc * 0.4));
-      const piece = { kind: 'fg', asset, x: px, z: pz, y: lo - h * sc * 0.35, s: sc, yaw, lean: -0.05, h: h * sc, cx: px, cz: pz, collide: 0, colliders: [] };
-      // colliders: along the piece's width (its local X), radius from its depth
-      const ax = Math.cos(yaw), az = -Math.sin(yaw), n = long ? 3 : 1;
-      for (let k = 0; k < n; k++) {
-        const f = n === 1 ? 0 : (k / (n - 1) - 0.5) * w * sc * 0.7;
-        piece.colliders.push({ x: px + ax * f, z: pz + az * f, r: Math.min(w, d) * sc * 0.38, y0: piece.y - 1, y1: piece.y + h * sc });
-      }
-      out.push(piece);
-      if (out.filter(o => o.kind === 'fg').length >= 16) break;
-    }
-    // seat the upper, summit and slope masses on the lowest shown ground under their footprint, sunk 15 % of their
-    // height (nothing floats where the crest falls away)
-    for (const o of out) {
-      if (o.kind === 'wall') continue;
-      const [w, h, d] = PHOTO_KIT[o.asset], fx = Math.sin(o.yaw), fz = Math.cos(o.yaw), hw = w * o.s * 0.42, hd = d * o.s * 0.42;
-      let lo = Infinity;
-      for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]])
-        lo = Math.min(lo, VH(o.x + fz * a * hw + fx * b * hd, o.z - fx * a * hw + fz * b * hd));
-      o.y = Math.min(o.y, lo - h * o.s * 0.15);
-    }
-    // slope masses in the rocky slopes (5–40 m from the walkable ground, not where a wall already stands)
-    const R = geo.rect;
-    for (let z = R.z0; z > R.z1; z -= 16) for (let x = R.x0; x < R.x1; x += 16) {
-      const hx = hash(Math.round(x) + 5, Math.round(z) - 9), hz = hash(Math.round(x) - 3, Math.round(z) + 11);
-      const px = x + (hx - 0.5) * 12, pz = z + (hz - 0.5) * 12;
-      if (!keep(px, pz)) continue;
-      const d = Geo.distAt(geo, I, px, pz);
-      const near = roadNearest(px, pz);
-      if (d > 40 || (d < 6 && near.d < near.hw + 11)) continue;
-      const gx = (VH(px + 3, pz) - VH(px - 3, pz)) / 6, gz = (VH(px, pz + 3) - VH(px, pz - 3)) / 6, sl = Math.hypot(gx, gz);
-      if (sl < 0.25 || sl > 1.4) continue;
-      if (out.some(o => Math.hypot(o.cx - px, o.cz - pz) < o.s * 6)) continue;
-      const [mw, mh, md] = PHOTO_KIT.mountainside, s = 0.9 + hx * 1.3;
-      // the scanned face down the slope (toward the walkable ground below)
-      out.push({ kind: 'slope', asset: 'mountainside', x: px, z: pz, y: Math.min(VH(px, pz), VH(px + 3, pz), VH(px - 3, pz), VH(px, pz + 3), VH(px, pz - 3)) - mh * s * 0.45, s, yaw: Math.atan2(-gx, -gz) + (hz - 0.5) * 0.6, lean: -0.1,
-        h: mh * s, cx: px, cz: pz, collide: 0 });
-    }
-    return out;
+    return out.filter(p => p.kind === 'wall' || out.some(w => w.kind === 'wall' &&
+      Math.hypot(w.x - p.x, w.z - p.z) < w.s * 12 && p.y < w.y + w.h * .80));
   }
 
   // Authored scan placements in the view frame. Width, height and depth are
@@ -555,13 +492,30 @@
     sandstone_cliff_vmiecie: 'mountainside'
   };
 
+  // Continuously overlapping toe courses support the taller scanned shoulders.
+  // [asset, station, offset, width, height, depth, turn, dip].
+  const RIDGE_TOES = [
+    [34,-39,31,12,16],[52,-49,36,15,19],[72,-62,42,17,20],[94,-74,46,18,24],
+    [118,-86,57,21,26],[147,-99,62,23,29],[178,-113,70,28,35],[212,-132,74,28,36],
+    [249,-145,80,31,41],[285,-139,80,31,41],[321,-128,79,32,43],[361,-128,86,33,44],
+    [404,-135,97,35,49],[452,-142,101,37,51],[502,-148,106,39,54],[553,-158,110,40,54],
+    [32,47,35,13,17],[51,53,40,16,19],[73,60,46,19,22],[99,70,56,23,28],
+    [129,84,65,27,34],[161,104,68,31,37],[197,122,76,33,39],[233,140,82,35,44],
+    [271,151,87,37,45],[313,164,93,39,48],[357,176,96,37,50],[403,173,102,37,50],
+    [451,167,105,40,52],[503,169,110,43,55],[556,176,112,44,54],
+    [790,-265,210,68,104],[865,-175,210,74,112],[945,-111,220,78,120],
+    [1030,-45,235,84,120],[1115,25,238,92,124],[1195,104,247,101,130],
+    [1090,165,240,83,118],[1000,235,226,75,110],[911,315,220,68,108]
+  ];
+
   function lookoutScans(I, geo, road) {
     const out = [];
-    for (const [asset, s, t, width, height, depth, turn, dip] of VALLEY_ROCKS) {
+    const toes = RIDGE_TOES.map(([s,t,w,h,d]) => ['namaqualand_cliff_02',s,t,w,h,d,0,0,true]);
+    for (const [asset, s, t, width, height, depth, turn, dip, toe = false] of [...toes, ...VALLEY_ROCKS]) {
       const [x, z] = refAt(s, t), [distance, halfWidth] = road(x, z);
-      const [aimX, aimZ] = refAt(s - 23, t * .22);
+      const [aimX, aimZ] = refAt(s - (toe ? 8 : 23), t * .22);
       const yaw = Math.atan2(aimX - x, aimZ - z) + turn;
-      const reach = Math.hypot(width, depth) * .5;
+      const reach = toe ? depth * .64 + width * .09 : Math.hypot(width, depth) * .5;
       if (s < 620 && distance < halfWidth + reach + 2) continue;
       const fx = Math.sin(yaw), fz = Math.cos(yaw);
       const floor = geo.visualHeight(x, z);
@@ -569,12 +523,43 @@
       const left = geo.visualHeight(x - fz * width * .3, z + fx * width * .3);
       const right = geo.visualHeight(x + fz * width * .3, z - fx * width * .3);
       const bed = Math.min(floor, front, left, right);
-      const y = s > 660 ? Math.min(18, Math.max(-5, bed)) - height * .17 : bed - Math.min(2.6, height * .14);
-      out.push({ asset, kind: 'slope', lookout: true, x, y, z, cx: x, cz: z,
+      const y = s > 660 ? Math.min(18, Math.max(-5, bed)) - height * .17 : bed - Math.min(toe ? 4.2 : 3.4, height * .19);
+      out.push({ asset, toe, kind: 'slope', lookout: true, x, y, z, cx: x, cz: z,
         h: height, width, depth, yaw, lean: dip * .28, roll: dip * .55, distance: s });
     }
     return out;
   }
+
+  // The upper road bends between the entrance and the lookout. Follow its
+  // contour with overlapping scanned bedding, so the banks still read as a
+  // single rock face from walking height and when looking across the road.
+  function ridgeShoulders(I, geo, road) {
+    const points = I.PATHS.find(p => p.id === 'U2-ridge').pts, sections = [];
+    let station = 0, next = 42;
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i], dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
+      for (; next < station + length - 8; next += 14) {
+        const t = (next - station) / length;
+        if (t < 0) continue;
+        const width = 28 + 4 * Math.sin(next / 24), height = 15 + 4 * Math.sin(next / 28 + 1), depth = 13;
+        const px = a[0] + dx * t, pz = a[1] + dz * t, edge = lerpRoadWidth(a, b, t);
+        for (const side of [-1, 1]) {
+          const nx = -dz / length * side, nz = dx / length * side, offset = edge + 13.5;
+          const x = px + nx * offset, z = pz + nz * offset;
+          const [clearance, half] = road(x, z);
+          if (clearance < half + depth * .5 + 2) continue;
+          const y = Math.min(geo.visualHeight(x, z), geo.visualHeight(x - nx * 5, z - nz * 5)) - 3.2;
+          sections.push({ asset: 'namaqualand_cliff_02', x, y, z, cx: x, cz: z, h: height, width, depth,
+            yaw: Math.atan2(-nx, -nz), lean: -.12, roll: .07 * Math.sin(next / 19),
+            kind: 'slope', ridgeShoulder: true, lookout: true, distance: next });
+        }
+      }
+      station += length;
+    }
+    return sections;
+  }
+
+  function lerpRoadWidth(a, b, t) { return a[3] + (b[3] - a[3]) * t; }
 
   // Grade the broad off-road banks below the scanned cliff toes. The existing
   // corridor, route shoulders, landing, and water keep their elevations.
@@ -641,11 +626,14 @@
     const comp = compose(I, vgrid, reachAt);
     comp.chains = geo ? Geo.cliffChains(I, geo) : [];
     comp.kit = geo ? Geo.kitbash(comp.chains, inSlice).filter(b => b.tier === -1) : [];
-    comp.photo = geo ? [...photoCompose(I, geo, comp.chains, inSlice), ...lookoutScans(I, geo, comp.road)] : [];
+    comp.photo = geo ? [...photoCompose(comp.chains, inSlice), ...ridgeShoulders(I, geo, comp.road), ...lookoutScans(I, geo, comp.road)] : [];
 
     for (const p of comp.photo) for (const c of p.colliders || []) comp.colliders.push({ ...c, tag: 'u2-rock' });
     for (const p of comp.photo) if (p.lookout && p.distance < 620) {
-      comp.colliders.push({ x: p.x, z: p.z, r: Math.min(p.width, p.depth) * .37, y0: p.y - 1, y1: p.y + p.h, tag: 'u2-scan' });
+      const r = Math.min(p.width, p.depth) * .37, [d, width] = comp.road(p.x, p.z);
+      if (d > width + r + 1) {
+        comp.colliders.push({ x: p.x, z: p.z, r, y0: p.y - 1, y1: p.y + p.h, tag: 'u2-scan' });
+      }
     }
     for (const b of comp.kit) if (b.collide) comp.colliders.push({ x: b.x, z: b.z, r: b.collide, y0: b.y - 1, y1: b.y + b.h, tag: 'u2-rock' });
     return { geo, vgrid, comp };
@@ -887,20 +875,9 @@
           group.add(m); return m;                               // culled by its instances' bounds (computed per update)
         });
       });
-      // stones: one low-poly rock (displaced icosahedron, flattened), one instanced draw within 70 m
-      {
-        const pg = new T.IcosahedronGeometry(1, 1), pp = pg.attributes.position;
-        for (let i = 0; i < pp.count; i++) {
-          const x = pp.getX(i), y = pp.getY(i), z = pp.getZ(i), k = 0.75 + 0.5 * hash(Math.round(x * 50 + 99), Math.round((y + z * 3) * 50 + 99));
-          pp.setXYZ(i, x * k, Math.max(y * k * 0.62, -0.2), z * k);
-        }
-        pg.computeVertexNormals(); res.geometries.add(pg);
-        const pm = new T.MeshStandardMaterial({ color: new T.Color(0.29, 0.245, 0.205), roughness: 0.95, metalness: 0, name: 'U2_Stones', flatShading: true });
-        res.materials.push(pm);
-        const im = new T.InstancedMesh(pg, pm, Math.max(1, comp.pebbles.length));
-        im.name = 'U2_Stones_I0'; im.count = 0; im.userData.local = new T.Matrix4(); im.castShadow = false; im.receiveShadow = true;
-        im.setColorAt(0, col.setRGB(1, 1, 1)); group.add(im);
-        res.sets.push({ kind: 'Stones', list: comp.pebbles, levels: [[im]] });
+      for (const kind of ['Rubble', 'JaggedOutcrop']) {
+        const list = comp.pebbles.filter(p => p.kind === kind);
+        if (list.length) res.sets.push({ kind: 'Stones', list, levels: inst(kind, list, mat, null, [2]) });
       }
       for (const kind of ['StoneFragment', 'MasonryRubble', 'Rubble']) {
         const list = comp.blocks.filter(b => b.kind === kind);
@@ -1034,7 +1011,7 @@
           lastBucket = [camLocal.x, camLocal.z];
           if (res.kit) state.counts.kitLod = res.kit.map(sk => kitBucket(sk, camLocal.x, camLocal.z));
           if (res.photo) state.counts.photoLod = photoLod(camera, camLocal.x, camLocal.y, camLocal.z);
-          state.counts.blockLod = res.sets.map(s => bucket(s, camLocal.x, camLocal.z, s.kind === 'Stones' ? [55] : s.levels.length === 3 ? [30, 110, 250] : [22, 250]));
+          state.counts.blockLod = res.sets.map(s => bucket(s, camLocal.x, camLocal.z, s.kind === 'Stones' ? [39] : s.levels.length === 3 ? [30, 110, 250] : [22, 250]));
         }
       },
       ready: () => pending || Promise.resolve(),

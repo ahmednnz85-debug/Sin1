@@ -2,7 +2,7 @@
 /* U2 — Returnless Road: the photogrammetry rock kit (sources in assets/*.zip are only read).
 
    NODE_PATH=<dir with @gltf-transform/{core,extensions,functions}, meshoptimizer> \
-     node tools/irkalla-u2/build-photo-kit.cjs --basisu /path/to/basisu [--quixel] [--only name1,name2]
+     node tools/irkalla-u2/build-photo-kit.cjs --basisu /path/to/basisu [--quixel] [--only name1,name2] [--reuse-textures]
 
    Poly Haven (CC0, committed): rock_face_01, rock_face_02, mountainside, namaqualand_cliff_01, namaqualand_cliff_02
      → assets/irkalla/u2/kit/<name>.glb
@@ -24,9 +24,12 @@ const { NodeIO } = require('@gltf-transform/core');
 const { ALL_EXTENSIONS, KHRTextureBasisu, EXTMeshoptCompression } = require('@gltf-transform/extensions');
 const { weld, simplifyPrimitive, reorder, quantize, prune, dedup } = require('@gltf-transform/functions');
 const { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } = require('meshoptimizer');
+const { closeScan } = require('./close-scan.cjs');
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
-const BASISU = opt('basisu'); if (!BASISU) { console.error('--basisu required'); process.exit(1); }
+const BASISU = opt('basisu');
+const REUSE_TEXTURES = args.includes('--reuse-textures');
+if (!BASISU && !REUSE_TEXTURES) { console.error('--basisu required'); process.exit(1); }
 const QUIXEL = args.includes('--quixel');
 const ONLY = new Set((opt('only') || '').split(',').filter(Boolean));
 const ROOT = path.join(__dirname, '..', '..');
@@ -79,6 +82,10 @@ function resize(input, out, size) {
     return reports.get(dir).report;
   }
   for (const [name, zip, targets, texSize, role, outDir] of sets) {
+    const dir = path.join(ROOT, 'assets', 'irkalla', 'u2', outDir);
+    const file = path.join(dir, name + '.glb');
+    const previous = REUSE_TEXTURES ? await io.read(file) : null;
+    const previousMaterial = previous?.getRoot().listMaterials()[0];
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'u2kit-'));
     execFileSync('unzip', ['-q', '-o', path.join(ROOT, 'assets', zip), '-d', tmp]);
     const gltfFile = fs.readdirSync(tmp).find(f => f.endsWith('.gltf'));
@@ -121,18 +128,20 @@ function resize(input, out, size) {
     const fl = Math.hypot(fn[0], fn[2]) || 1, front = [+(fn[0] / fl).toFixed(4), +(fn[2] / fl).toFixed(4)];
     await doc.transform(weld({ tolerance: 0.0001 }));
     // LODs: copies of the source mesh, simplified to their targets (error bounded per level)
-    const lods = [];
+    const lods = [], stitchedEdges = [];
     for (let k = 0; k < targets.length; k++) {
       const mesh = doc.createMesh(name + '_LOD' + k);
-      let tris = 0;
+      let tris = 0, rim = 0;
       for (const prim of srcMesh.listPrimitives()) {
-        const p = prim.clone(), n = prim.getIndices().getCount() / 3, ratio = Math.min(1, targets[k] / n);
+        const p = prim.clone(), n = prim.getIndices().getCount() / 3, ratio = Math.min(1, targets[k] * .7 / n);
         if (ratio < 1) await simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio, error: [0.012, 0.025, 0.06, 0.15][k], lockBorder: false });
+        rim += closeScan(doc, p, front);
         tris += p.getIndices().getCount() / 3;
         mesh.addPrimitive(p);
       }
       scene.addChild(doc.createNode(name + '_LOD' + k).setMesh(mesh));
       lods.push(tris);
+      stitchedEdges.push(rim);
     }
     srcNode.dispose(); srcMesh.dispose();
     // textures: KTX2 once from the source JPGs (colour UASTC sRGB, normal UASTC linear, ARM ETC1S linear)
@@ -143,25 +152,30 @@ function resize(input, out, size) {
     const slots = [['base', mat.getBaseColorTexture(), ['-q', '255', '-mipmap', '-srgb'], texSize[0]],
       ['normal', mat.getNormalTexture(), ['-uastc', '-uastc_level', '2', '-uastc_rdo_l', '1.25', '-mipmap', '-linear', '-normal_map'], texSize[1]],
       ['arm', mat.getMetallicRoughnessTexture() || mat.getOcclusionTexture(), ['-q', '255', '-mipmap', '-linear'], texSize[2]]];
+    const existing = { base: previousMaterial?.getBaseColorTexture(), normal: previousMaterial?.getNormalTexture(),
+      arm: previousMaterial?.getMetallicRoughnessTexture() || previousMaterial?.getOcclusionTexture() };
     for (const [slot, t, flags, size] of slots) {
       if (!t || tex[t.getURI()]) continue;
-      const srcImg = path.join(tmp, 'src-' + slot + '.png'), out = path.join(tmp, slot + '.ktx2');
-      fs.writeFileSync(path.join(tmp, 'raw-' + slot), t.getImage());
-      resize(path.join(tmp, 'raw-' + slot), srcImg, size);
-      const bytes = basisu(srcImg, out, flags);
+      let bytes = existing[slot]?.getImage();
+      if (!bytes) {
+        if (!BASISU) throw new Error('Missing packed texture ' + name + ' ' + slot);
+        const raw = path.join(tmp, 'raw-' + slot), srcImg = path.join(tmp, 'src-' + slot + '.png'), out = path.join(tmp, slot + '.ktx2');
+        fs.writeFileSync(raw, t.getImage());
+        resize(raw, srcImg, size);
+        bytes = basisu(srcImg, out, flags);
+      }
       tex[t.getURI()] = { slot, size, format: flags[0] === '-uastc' ? 'UASTC' : 'ETC1S', before: t.getImage().byteLength, after: bytes.byteLength };
       t.setImage(bytes).setMimeType('image/ktx2').setURI(name + '-' + slot + '.ktx2');
     }
-    mat.setName('U2_' + name);
+    mat.setName('U2_' + name).setDoubleSided(false);
     await doc.transform(prune(), dedup(), reorder({ encoder: MeshoptEncoder, target: 'performance' }),
       quantize({ pattern: /^(POSITION|NORMAL|TANGENT)$/ }));
     doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: 'filter' });
-    const dir = path.join(ROOT, 'assets', 'irkalla', 'u2', outDir); fs.mkdirSync(dir, { recursive: true });
-    const file = path.join(dir, name + '.glb');
+    fs.mkdirSync(dir, { recursive: true });
     await io.write(file, doc);
     const size = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]].map(v => +v.toFixed(2));
     reportFor(outDir).assets.push({ name, front, role, licence: outDir === 'kit' ? 'CC0 (Poly Haven)' : 'Fab Standard License (Quixel): local only', size,
-      triangles: { source: srcTris, lods }, bytes: { sourceZip: fs.statSync(path.join(ROOT, 'assets', zip)).size, glb: fs.statSync(file).size },
+      triangles: { source: srcTris, lods }, stitchedEdges, bytes: { sourceZip: fs.statSync(path.join(ROOT, 'assets', zip)).size, glb: fs.statSync(file).size },
       textures: Object.values(tex), textureSize: texSize });
     console.log(name, 'LODs', lods.join('/'), 'glb', fs.statSync(file).size);
     fs.rmSync(tmp, { recursive: true, force: true });
