@@ -164,7 +164,7 @@
         three.quaternion.slerp(first.multiply(orientation), weight);
       }
     }
-    const target = v(), hint = v(), oarAxis = v(), palmAxis = v(), handGoal = q();
+    const target = v(), hint = v(), shaftAxis = v(), oarAxis = v(), palmAxis = v(), handGoal = q();
     const palm = v(), palmOffset = v(), handOrigin = v();
     const deckFrames = {};
     for (const s of ['l', 'r']) deckFrames[s] = {
@@ -227,7 +227,8 @@
         }
         if (!oar || hands <= 0) continue;
         const hand = bones.get('hand_' + s), middle = bones.get('middle_01_' + s);
-        if (!hand || !middle) continue;
+        const upperArm = bones.get('upperarm_' + s), lowerArm = bones.get('lowerarm_' + s);
+        if (!hand || !middle || !upperArm || !lowerArm) continue;
         const contact = hands * (s === 'l' ? ease((carry - .16) / .65) : 1);
         if (contact <= 0) continue;
         target.set(0, 0, GRIP - sign * .17 * view.side);
@@ -235,7 +236,8 @@
         hint.set(sign * .58, .91, .33);
         vessel.localToWorld(hint);
         // Align the palm's finger line along the shaft before compensating wrist-to-palm distance.
-        oar.getWorldDirection(oarAxis);
+        oar.getWorldDirection(shaftAxis);
+        oarAxis.copy(shaftAxis);
         hand.getWorldPosition(handOrigin);
         middle.getWorldPosition(palm);
         palmOffset.copy(palm).sub(handOrigin);
@@ -245,7 +247,18 @@
         const palmTurn = scratch.setFromUnitVectors(palmAxis, oarAxis);
         handGoal.premultiply(palmTurn);
         target.sub(palmOffset.applyQuaternion(palmTurn).multiplyScalar(.84));
-        chain(bones.get('upperarm_' + s), bones.get('lowerarm_' + s), hand, target, hint, contact, handGoal);
+        // The support hand can slide up the grip during the far-side catch. Keep the wrist target on the
+        // shaft's line even when the nominal grip is outside this arm's reach.
+        if (sign * view.side > 0) {
+          upperArm.getWorldPosition(a);
+          lowerArm.getWorldPosition(b);
+          const armReach = a.distanceTo(b) + b.distanceTo(handOrigin) - .025;
+          const along = delta.copy(target).sub(a).dot(shaftAxis);
+          const crossSq = Math.max(0, delta.lengthSq() - along * along);
+          const reachable = Math.sqrt(Math.max(0, armReach * armReach - crossSq));
+          target.addScaledVector(shaftAxis, -clamp(along - reachable, 0, .22));
+        }
+        chain(upperArm, lowerArm, hand, target, hint, contact, handGoal);
         for (const [name, quat] of grip) if (name.endsWith('_' + s)) bones.get(name)?.quaternion.slerp(quat, contact);
       }
     }
