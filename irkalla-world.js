@@ -17,7 +17,7 @@
                threshold: oriented boxes for collision, platforms for walkable tops
      stream    200 × 200 m sectors, LOD0 4 m / LOD1 8 m / LOD2 20 m with skirts, a coarse horizon ring
                and one water surface; budgeted builds, predictive loading, distance + budget eviction
-     boat      primitive 8 × 2.4 m test boat (4–5.5 m/s) for navigation, distances and moorings
+     boat      8 × 2.4 m boat (4–5.5 m/s) for navigation, distances and moorings
 
    Owner of the chapter 'irkalla' and of its areas in the area registry (sin-areas.js).
    Classic script; reads window.THREE only inside mount(). */
@@ -630,8 +630,7 @@
       stone: new T.MeshLambertMaterial({ color: 0x9a9286, name: 'IRK_Stone' }),
       palace: new T.MeshLambertMaterial({ color: 0xa69a84, name: 'IRK_Palace' }),
       dark: new T.MeshLambertMaterial({ color: 0x6d675e, name: 'IRK_DarkStone' }),
-      wood: new T.MeshLambertMaterial({ color: 0x6e5a42, name: 'IRK_Wood' }),
-      boat: new T.MeshLambertMaterial({ color: 0x8a6a44, name: 'IRK_Boat' })
+      dock: new T.MeshStandardMaterial({ color: 0xffffff, roughness: .82, metalness: 0, name: 'IRK_MooringStone' })
     };
     const groups = { terrain: new T.Group(), structures: new T.Group(), water: new T.Group() };
     groups.terrain.name = 'IRK_Sectors'; groups.structures.name = 'IRK_Structures'; groups.water.name = 'IRK_Water';
@@ -852,10 +851,12 @@
       let count = 0;
       for (const g of list) count += g.index ? g.index.count : g.attributes.position.count;
       const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
+      const uv = list.every(g => g.attributes.uv) ? new Float32Array(count * 2) : null;
       let o = 0;
       for (const g0 of list) {
         const g = g0.index ? g0.toNonIndexed() : g0;
         pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3);
+        if (uv) uv.set(g.attributes.uv.array, o * 2);
         o += g.attributes.position.count;
         if (g !== g0) g.dispose();
         g0.dispose();
@@ -863,6 +864,7 @@
       const out = new T.BufferGeometry();
       out.setAttribute('position', new T.BufferAttribute(pos, 3));
       out.setAttribute('normal', new T.BufferAttribute(nor, 3));
+      if (uv) out.setAttribute('uv', new T.BufferAttribute(uv, 2));
       out.computeBoundingSphere();
       return out;
     }
@@ -909,8 +911,23 @@
       groups.structures.add(seats);
       // palace
       groups.structures.add(mesh('IRK_Ganzir', merge(L.palace.parts.map(boxGeo)), materials.palace));
-      // moorings: decks + instanced posts
-      groups.structures.add(mesh('IRK_Moorings', merge(L.moorings.map(m => boxGeo(obb(m.b.cx, m.b.cz, m.b.hx, m.b.hz, m.b.yaw, 0.0, 0.5)))), materials.wood));
+      // Tile the existing stone atlas across the decks. Keep the trim on the
+      // apron rather than stretching the whole sheet across the walkway.
+      const decks = [];
+      for (const m of L.moorings) {
+        const apron = boxGeo(obb(m.b.cx, m.b.cz, m.b.hx, m.b.hz, m.b.yaw, 0, .5));
+        decks.push(dockUV(apron, [.724,.886,.979,.949]));
+        const nx = Math.ceil(m.size[1] / 2.5), nz = Math.ceil(m.size[0] / 2.5);
+        const width = m.size[1] / nx, depth = m.size[0] / nz;
+        for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+          const [x,z] = rot(m.yaw, (i + .5) * width - m.b.hx, (j + .5) * depth - m.b.hz);
+          const tile = new T.PlaneGeometry(width, depth).rotateX(-Math.PI / 2).rotateY(m.yaw).translate(m.b.cx + x, .504, m.b.cz + z);
+          decks.push(dockUV(tile, (i + j) % 3 ? [.022,.761,.174,.979] : [.55,.761,.696,.979]));
+        }
+      }
+      const dockDecks = mesh('IRK_Moorings', merge(decks), materials.dock);
+      dockDecks.receiveShadow = true;
+      groups.structures.add(dockDecks);
       const posts = [];
       for (const m of L.moorings) for (let k = 0; k * 6 <= m.size[0] - 4; k++) for (const sgn of [-1, 1]) {
         const [ox, oz] = rot(m.yaw, sgn * (m.b.hx - 0.3), -m.b.hz + 3 + k * 6);
@@ -918,7 +935,7 @@
       }
       const postGeo = new T.CylinderGeometry(0.22, 0.25, 6, 6);
       postGeo.translate(0, -2.2, 0);
-      const pm = new T.InstancedMesh(postGeo, materials.wood, posts.length);
+      const pm = new T.InstancedMesh(dockUV(postGeo, [.55,.761,.696,.979]), materials.dock, posts.length);
       pm.name = 'IRK_MooringPosts';
       posts.forEach(([x, z], k) => pm.setMatrixAt(k, mtx.makeTranslation(x, 0, z)));
       pm.computeBoundingSphere();
@@ -930,22 +947,42 @@
       groups.structures.traverse(o => { if (o.isMesh) o.matrixAutoUpdate = false; });
     }
 
-    // ---------------------------------------------------------------- the test boat
-    const boat = { x: 0, z: 0, yaw: 0, speed: 0, sailing: false, push: 0, node: null, distance: 0, maxSpeed: 0, docked: 'A' };
-    function buildBoat() {
+    function dockUV(geometry, [u0, v0, u1, v1]) {
+      const a = geometry.attributes.uv;
+      for (let i = 0; i < a.count; i++) a.setXY(i, lerp(u0, u1, a.getX(i)), lerp(v0, v1, a.getY(i)));
+      return geometry;
+    }
+
+    const boat = { x: 0, z: 0, yaw: 0, speed: 0, sailing: false, push: 0, node: null, oar: null, distance: 0, maxSpeed: 0, docked: 'A' };
+    let boatMaterial = null;
+    function buildBoat(model) {
       const g = new T.Group();
-      g.name = 'IRK_TestBoat';
-      const hull = new T.BoxGeometry(BOAT.beam, 0.9, BOAT.length - 1.6);
-      hull.translate(0, 0.1, 0);
-      const bow = new T.CylinderGeometry(0.01, BOAT.beam / 2, 1.6, 4, 1);
-      bow.rotateX(Math.PI / 2); bow.rotateY(Math.PI / 4); bow.scale(1, 0.45, 1); bow.translate(0, 0.1, BOAT.length / 2 - 0.8);
-      const seat = new T.BoxGeometry(BOAT.beam - 0.3, 0.12, 0.6);
-      seat.translate(0, 0.45, -2.4);
-      g.add(mesh('IRK_BoatHull', merge([hull, bow, seat]), materials.boat));
+      g.name = 'IRK_Boat';
+      const hull = model.getObjectByName('BoatHull'), oar = model.getObjectByName('BoatOar');
+      if (!hull?.isMesh || !oar?.isMesh) throw Error('Irkalla boat is missing the hull or the oar');
+      boatMaterial = hull.material;
+      const bounds = new T.Box3().setFromObject(hull), size = bounds.getSize(new T.Vector3()), centre = bounds.getCenter(new T.Vector3());
+      hull.geometry.translate(-centre.x, .075, -centre.z);
+      hull.scale.set(BOAT.length / size.x, 5.9, BOAT.beam / size.z);
+      hull.rotation.y = -Math.PI / 2;
+      hull.position.y = .55;
+      hull.castShadow = hull.receiveShadow = true;
+      g.add(hull);
+      const oarBounds = new T.Box3().setFromObject(oar), pivot = oarBounds.getCenter(new T.Vector3());
+      oar.geometry.translate(-pivot.x, -pivot.y, -pivot.z);
+      const rest = new T.Group();
+      rest.name = 'IRK_BoatOarRest';
+      rest.position.set(.72, .94, -.5);
+      rest.rotation.y = -.12;
+      oar.quaternion.setFromUnitVectors(new T.Vector3(.592, -.806, .0036).normalize(), new T.Vector3(0, 0, 1));
+      oar.scale.setScalar(5.2);
+      oar.receiveShadow = true;
+      rest.add(oar);
+      g.add(rest);
+      boat.oar = oar;
       boat.node = g;
-      // moored alongside the A deck
       const m = PLAN.landmarks.moorings.find(q => q.id === 'A');
-      const [ox, oz] = rot(m.yaw, m.b.hx + BOAT.beam / 2 + 1.4, m.b.hz - 4.5);   // the outer, deep end of the deck
+      const [ox, oz] = rot(m.yaw, m.b.hx + BOAT.beam / 2 + 1.4, m.b.hz - 4.5);
       boat.x = m.b.cx + ox; boat.z = m.b.cz + oz; boat.yaw = m.yaw;
       g.position.set(boat.x, 0, boat.z); g.rotation.y = boat.yaw;
       groups.water.add(g);
@@ -1216,7 +1253,23 @@
         }
         const ring = buildRing(); ring.receiveShadow = true; groups.terrain.add(ring);
         groups.water.add(buildWater());
-        buildStructures(); buildBoat();
+        const asset = name => root.__sinAsset ? root.__sinAsset(name) : encodeURI(name);
+        const [boatModel, dockMap] = await Promise.all([
+          new T.GLTFLoader().loadAsync(asset('assets/irkalla/boat.glb')),
+          new T.TextureLoader().loadAsync(asset('assets/خامات المرسى.JPG'))
+        ]);
+        if (readyState === 'disposed') {
+          const textures = new Set();
+          boatModel.scene.traverse(o => { if (!o.isMesh) return; o.geometry.dispose();
+            for (const texture of Object.values(o.material)) if (texture?.isTexture) textures.add(texture);
+            o.material.dispose(); });
+          textures.forEach(t => t.dispose()); dockMap.dispose();
+          return stats;
+        }
+        dockMap.colorSpace = T.SRGBColorSpace;
+        dockMap.anisotropy = 4;
+        materials.dock.map = dockMap;
+        buildStructures(); buildBoat(boatModel.scene);
         // the coarse level of every sector (HLOD horizon), then the occupied surroundings at full detail
         for (const s of sectors) ensure(s, 2);
         readyState = 'ready';
@@ -1249,6 +1302,12 @@
         districts.length = 0; clearSolids();
         rootNode.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
         materials.terrain.userData.disposeOwn?.();
+        materials.dock.map?.dispose();
+        if (boatMaterial) {
+          const textures = new Set(Object.values(boatMaterial).filter(t => t?.isTexture));
+          textures.forEach(t => t.dispose());
+          boatMaterial.dispose(); boatMaterial = null;
+        }
         for (const m of Object.values(materials)) m.dispose();
         shadowCtl?.restore(); shadowCtl = null;
         if (sky) {
