@@ -1309,7 +1309,7 @@ function loop(ts){requestAnimationFrame(loop);try{if(!window.__sinFirstTickLogge
   else if(window.PalaceInterior&&PalaceInterior.ownsCamera()){}
   else if(window.PalaceInterior?.combatCamera(camera,hp,yaw,pitch,dist,dt,camManual)){const cy_=!camManual&&PalaceInterior.combatYaw?PalaceInterior.combatYaw():null;if(cy_!=null)yaw=cy_;}
   else if(window.PalaceInterior?.gateCamera(camera,hp,yaw,pitch,dist,dt)){}
-  else if(insideHall&&window.PalaceInterior.followCamera&&PalaceInterior.followCamera(camera,hp,yaw,boatCameraActive?.38:pitch,boatCameraActive?7.15:dist,dt)){if(window.__sinTraceOn)__sinTrace('followCamera');}
+  else if(insideHall&&window.PalaceInterior.followCamera&&PalaceInterior.followCamera(camera,hp,yaw,boatCameraActive?.38:pitch,boatCameraActive?6.45:dist,dt)){if(window.__sinTraceOn)__sinTrace('followCamera');}
   else{if(insideHall&&window.PalaceInterior.clampFollowTarget)window.PalaceInterior.clampFollowTarget(want);else{let ct=clipFollowCamera(want,hx,hy,hz);if(window.SinGfx)ct=SinGfx.smoothClip(ct,dt);if(ct<1){want.x=hx+(want.x-hx)*ct;want.y=hy+(want.y-hy)*ct;want.z=hz+(want.z-hz)*ct;}}camera.position.lerp(want,introT>=0?1-Math.pow(.0008,dt):1);followCam=true;}
   if(!lunarCamera&&window.PalaceInterior&&PalaceInterior.constrainCamera)PalaceInterior.constrainCamera(camera,hp);
   if(followCam)camera.lookAt(hx,hy,hz);

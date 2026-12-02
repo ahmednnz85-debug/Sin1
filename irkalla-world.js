@@ -66,7 +66,9 @@
     { id: 'iB1', c: [-445, -566], r: [20, 13], rot: 0.5, peak: 6, islet: true },
     { id: 'iB2', c: [-118, -548], r: [17, 12], rot: -0.3, peak: 5, islet: true }
   ];
-  const MOORING_MAIN = [30, 8], MOORING_SUB = [18, 5], BOAT = Object.freeze({ length: 8, beam: 2.4, speed: 5, reverse: 1.6 });
+  const MOORING_MAIN = [30, 8], MOORING_SUB = [18, 5];
+  const BOAT_SCALE = .8, OAR_SCALE = .82;
+  const BOAT = Object.freeze({ length: 8 * BOAT_SCALE, beam: 2.4 * BOAT_SCALE, speed: 5, reverse: 1.6 });
   // Moorings: kind, guide point; the plan snaps each to the real water edge (side: which bank faces it).
   const MOORINGS = [
     { id: 'A', kind: 'main', near: [-768, -440], toward: [-700, -360] },
@@ -976,7 +978,7 @@
       boatMaterial = hull.material;
       const bounds = new T.Box3().setFromObject(hull), size = bounds.getSize(new T.Vector3()), centre = bounds.getCenter(new T.Vector3());
       hull.geometry.translate(-centre.x, .075, -centre.z);
-      hull.scale.set(BOAT.length / size.x, 5.9, BOAT.beam / size.z);
+      hull.scale.set(BOAT.length / size.x, 5.9 * BOAT_SCALE, BOAT.beam / size.z);
       hull.rotation.y = -Math.PI / 2;
       hull.position.y = .55;
       hull.castShadow = hull.receiveShadow = true;
@@ -985,11 +987,12 @@
       oar.geometry.translate(-pivot.x, -pivot.y, -pivot.z);
       const rest = new T.Group();
       rest.name = 'IRK_BoatOarRest';
-      rest.position.set(-.66, 0, .64);
+      rest.position.set(-.66 * BOAT_SCALE, 0, .64 * BOAT_SCALE);
+      rest.scale.setScalar(OAR_SCALE);
       rest.rotation.y = -.12;
       oar.quaternion.setFromUnitVectors(new T.Vector3(.592, -.806, .0036).normalize(), new T.Vector3(0, 0, 1));
       oar.scale.setScalar(5.2);
-      rest.position.y = .85 - oarBounds.setFromObject(oar, true).min.y;
+      rest.position.y = .55 + .30 * BOAT_SCALE - oarBounds.setFromObject(oar, true).min.y * OAR_SCALE;
       oar.receiveShadow = true;
       rest.add(oar);
       g.add(rest);
@@ -1134,7 +1137,8 @@
       const { m, d } = nearestDeck(boat.x, boat.z);
       if (!m || d > 5.8) return null;
       const [u, v] = toBox(m.b, boat.x, boat.z);
-      const [dx, dz] = rot(m.yaw, (u >= 0 ? 1 : -1) * (m.b.hx + BOAT.beam / 2 + .72), clamp(v, -m.b.hz + 4.6, m.b.hz - 4.6));
+      const bowClearance = BOAT.length / 2 + .6;
+      const [dx, dz] = rot(m.yaw, (u >= 0 ? 1 : -1) * (m.b.hx + BOAT.beam / 2 + .72), clamp(v, -m.b.hz + bowClearance, m.b.hz - bowClearance));
       const x = m.b.cx + dx, z = m.b.cz + dz;
       const yaw = m.yaw + (Math.abs(Boat.angle(m.yaw - boat.yaw)) > Math.PI / 2 ? Math.PI : 0);
       if (!boatClear(grid, x, z, yaw) || Math.hypot(x - boat.x, z - boat.z) > 6.9) return null;
@@ -1165,7 +1169,7 @@
         splashPending -= dt;
         boat.handle.localToWorld(waterPoint.set(0, 0, 1.55));
         groups.water.worldToLocal(waterPoint);
-        if (waterPoint.y < .19 && waterPoint.y > -.28 && Math.abs(boat.handle.position.x) > .58) {
+        if (waterPoint.y < .19 && waterPoint.y > -.28 && Math.abs(boat.handle.position.x) > .58 * BOAT_SCALE) {
           splashPending = 0;
           const ripple = ripples[rippleIndex++ % ripples.length];
           ripple.age = splashAge = 0;
@@ -1222,7 +1226,11 @@
       const s = lerp(1, view.reach, carry), power = view.power;
       const swap = 1 - Math.abs(s);
       const dip = Boat.ease((view.phase - .10) / .09) * (1 - Boat.ease((view.phase - .63) / .18));
-      oarPosition.set(-s * (.66 + .23 * power), 1.24 - .07 * power + .47 * swap, .38 + .14 * view.sweep * power);
+      oarPosition.set(
+        -s * (.66 + .23 * power) * BOAT_SCALE,
+        (1.24 - .07 * power + .47 * swap) * OAR_SCALE,
+        .38 + .14 * view.sweep * power
+      );
       oarDirection.set(-s * .83, -(.45 + power * dip * .51) * (1 - .86 * swap), view.sweep * power * .85 + .38 * swap).normalize();
       oarRotation.setFromUnitVectors(shaft, oarDirection);
       boat.handle.position.copy(oarRest).lerp(oarPosition, carry);

@@ -33,7 +33,7 @@ test('Hubur: the guide centres, route length 2500–2800 m, widths, depths, basi
   assert.equal(moor.length, 5);
   assert.deepEqual(moor.filter(q => q.kind === 'main').map(q => q.size), [[30, 8], [30, 8]]);
   assert.deepEqual(moor.filter(q => q.kind === 'sub').map(q => q.size), [[18, 5], [18, 5], [18, 5]]);
-  assert.deepEqual([I.BOAT.length, I.BOAT.beam], [8, 2.4]);
+  assert.deepEqual([I.BOAT.length, I.BOAT.beam], [6.4, 1.92]);
   assert.ok(I.BOAT.speed >= 4 && I.BOAT.speed <= 5.5);
 });
 
