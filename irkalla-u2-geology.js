@@ -1,17 +1,7 @@
-/* Irkalla — U2 Returnless Road: geology of the mountains and cliffs (the shown surface).
-   ---------------------------------------------------------------------------------------------
-   The plan's height grid stays the truth for walking, collision and the routes. This module rebuilds what
-   the mountains LOOK like, as terrain sculpting of the shown surface itself (no rock objects laid on top):
-     • reachable ground: the cells Sîn can reach from the U2 roads, by flood fill on the real slope and step
-       limits; everything else in the district is mountain mass. Within 6 m of reachable ground nothing moves.
-     • mass shaping (4 m, the district's coarse visual grid): domain-warped ridged multifractal massifs whose
-       height grows with the distance into the mass: interlocking ridges of different heights, saddles and
-       gullies, faded out at the district border (the rest of the kingdom is untouched).
-     • rock detail (analytic, sampled at 2 m by the sectors): sedimentary beds as stepped ledges and risers,
-       fractures (sharp V gullies running down the faces), serrated crests where the ridges are highest. The
-       cliffs are thus one body from the foot to the crest, their jagged tops part of the same surface.
-   visualHeight(x, z) is what the sectors, the U2 normal texture and the camera surface read.
-   Data only (no THREE). Classic script. */
+/* Irkalla — U2 Returnless Road: walkable relief and placement data.
+   The ground grid drives rendering, collision and route accessibility. The
+   reach field and steep-bank contours locate the existing scanned cliff kit.
+   Classic script, with no renderer dependency. */
 (function (root) {
   'use strict';
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -23,17 +13,6 @@
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
   }
   const fbm = (x, z) => noise(x, z) * 0.55 + noise(x * 2.03 + 17, z * 2.03 - 9) * 0.28 + noise(x * 4.1 - 5, z * 4.1 + 3) * 0.17;
-  // ridged multifractal: sharp crests, each octave weighted by the one above (ridges branch off ridges)
-  function ridgedMF(x, z, oct) {
-    let sum = 0, amp = 0.55, w = 1, f = 1, norm = 0;
-    for (let o = 0; o < oct; o++) {
-      let r = 1 - Math.abs(2 * noise(x * f + o * 17.3, z * f - o * 9.1) - 1);
-      r *= r; r *= w; w = clamp(r * 1.6, 0, 1);
-      sum += r * amp; norm += amp; amp *= 0.5; f *= 2.07;
-    }
-    return sum / norm;
-  }
-
   // reach / dist over the district rectangle (4 m cells)
   function reachField(I, grid, rect, seeds) {
     const cell = grid.cell, minX = I.WORLD.minX;
@@ -79,47 +58,6 @@
     return { reach, dist, box: { i0, j0, W, H: Hn } };
   }
 
-  // Hydraulic erosion on the coarse massif (droplets carry sediment down the slopes, cut gullies, build fans):
-  // natural ridges and valleys instead of noise patterns. Deterministic; only cells with weight > 0 change.
-  function erode(h, wgt, grid, i0, j0, W, Hn) {
-    const nx = grid.nx, cell = grid.cell;
-    let seed = 1234567;
-    const rand = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 4294967296; };
-    const at = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, k = j * nx + i;
-      const a = h[k], b = h[k + 1], c = h[k + nx], d = h[k + nx + 1];
-      return { h: a * (1 - u) * (1 - v) + b * u * (1 - v) + c * (1 - u) * v + d * u * v,
-        gx: ((b - a) * (1 - v) + (d - c) * v) / cell, gy: ((c - a) * (1 - u) + (d - b) * u) / cell }; };
-    const DROPS = 26000, LIFE = 48, INERTIA = 0.06, CAP = 5, MINCAP = 0.02, ERODE = 0.35, DEPOSIT = 0.25, EVAP = 0.02, GRAV = 9;
-    for (let n = 0; n < DROPS; n++) {
-      let x = i0 + 1 + rand() * (W - 3), y = j0 + 1 + rand() * (Hn - 3);
-      if (wgt[Math.floor(y) * nx + Math.floor(x)] <= 0) continue;
-      let dx = 0, dy = 0, speed = 1, water = 1, sed = 0;
-      for (let life = 0; life < LIFE; life++) {
-        const ci = Math.floor(x), cj = Math.floor(y), u = x - ci, v = y - cj, k = cj * nx + ci;
-        const p = at(x, y);
-        dx = dx * INERTIA - p.gx * (1 - INERTIA); dy = dy * INERTIA - p.gy * (1 - INERTIA);
-        const l = Math.hypot(dx, dy); if (l < 1e-6) break;
-        dx /= l; dy /= l;
-        const nxp = x + dx, nyp = y + dy;
-        if (nxp < i0 + 1 || nxp >= i0 + W - 2 || nyp < j0 + 1 || nyp >= j0 + Hn - 2) break;
-        const nh = at(nxp, nyp).h, dh = nh - p.h;
-        const cap = Math.max(-dh * speed * water * CAP, MINCAP);
-        const wk = Math.min(wgt[k], wgt[k + 1], wgt[k + nx], wgt[k + nx + 1]);
-        if (sed > cap || dh > 0) {
-          const amt = dh > 0 ? Math.min(dh, sed) : (sed - cap) * DEPOSIT;
-          sed -= amt;
-          if (wk > 0) { h[k] += amt * (1 - u) * (1 - v); h[k + 1] += amt * u * (1 - v); h[k + nx] += amt * (1 - u) * v; h[k + nx + 1] += amt * u * v; }
-        } else if (wk > 0) {
-          const amt = Math.min((cap - sed) * ERODE * wk, -dh);
-          h[k] -= amt * (1 - u) * (1 - v); h[k + 1] -= amt * u * (1 - v); h[k + nx] -= amt * (1 - u) * v; h[k + nx + 1] -= amt * u * v;
-          sed += amt;
-        }
-        speed = Math.sqrt(Math.max(0, speed * speed - dh * GRAV)); water *= 1 - EVAP;
-        x = nxp; y = nyp;
-      }
-    }
-  }
-
   // ---------------------------------------------------------------- walkable ground relief (the plan's truth)
   // The U2 open ground is reshaped in the plan grid itself (walking, collision and the shown surface agree):
   // broad swells and saddles (≈ 70 m), mounds and hollows (≈ 28 m), small rises (≈ 11 m). No flat plaza, no
@@ -142,12 +80,12 @@
       const fade = sstep(0, rect.fade, edge) * sstep(8, 22, gate) * sstep(6, 12, h);
       const [dr, hw] = road(x, z), onRoad = 1 - sstep(0.7, 1.6, dr / hw);
       const wx = x + 30 * (fbm(x / 160, z / 160) - 0.5), wz = z + 30 * (fbm(x / 160 + 4, z / 160 - 2) - 0.5);
-      const swell = 2.6 * (fbm(wx / 70 + 1.7, wz / 70 - 3.1) - 0.5) * 2;
-      const mound = 1.3 * (fbm(wx / 28 - 6, wz / 28 + 2) - 0.5) * 2;
-      const rise = 0.5 * (fbm(wx / 11 + 9, wz / 11 + 4) - 0.5) * 2;
+      const swell = 2.15 * (fbm(wx / 70 + 1.7, wz / 70 - 3.1) - 0.5) * 2;
+      const mound = 1.38 * (fbm(wx / 28 - 6, wz / 28 + 2) - 0.5) * 2;
+      const rise = 0.67 * (fbm(wx / 11 + 9, wz / 11 + 4) - 0.5) * 2;
       // erosion gullies: narrow winding channels off the road (run-off from the walls toward the low ground)
-      const line = Math.abs(fbm(wx / 26 + 3.3, wz / 26 - 7.1) - 0.5), gully = 0.8 * (1 - sstep(0.0, 0.07, line)) * (1 - onRoad);
-      d[k] = fade * (swell * (1 - 0.55 * onRoad) + (mound + rise) * (1 - 0.75 * onRoad) - gully);
+      const line = Math.abs(fbm(wx / 34 + 3.3, wz / 19 - 7.1) - 0.5), gully = 1.04 * (1 - sstep(0.0, 0.07, line)) * (1 - onRoad);
+      d[k] = fade * clamp(swell * (1 - 0.55 * onRoad) + (mound + rise) * (1 - 0.75 * onRoad) - gully, -2.85, 2.85);
     }
     // relax: wherever a walkable cell would get steeper than 75 % of the limit, shrink the relief around it
     const limit = I.MAX_SLOPE * 0.75;
@@ -169,71 +107,10 @@
     return { changed, maxAbs: +maxAbs.toFixed(2) };
   }
 
-  // rect: { x0, x1, z0, z1, fade } (local metres); seeds: points on the U2 roads and plazas
-  function sculpt(I, grid, rect, seeds, opts = {}) {
-    // calm(x, z) in [0, 1]: where the shown cliffs are real scans, the terrain is only their base (no sculpted teeth)
-    const calm = opts.calm || (() => 1);
-    const cell = grid.cell, minX = I.WORLD.minX, nx = grid.nx;
-    const field = reachField(I, grid, rect, seeds), { i0, j0, W, H: Hn } = field.box;
-    // mass weight per grid vertex: 0 on and near reachable ground, 1 deep in the mountain; 0 outside the rect
-    const wgt = new Float32Array(grid.nx * grid.nz), vis = Float32Array.from(grid.h);
-    let raised = 0, maxD = 0;
-    for (let j = 0; j < Hn; j++) for (let i = 0; i < W; i++) {
-      const k = j * W + i, d = field.dist[k], gi = i0 + i, gj = j0 + j, x = minX + gi * cell, z = -gj * cell, h0 = grid.h[gj * nx + gi];
-      const edge = Math.min(x - rect.x0, rect.x1 - x, rect.z0 - z, z - rect.z1);
-      // from just past the reachable cells (their own heights stay exact) to full strength 30 m in
-      // how fast the mass rises off the ground varies along the rim: cliffs in places, long rocky slopes in others
-      const ramp = 12 + 48 * sstep(0.35, 0.7, fbm(x / 170 + 11, z / 170 - 4));
-      const w = sstep(3.5, 3.5 + ramp, d) * sstep(0, rect.fade, edge) * sstep(1.5, 6, h0);
-      if (w <= 0) continue;
-      wgt[gj * nx + gi] = w;
-      // massifs: warped ridged multifractal, interlocking ridges of different heights
-      const qx = x + 70 * (fbm(x / 300, z / 300) - 0.5), qz = z + 70 * (fbm(x / 300 + 7, z / 300 - 3) - 0.5);
-      const R = ridgedMF(qx / 170, qz / 170, 4), m = fbm(x / 420 - 2, z / 420 + 5);
-      // the valley walls: steep, tall (the plate's cliffs rise far above the valley floor)
-      const cm = calm(x, z), Rc = cm * R + (1 - cm) * 0.35;       // calmed: a broad mass instead of ridged peaks
-      const rise = w * (16 + 88 * Math.pow(Rc, 1.25) * (0.6 + 0.7 * m)) * (0.75 + 0.25 * sstep(20, 120, d));
-      vis[gj * nx + gi] = h0 + rise; raised++;
-    }
-    erode(vis, wgt, grid, i0, j0, W, Hn);
-    for (let j = 0; j < Hn; j++) for (let i = 0; i < W; i++) {
-      const g = (j0 + j) * nx + i0 + i;
-      if (wgt[g] <= 0) vis[g] = grid.h[g]; else { vis[g] = Math.max(vis[g], grid.h[g]); maxD = Math.max(maxD, vis[g] - grid.h[g]); }
-    }
-    const bil = (arr, x, z) => {
-      const fx = (x - minX) / cell, fz = -z / cell, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
-      const at = (a, b) => arr[clamp(b, 0, grid.nz - 1) * nx + clamp(a, 0, nx - 1)];
-      return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
-    };
-    // rock detail on the mass (2 m): fractures (joints) cutting the faces, irregular beds as broken ledges
-    // (thickness, strength and level vary across the massif: never contour lines), blocky surface
-    function detail(x, z, base, w) {
-      const g0 = bil(grid.h, x, z);
-      const wx = x + 26 * (fbm(x / 80 + 3, z / 80) - 0.5), wz = z + 26 * (fbm(x / 80, z / 80 - 5) - 0.5);
-      let v = base;
-      // gullies: soft furrows down the slopes
-      v -= w * 3.0 * Math.pow(clamp((ridgedMF(wx / 40 + 7.7, wz / 28 + 1.9, 2) - 0.5) / 0.5, 0, 1), 1.5);
-      // beds: broken ledges, present only in patches, their level tilted and warped
-      const bedOn = sstep(0.42, 0.7, fbm(x / 150 - 6, z / 150 + 2));
-      const tiltY = v + 9 * (fbm(x / 230, z / 230) - 0.5);
-      const step = 5 + 5 * fbm(x / 120 + 4, z / 120 - 1), f = tiltY / step, fl = Math.floor(f), t = f - fl;
-      const band = (fl + sstep(0.0, 0.55, t) * 0.75 + t * 0.25) * step - (tiltY - v);
-      v += (band - v) * 0.45 * w * bedOn;
-      // steep faces: buttresses and recesses, ribs and chutes (a face is never a plane)
-      const e = 4, gx = (bil(vis, x + e, z) - bil(vis, x - e, z)) / (2 * e), gz = (bil(vis, x, z + e) - bil(vis, x, z - e)) / (2 * e);
-      const steep = sstep(0.6, 1.6, Math.hypot(gx, gz));
-      v += w * steep * (6 * (fbm(wx / 17 + 2.2, wz / 17 - 1.1) - 0.5) * 2 + 3.5 * (ridgedMF(wx / 9 + 5, wz / 9 - 3, 2) - 0.45));
-      // broken blocks
-      v += w * (1.6 * (fbm(wx / 7, wz / 7) - 0.5) + 0.6 * (fbm(wx / 2.6, wz / 2.6) - 0.5));
-      return Math.max(v, g0);
-    }
-    const visualHeight = (x, z) => {
-      const w = bil(wgt, x, z) * (0.25 + 0.75 * calm(x, z));
-      return w > 0.001 ? detail(x, z, bil(vis, x, z), w) : bil(grid.h, x, z);
-    };
-    return { vis, wgt, dist: field.dist, reach: field.reach, box: field.box, visualHeight,
-      rect: { x0: rect.x0, x1: rect.x1, z0: rect.z0, z1: rect.z1 },
-      stats: { cells: W * Hn, reachable: field.reach.reduce((a, b) => a + b, 0), raised, maxRaise: +maxD.toFixed(1) } };
+  function groundSurface(I, grid, rect, seeds) {
+    const field = reachField(I, grid, rect, seeds);
+    const stats = { cells: field.dist.length, reachable: field.reach.reduce((a, b) => a + b, 0) };
+    return { ...field, vis: grid.h, rect, stats, visualHeight: (x, z) => I.sampleGrid(grid, x, z) };
   }
   function distAt(sc, I, x, z) {
     const i = Math.round((x - I.WORLD.minX) / 4) - sc.box.i0, j = Math.round(-z / 4) - sc.box.j0;
@@ -406,5 +283,5 @@
     return out;
   }
 
-  root.SinIrkallaGeology = { groundRelief, sculpt, distAt, fbm, ridgedMF, cliffChains, kitbash, outcrops };
+  root.SinIrkallaGeology = { groundRelief, groundSurface, distAt, cliffChains, kitbash, outcrops };
 })(typeof window !== 'undefined' ? window : globalThis);

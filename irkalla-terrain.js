@@ -125,6 +125,10 @@
           float macro = irkNoise(vIrkLocal.xz / 61.0) * 0.5 + irkNoise(vIrkLocal.xz / 17.0) * 0.3 + irkNoise(vIrkLocal.xz / 5.0) * 0.2;
           // ground weights (splat) and the rock left over
           float g[6]; g[0] = sa.r; g[1] = sa.g; g[2] = sa.b; g[3] = sa.a; g[4] = sb.r; g[5] = sb.g;
+          // The high-resolution face normal catches cuts that fall between
+          // splat samples. Keep the top-down soil projection off those faces.
+          float groundFacing = smoothstep(0.34, 0.68, irkN.y);
+          for (int i = 0; i < 6; i++) g[i] *= groundFacing;
           float gs = g[0] + g[1] + g[2] + g[3] + g[4] + g[5], rockF = clamp(1.0 - gs, 0.0, 1.0);
           #ifdef IRK_CLIFF
             for (int i = 0; i < 6; i++) g[i] = 0.0; rockF = 1.0;

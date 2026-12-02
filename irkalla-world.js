@@ -680,39 +680,78 @@
       const st = STEP[lod], n = SPC / st + 1, i0 = si * SPC, j0 = sj * SPC;
       // height at a (possibly fractional) grid index: the sculpted surface where there is one, else the grid
       const Y = (i, j) => { if (fine) { const y = detailY(WORLD.minX + i * WORLD.cell, -j * WORLD.cell); if (y !== null) return y; } return H(Math.round(i), Math.round(j)); };
-      const edge = 4 * (n - 1), count = n * n + edge;
+      // Sectors sharing U2 relief use the same 4 m boundary at every LOD.
+      // A vertical skirt on a steep LOD seam exposes a flat artificial cliff.
+      const join = fine ? [sj > 0 && overDetail(si, sj - 1), si + 1 < SX && overDetail(si + 1, sj),
+        sj + 1 < SZ && overDetail(si, sj + 1), si > 0 && overDetail(si - 1, sj)] : [false, false, false, false];
+      const joins = join.filter(Boolean).length;
+      const extra = joins * (SPC - (n - 1)), skirts = (4 - joins) * (n - 1);
+      const count = n * n + extra + skirts + (4 - joins);
       const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3);
       // typed index buffer sized up front: no growing JS array, no garbage per build (no build-time spikes)
-      const idx = new Uint16Array((n - 1) * (n - 1) * 6 + 4 * (n - 1) * 12);
-      let ii = 0;
-      for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
-        const i = i0 + a * st, j = j0 + b * st, k = (b * n + a) * 3, y = Y(i, j);
+      const idx = new Uint16Array((n - 1) * (n - 1) * 6 + extra * 3 + skirts * 12);
+      let ii = 0, nextVertex = n * n;
+      function vertex(v, i, j, step) {
+        const k = v * 3, y = Y(i, j);
         pos[k] = WORLD.minX + i * WORLD.cell; pos[k + 1] = y; pos[k + 2] = -j * WORLD.cell;
-        const dx = (Y(i + st, j) - Y(i - st, j)) / (2 * st * WORLD.cell), dz = (Y(i, j + st) - Y(i, j - st)) / (-2 * st * WORLD.cell);
+        const dx = (Y(i + step, j) - Y(i - step, j)) / (2 * step * WORLD.cell);
+        const dz = (Y(i, j + step) - Y(i, j - step)) / (-2 * step * WORLD.cell);
         const l = Math.hypot(dx, 1, dz);
         nor[k] = -dx / l; nor[k + 1] = 1 / l; nor[k + 2] = -dz / l;
         colour(col, k, y, nor[k + 1]);
       }
+      for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
+        const shared = (b === 0 && join[0]) || (a === n - 1 && join[1]) ||
+          (b === n - 1 && join[2]) || (a === 0 && join[3]);
+        vertex(b * n + a, i0 + a * st, j0 + b * st, shared ? 1 : st);
+      }
+      function fan(a, b, inner, subdivide) {
+        let prev = a;
+        if (subdivide && st > 1) {
+          const ia = Math.round((pos[a * 3] - WORLD.minX) / WORLD.cell);
+          const ja = Math.round(-pos[a * 3 + 2] / WORLD.cell);
+          const di = Math.sign(pos[b * 3] - pos[a * 3]), dj = Math.sign(pos[a * 3 + 2] - pos[b * 3 + 2]);
+          for (let t = 1; t < st; t++) {
+            const v = nextVertex++;
+            vertex(v, ia + t * di, ja + t * dj, 1);
+            idx[ii++] = prev; idx[ii++] = v; idx[ii++] = inner;
+            prev = v;
+          }
+        }
+        idx[ii++] = prev; idx[ii++] = b; idx[ii++] = inner;
+      }
       for (let b = 0; b < n - 1; b++) for (let a = 0; a < n - 1; a++) {
         const p = b * n + a, q = p + 1, r = p + n, s = r + 1;   // p=(i,j) q=(i+1,j) r=(i,j+1) s=(i+1,j+1)
-        idx[ii++] = p; idx[ii++] = q; idx[ii++] = r; idx[ii++] = r; idx[ii++] = q; idx[ii++] = s;
+        const top = b === 0 && join[0], right = a === n - 2 && join[1];
+        const bottom = b === n - 2 && join[2], left = a === 0 && join[3];
+        if (st > 1 && top && left) {
+          fan(r, p, s, true); fan(p, q, s, true);
+        } else if (st > 1 && right && bottom) {
+          fan(q, s, p, true); fan(s, r, p, true);
+        } else {
+          if (left) fan(r, p, q, true); else fan(p, q, r, top);
+          if (bottom) fan(s, r, q, true); else fan(q, s, r, right);
+        }
       }
-      // skirts: every border vertex dropped by SKIRT, stitched to its neighbour along the border
-      const ring = [];
-      for (let a = 0; a < n - 1; a++) ring.push(a);
-      for (let b = 0; b < n - 1; b++) ring.push(b * n + n - 1);
-      for (let a = n - 1; a > 0; a--) ring.push((n - 1) * n + a);
-      for (let b = n - 1; b > 0; b--) ring.push(b * n);
-      ring.forEach((v, e) => {
-        const k = (n * n + e) * 3;
+      const rim = [
+        [0, 1], [n - 1, n], [n * n - 1, -1], [n * (n - 1), -n]
+      ];
+      function dropVertex(v) {
+        const i = nextVertex++, k = i * 3;
         pos[k] = pos[v * 3]; pos[k + 1] = pos[v * 3 + 1] - SKIRT[lod]; pos[k + 2] = pos[v * 3 + 2];
         nor[k] = nor[v * 3]; nor[k + 1] = nor[v * 3 + 1]; nor[k + 2] = nor[v * 3 + 2];
         col[k] = col[v * 3] * 0.8; col[k + 1] = col[v * 3 + 1] * 0.8; col[k + 2] = col[v * 3 + 2] * 0.8;
-      });
-      for (let e = 0; e < ring.length; e++) {
-        const a = ring[e], b = ring[(e + 1) % ring.length], a2 = n * n + e, b2 = n * n + (e + 1) % ring.length;
-        idx[ii++] = a; idx[ii++] = a2; idx[ii++] = b; idx[ii++] = b; idx[ii++] = a2; idx[ii++] = b2;       // both windings:
-        idx[ii++] = a; idx[ii++] = b; idx[ii++] = a2; idx[ii++] = b; idx[ii++] = b2; idx[ii++] = a2;       // visible from either side
+        return i;
+      }
+      for (let side = 0; side < 4; side++) {
+        if (join[side]) continue;
+        let [a, step] = rim[side], a2 = dropVertex(a);
+        for (let e = 0; e < n - 1; e++) {
+          const b = a + step, b2 = dropVertex(b);
+          idx[ii++] = a; idx[ii++] = a2; idx[ii++] = b; idx[ii++] = b; idx[ii++] = a2; idx[ii++] = b2;
+          idx[ii++] = a; idx[ii++] = b; idx[ii++] = a2; idx[ii++] = b; idx[ii++] = b2; idx[ii++] = a2;
+          a = b; a2 = b2;
+        }
       }
       const g = new T.BufferGeometry();
       g.setAttribute('position', new T.BufferAttribute(pos, 3));
@@ -1039,7 +1078,11 @@
       const P = PLAN.landmarks.palace, w = x - P.x, u = z - P.z;
       return w > P.hall.w0 && w < P.hall.w1 && Math.abs(u) < P.hall.u ? P.y + P.hall.height : Infinity;
     }
-    let readyState = 'idle', renderer = null, envScene = null, sky = null, shadowCtl = null;
+    let readyState = 'idle', renderer = null, envScene = null, sky = null, shadowCtl = null, valleyLook = null;
+    function updateDistricts(x, z) {
+      for (const d of districts) d.update(x, z);
+      if (valleyLook) valleyLook.set(valleyLook.district.valleyLight(x, z));
+    }
     const focusV = new T.Vector3();
     const districts = [];
     const stage = {
@@ -1089,7 +1132,7 @@
         const [lx, lz] = toLocal(x, z);
         const fx = boat.sailing ? boat.x : lx, fz = boat.sailing ? boat.z : lz;
         stream(fx, fz, dt, false);
-        for (const d of districts) d.update(fx, fz);
+        updateDistricts(fx, fz);
       },
       // per-frame chapter tick (boat), called by the sealed-chapter loop with the game context
       tickGate(dt, ctx) {
@@ -1163,6 +1206,12 @@
             for (const [k, m] of Object.entries(materials)) if (k !== 'terrain' && m.color) m.color.multiplyScalar(Atmos.GREYBOX_EXPOSURE);
             shadowCtl = Atmos.shadows(T, renderer, rootNode.parent || rootNode, sky);
             stats.shadowMap = shadowCtl ? shadowCtl.size : 0;
+            const valley = districts.find(d => d.valleyLight);
+            if (valley) {
+              const [dx, dz] = valley.viewDirection;
+              const heading = new T.Vector3(dx, 0, dz).applyQuaternion(rootNode.getWorldQuaternion(new T.Quaternion()));
+              valleyLook = { district: valley, ...Atmos.valleyLook(T, envScene, rootNode.parent || rootNode, sky, heading, shadowCtl) };
+            }
           } catch (err) { stats.atmosphereError = String(err && err.message || err); console.error('[Irkalla sky]', err); }
         }
         const ring = buildRing(); ring.receiveShadow = true; groups.terrain.add(ring);
@@ -1176,7 +1225,7 @@
         stage.spawn = toStage(sp[0], surfaceAt(grid, sp[0], sp[2], sp[1] + 0.3).y, sp[2]);
         stage.spawnFacing = (opts.spawnYaw ?? Math.PI) + yaw0;
         stream(sp[0], sp[2], 0, true);
-        for (const d of districts) d.update(sp[0], sp[2]);
+        updateDistricts(sp[0], sp[2]);
         shadowCtl?.follow(...stage.spawn);                // stage space = the envelope's local space
         rootNode.updateMatrixWorld(true);
         return stats;
@@ -1188,13 +1237,14 @@
         hero.position.set(stageOrigin.x + wx, stageOrigin.y + s.y + oy(), stageOrigin.z + wz);
         setFacing(yaw + yaw0);
         stream(irk[0], irk[2], 0, true);
-        for (const d of districts) d.update(irk[0], irk[2]);
+        updateDistricts(irk[0], irk[2]);
         shadowCtl?.follow(wx, s.y + oy(), wz);
       },
       board: (hero, setFacing) => board(hero, setFacing),
       setBoat(x, z, yaw) { boat.x = x; boat.z = z; boat.yaw = yaw; boat.node.position.set(x, 0, z); boat.node.rotation.y = yaw; },
       dispose() {
         boardHandle?.(); boardHandle = null;
+        valleyLook?.dispose(); valleyLook = null;
         for (const d of districts) d.dispose();
         districts.length = 0; clearSolids();
         rootNode.traverse(o => { if (o.isMesh) o.geometry.dispose(); });

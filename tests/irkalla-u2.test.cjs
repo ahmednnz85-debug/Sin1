@@ -96,14 +96,16 @@ test('the roads and the plaza stay clear: no collider on a U2 centre line, the p
   } finally { I.clearSolids(); }
 });
 
-test('ground relief in the plan grid (U2 only, walkable), mountains sculpted visually, reachable ground exact', () => {
-  // the U2 ground relief is in the plan grid (walking = what is shown): inside the district only, ≤ 3 m, and
-  // every U2 route stays well within the walking slope
+test('ground relief and bank grading use the collision grid and keep the U2 routes walkable', () => {
   const R = U2.RECT;
   let moved = 0;
   for (let j = 0; j < grid.nz; j++) for (let i = 0; i < grid.nx; i++) {
     const k = j * grid.nx + i, x = I.WORLD.minX + i * 4, z = -j * 4, dh = grid.h[k] - plan0[k];
-    if (dh) { moved++; assert.ok(x >= R.x0 - 4 && x <= R.x1 + 4 && z <= R.z0 + 4 && z >= R.z1 - 4, 'moved outside U2 at ' + x + ',' + z); assert.ok(Math.abs(dh) <= 3, 'relief ' + dh); }
+    if (!dh) continue;
+    moved++;
+    const [d, width] = comp.road(x, z);
+    assert.ok(x >= R.x0 - 4 && x <= R.x1 + 4 && z <= R.z0 + 4 && z >= R.z1 - 4, 'moved outside U2 at ' + x + ',' + z);
+    assert.ok(Math.abs(dh) <= (d <= width + 4 ? 3 : 41), 'relief ' + dh);
   }
   assert.ok(moved > 5000, 'the ground is reshaped (' + moved + ' cells)');
   for (const p of I.PATHS.filter(p => /^U2-/.test(p.id))) for (let i = 0; i < p.pts.length - 1; i++) for (let t = 0; t <= 1; t += 0.025) {
@@ -112,7 +114,7 @@ test('ground relief in the plan grid (U2 only, walkable), mountains sculpted vis
   }
   // the gate threshold and the landing keep their plan heights
   for (const [x, z] of [[0, -4], [0, -6], [-746, -410]]) assert.equal(I.sampleGrid(grid, x, z), (() => { const g2 = I.createGrid(); I.fillRows(g2, 0, g2.nz); return I.sampleGrid(g2, x, z); })());
-  assert.ok(geo.stats.raised > 5000 && geo.stats.maxRaise > 15, JSON.stringify(geo.stats));
+  assert.equal(geo.vis, grid.h, 'the mountain silhouette is provided by the scan meshes');
   const { i0, j0, W, H } = geo.box;
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const k = j * W + i, g = (j0 + j) * grid.nx + i0 + i, x = I.WORLD.minX + (i0 + i) * 4, z = -(j0 + j) * 4;
@@ -138,7 +140,7 @@ test('photogrammetry kit: CC0 assets only in the repository, sizes, LODs, KTX2',
   const kit = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/irkalla/u2/kit/kit.json'), 'utf8'));
   for (const a of kit.assets) {
     assert.match(a.licence, /CC0/, a.name + ' must be CC0 to be committed');
-    assert.deepEqual(U2.PHOTO_KIT[a.name], a.size, a.name);
+    if (U2.PHOTO_KIT[a.name]) assert.deepEqual(U2.PHOTO_KIT[a.name], a.size, a.name);
     for (let k = 1; k < a.triangles.lods.length; k++) assert.ok(a.triangles.lods[k] < a.triangles.lods[k - 1], a.name + ' LOD' + k);
     const b = fs.readFileSync(path.join(ROOT, 'assets/irkalla/u2/kit', a.name + '.glb')), jl = b.readUInt32LE(12), j = JSON.parse(b.slice(20, 20 + jl).toString());
     assert.ok(j.images.every(im => im.mimeType === 'image/ktx2'), a.name + ' textures');
@@ -154,14 +156,15 @@ test('photogrammetry kit: CC0 assets only in the repository, sizes, LODs, KTX2',
 });
 
 test('the slice: scanned cliffs from base to summit, faces to the road, seated, routes clear', () => {
-  assert.ok(comp.photo.length >= 20, 'photo pieces ' + comp.photo.length);
-  for (const k of ['wall', 'upper', 'slope']) assert.ok(comp.photo.some(p => p.kind === k), k);
-  for (const p of comp.photo) {
+  const slice = comp.photo.filter(p => !p.lookout);
+  assert.ok(slice.length >= 20, 'slice pieces ' + slice.length);
+  for (const k of ['wall', 'upper', 'slope']) assert.ok(slice.some(p => p.kind === k), k);
+  for (const p of slice) {
     assert.ok(U2.sliceDist(p.cx, p.cz) < U2.SLICE.radius + 45, 'outside the slice and its bordering mountains: ' + p.cx + ',' + p.cz);
     assert.ok(p.y <= I.sampleGrid(vgrid, p.cx, p.cz) + 0.5, p.kind + ' floating at ' + p.cx.toFixed(0) + ',' + p.cz.toFixed(0));
   }
   // walls: their front stays at the walkable edge (the scan never narrows the road)
-  for (const p of comp.photo.filter(q => q.kind === 'wall')) {
+  for (const p of slice.filter(q => q.kind === 'wall')) {
     const [w, h, d] = U2.PHOTO_KIT[p.asset], fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
     const front = [p.x + fx * d * p.s * 0.5, p.z + fz * d * p.s * 0.5];
     // at least 5 m of clear half-width from the route's centre line (the corridor is ~12 m wide between its walls)
@@ -169,4 +172,24 @@ test('the slice: scanned cliffs from base to summit, faces to the road, seated, 
   }
   // no curtain chain is built inside the slice any more (the scans are the cliff there)
   assert.ok(!comp.kit.some(b => b.tier >= 0), 'only scree remains of the block kit');
+});
+
+test('the lookout: authored scans frame both banks and leave the route and river approach open', () => {
+  const scans = comp.photo.filter(p => p.lookout), { eye, r } = comp.frame;
+  assert.ok(scans.length >= 30 && scans.length <= 40, 'lookout pieces ' + scans.length);
+  const sides = new Set();
+  for (const p of scans) {
+    const [distance, width] = comp.road(p.x, p.z);
+    if (p.distance < 620) {
+      assert.ok(distance >= width + Math.hypot(p.width, p.depth) * .5 + 2);
+      assert.ok(p.y < geo.visualHeight(p.x, p.z));
+    }
+    sides.add(Math.sign((p.x - eye[0]) * r[0] + (p.z - eye[1]) * r[1]));
+  }
+  assert.deepEqual(sides, new Set([-1, 1]));
+  assert.deepEqual(new Set(scans.map(p => p.asset)), new Set([
+    'namaqualand_cliff_01', 'namaqualand_cliff_02', 'mountainside', 'rock_face_01', 'rock_face_02',
+    'huge_sandstone_cliff_vmjecjd', 'massive_sandstone_cliff_vmnmaax', 'sandstone_cliff_vmiecie'
+  ]));
+  assert.ok(scans.some(p => p.distance > 1250));
 });
