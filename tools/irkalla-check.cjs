@@ -223,7 +223,16 @@ async function ortho(page, file, { w = 1440, h = 1200 } = {}) {
       // the boat: board at A, autopilot along the measured route, dock at E
       const boatRun = await page.evaluate(async ({ route, eDeck }) => {
         const g = window.SinDevHub.game(), st = window.PalaceInterior.irkalla(), b = st.boat;
-        st.board(g.hero(), v => g.setFacing(v));
+        const m = st.plan.landmarks.moorings.find(d => d.id === 'A');
+        const u = m.b.hx - .6, v = m.b.hz - 4.5;
+        st.place(g.hero(), g.setFacing, [m.b.cx + u * Math.cos(m.yaw) + v * Math.sin(m.yaw), .5,
+          m.b.cz - u * Math.sin(m.yaw) + v * Math.cos(m.yaw)], m.yaw + Math.PI / 2);
+        const action = document.getElementById('boat-action');
+        for (let i = 0; i < 180 && action.hidden; i++) await new Promise(r => setTimeout(r, 100));
+        if (action.hidden) throw new Error('Boarding prompt unavailable at A');
+        action.click();
+        for (let i = 0; i < 120 && !st.boatSteering(); i++) await new Promise(r => setTimeout(r, 100));
+        if (!st.boatSteering()) throw new Error('Sîn did not complete boarding at A');
         window.__sinTimeScale = 4;
         // from the route point nearest the boat, steer toward the point 30 m ahead; at the end, toward the E deck.
         // Like a player: when the bow touches the shallows, back off for a moment and turn.
@@ -237,13 +246,16 @@ async function ortho(page, file, { w = 1440, h = 1200 } = {}) {
           const tgt = i >= route.length - 1 ? eDeck : route[i];
           if (back > 0) {
             back -= dt;
-            const c0 = Math.cos(-Math.PI / 2), s0 = Math.sin(-Math.PI / 2), bx = -Math.sin(boat.yaw), bz = -Math.cos(boat.yaw);
-            return { x: bx * c0 + bz * s0, z: -bx * s0 + bz * c0, mag: 1 };
+            return { fw: -1, st: 0 };
           }
           const dx = tgt[0] - boat.x, dz = tgt[1] - boat.z, d = Math.hypot(dx, dz) || 1;
-          const c = Math.cos(-Math.PI / 2), s = Math.sin(-Math.PI / 2);              // local → world direction (root yaw)
-          const wx = dx / d * c + dz / d * s, wz = -dx / d * s + dz / d * c;
-          return { x: wx, z: wz, mag: i >= route.length - 1 && d < 25 ? 0.35 : 1 };
+          if (i >= route.length - 1 && d < 12 && st.boatCanDock()) {
+            st.requestBoatDock();
+            return { fw: 0, st: 0 };
+          }
+          const error = Math.atan2(dx, dz) - boat.yaw;
+          const power = i >= route.length - 1 && d < 25 ? .42 : 1;
+          return { fw: Math.max(0, Math.cos(error)) * power, st: -Math.sin(error) * power };
         };
         const t0 = window.__gt, w0 = performance.now(), track = [];
         let stuck = 0, lastD = b.distance;

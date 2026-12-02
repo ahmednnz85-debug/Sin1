@@ -66,7 +66,9 @@
     { id: 'iB1', c: [-445, -566], r: [20, 13], rot: 0.5, peak: 6, islet: true },
     { id: 'iB2', c: [-118, -548], r: [17, 12], rot: -0.3, peak: 5, islet: true }
   ];
-  const MOORING_MAIN = [30, 8], MOORING_SUB = [18, 5], BOAT = Object.freeze({ length: 8, beam: 2.4, speed: 5, reverse: 1.6 });
+  const MOORING_MAIN = [30, 8], MOORING_SUB = [18, 5];
+  const BOAT_SCALE = .8, OAR_SCALE = .82;
+  const BOAT = Object.freeze({ length: 8 * BOAT_SCALE, beam: 2.4 * BOAT_SCALE, speed: 5, reverse: 1.6 });
   // Moorings: kind, guide point; the plan snaps each to the real water edge (side: which bank faces it).
   const MOORINGS = [
     { id: 'A', kind: 'main', near: [-768, -440], toward: [-700, -360] },
@@ -565,16 +567,33 @@
     if (solidHit(x, z, to.y, radius)) return 'solid';
     return null;
   }
-  // Boat: every hull probe must float over 1 m of water, clear of every deck and solid.
+  // Allow an alongside berth while retaining the wider bank probes for clearance in shallow water.
+  const BERTH_GAP = .06;
+  function berthPosition(m, side, along) {
+    const [dx, dz] = rot(m.yaw, side * (m.b.hx + BOAT.beam / 2 + BERTH_GAP), along);
+    return { x: m.b.cx + dx, z: m.b.cz + dz };
+  }
+
+  // Every hull probe must float over 1 m of water, and the hull must stay clear of the decks.
+  function hullOverlapsDeck(b, x, z, yaw) {
+    const [u, v] = toBox(b, x, z);
+    const c = Math.cos(yaw - b.yaw), s = Math.sin(yaw - b.yaw);
+    const ac = Math.abs(c), as = Math.abs(s);
+    const L = BOAT.length / 2 + .025, B = BOAT.beam / 2 + .025;
+    return Math.abs(u) < b.hx + B * ac + L * as &&
+      Math.abs(v) < b.hz + B * as + L * ac &&
+      Math.abs(u * c - v * s) < B + b.hx * ac + b.hz * as &&
+      Math.abs(u * s + v * c) < L + b.hx * as + b.hz * ac;
+  }
+
   function boatClear(grid, x, z, yaw) {
     const L = BOAT.length / 2 + 0.4, B = BOAT.beam / 2 + 0.3;
     for (const [u, v] of [[0, L], [0, -L], [B, L * 0.5], [-B, L * 0.5], [B, -L * 0.5], [-B, -L * 0.5], [B, 0], [-B, 0]]) {
       const [ox, oz] = rot(yaw, u, v), qx = x + ox, qz = z + oz;
       if (!(qx > WORLD.minX && qx < WORLD.maxX && qz > WORLD.minZ && qz < 0)) return false;
       if (sampleGrid(grid, qx, qz) > -1.0) return false;
-      for (const p of PLAN.platforms) if (p.kind === 'deck' && inBox(p.b, qx, qz, 0.2)) return false;
     }
-    return true;
+    return PLAN.landmarks.moorings.every(m => !hullOverlapsDeck(m.b, x, z, yaw));
   }
 
   // ============================================================================ registry (sin-areas.js)
@@ -953,8 +972,21 @@
       return geometry;
     }
 
-    const boat = { x: 0, z: 0, yaw: 0, speed: 0, sailing: false, push: 0, node: null, oar: null, distance: 0, maxSpeed: 0, docked: 'A' };
+    const boat = { x: 0, z: 0, yaw: 0, speed: 0, sailing: false, node: null, oar: null, distance: 0, maxSpeed: 0, docked: 'A' };
     let boatMaterial = null;
+    const Boat = root.SinIrkallaBoat || (typeof module === 'object' && require('./irkalla-boat.js'));
+    const driveBoat = Boat.controller(boat, BOAT, (x, z, yaw) => boatClear(grid, x, z, yaw), () => { splashPending = .34; });
+    const oarRest = new T.Vector3(), oarRestRotation = new T.Quaternion();
+    const seatWorld = new T.Vector3(), oarPosition = new T.Vector3(), oarDirection = new T.Vector3();
+    const oarRotation = new T.Quaternion(), shaft = new T.Vector3(0, 0, 1);
+    const from = new T.Vector3(), shore = new T.Vector3(), footTarget = new T.Vector3();
+    const transitionDirection = new T.Vector3(), pinLeft = new T.Vector3(), pinRight = new T.Vector3();
+    let fromYaw = 0, boardYaw = 0, pose = null, motion = null, motionRequest = null, motionRetryAt = 0, pendingBoard = false;
+    let mooring = null, berth = null, splashPending = 0, dockRequest = false, dockOffer = false, dockCheck = 0;
+    const ripples = [];
+    let rippleIndex = 0, droplets, splashAge = 1;
+    const waterPoint = new T.Vector3();
+
     function buildBoat(model) {
       const g = new T.Group();
       g.name = 'IRK_Boat';
@@ -963,7 +995,7 @@
       boatMaterial = hull.material;
       const bounds = new T.Box3().setFromObject(hull), size = bounds.getSize(new T.Vector3()), centre = bounds.getCenter(new T.Vector3());
       hull.geometry.translate(-centre.x, .075, -centre.z);
-      hull.scale.set(BOAT.length / size.x, 5.9, BOAT.beam / size.z);
+      hull.scale.set(BOAT.length / size.x, 5.9 * BOAT_SCALE, BOAT.beam / size.z);
       hull.rotation.y = -Math.PI / 2;
       hull.position.y = .55;
       hull.castShadow = hull.receiveShadow = true;
@@ -972,23 +1004,46 @@
       oar.geometry.translate(-pivot.x, -pivot.y, -pivot.z);
       const rest = new T.Group();
       rest.name = 'IRK_BoatOarRest';
-      rest.position.set(.36, 0, -.45);
+      rest.position.set(-.66 * BOAT_SCALE, 0, .64 * BOAT_SCALE);
+      rest.scale.setScalar(OAR_SCALE);
       rest.rotation.y = -.12;
       oar.quaternion.setFromUnitVectors(new T.Vector3(.592, -.806, .0036).normalize(), new T.Vector3(0, 0, 1));
       oar.scale.setScalar(5.2);
-      rest.position.y = .85 - oarBounds.setFromObject(oar, true).min.y;
+      rest.position.y = .55 + .30 * BOAT_SCALE - oarBounds.setFromObject(oar, true).min.y * OAR_SCALE;
       oar.receiveShadow = true;
       rest.add(oar);
       g.add(rest);
       boat.oar = oar;
+      boat.handle = rest;
+      oarRest.copy(rest.position);
+      oarRestRotation.copy(rest.quaternion);
+      const rippleGeometry = new T.RingGeometry(.61, .71, 20).rotateX(-Math.PI / 2);
+      for (let i = 0; i < 4; i++) {
+        const mark = new T.Mesh(rippleGeometry, new T.MeshBasicMaterial({ color: 0xb9dbe0, transparent: true, depthWrite: false }));
+        mark.visible = false;
+        mark.renderOrder = 3;
+        groups.water.add(mark);
+        ripples.push({ mark, age: 1 });
+      }
       boat.node = g;
-      const m = PLAN.landmarks.moorings.find(q => q.id === 'A');
-      const [ox, oz] = rot(m.yaw, m.b.hx + BOAT.beam / 2 + 1.4, m.b.hz - 4.5);
-      boat.x = m.b.cx + ox; boat.z = m.b.cz + oz; boat.yaw = m.yaw;
-      g.position.set(boat.x, 0, boat.z); g.rotation.y = boat.yaw;
       groups.water.add(g);
+      const splashGeo = new T.BufferGeometry();
+      splashGeo.setAttribute('position', new T.BufferAttribute(new Float32Array(6 * 3), 3));
+      droplets = new T.Points(splashGeo, new T.PointsMaterial({ color: 0xd3e6e3, size: .053, transparent: true, depthWrite: false }));
+      droplets.visible = droplets.frustumCulled = false;
+      droplets.renderOrder = 3;
+      groups.water.add(droplets);
+      resetBoatAtStart();
     }
-    const deck = () => [boat.x, 0.55, boat.z];
+    function resetBoatAtStart() {
+      const m = PLAN.landmarks.moorings.find(q => q.id === 'A');
+      Object.assign(boat, berthPosition(m, 1, m.b.hz - 4.5), { yaw: m.yaw });
+      boat.node.position.set(boat.x, 0, boat.z);
+      boat.node.rotation.set(0, boat.yaw, 0);
+      boat.handle.position.copy(oarRest);
+      boat.handle.quaternion.copy(oarRestRotation);
+      boat.docked = 'A';
+    }
 
     // ---------------------------------------------------------------- streaming
     const RADIUS = [300, 720], KEEP = [380, 860];          // LOD0 / LOD1 build and keep distances (m)
@@ -1049,64 +1104,197 @@
       }
       return { m: best, d: bd };
     }
-    function sail(dt, stick, setFacing, hero) {
-      // stick: world-space move intent (camera relative) → local
-      const sx = stick ? stick.x : 0, sz = stick ? stick.z : 0, mag = stick ? Math.min(1, stick.mag || Math.hypot(sx, sz)) : 0;
-      let lx = sx * cosY - sz * sinY, lz = sx * sinY + sz * cosY;
-      let thrust = 0, turn = 0;
-      if (mag > 0.12) {
-        const want = Math.atan2(lx, lz), err = Math.atan2(Math.sin(want - boat.yaw), Math.cos(want - boat.yaw));
-        if (Math.cos(err) < -0.55) { thrust = -mag; turn = 0; }           // pull back: reverse
-        else { turn = clamp(err * 1.4, -1, 1); thrust = mag * Math.max(0, Math.cos(err)); }
+    function preloadBoat() {
+      if (motionRequest || performance.now() < motionRetryAt) return;
+      const name = 'assets/irkalla/boat-motion.glb';
+      motionRequest = new T.GLTFLoader().loadAsync(root.__sinAsset ? root.__sinAsset(name) : name)
+        .then(gltf => { if (readyState === 'ready') motion = gltf.animations; })
+        .catch(err => { console.warn('[Hubur boat animation]', err); motionRequest = null; motionRetryAt = performance.now() + 5000; });
+    }
+
+    function deckPoint(m, boatX, boatZ, out) {
+      const [u, v] = toBox(m.b, boatX, boatZ);
+      const [ox, oz] = rot(m.yaw, Math.sign(u) * (m.b.hx - .35), clamp(v, -m.b.hz + 1.5, m.b.hz - 1.5));
+      const [x, y, z] = toStage(m.b.cx + ox, .5, m.b.cz + oz);
+      return out.set(stageOrigin.x + x, stageOrigin.y + y, stageOrigin.z + z);
+    }
+
+    function boardable(hero) {
+      if (!boat.docked || driveBoat.active || !motion) return false;
+      const m = PLAN.landmarks.moorings.find(q => q.id === boat.docked);
+      const [x, z] = toLocal(hero.x - stageOrigin.x, hero.z - stageOrigin.z);
+      if (!inBox(m.b, x, z, .05) || Math.abs(hero.y - (stageOrigin.y + oy() + .5)) > .35) return false;
+      return hero.distanceTo(deckPoint(m, boat.x, boat.z, footTarget)) < 1.25;
+    }
+
+    function board(ctx) {
+      const { fighter, hero } = ctx;
+      if (!fighter || !boardable(hero.position)) return false;
+      if (fighter.weapon.state() !== 'Holstered') {
+        if (fighter.weapon.state() === 'Equipped') fighter.weapon.unequip();
+        pendingBoard = true;
+        return false;
       }
-      const target = thrust >= 0 ? thrust * BOAT.speed : thrust * BOAT.reverse;
-      boat.speed += clamp(target - boat.speed, -1.6 * dt, 1.1 * dt);
-      const turnRate = 0.62 * clamp(Math.abs(boat.speed) / 2 + 0.25, 0, 1);
-      const nyaw = boat.yaw + turn * turnRate * dt;
-      const nx = boat.x + Math.sin(nyaw) * boat.speed * dt, nz = boat.z + Math.cos(nyaw) * boat.speed * dt;
-      if (boatClear(grid, nx, nz, nyaw)) {
-        boat.distance += Math.hypot(nx - boat.x, nz - boat.z);
-        boat.x = nx; boat.z = nz; boat.yaw = nyaw;
-      } else if (boatClear(grid, boat.x, boat.z, nyaw)) { boat.yaw = nyaw; boat.speed *= 0.4; }
-      else boat.speed = 0;
-      // at a standstill the oar turns her on the spot (only where the hull stays afloat)
-      if (Math.abs(boat.speed) < 0.15 && Math.abs(turn) > 0.2) {
-        const ryaw = boat.yaw + Math.sign(turn) * 0.35 * dt;
-        if (boatClear(grid, boat.x, boat.z, ryaw)) boat.yaw = ryaw;
-      }
-      boat.maxSpeed = Math.max(boat.maxSpeed, Math.abs(boat.speed));
-      boat.node.position.set(boat.x, 0.02 * Math.sin(performance.now() / 900), boat.z);
-      boat.node.rotation.y = boat.yaw;
-      boat.node.updateMatrixWorld();
-      // Sîn stands on the deck, facing the bow
-      const [wx, wy, wz] = toStage(...deck());
-      hero.position.set(stageOrigin.x + wx, stageOrigin.y + wy, stageOrigin.z + wz);
-      setFacing(boat.yaw + yaw0);
-      // step ashore: within reach of a deck, slow, the stick held toward its nearest point for 0.35 s
+      pendingBoard = false;
+      pose ||= Boat.poseLayer(T, fighter, motion);
+      from.copy(hero.position);
+      fromYaw = hero.rotation.y;
+      seatWorld.copy(boat.node.localToWorld(footTarget.set(0, .55, 0)));
+      const dock = PLAN.landmarks.moorings.find(m => m.id === boat.docked);
+      deckPoint(dock, boat.x, boat.z, shore);
+      boardYaw = Math.atan2(seatWorld.x - shore.x, seatWorld.z - shore.z);
+      boat.docked = null;
+      driveBoat.enter('board');
+      return true;
+    }
+
+    function findBerth() {
+      if (!driveBoat.steering || Math.abs(boat.speed) > 2.1) return null;
       const { m, d } = nearestDeck(boat.x, boat.z);
-      if (m && d < 5.2 && Math.abs(boat.speed) < 0.9 && mag > 0.3) {
-        const [u, v] = toBox(m.b, boat.x, boat.z);
-        const [ox, oz] = rot(m.yaw, clamp(u, -m.b.hx, m.b.hx), clamp(v, -m.b.hz, m.b.hz));
-        const tx = m.b.cx + ox - boat.x, tz = m.b.cz + oz - boat.z, tl = Math.hypot(tx, tz) || 1;
-        if ((lx * tx + lz * tz) / tl > 0.45 * mag) boat.push += dt; else boat.push = 0;
-        if (boat.push > 0.35) disembark(m, hero, setFacing);
-      } else boat.push = 0;
-    }
-    function board(hero, setFacing) {
-      boat.sailing = true; boat.speed = 0; boat.push = 0; boat.docked = null;
-      const [wx, wy, wz] = toStage(...deck());
-      hero.position.set(stageOrigin.x + wx, stageOrigin.y + wy, stageOrigin.z + wz);
-      setFacing(boat.yaw + yaw0);
-    }
-    function disembark(m, hero, setFacing) {
-      boat.sailing = false; boat.speed = 0; boat.push = 0; boat.docked = m.id;
-      // onto the deck centre line, beside the boat
+      if (!m || d > 5.8) return null;
       const [u, v] = toBox(m.b, boat.x, boat.z);
-      const [ox, oz] = rot(m.yaw, 0, clamp(v, -m.b.hz + 2, m.b.hz - 1.5));
-      const [wx, wy, wz] = toStage(m.b.cx + ox, 0.5, m.b.cz + oz);
-      hero.position.set(stageOrigin.x + wx, stageOrigin.y + wy, stageOrigin.z + wz);
-      setFacing(m.yaw + Math.PI + yaw0);
-      void u;
+      const bowClearance = BOAT.length / 2 + .6;
+      const { x, z } = berthPosition(m, u >= 0 ? 1 : -1, clamp(v, -m.b.hz + bowClearance, m.b.hz - bowClearance));
+      const yaw = m.yaw + (Math.abs(Boat.angle(m.yaw - boat.yaw)) > Math.PI / 2 ? Math.PI : 0);
+      if (!boatClear(grid, x, z, yaw) || Math.hypot(x - boat.x, z - boat.z) > 6.9) return null;
+      return { x, z, yaw, m };
+    }
+
+    function dock(dt) {
+      const dx = berth.x - boat.x, dz = berth.z - boat.z;
+      const step = Math.min(Boat.blend(dt, 3.3), 2.1 * dt / (Math.hypot(dx, dz) || 1));
+      const nx = boat.x + dx * step, nz = boat.z + dz * step;
+      const nyaw = boat.yaw + clamp(Boat.angle(berth.yaw - boat.yaw) * Boat.blend(dt, 3), -.8 * dt, .8 * dt);
+      if (boatClear(grid, nx, nz, nyaw)) Object.assign(boat, { x: nx, z: nz, yaw: nyaw });
+      else {
+        // Resolve a tight approach a component at a time while keeping the tested hull afloat.
+        if (boatClear(grid, nx, nz, boat.yaw)) Object.assign(boat, { x: nx, z: nz });
+        if (boatClear(grid, boat.x, boat.z, nyaw)) boat.yaw = nyaw;
+      }
+      if (driveBoat.time > 1.1 && Math.hypot(berth.x - boat.x, berth.z - boat.z) < .02 &&
+          Math.abs(Boat.angle(berth.yaw - boat.yaw)) < .01) {
+        Object.assign(boat, { x: berth.x, z: berth.z, yaw: berth.yaw });
+        mooring = berth.m;
+        deckPoint(mooring, boat.x, boat.z, shore);
+        driveBoat.enter('stow');
+      } else if (driveBoat.time > 6.5) driveBoat.enter('idle');
+    }
+
+    function ripplesAt(dt) {
+      if (splashPending > 0) {
+        splashPending -= dt;
+        boat.handle.localToWorld(waterPoint.set(0, 0, 1.55));
+        groups.water.worldToLocal(waterPoint);
+        if (waterPoint.y < .19 && waterPoint.y > -.28 && Math.abs(boat.handle.position.x) > .58 * BOAT_SCALE) {
+          splashPending = 0;
+          const ripple = ripples[rippleIndex++ % ripples.length];
+          ripple.age = splashAge = 0;
+          ripple.mark.position.set(waterPoint.x, .021, waterPoint.z);
+          droplets.position.copy(ripple.mark.position);
+        }
+      }
+      splashAge += dt;
+      droplets.visible = splashAge < .24;
+      if (droplets.visible) {
+        const at = droplets.geometry.attributes.position;
+        for (let i = 0; i < at.count; i++) {
+          const a = i * 2.4;
+          at.setXYZ(i, Math.cos(a) * splashAge * 1.6, Math.max(0, splashAge * (1.3 + .08 * i) - 6 * splashAge ** 2), Math.sin(a) * splashAge);
+        }
+        at.needsUpdate = true;
+        droplets.material.opacity = .72 * (1 - splashAge / .24);
+      }
+      for (const ripple of ripples) {
+        ripple.age += dt;
+        ripple.mark.visible = ripple.age < .78;
+        if (!ripple.mark.visible) continue;
+        ripple.mark.scale.setScalar(.35 + ripple.age * 1.75);
+        ripple.mark.material.opacity = .38 * (1 - ripple.age / .78);
+      }
+    }
+
+    function tickBoat(dt, ctx) {
+      const { hero } = ctx;
+      if (!driveBoat.active && pendingBoard) board(ctx);
+      if (!driveBoat.active && pendingBoard && !boardable(hero.position)) pendingBoard = false;
+      if (driveBoat.steering && dockRequest) {
+        berth = findBerth();
+        if (berth) driveBoat.enter('dock');
+      }
+      dockRequest = false;
+      const stick = stage.testStick ? stage.testStick(boat) : ctx.boatStick;
+      driveBoat.tick(dt, stick);
+      if (driveBoat.state === 'dock') dock(dt);
+      dockCheck -= dt;
+      if (!driveBoat.steering) { dockOffer = false; dockCheck = 0; }
+      else if (dockCheck <= 0) { dockOffer = !!findBerth(); dockCheck = .16; }
+      const view = driveBoat.view(), state = driveBoat.state, time = driveBoat.time;
+      const wave = performance.now() * .001;
+      boat.node.position.set(boat.x, Math.sin(wave * 1.6) * .052, boat.z);
+      const alongside = boat.docked || state === 'board' || state === 'pickup' || state === 'stow' || state === 'exit';
+      const roll = alongside ? .008 : .024;
+      boat.node.rotation.set(Math.sin(wave * 1.3) * .016, boat.yaw, Math.sin(wave * 1.75) * roll - view.turn * .048, 'YXZ');
+      boat.node.updateWorldMatrix(true, false);
+      if (!driveBoat.active) { ripplesAt(dt); return; }
+
+      const handleTime = state === 'pickup' ? time : state === 'stow' ? Boat.HANDLE_SECONDS - time
+        : state === 'board' || state === 'exit' ? 0 : Boat.HANDLE_SECONDS;
+      const carry = Boat.ease((handleTime - .15) / .41);
+      const reachOar = Boat.ease(handleTime / .19);
+      const s = lerp(1, view.reach, carry), power = view.power;
+      const swap = 1 - Math.abs(s);
+      const dip = Boat.ease((view.phase - .10) / .09) * (1 - Boat.ease((view.phase - .63) / .18));
+      const immersion = power * dip;
+      // Clear the scaled gunwale before the short blade dips into the water.
+      oarPosition.set(-s * (.64 + .23 * power), 1.20 - .13 * immersion + .43 * swap, .38 + .14 * view.sweep * power);
+      oarDirection.set(-s * .83, -(.43 + .94 * immersion) * (1 - .86 * swap), view.sweep * power * .85 + .38 * swap).normalize();
+      oarRotation.setFromUnitVectors(shaft, oarDirection);
+      boat.handle.position.copy(oarRest).lerp(oarPosition, carry);
+      boat.handle.quaternion.copy(oarRestRotation).slerp(oarRotation, carry);
+      boat.handle.updateWorldMatrix(false, false);
+      ripplesAt(dt);
+
+      boat.node.localToWorld(seatWorld.set(0, .55, 0));
+      const facing = boat.yaw + yaw0;
+      let bodyYaw = facing, feet = 1, pins = null;
+      if (state === 'board') {
+        const t = time / Boat.BOARD_SECONDS;
+        const tStep = Boat.ease((t - .22) / .66);
+        hero.position.copy(from).lerp(shore, Boat.ease(t / .23)).lerp(seatWorld, tStep);
+        hero.position.y += .36 * Math.sin(Math.PI * tStep);
+        bodyYaw = fromYaw + Boat.angle(boardYaw - fromYaw) * Boat.ease(t / .23);
+        bodyYaw += Boat.angle(facing - bodyYaw) * Boat.ease((t - .59) / .41);
+        feet = Boat.ease((t - .75) / .25);
+        // Hold the trailing ankle at the shore edge until weight has moved onto the leading foot.
+        if (t > .22 && t < .57) {
+          pinRight.copy(shore).addScaledVector(transitionDirection.set(-Math.sin(boardYaw), 0, -Math.cos(boardYaw)), .16);
+          pinRight.y += .16;
+          pins = { r: pinRight, weight: Boat.ease((t - .22) / .12) * (1 - Boat.ease((t - .42) / .15)) };
+        }
+      } else if (state === 'exit') {
+        const t = clamp(time / Boat.EXIT_SECONDS, 0, 1), f = Boat.ease((t - .16) / .72);
+        hero.position.copy(seatWorld).lerp(shore, f);
+        hero.position.y += .34 * Math.sin(Math.PI * f);
+        const away = Math.atan2(shore.x - seatWorld.x, shore.z - seatWorld.z);
+        bodyYaw = facing + Boat.angle(away - facing) * Boat.ease(t / .28);
+        feet = 1 - Boat.ease(t / .28);
+        if (t > .68) {
+          pinLeft.copy(shore).addScaledVector(transitionDirection.set(Math.sin(away), 0, Math.cos(away)), .15);
+          pinLeft.y += .16;
+          pins = { l: pinLeft, weight: Boat.ease((t - .68) / .18) };
+        }
+        if (t >= 1) {
+          boat.docked = mooring.id;
+          driveBoat.reset();
+          ctx.setBoatFacing?.(bodyYaw, facing);
+          return;
+        }
+      } else hero.position.copy(seatWorld);
+
+      (ctx.setBoatFacing || ctx.setFacing)(bodyYaw, facing);
+      hero.rotation.y = bodyYaw;
+      hero.updateWorldMatrix(true, true);
+      pose?.apply({ state, time, vessel: boat.node, oar: boat.handle, view, hands: reachOar, feet, pins, carry, reach: (1 - carry) * reachOar });
     }
 
     // ---------------------------------------------------------------- stage interface (stage space)
@@ -1179,17 +1367,22 @@
         if (shadowCtl && ctx.hero && rootNode.parent) { rootNode.parent.worldToLocal(focusV.copy(ctx.hero.position)); shadowCtl.follow(focusV.x, focusV.y, focusV.z); }
         if (!boardHandle && ctx.fighter?.interact) {
           boardHandle = ctx.fighter.interact.register({
-            available: p => {
-              if (boat.sailing) return false;
-              const [lx, lz] = toLocal(p.x - stageOrigin.x, p.z - stageOrigin.z);
-              return Math.hypot(lx - boat.x, lz - boat.z) < 5.5;
-            },
-            activate: () => board(ctx.hero, ctx.setFacing)
+            kind: 'boat',
+            available: boardable,
+            activate: () => { pendingBoard = true; }
           });
         }
-        if (boat.sailing) sail(dt, stage.testStick ? stage.testStick(boat) : ctx.stick, ctx.setFacing, ctx.hero);
-        else boat.node.position.y = 0.02 * Math.sin(performance.now() / 900);
+        if (ctx.hero && !motionRequest && boat.docked) {
+          const [lx, lz] = toLocal(ctx.hero.position.x - stageOrigin.x, ctx.hero.position.z - stageOrigin.z);
+          if (Math.hypot(lx - boat.x, lz - boat.z) < 18) preloadBoat();
+        }
+        tickBoat(dt, ctx);
       },
+      boatState: () => driveBoat.state,
+      boatSteering: () => driveBoat.steering,
+      boatCanDock: () => dockOffer,
+      requestBoatDock: () => { dockRequest = true; },
+      restoreBoatPose: () => pose?.restore(),
       gateActive: () => boat.sailing,                     // Sîn's own movement is locked while sailing
       gateApproach: () => false,
       preview({ show }) { show(rootNode, true); },
@@ -1286,6 +1479,12 @@
       },
       // place Sîn at a local point (developer entry / tests)
       place(hero, setFacing, irk, yaw = 0) {
+        if (driveBoat.active) {
+          pose?.restore();
+          resetBoatAtStart();
+          driveBoat.reset();
+        }
+        pendingBoard = false;
         const [wx, wy, wz] = toStage(irk[0], irk[1], irk[2]);
         const s = surfaceAt(grid, irk[0], irk[2], irk[1] + 0.3);
         hero.position.set(stageOrigin.x + wx, stageOrigin.y + s.y + oy(), stageOrigin.z + wz);
@@ -1294,10 +1493,13 @@
         updateDistricts(irk[0], irk[2]);
         shadowCtl?.follow(wx, s.y + oy(), wz);
       },
-      board: (hero, setFacing) => board(hero, setFacing),
       setBoat(x, z, yaw) { boat.x = x; boat.z = z; boat.yaw = yaw; boat.node.position.set(x, 0, z); boat.node.rotation.y = yaw; },
       dispose() {
         boardHandle?.(); boardHandle = null;
+        pose?.restore(); pose = null; motion = null;
+        for (const { mark } of ripples) mark.material.dispose();
+        droplets?.material.dispose();
+        droplets?.geometry.dispose();
         valleyLook?.dispose(); valleyLook = null;
         for (const d of districts) d.dispose();
         districts.length = 0; clearSolids();
@@ -1324,7 +1526,7 @@
       },
       settled: () => Promise.all(districts.map(d => d.ready())).then(() => 'ready'),
       state: () => readyState,
-      testStick: null,                                   // test drivers only: () => world-space { x, z, mag }
+      testStick: null,                                   // test drivers only: () => boat-local { fw, st }
       districts: () => districts,
       visualGrid: () => visGrid,
       sky: () => sky && { meta: sky.meta, sun: sky.sun.toArray(), applied: stats.atmosphere },

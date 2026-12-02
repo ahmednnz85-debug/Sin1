@@ -33,7 +33,7 @@ test('Hubur: the guide centres, route length 2500–2800 m, widths, depths, basi
   assert.equal(moor.length, 5);
   assert.deepEqual(moor.filter(q => q.kind === 'main').map(q => q.size), [[30, 8], [30, 8]]);
   assert.deepEqual(moor.filter(q => q.kind === 'sub').map(q => q.size), [[18, 5], [18, 5], [18, 5]]);
-  assert.deepEqual([I.BOAT.length, I.BOAT.beam], [8, 2.4]);
+  assert.deepEqual([I.BOAT.length, I.BOAT.beam], [6.4, 1.92]);
   assert.ok(I.BOAT.speed >= 4 && I.BOAT.speed <= 5.5);
 });
 
@@ -61,6 +61,18 @@ test('terrain meets the anchors; walkable routes stay gentle; the river is navig
     const n = I.ROUTE[Math.min(I.ROUTE.length - 1, I.ROUTE.indexOf(p) + 1)];
     assert.ok(I.boatClear(grid, p.x, p.z, Math.atan2(n.x - p.x, n.z - p.z)), 'boat at ' + p.x.toFixed(0) + ',' + p.z.toFixed(0));
   }
+});
+
+test('Hubur boat can berth alongside the dock and cannot cut through it', () => {
+  const { b, yaw } = I.PLAN.landmarks.moorings.find(m => m.id === 'A');
+  const alongside = gap => {
+    const u = b.hx + I.BOAT.beam / 2 + gap, v = b.hz - 4.5;
+    return [b.cx + u * Math.cos(yaw) + v * Math.sin(yaw), b.cz - u * Math.sin(yaw) + v * Math.cos(yaw)];
+  };
+  assert.ok(I.boatClear(grid, ...alongside(.06), yaw));
+  assert.ok(I.boatClear(grid, ...alongside(.06), yaw + Math.PI));
+  assert.equal(I.boatClear(grid, ...alongside(-.08), yaw), false);
+  assert.equal(I.boatClear(grid, ...alongside(.06), yaw + .12), false);
 });
 
 test('movement rules: no deep water, no cliff, no world edge, the gate leaves block, the dais only by its ramps', () => {
