@@ -2,3 +2,7 @@ __pycache__/
 tools/room-budget-report.json
 /assets/Sin_Final_Enhanced.glb
 /assets/Sin_Final_Animation_Data.json
+
+# U2 asset evaluation copies and the locally built Quixel kit (not redistributed)
+assets/irkalla/u2/_eval/
+assets/irkalla/u2/local/

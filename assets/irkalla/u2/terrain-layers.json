@@ -1,0 +1,142 @@
+{
+ "rock": [
+  {
+   "layer": 0,
+   "name": "fractured-vertical",
+   "role": "sharp cliffs: vertical broken rock",
+   "size": 432,
+   "meanLinear": [
+    0.2149,
+    0.151,
+    0.1086
+   ]
+  },
+  {
+   "layer": 1,
+   "name": "sedimentary-beds",
+   "role": "mountain faces: layered sedimentary rock",
+   "size": 432,
+   "meanLinear": [
+    0.2998,
+    0.154,
+    0.0816
+   ]
+  },
+  {
+   "layer": 2,
+   "name": "dark-cracked",
+   "role": "prominent masses: dark cracked rock",
+   "size": 432,
+   "meanLinear": [
+    0.1121,
+    0.0939,
+    0.0796
+   ]
+  },
+  {
+   "layer": 3,
+   "name": "eroded",
+   "role": "weathered faces: eroded rock",
+   "size": 432,
+   "meanLinear": [
+    0.2636,
+    0.1331,
+    0.072
+   ]
+  },
+  {
+   "layer": 4,
+   "name": "sharp-fractured",
+   "role": "crests and edges: sharply fractured rock",
+   "size": 432,
+   "meanLinear": [
+    0.2039,
+    0.1464,
+    0.1064
+   ]
+  },
+  {
+   "layer": 5,
+   "name": "rocky-soil",
+   "role": "slopes and mountain feet: rocky soil",
+   "size": 432,
+   "meanLinear": [
+    0.2266,
+    0.1609,
+    0.1157
+   ]
+  }
+ ],
+ "ground": [
+  {
+   "layer": 0,
+   "name": "cracked-earth",
+   "role": "dry plazas",
+   "size": 500,
+   "meanLinear": [
+    0.1721,
+    0.0947,
+    0.053
+   ]
+  },
+  {
+   "layer": 1,
+   "name": "compact-soil",
+   "role": "Sîn's road: compact dry soil",
+   "size": 500,
+   "meanLinear": [
+    0.1568,
+    0.092,
+    0.053
+   ]
+  },
+  {
+   "layer": 2,
+   "name": "rubble",
+   "role": "mountain feet: rock rubble",
+   "size": 500,
+   "meanLinear": [
+    0.1183,
+    0.0792,
+    0.0541
+   ]
+  },
+  {
+   "layer": 3,
+   "name": "bedrock",
+   "role": "hard ground: exposed rock",
+   "size": 500,
+   "meanLinear": [
+    0.1404,
+    0.0926,
+    0.0637
+   ]
+  },
+  {
+   "layer": 4,
+   "name": "sand-dust",
+   "role": "hollows: sand and dust",
+   "size": 500,
+   "meanLinear": [
+    0.2154,
+    0.1188,
+    0.0648
+   ]
+  },
+  {
+   "layer": 5,
+   "name": "fine-gravel",
+   "role": "road edges: soil and gravel",
+   "size": 500,
+   "meanLinear": [
+    0.1374,
+    0.089,
+    0.06
+   ]
+  }
+ ],
+ "rock-albedo.ktx2": 1347346,
+ "rock-nrh.ktx2": 1439155,
+ "ground-albedo.ktx2": 1826200,
+ "ground-nrh.ktx2": 1926574
+}

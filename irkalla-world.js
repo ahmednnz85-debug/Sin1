@@ -308,6 +308,8 @@
   }
   // Land without water: open floor, highland relief where not open (landOpen: the openness found there).
   let landOpen = 0;
+  // how open (walkable design) the ground is at (x, z): 1 on roads and clearings, 0 in the highland
+  function opennessAt(x, z) { landAt(x, z); return landOpen; }
   function landAt(x, z) {
     // zones (clearings, plains, courts) blend among themselves; a road owns its own corridor
     let open = 0, wsum = 0, ysum = 0, amp = 0, flat = 0, pOpen = 0, pw = 0, py = 0;
@@ -527,7 +529,17 @@
     }
     return { y: s, platform: plat };
   }
+  // District colliders (simplified, independent of the detailed meshes): vertical cylinders { x, z, r, y0, y1 }.
+  // Registered as data when a district is created, so collision exists before (and without) its visuals.
+  const DISTRICT_SOLIDS = [];
+  function addSolids(list) { for (const c of list) DISTRICT_SOLIDS.push(c); }
+  function clearSolids() { DISTRICT_SOLIDS.length = 0; }
   function solidHit(x, z, feet, radius) {
+    for (const c of DISTRICT_SOLIDS) {
+      if (c.y0 >= feet + 1.9 || c.y1 <= feet + 0.08) continue;
+      const dx = x - c.x, dz = z - c.z, r = c.r + radius;
+      if (dx * dx + dz * dz < r * r) return c;
+    }
     for (const b of PLAN.solids) {
       if (b.y0 >= feet + 1.9 || b.y1 <= feet + 0.08) continue;
       const [u, v] = toBox(b, x, z);
@@ -644,24 +656,46 @@
     const SPC = WORLD.sector / WORLD.cell;              // 50 cells per sector
     const STEP = [1, 2, 5], SKIRT = [6, 12, 24];
     const SX = WORLD.width / WORLD.sector, SZ = WORLD.depth / WORLD.sector;
-    const H = (i, j) => grid.h[clamp(j, 0, NZ - 1) * NX + clamp(i, 0, NX - 1)];
+    // what the sectors show: the plan's heights, or a district's sculpted visual heights (mountain mass only;
+    // walking, collision and the routes keep the plan's grid)
+    let visGrid = grid;
+    const H = (i, j) => visGrid.h[clamp(j, 0, NZ - 1) * NX + clamp(i, 0, NX - 1)];
+    // a district's sculpted surface at 2 m (heights cached once, bilinear in between): the sectors over it get
+    // a 2 m LOD0 and sample it at every level, so their silhouettes and lighting agree
+    let detail = null;
+    function detailY(x, z) {
+      const d = detail, fx = (x - d.x0) / d.cell, fz = (d.z0 - z) / d.cell;
+      if (fx < 0 || fz < 0 || fx > d.nx - 1 || fz > d.nz - 1) return null;
+      const i = Math.min(d.nx - 2, Math.floor(fx)), j = Math.min(d.nz - 2, Math.floor(fz)), u = fx - i, v = fz - j, hs = d.hs, nx = d.nx;
+      return (hs[j * nx + i] * (1 - u) + hs[j * nx + i + 1] * u) * (1 - v) + (hs[(j + 1) * nx + i] * (1 - u) + hs[(j + 1) * nx + i + 1] * u) * v;
+    }
+    const overDetail = (si, sj) => detail && WORLD.minX + (si + 1) * WORLD.sector > detail.x0 && WORLD.minX + si * WORLD.sector < detail.x1 &&
+      -sj * WORLD.sector > detail.z1 && -(sj + 1) * WORLD.sector < detail.z0;
     function buildSector(si, sj, lod) {
       const t0 = performance.now();
+      const fine = overDetail(si, sj);
+      // the sculpted surface keeps the plan's 4 m geometry at LOD0 (measured: the 2 m mesh cost ~15 k triangles per
+      // sector and in the U2 slice the cliffs are scans); its 2 m detail lives on in the normal texture and in the
+      // sampled heights every level shares
       const st = STEP[lod], n = SPC / st + 1, i0 = si * SPC, j0 = sj * SPC;
+      // height at a (possibly fractional) grid index: the sculpted surface where there is one, else the grid
+      const Y = (i, j) => { if (fine) { const y = detailY(WORLD.minX + i * WORLD.cell, -j * WORLD.cell); if (y !== null) return y; } return H(Math.round(i), Math.round(j)); };
       const edge = 4 * (n - 1), count = n * n + edge;
       const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3);
-      const idx = [];
+      // typed index buffer sized up front: no growing JS array, no garbage per build (no build-time spikes)
+      const idx = new Uint16Array((n - 1) * (n - 1) * 6 + 4 * (n - 1) * 12);
+      let ii = 0;
       for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
-        const i = i0 + a * st, j = j0 + b * st, k = (b * n + a) * 3, y = H(i, j);
+        const i = i0 + a * st, j = j0 + b * st, k = (b * n + a) * 3, y = Y(i, j);
         pos[k] = WORLD.minX + i * WORLD.cell; pos[k + 1] = y; pos[k + 2] = -j * WORLD.cell;
-        const dx = (H(i + st, j) - H(i - st, j)) / (2 * st * WORLD.cell), dz = (H(i, j + st) - H(i, j - st)) / (-2 * st * WORLD.cell);
+        const dx = (Y(i + st, j) - Y(i - st, j)) / (2 * st * WORLD.cell), dz = (Y(i, j + st) - Y(i, j - st)) / (-2 * st * WORLD.cell);
         const l = Math.hypot(dx, 1, dz);
         nor[k] = -dx / l; nor[k + 1] = 1 / l; nor[k + 2] = -dz / l;
         colour(col, k, y, nor[k + 1]);
       }
       for (let b = 0; b < n - 1; b++) for (let a = 0; a < n - 1; a++) {
         const p = b * n + a, q = p + 1, r = p + n, s = r + 1;   // p=(i,j) q=(i+1,j) r=(i,j+1) s=(i+1,j+1)
-        idx.push(p, q, r, r, q, s);
+        idx[ii++] = p; idx[ii++] = q; idx[ii++] = r; idx[ii++] = r; idx[ii++] = q; idx[ii++] = s;
       }
       // skirts: every border vertex dropped by SKIRT, stitched to its neighbour along the border
       const ring = [];
@@ -677,18 +711,20 @@
       });
       for (let e = 0; e < ring.length; e++) {
         const a = ring[e], b = ring[(e + 1) % ring.length], a2 = n * n + e, b2 = n * n + (e + 1) % ring.length;
-        idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2);      // both windings: visible from either side
+        idx[ii++] = a; idx[ii++] = a2; idx[ii++] = b; idx[ii++] = b; idx[ii++] = a2; idx[ii++] = b2;       // both windings:
+        idx[ii++] = a; idx[ii++] = b; idx[ii++] = a2; idx[ii++] = b; idx[ii++] = b2; idx[ii++] = a2;       // visible from either side
       }
       const g = new T.BufferGeometry();
       g.setAttribute('position', new T.BufferAttribute(pos, 3));
       g.setAttribute('normal', new T.BufferAttribute(nor, 3));
       g.setAttribute('color', new T.BufferAttribute(col, 3));
-      g.setIndex(count > 65535 ? new T.Uint32BufferAttribute(idx, 1) : new T.Uint16BufferAttribute(idx, 1));
+      g.setIndex(new T.BufferAttribute(idx, 1));
       g.computeBoundingSphere(); g.computeBoundingBox();
       const mesh = new T.Mesh(g, materials.terrain);
       mesh.name = 'IRK_S' + si + '_' + sj + '_L' + lod;
+      mesh.castShadow = lod < 2; mesh.receiveShadow = true;   // the cliffs shade the plazas; the far level casts nothing
       mesh.matrixAutoUpdate = false;
-      const bytes = pos.byteLength + nor.byteLength + col.byteLength + idx.length * (count > 65535 ? 4 : 2);
+      const bytes = pos.byteLength + nor.byteLength + col.byteLength + idx.byteLength;
       mesh.userData.bytes = bytes;
       const ms = performance.now() - t0;
       stats.built++; stats.buildMs += ms; stats.maxBuildMs = Math.max(stats.maxBuildMs, ms);
@@ -1003,7 +1039,9 @@
       const P = PLAN.landmarks.palace, w = x - P.x, u = z - P.z;
       return w > P.hall.w0 && w < P.hall.w1 && Math.abs(u) < P.hall.u ? P.y + P.hall.height : Infinity;
     }
-    let readyState = 'idle';
+    let readyState = 'idle', renderer = null, envScene = null, sky = null, shadowCtl = null;
+    const focusV = new T.Vector3();
+    const districts = [];
     const stage = {
       root: rootNode, world: WORLD, plan: PLAN, stats, boat, grid, chapter: 'irkalla',
       budget: Object.freeze({ geometryBytes: BUDGET.bytes, lod0: BUDGET.lod0, lod1: BUDGET.lod1, memoryCapMB: 650 }),
@@ -1030,7 +1068,8 @@
       },
       cameraSurfaceAt(x, z) {
         const [lx, lz] = toLocal(x, z);
-        return { y: sampleGrid(grid, lx, lz) + oy(), ceiling: hallAt(lx, lz) + oy() };
+        const dy = detail ? detailY(lx, lz) : null;
+        return { y: Math.max(sampleGrid(grid, lx, lz), dy !== null ? dy : sampleGrid(visGrid, lx, lz)) + oy(), ceiling: hallAt(lx, lz) + oy() };   // the camera stays out of the visible rock
       },
       cameraBoxesAt(x, z) {
         const [lx, lz] = toLocal(x, z), out = [];
@@ -1048,11 +1087,15 @@
       update(x, y, z, dt = 1 / 60) {
         if (readyState !== 'ready') return;
         const [lx, lz] = toLocal(x, z);
-        stream(boat.sailing ? boat.x : lx, boat.sailing ? boat.z : lz, dt, false);
+        const fx = boat.sailing ? boat.x : lx, fz = boat.sailing ? boat.z : lz;
+        stream(fx, fz, dt, false);
+        for (const d of districts) d.update(fx, fz);
       },
       // per-frame chapter tick (boat), called by the sealed-chapter loop with the game context
       tickGate(dt, ctx) {
         if (readyState !== 'ready') return;
+        for (const d of districts) d.frame(dt, ctx.camera);
+        if (shadowCtl && ctx.hero && rootNode.parent) { rootNode.parent.worldToLocal(focusV.copy(ctx.hero.position)); shadowCtl.follow(focusV.x, focusV.y, focusV.z); }
         if (!boardHandle && ctx.fighter?.interact) {
           boardHandle = ctx.fighter.interact.register({
             available: p => {
@@ -1070,12 +1113,15 @@
       gateApproach: () => false,
       preview({ show }) { show(rootNode, true); },
       // test lighting only: the cavern sky of Irkalla, distance fog to the horizon ring
+      // until the kingdom sky has loaded (ready()), a neutral dusk; the sky then replaces it
       applyEnvironment(scene) {
-        scene.background = new T.Color(0x39444b);
-        scene.fog = new T.Fog(0x39444b, 260, 1150);
+        envScene = scene;
+        scene.background = new T.Color(0x4a4640);
+        scene.fog = new T.Fog(0x4a4640, 260, 1150);
       },
       // async: grid (sliced, while the transition is black), horizon, water, structures, first sectors
-      async ready() {
+      async ready(r) {
+        renderer = r || null;
         readyState = 'loading';
         const t0 = performance.now();
         for (let j = 0; j < NZ; j += 25) {
@@ -1083,7 +1129,43 @@
           await new Promise(r => setTimeout(r, 0));
         }
         stats.gridMs = Math.round(performance.now() - t0);
-        const ring = buildRing(); groups.terrain.add(ring);
+        const Terrain = root.SinIrkallaTerrain;
+        // districts: their sculpted visual heights and colliders now (data), their dressing streamed by distance
+        if (root.SinIrkallaU2 && Terrain) {
+          districts.push(root.SinIrkallaU2.create(T, { grid, material: () => materials.terrain, root: rootNode, renderer: () => renderer }));
+        }
+        for (const d of districts) if (d.visual) visGrid = Object.assign({}, grid, { h: d.visual });
+        // the shared terrain material: one kingdom normal texture from the shown surface (all LODs lit alike)
+        if (Terrain) {
+          materials.terrain.dispose();
+          materials.terrain = Terrain.createMaterial(T, { normals: Terrain.normalTexture(T, visGrid, WORLD.cell, WORLD.minX), rootRotation: yaw0 });
+          // a sculpted district: its surface at 2 m, cached heights (sectors) and normals (all LODs)
+          const sculpted = districts.find(d => d.visualHeight);
+          if (sculpted) {
+            const t1 = performance.now(), r = sculpted.visualRect, cell = 2;
+            const dn = Terrain.detailNormalTexture(T, sculpted.visualHeight, [r.x0, r.z0, r.x1 - r.x0, r.z0 - r.z1], cell);
+            detail = { hs: dn.heights, cell, x0: r.x0, z0: r.z0, x1: r.x1, z1: r.z1,
+              nx: Math.round((r.x1 - r.x0) / cell) + 1, nz: Math.round((r.z0 - r.z1) / cell) + 1 };
+            materials.terrain.userData.setDetailNormals(dn.texture, dn.rect);
+            stats.detailMs = Math.round(performance.now() - t1);
+            await new Promise(res => setTimeout(res, 0));
+          }
+        }
+        // the kingdom sky (shared by every Irkalla area) and the light it implies
+        const Atmos = root.SinIrkallaAtmosphere;
+        if (Atmos && renderer && envScene) {
+          try {
+            sky = await Atmos.load(T, renderer);
+            if (readyState === 'disposed') { Atmos.dispose(sky); sky = null; return stats; }
+            stats.atmosphere = Atmos.apply(T, envScene, rootNode.parent || rootNode, sky);
+            if (materials.terrain.userData.uniforms) materials.terrain.userData.uniforms.irkGreybox.value = Atmos.GREYBOX_EXPOSURE;
+            // the greybox structures and the water keep their test-light exposure too (colour only)
+            for (const [k, m] of Object.entries(materials)) if (k !== 'terrain' && m.color) m.color.multiplyScalar(Atmos.GREYBOX_EXPOSURE);
+            shadowCtl = Atmos.shadows(T, renderer, rootNode.parent || rootNode, sky);
+            stats.shadowMap = shadowCtl ? shadowCtl.size : 0;
+          } catch (err) { stats.atmosphereError = String(err && err.message || err); console.error('[Irkalla sky]', err); }
+        }
+        const ring = buildRing(); ring.receiveShadow = true; groups.terrain.add(ring);
         groups.water.add(buildWater());
         buildStructures(); buildBoat();
         // the coarse level of every sector (HLOD horizon), then the occupied surroundings at full detail
@@ -1094,6 +1176,8 @@
         stage.spawn = toStage(sp[0], surfaceAt(grid, sp[0], sp[2], sp[1] + 0.3).y, sp[2]);
         stage.spawnFacing = (opts.spawnYaw ?? Math.PI) + yaw0;
         stream(sp[0], sp[2], 0, true);
+        for (const d of districts) d.update(sp[0], sp[2]);
+        shadowCtl?.follow(...stage.spawn);                // stage space = the envelope's local space
         rootNode.updateMatrixWorld(true);
         return stats;
       },
@@ -1104,19 +1188,36 @@
         hero.position.set(stageOrigin.x + wx, stageOrigin.y + s.y + oy(), stageOrigin.z + wz);
         setFacing(yaw + yaw0);
         stream(irk[0], irk[2], 0, true);
+        for (const d of districts) d.update(irk[0], irk[2]);
+        shadowCtl?.follow(wx, s.y + oy(), wz);
       },
       board: (hero, setFacing) => board(hero, setFacing),
       setBoat(x, z, yaw) { boat.x = x; boat.z = z; boat.yaw = yaw; boat.node.position.set(x, 0, z); boat.node.rotation.y = yaw; },
       dispose() {
         boardHandle?.(); boardHandle = null;
+        for (const d of districts) d.dispose();
+        districts.length = 0; clearSolids();
         rootNode.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+        materials.terrain.userData.disposeOwn?.();
         for (const m of Object.values(materials)) m.dispose();
-        grid.h = new Float32Array(0);
+        shadowCtl?.restore(); shadowCtl = null;
+        if (sky) {
+          if (envScene) {
+            if (envScene.background === sky.texture) { envScene.background = null; envScene.backgroundRotation.set(0, 0, 0); }
+            if (envScene.environment === sky.env.texture) { envScene.environment = null; envScene.environmentRotation.set(0, 0, 0); }
+          }
+          root.SinIrkallaAtmosphere.dispose(sky); sky = null;
+        }
+        root.SinIrkallaAtmosphere?.disposeLoader();
+        grid.h = new Float32Array(0); visGrid = grid; detail = null;
         readyState = 'disposed';
       },
-      settled: () => Promise.resolve('ready'),
+      settled: () => Promise.all(districts.map(d => d.ready())).then(() => 'ready'),
       state: () => readyState,
       testStick: null,                                   // test drivers only: () => world-space { x, z, mag }
+      districts: () => districts,
+      visualGrid: () => visGrid,
+      sky: () => sky && { meta: sky.meta, sun: sky.sun.toArray(), applied: stats.atmosphere },
       sectorsInfo: () => sectors.map(s => ({ si: s.si, sj: s.sj, show: s.show, want: s.want, built: s.mesh.map(Boolean) }))
     };
     root.SinIrkalla.active = stage;
@@ -1144,6 +1245,6 @@
 
   root.SinIrkalla = { WORLD, ANCHOR, GATE, DAIS, PALACE, BOAT, MOORING_MAIN, MOORING_SUB, PATHS, ZONES, MASSES, BASINS, ISLANDS, TRIBS,
     RIVER_GUIDE, MAIN, ROUTE, TRIB_COURSES, PLAN, AREAS, areaSpawn, heightAt, landAt, waterAt, riverAt, createGrid, fillRows,
-    sampleGrid, slopeGrid, surfaceAt, blocked, boatClear, solidHit, measure, mount, MAX_SLOPE, MAX_STEP, WADE, active: null };
+    sampleGrid, slopeGrid, surfaceAt, blocked, boatClear, solidHit, addSolids, clearSolids, opennessAt, measure, mount, MAX_SLOPE, MAX_STEP, WADE, active: null };
   if (typeof module === 'object' && module.exports) module.exports = root.SinIrkalla;
 })(typeof window !== 'undefined' ? window : globalThis);
