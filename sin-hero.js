@@ -997,6 +997,7 @@
     const st = { x: 0, y: 0, mag: 0, keys: {}, held: {}, presses: [], camActive: false };
     const el = opts.el;
     let sId = null, sOx = 0, sOy = 0, sMax = 1, cId = null, cLx = 0, cLy = 0;
+    let zoomId = null, zoomX = 0, zoomY = 0;
     const knob = el.knob, stick = el.stick, surf = el.touch;
     function knobAt(dx, dy) { knob.style.transform = 'translate(calc(-50% + ' + dx.toFixed(1) + 'px), calc(-50% + ' + dy.toFixed(1) + 'px))'; }
     function setStick(e) {
@@ -1014,16 +1015,36 @@
       if (sId === null && e.clientX >= r.left - pad && e.clientX <= r.right + pad && e.clientY >= r.top - pad && e.clientY <= r.bottom + pad) {
         try { surf.setPointerCapture(e.pointerId); } catch (_) {}
         sId = e.pointerId; sMax = Math.max(24, r.width * 0.5 - 6); sOx = r.left + r.width / 2; sOy = r.top + r.height / 2; stick.classList.add('active'); setStick(e);
-      } else if (cId === null && e.clientX >= innerWidth * 0.48) {
-        try { surf.setPointerCapture(e.pointerId); } catch (_) {}
-        cId = e.pointerId; cLx = e.clientX; cLy = e.clientY; st.camActive = true;
+      } else if (opts.freeCamera?.() || e.clientX >= innerWidth * 0.48) {
+        if (cId === null) {
+          try { surf.setPointerCapture(e.pointerId); } catch (_) {}
+          cId = e.pointerId; cLx = e.clientX; cLy = e.clientY; st.camActive = true;
+        } else if (zoomId === null && e.pointerType === 'touch' && opts.freeCamera?.() && opts.onZoom) {
+          try { surf.setPointerCapture(e.pointerId); } catch (_) {}
+          zoomId = e.pointerId; zoomX = e.clientX; zoomY = e.clientY;
+        }
       }
     });
     surf.addEventListener('pointermove', e => {
       if (e.pointerId === sId) setStick(e);
-      else if (e.pointerId === cId) { if (opts.onCamera) opts.onCamera(e.clientX - cLx, e.clientY - cLy); cLx = e.clientX; cLy = e.clientY; }
+      else if (zoomId !== null && (e.pointerId === cId || e.pointerId === zoomId)) {
+        const before = Math.hypot(zoomX - cLx, zoomY - cLy);
+        if (e.pointerId === cId) { cLx = e.clientX; cLy = e.clientY; }
+        else { zoomX = e.clientX; zoomY = e.clientY; }
+        const after = Math.hypot(zoomX - cLx, zoomY - cLy);
+        if (before > 8 && after > 8) opts.onZoom(after / before);
+      } else if (e.pointerId === cId) {
+        opts.onCamera?.(e.clientX - cLx, e.clientY - cLy);
+        cLx = e.clientX; cLy = e.clientY;
+      }
     });
-    const end = e => { if (e.pointerId === sId) releaseStick(); if (e.pointerId === cId) { cId = null; st.camActive = false; } };
+    const end = e => {
+      if (e.pointerId === sId) releaseStick();
+      if (e.pointerId === zoomId) zoomId = null;
+      if (e.pointerId !== cId) return;
+      cId = zoomId; cLx = zoomX; cLy = zoomY; zoomId = null;
+      st.camActive = cId !== null;
+    };
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => surf.addEventListener(n, end));
     // action buttons: each tracks its own pointer (multi-touch safe), released on up / cancel / lost capture
     const buttons = el.buttons || {};
@@ -1048,7 +1069,9 @@
     addEventListener('keyup', e => { st.keys[e.code] = false; const a = KEYMAP[e.code]; if (a) st.held[a] = false; });
     function release() {
       if (sId !== null) { try { surf.releasePointerCapture(sId); } catch (_) {} releaseStick(); }
-      if (cId !== null) { try { surf.releasePointerCapture(cId); } catch (_) {} cId = null; st.camActive = false; }
+      if (cId !== null) { try { surf.releasePointerCapture(cId); } catch (_) {} }
+      if (zoomId !== null) { try { surf.releasePointerCapture(zoomId); } catch (_) {} }
+      cId = zoomId = null; st.camActive = false;
       for (const k in st.keys) st.keys[k] = false; for (const k in st.held) st.held[k] = false; st.presses.length = 0;
       for (const n in buttons) if (buttons[n]) buttons[n].classList.remove('pressed');
     }

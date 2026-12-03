@@ -133,3 +133,14 @@ test('wiring: U3 loads before the world, no developer-mode dependency, registere
   // no archive is fetched at runtime
   for (const f of ['irkalla-u3.js', 'irkalla-water.js', 'irkalla-assets.js']) assert.ok(!/\.zip\b/i.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f);
 });
+
+test('an arch is lowered until both of its real piers touch the shaped bank', { skip: !process.env.THREE_DIR }, () => {
+  const T = require(path.resolve(process.env.THREE_DIR, 'build/three.cjs'));
+  const geometry = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([
+    -1.4, 0, 0, -1.4, .2, .2, 1.4, 0, 0, 1.4, .2, -.2, 0, 3, 0
+  ], 3));
+  const matrix = new T.Matrix4();
+  const arch = { name: 'Arch', x: 0, y: 1, z: 0, yaw: 0, tilt: 0, roll: 0, scale: 1 };
+  const drop = U3.foundationDrop(T, arch, [[{ geometry, matrix }]], matrix, x => x > 0 ? -2 : 2);
+  assert.equal(drop, 3.22);
+});

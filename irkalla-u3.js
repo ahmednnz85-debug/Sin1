@@ -429,13 +429,22 @@
       const r = { name, x, z, y, yaw: o.yaw || 0, tilt: o.tilt || 0, roll: o.roll || 0, scale, sx: o.sx, sy: o.sy, sz: o.sz, pack: o.pack || 'ruins' };
       (o.pack === 'relics' ? relics : ruins).push(r);
       keepOff.push([x, z, (o.rad ?? scale) * 2 + 2]);
-      if (o.collide) colliders.push({ x, z, r: o.collide, y0: y - 1, y1: y + (o.height ?? 4 * scale), tag: 'u3-ruin' });
+      if (o.foundation) r.foundation = o.foundation;
+      if (o.collide) {
+        r.collider = { x, z, r: o.collide, y0: y - 1, y1: y + (o.height ?? 4 * scale), tag: 'u3-ruin' };
+        r.colliderHeight = o.height ?? 4 * scale;
+        colliders.push(r.collider);
+      }
       return r;
     };
     const block = (kind, x, z, s, yaw, sink = 0.3) => {
       const y = seat(x, z, s * 0.6) - s * sink;
-      blocks.push({ kind, x, z, y, s, yaw, tint: 0.9 + rnd(x, z, 3) * 0.16 });
-      if (open(x, z) > 0.2 && s > 1.1) colliders.push({ x, z, r: s * 0.45, y0: y - 1, y1: y + s, tag: 'u3-rubble' });
+      const block = { kind, x, z, y, s, yaw, tint: 0.9 + rnd(x, z, 3) * 0.16 };
+      if (open(x, z) > 0.2 && s > 1.1) {
+        block.collider = { x, z, r: s * 0.45, y0: y - 1, y1: y + s, tag: 'u3-rubble' };
+        colliders.push(block.collider);
+      }
+      blocks.push(block);
     };
     {
       // the far bank downstream of A: the arch, its face to the river, a shelf of fallen masonry before it
@@ -454,8 +463,8 @@
       const t = F.at(300); let best = null;
       for (let d = 8; d < 40; d += 2) { const x = t.x + t.nx * (t.hw + d), z = t.z + t.nz * (t.hw + d), y = H(x, z); if (!best || y > best.y) best = { x, z, y }; }
       const ty = seat(best.x, best.z, 4) - 1.2, tyaw = Math.atan2(t.tx, t.tz);
-      ruin('Arch', best.x, best.z, 1, { y: ty, yaw: tyaw, sx: 2.2, sy: 4.9, sz: 5.2, rad: 4 });
-      ruin('Arch', best.x, best.z, 1, { y: ty, yaw: tyaw + Math.PI / 2, sx: 2.2, sy: 4.9, sz: 5.2, rad: 4 });
+      ruin('Arch', best.x, best.z, 1, { y: ty, yaw: tyaw, foundation: 'near-ridge-tower', sx: 2.2, sy: 4.9, sz: 5.2, rad: 4 });
+      ruin('Arch', best.x, best.z, 1, { y: ty, yaw: tyaw + Math.PI / 2, foundation: 'near-ridge-tower', sx: 2.2, sy: 4.9, sz: 5.2, rad: 4 });
       for (const [u, v, s] of [[5, 3, 1.4], [-4, 5, 1.1], [2, -6, 1.6]]) block('MasonryRubble', best.x + u, best.z + v, s, u + v);
       // at the A mooring: the lamassu relief on the shore beside the deck root, upstream (the boat's side, off the
       // descent from U2, which reaches the deck from the east), facing out over the river: the plate's foreground
@@ -606,6 +615,35 @@
     const counts = {};
     for (const p of pieces) counts[p.kind] = (counts[p.kind] || 0) + 1;
     return { pieces, ruins, relics, blocks, emergent, colliders, mist, counts, route: F, H, relief: grid.u3Relief };
+  }
+
+  // Read the actual feet from each rendered level after the cliff carve. An arch's
+  // two piers must stand independently; one end touching a cliff cannot support the
+  // other in mid-air. Each component of a crossed set shares the same foundation.
+  function foundationDrop(T, o, levels, pivot, heightAt) {
+    const matrix = new T.Matrix4().compose(new T.Vector3(o.x, o.y, o.z),
+      new T.Quaternion().setFromEuler(new T.Euler(o.tilt || 0, o.yaw, o.roll || 0, 'YXZ')),
+      new T.Vector3(o.sx || o.scale, o.sy || o.scale, o.sz || o.scale));
+    const point = new T.Vector3(), transform = new T.Matrix4();
+    const arch = o.name === 'Arch';
+    let drop = 0;
+    for (const level of levels) {
+      const gap = [Infinity, Infinity];
+      for (const part of level) {
+        const pos = part.geometry.attributes.position;
+        transform.copy(pivot).multiply(part.matrix);
+        for (let i = 0; i < pos.count; i++) {
+          point.fromBufferAttribute(pos, i).applyMatrix4(transform);
+          const side = arch && point.x > 0 ? 1 : 0;
+          // Retain independent supports below the arch span and avoid using the lintel.
+          if (arch && (Math.abs(point.x) < 1.0 || point.y > .48)) continue;
+          point.applyMatrix4(matrix);
+          gap[side] = Math.min(gap[side], point.y - heightAt(point.x, point.z));
+        }
+      }
+      for (const g of gap) if (Number.isFinite(g)) drop = Math.max(drop, g + .22);
+    }
+    return drop;
   }
 
   // ---------------------------------------------------------------- splat (CPU, sliced over frames)
@@ -792,7 +830,7 @@
         return new T.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
       };
       const fixes = {};
-      const lodObject = (o, levels, material, centred) => {
+      const lodObject = (o, levels, material, centred, offset = 0) => {
         const fix = centred ? (fixes[o.name] = fixes[o.name] || pivot(o.name)) : null;
         const lod = new T.LOD(); lod.name = 'U3_' + o.name;
         levels.forEach(([k, dist], level) => {
@@ -804,14 +842,28 @@
           }
           lod.addLevel(g, dist);
         });
-        lod.position.set(o.x, o.y, o.z);
+        lod.position.set(o.x, o.y - offset, o.z);
         lod.rotation.set(o.tilt || 0, o.yaw, o.roll || 0, 'YXZ');
         if (o.sx) lod.scale.set(o.sx, o.sy, o.sz); else lod.scale.setScalar(o.scale || 1);
         group.add(lod);
       };
-      // every piece stands on its base: y is the bottom of the piece (the ruin packs keep their authored pivots)
       for (const r of comp.relics) lodObject(r, [[0, 0], [1, 20], [2, 70]], P.relicMaterial, false);
-      for (const r of comp.ruins) lodObject(r, [[0, 0], [1, 14]], null, true);
+      const drops = new Map(), shared = new Map();
+      for (const r of comp.ruins) {
+        const fix = fixes[r.name] ||= pivot(r.name);
+        const drop = foundationDrop(T, r, [lodOf(r.name, 0), lodOf(r.name, 1)], fix, comp.H);
+        drops.set(r, drop);
+        if (r.foundation) shared.set(r.foundation, Math.max(shared.get(r.foundation) || 0, drop));
+      }
+      for (const r of comp.ruins) {
+        const drop = r.foundation ? shared.get(r.foundation) : drops.get(r);
+        if (r.collider) {
+          r.collider.y0 = r.y - drop - 1;
+          r.collider.y1 = r.y - drop + r.colliderHeight;
+        }
+        lodObject(r, [[0, 0], [1, 14]], null, true, drop);
+      }
+      state.counts.anchoredRuins = comp.ruins.filter(r => (shared.get(r.foundation) || drops.get(r)) > .01).length;
       // fallen blocks and emergent rocks: instanced per kind, two distance buckets
       res.sets = [];
       const inst = (name, list, material, fix, levels) => levels.map(k => lodOf(name, k).map(p => {
@@ -822,10 +874,18 @@
         group.add(m); return m;
       }));
       for (const kind of ['MasonryRubble', 'DrumRubble', 'StoneFragment', 'Rubble']) {
-        const list = comp.blocks.filter(b => b.kind === kind);
-        if (!list.length) continue;
+        const blocks = comp.blocks.filter(b => b.kind === kind);
+        if (!blocks.length) continue;
         const ruin = kind !== 'Rubble';
-        res.sets.push({ list, edges: [26, 260], levels: inst(kind, list, ruin ? null : P.relicMaterial, ruin ? pivot(kind) : null, ruin ? [0, 1] : [0, 2]) });
+        const fix = ruin ? pivot(kind) : new T.Matrix4();
+        const levels = ruin ? [0, 1] : [0, 2], sources = levels.map(k => lodOf(kind, k));
+        const list = blocks.map(b => {
+          const drop = foundationDrop(T, { ...b, name: kind, scale: b.s }, sources, fix, comp.H);
+          const y = b.y - drop;
+          if (b.collider) { b.collider.y0 = y - 1; b.collider.y1 = y + b.s; }
+          return { ...b, y };
+        });
+        res.sets.push({ list, edges: [26, 260], levels: inst(kind, list, ruin ? null : P.relicMaterial, fix, levels) });
       }
       for (const kind of ['JaggedOutcrop', 'Rubble']) {
         const list = comp.emergent.filter(b => b.kind === kind);
@@ -958,5 +1018,5 @@
     };
   }
 
-  root.SinIrkallaU3 = { create, plan, relief, splat, contour, routeFrame, SPLAT, BOX, LEVELS, KIT, LOAD, UNLOAD, GROUND_TILE, ROCK_TILE };
+  root.SinIrkallaU3 = { create, plan, relief, foundationDrop, splat, contour, routeFrame, SPLAT, BOX, LEVELS, KIT, LOAD, UNLOAD, GROUND_TILE, ROCK_TILE };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -163,8 +163,8 @@ body.lunar-cinematic #touch{pointer-events:none}
  @media (max-width:760px),(max-height:560px){#ov{padding:calc(16px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) calc(16px + env(safe-area-inset-left,0px))}#menu-grid{grid-template-columns:minmax(0,.85fr) minmax(270px,1fr);gap:16px;min-height:0}.menu-column{padding:20px}.brand strong{font-size:clamp(56px,11vw,82px)}.menu-atmosphere{padding-left:8px}.menu-atmosphere p{font-size:14px}}
  @media (orientation:portrait) and (max-width:760px){#menu-grid{grid-template-columns:1fr;max-width:480px}.menu-atmosphere{display:none}.menu-column{justify-self:center;width:100%;border-left:0;border-top:1px solid rgba(225,183,111,.38);background:rgba(12,10,8,.58)}}
  @media (max-height:420px) and (orientation:landscape){#menu-grid{height:100%;grid-template-columns:minmax(0,1fr) minmax(290px,.9fr)}.menu-column{padding:16px 24px}.brand{margin-bottom:18px}.brand strong{font-size:58px}.brand span{margin-top:8px}.menu-buttons{gap:8px}#go.menu-primary,.menu-secondary{min-height:46px}.menu-foot{margin-top:12px}}
-body.boat-active :is(#combat-pad,#run,#fight,#fmenu),body.boat-active:not(.boat-steering) #stick{display:none!important}
-body.boat-steering #stick{display:block}
+body.boat-active :is(#combat-pad,#run,#fight,#fmenu){display:none!important}
+body.playing.boat-active #stick.sin-stick{display:block;visibility:visible}
 #boat-action{position:fixed;z-index:35;right:max(1rem,env(safe-area-inset-right));bottom:calc(1.25rem + env(safe-area-inset-bottom,0px));min-height:48px;padding:.6rem 1rem;border:1px solid #e1b76f;border-radius:.75rem;background:#211a13eb;color:#f4e6cd;touch-action:manipulation}
 body:not(.boat-active) #boat-action{bottom:calc(6.75rem + env(safe-area-inset-bottom,0px))}
 </style>
@@ -757,12 +757,29 @@ const inp={x:0,y:0,run:false,keys:{}};window.__sinInp=inp;let yaw=0,pitch=CAM_PI
 // Palace interior: last manual camera input, and the camera yaw the stick is latched to while the follow camera swings behind the hero.
 let camManualAt=-1e9,ctrlYaw=0,ctrlStick=null,manualYawChanged=false,stickIdleT=0;
 const touch=$('touch');
+const boatOrbit={yaw:0,pitch:.38,dist:6.45,active:false};
+const onBoat=()=>!!window.PalaceInterior?.irkalla?.()?.gateActive();
+function zoomCamera(delta){
+  camManualAt=performance.now();
+  if(onBoat()) boatOrbit.dist=Math.max(3.2,Math.min(10,boatOrbit.dist+delta));
+  else dist=Math.max(2.35,Math.min(5.2,dist+delta));
+}
 // InputController (sin-hero.js): one direction stick, a hold-to-run button and action buttons,
 // camera drag on the free right half; every pointer is tracked on its own, released on up / cancel / lost capture.
 const heroHud=SinHero.buildHUD(document);
 const heroInput=SinHero.InputController({el:{stick:heroHud.stick,knob:heroHud.knob,touch,buttons:heroHud.buttons},
   enabled:()=>document.body.classList.contains('playing')&&!document.body.classList.contains('lunar-cinematic'),
-  onCamera:(dx,dy)=>{if(window.PalaceInterior?.irkalla?.()?.gateActive())return;camManualAt=performance.now();if(dx){yaw-=dx*cameraSensitivity;manualYawChanged=true;}pitch=Math.max(-.1,Math.min(1.1,pitch+dy*cameraSensitivity*.8));}});
+  freeCamera:onBoat,onZoom:scale=>zoomCamera(-Math.log(scale)*5),
+  onCamera:(dx,dy)=>{
+    camManualAt=performance.now();
+    if(onBoat()){
+      boatOrbit.yaw-=dx*cameraSensitivity;
+      boatOrbit.pitch=Math.max(-.1,Math.min(1.16,boatOrbit.pitch+dy*cameraSensitivity*.8));
+    } else {
+      if(dx){yaw-=dx*cameraSensitivity;manualYawChanged=true;}
+      pitch=Math.max(-.1,Math.min(1.1,pitch+dy*cameraSensitivity*.8));
+    }
+  }});
 inp.keys=heroInput.st.keys;
 const boatAction=$('boat-action');
 let boatHudMode='';
@@ -777,7 +794,7 @@ boatAction.addEventListener('click',()=>{
 addEventListener('keydown',e=>{
   if(e.code==='KeyF'&&!e.repeat&&window.PalaceInterior?.irkalla?.()?.boatSteering()) PalaceInterior.irkalla().requestBoatDock();
 });
-touch.addEventListener('wheel',e=>{if(window.PalaceInterior?.irkalla?.()?.gateActive())return;camManualAt=performance.now();dist=Math.max(2.35,Math.min(5.2,dist+e.deltaY*.004));},{passive:true});
+touch.addEventListener('wheel',e=>zoomCamera(e.deltaY*.004),{passive:true});
 function __syncQualityLabels(){const G=window.SinGfx;const lab=G?G.label():(hq?'HIGH':'LOW');$('quality-value').textContent=lab;$('qual').textContent='الجودة: '+(G?{low:'منخفضة',medium:'متوسطة',high:'عالية'}[G.tier()]+(G.mode()==='auto'?' (تلقائي)':''):(hq?'عالية':'منخفضة'));}
 window.__syncQualityLabels=__syncQualityLabels;
 function setQuality(high){if(window.SinGfx){SinGfx.cycleMode();__syncQualityLabels();savePreference('quality',hq?'high':'low');return;}hq=!!high;const label=hq?'HIGH':'LOW';$('qual').textContent='الجودة: '+(hq?'عالية':'منخفضة');$('quality-value').textContent=label;renderer.shadowMap.enabled=hq;setShadowRes();resize();$('grade').style.display=hq?'':'none';savePreference('quality',hq?'high':'low');}
@@ -1185,7 +1202,10 @@ function loop(ts){requestAnimationFrame(loop);try{if(!window.__sinFirstTickLogge
   royalDoor.update(dt,introT>=INTRO);const doorCinematic=royalDoor.active(),lunarLock=lunar.active();
   const ri=heroInput.read();let fw=ri.fw,st=ri.st,mag=ri.mag;const k=inp.keys;
   const boatStage=window.PalaceInterior?.irkalla?.();
-  if(!lunarLock&&!boatStage?.gateActive()){const turn=(Number(!!k.KeyQ)-Number(!!k.KeyE))*dt*1.8;if(turn){yaw+=turn;manualYawChanged=true;}}
+  if(!lunarLock){
+    const turn=(Number(!!k.KeyQ)-Number(!!k.KeyE))*dt*1.8;
+    if(turn){if(boatStage?.gateActive())boatOrbit.yaw+=turn;else{yaw+=turn;manualYawChanged=true;}}
+  }
   if(state==='ready'&&introT<0){fw=st=mag=0;} if(intro){fw=1;st=0;mag=.5;yaw=0;}
   const palaceGround=window.PalaceInterior&&PalaceInterior.ownsGround();
   const palaceWings=palaceGround&&!PalaceInterior.inR3()&&window.PalaceWings;
@@ -1200,7 +1220,7 @@ function loop(ts){requestAnimationFrame(loop);try{if(!window.__sinFirstTickLogge
   const rigOn=insideHall&&!!(window.PalaceInterior&&PalaceInterior.followCamera)&&!(PalaceInterior.locksControl&&PalaceInterior.locksControl());
   if(k.KeyL&&!k._combatLock){k._combatLock=true;PalaceInterior.encounter()?.toggleLock();}
   if(!k.KeyL)k._combatLock=false;
-  const camManual=heroInput.cameraActive()||!!k.KeyQ||!!k.KeyE||performance.now()-camManualAt<900;
+  const camManual=!!boatStage?.gateActive()||heroInput.cameraActive()||!!k.KeyQ||!!k.KeyE||performance.now()-camManualAt<900;
   // Camera-relative input (round 3): the stick is read against the camera heading at the moment of intent. The basis
   // is latched for a steady hold (an automatic camera swing can never turn a held direction) and re-taken from the
   // camera when the player re-aims the stick (> ~20 deg), touches the camera, or releases. In the over-the-shoulder
@@ -1245,7 +1265,7 @@ function loop(ts){requestAnimationFrame(loop);try{if(!window.__sinFirstTickLogge
   // Combat framing assist: an opponent drifting out of the shot (> ~32 deg off the lens heading) eases the camera
   // round until he is back at the edge of that cone. Manual camera input always wins.
   if(!camManual&&canAct&&hero.combat.opponentAim&&!(window.PalaceInterior&&PalaceInterior.combatYaw&&PalaceInterior.combatYaw()!=null)){const oa=hero.combat.opponentAim();if(oa){const ox=oa.x-heroRoot.position.x,oz=oa.z-heroRoot.position.z;if(ox*ox+oz*oz<144&&ox*ox+oz*oz>.36){let d=Math.atan2(ox,oz)-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));const ex=Math.abs(d)-.56;if(ex>0)yaw+=Math.sign(d)*ex*(1-Math.exp(-dt*2.4));}}}
-  document.body.classList.toggle('hero-cinematic',!!(doorCinematic||interiorLock||intro));
+  document.body.classList.toggle('hero-cinematic',!!(doorCinematic||(interiorLock&&!boatStage?.gateActive())||intro));
   SinHero.hudSync(heroHud,hero,canAct);
   if(!hr.vertical&&!boatStage?.gateActive()){
     const feet=heroRoot.position;
@@ -1276,16 +1296,22 @@ function loop(ts){requestAnimationFrame(loop);try{if(!window.__sinFirstTickLogge
   if(!doorCinematic&&!window.PalaceInterior?.inR3()){const hz_=heroRoot.position.z,h_=$('hint');if(hz_>PL_FRONT-14){h_.style.display='';h_.style.opacity=.9;h_.textContent=royalDoor.open()?'القصر الملكي — الطريق مفتوح':'القصر الملكي — الباب ينتظرك';}else if(hz_>60){h_.style.display='';h_.style.opacity=.9;h_.textContent='تابع المسير نحو القصر الملكي';}else if(introT>=INTRO+7)h_.style.opacity=0;}
   royalDoor.postAnimation();if(window.__sinTraceOn)__sinTrace('royalDoor.postAnimation');
   if(palaceWings)palaceWings.groundLibraryHero(heroRoot);
-  if(window.__sinTraceOn)__sinTrace('pre-PalaceInterior.tick');if(window.PalaceInterior)PalaceInterior.tick(dt,{fighter:hero,onEncounterInput:releaseCinematicInput,resetEncounterCamera:()=>{pitch=CAM_PITCH;},gateMotion:introT>=INTRO&&!lunarLock?mx:0,stick:{x:mx,z:mz,mag:Math.min(1,mag)},boatStick:ri,setBoatFacing:(body,heading)=>{heroYaw=body;heroRoot.rotation.y=body;yaw+=Math.atan2(Math.sin(heading-yaw),Math.cos(heading-yaw))*(1-Math.exp(-dt*2.8));ctrlYaw=yaw;},doorOpen:royalDoor.open(),hero:heroRoot,setFacing:v=>{heroYaw=v;yaw=v;ctrlYaw=v;ctrlStick=null;},camera,renderer,scene,portal:royalDoor.portal(),combat});if(window.__sinTraceOn)__sinTrace('PalaceInterior.tick');
+  if(window.__sinTraceOn)__sinTrace('pre-PalaceInterior.tick');if(window.PalaceInterior)PalaceInterior.tick(dt,{fighter:hero,onEncounterInput:releaseCinematicInput,resetEncounterCamera:()=>{pitch=CAM_PITCH;},gateMotion:introT>=INTRO&&!lunarLock?mx:0,stick:{x:mx,z:mz,mag:Math.min(1,mag)},boatStick:ri,setBoatFacing:(body,heading)=>{
+    heroYaw=body;heroRoot.rotation.y=body;
+    if(!boatOrbit.active){
+      boatOrbit.yaw=Math.atan2(Math.sin(yaw-heading),Math.cos(yaw-heading));
+      boatOrbit.pitch=Math.max(.28,pitch);boatOrbit.dist=6.45;boatOrbit.active=true;
+    }
+    yaw=heading+boatOrbit.yaw;ctrlYaw=yaw;
+  },doorOpen:royalDoor.open(),hero:heroRoot,setFacing:v=>{heroYaw=v;yaw=v;ctrlYaw=v;ctrlStick=null;},camera,renderer,scene,portal:royalDoor.portal(),combat});if(window.__sinTraceOn)__sinTrace('PalaceInterior.tick');
   const offerBoat=!boatStage?.gateActive()&&canAct&&hero.interact.available()?.kind==='boat';
   if(offerBoat) heroHud.buttons.interact.classList.add('hidden');
   const boatMode=boatStage?.gateActive()?boatStage.boatSteering()?'steering':'transition':'shore';
   if(boatMode!==boatHudMode){
-    if(boatHudMode==='shore'||boatMode==='shore') heroInput.release();
+    if(boatMode==='shore') {boatOrbit.active=false;ctrlStick=null;}
     boatHudMode=boatMode;
     document.body.classList.toggle('boat-active',boatMode!=='shore');
-    document.body.classList.toggle('boat-steering',boatMode==='steering');
-    heroHud.stick.setAttribute('aria-label',boatMode==='steering'?'عصا قيادة القارب':'عصا الحركة');
+    heroHud.stick.setAttribute('aria-label',boatMode!=='shore'?'عصا قيادة القارب':'عصا الحركة');
   }
   const canDock=boatMode==='steering'&&boatStage.boatCanDock();
   boatAction.hidden=!(offerBoat||canDock);
@@ -1312,7 +1338,7 @@ function loop(ts){requestAnimationFrame(loop);try{if(!window.__sinFirstTickLogge
   else if(window.PalaceInterior&&PalaceInterior.ownsCamera()){}
   else if(window.PalaceInterior?.combatCamera(camera,hp,yaw,pitch,dist,dt,camManual)){const cy_=!camManual&&PalaceInterior.combatYaw?PalaceInterior.combatYaw():null;if(cy_!=null)yaw=cy_;}
   else if(window.PalaceInterior?.gateCamera(camera,hp,yaw,pitch,dist,dt)){}
-  else if(insideHall&&window.PalaceInterior.followCamera&&PalaceInterior.followCamera(camera,hp,yaw,boatCameraActive?.38:pitch,boatCameraActive?6.45:dist,dt)){if(window.__sinTraceOn)__sinTrace('followCamera');}
+  else if(insideHall&&window.PalaceInterior.followCamera&&PalaceInterior.followCamera(camera,boatCameraActive?boatStage.boatCameraFocus():hp,yaw,boatCameraActive?boatOrbit.pitch:pitch,boatCameraActive?boatOrbit.dist:dist,dt)){if(window.__sinTraceOn)__sinTrace('followCamera');}
   else{if(insideHall&&window.PalaceInterior.clampFollowTarget)window.PalaceInterior.clampFollowTarget(want);else{let ct=clipFollowCamera(want,hx,hy,hz);if(window.SinGfx)ct=SinGfx.smoothClip(ct,dt);if(ct<1){want.x=hx+(want.x-hx)*ct;want.y=hy+(want.y-hy)*ct;want.z=hz+(want.z-hz)*ct;}}camera.position.lerp(want,introT>=0?1-Math.pow(.0008,dt):1);followCam=true;}
   if(!lunarCamera&&window.PalaceInterior&&PalaceInterior.constrainCamera)PalaceInterior.constrainCamera(camera,hp);
   if(followCam)camera.lookAt(hx,hy,hz);
