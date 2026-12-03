@@ -74,13 +74,115 @@
     ['Dry_Thorn_Bush', -13.9, -13.7, .69, -.45, .16]
   ];
 
+  // Remnants of the processional quarter, terrace walls, and the outer workshops.
+  // The openings between these groups follow the existing routes.
+  const OUTSKIRTS = [
+    ['Column_Broken_Stump', -23, -105, 1.34, .36, .23, [.50,.50]],
+    ['Fallen_Masonry_Rubble', -28, -100, 1.53, -.45, .38, [2.75,.72]],
+    ['Ruined_Double_Arch_Wall', -35, -97, [1.68,1.42,1.62], .35, .54, [5.2,.72]],
+    ['Fallen_Masonry_Rubble', 28, -63, 1.29, -.49, .38, [2.15,.64]],
+    ['Ruined_Rectangular_Portal', -41, -77, 2.12, .39, .16, [2.95,.58]],
+    ['Column_Broken_Tall', -47, -74, 1.7, -.21, .28, [.55,.55]],
+    ['Column_Broken_Stump', -35, -81, 1.27, .31, .21, [.44,.44]],
+    ['Fallen_Masonry_Rubble', -49, -80, 1.58, .52, .32],
+    ['Dry_Reeds_Tall', -42, -85, .96, -.25, .20],
+    ['Ruined_Double_Arch_Wall', -65, -86, [2.15,1.68,1.9], .36, .51, [6.7,.85]],
+    ['Fallen_Masonry_Rubble', -61, -70, 1.27, .16, .30],
+    ['Boulder_Low', -77, -81, 1.7, -.45, .48, [1.34,.81]],
+    ['Carved_Stone_Trough', -44, -111, 1.6, .63, .55, [2.7,.63]],
+    ['Dry_Thorn_Bush', -49, -115, .91, -.3, .30],
+    ['Four_Bay_Colonnade', 41, -65, [2.28,1.5,1.6], -.67, .57, [5.1,.62]],
+    ['Column_Broken_Medium', 45, -59, 1.44, -.19, .36, [.45,.45]],
+    ['Fallen_Masonry_Rubble', 55, -57, 1.41, -.51, .39],
+    ['Dry_Grass_Clump', 42, -71, 1.2, .51, .20],
+    ['Ruined_Double_Arch_Wall', 80, -59, [2.68,1.92,2], -.34, .67, [8.3,.88]],
+    ['Column_Broken_Stump', 74, -66, 1.42, -.49, .18, [.49,.49]],
+    ['Fallen_Masonry_Rubble', 88, -62, 2.2, -.29, .69, [4.1,.72]],
+    ['Dry_Reeds_Tall', 67, -71, .93, -.13, .26],
+    ['Ruined_Double_Arch_Wall', -63, 17, [2.44,2.07,2], .47, .51, [7.5,.9]],
+    ['Column_Broken_Tall', -53, 16, 1.76, .31, .23, [.55,.55]],
+    ['Fallen_Masonry_Rubble', -59, 11, 1.55, .34, .47],
+    ['Dry_Grass_Clump', -62, 8, 1.15, -.21, .13],
+    ['Ruined_Double_Arch_Wall', -87, 32, [3.05,2.55,2.24], .53, .74, [9.3,1.02]],
+    ['Fallen_Masonry_Rubble', -96, 40, 1.9, .37, .64],
+    ['Four_Bay_Colonnade', -68, 57, [2.8,1.74,2], .22, .51, [6.2,.83]],
+    ['Column_Broken_Medium', -69, 50, 1.5, -.2, .24, [.52,.52]],
+    ['Ruined_Double_Arch_Wall', 61, 50, [2.66,2.3,2.1], -.33, .55, [8.1,.95]],
+    ['Ruined_Double_Arch_Wall', 84, 58, [2.38,1.8,1.9], -.49, .72, [7.3,.85]],
+    ['Column_Broken_Tall', 65, 42, 1.42, .23, .23, [.58,.58]],
+    ['Fallen_Masonry_Rubble', 73, 47, 1.52, -.52, .45],
+    ['Dry_Reeds_Tall', 76, 51, .95, .25, .24],
+    ['Ruined_Double_Arch_Wall', 107, 84, [2.55,2.16,2.4], -.35, .8, [8,1.05]],
+    ['Fallen_Masonry_Rubble', 105, 77, 1.68, -.41, .45]
+  ];
+  // Low, overlapping scan faces divide the terraces and rim the far basin.
+  // [shared U2 scan, u, v, dimensions, yaw offset, embed]
+  const ESCARPMENTS = [
+    ['namaqualand_cliff_02', -103, 39, [37,12,19], .46, 2.6],
+    ['rock_face_01', -110, 57, [29,14,21], .06, 2.6],
+    ['mountainside', -118, 42, [33,18,24], .28, 3.7],
+    ['namaqualand_cliff_02', -81, 76, [36,13,22], .16, 2.8],
+    ['mountainside', -65, 95, [31,16,23], .30, 3.0],
+    ['rock_face_01', -41, 99, [32,10,18], .41, 2.0],
+    ['rock_face_01', -75, 92, [26,13,21], .43, 3.6],
+    ['namaqualand_cliff_02', 94, 85, [43,13,24], -.05, 2.5],
+    ['rock_face_01', 119, 96, [43,16,27], -.36, 3.1],
+    ['mountainside', 138, 109, [38,21,30], -.45, 3.5],
+    ['namaqualand_cliff_02', 116, 139, [54,15,27], -.13, 3.0],
+    ['rock_face_01', 136, 144, [39,18,28], -.30, 3.6],
+    ['mountainside', 96, 159, [43,17,26], -.04, 3.4],
+    ['namaqualand_cliff_02', 68, 179, [50,16,29], .08, 3.3],
+    ['rock_face_01', 37, 191, [51,17,29], -.22, 3.3],
+    ['mountainside', 12, 205, [36,19,28], .31, 3.4],
+    ['namaqualand_cliff_02', -20, 185, [39,14,27], .25, 3.0],
+    ['mountainside', -33, 204, [34,21,27], -.16, 3.9],
+    ['rock_face_01', -63, 191, [45,16,26], .04, 3.0],
+    ['rock_face_01', -88, 178, [41,15,23], .23, 2.8],
+    ['namaqualand_cliff_02', -114, 158, [47,14,26], -.22, 3.2]
+  ];
+  // Broad banks tuck the scan backs into the ground. The low aprons continue
+  // past the walls as walkable ground between the existing processional ways.
+  const BANKS = [
+    [-54,-82,31,22,2.3], [-76,-111,29,25,-1.4], [58,-62,43,23,2.1], [101,-47,32,27,-1.4],
+    [-83,33,44,36,3.1], [-127,48,35,39,10.4], [-82,100,42,37,8.0], [-38,113,34,27,4.4],
+    [73,61,47,30,2.8], [131,103,47,43,9.3], [148,139,39,43,11.2], [109,158,49,30,7.5],
+    [-115,177,36,37,9.4], [-61,210,48,35,8.1], [-13,211,41,39,8.8], [43,213,48,38,10.3],
+    [78,192,38,36,4.6]
+  ];
+
   function backdrop(a,x,z,pad = 0) {
     const [u,v] = local(a,x,z);
     return Math.abs(u) < 178 + pad && v > 44 - pad && v < 286 + pad;
   }
+  function surrounds(u,v,pad = 0) {
+    return Math.abs(u) < 166 + pad && v > -128 - pad && v < 229 + pad;
+  }
+  function exclusion(a,x,z,pad = 0) {
+    const [u,v] = local(a,x,z);
+    return surrounds(u,v,pad) || backdrop(a,x,z,pad);
+  }
   function lightWeight(a,x,z) {
     const [u,v] = local(a,x,z);
-    return (1-smooth(34,69,Math.abs(u))) * smooth(-81,-51,v) * (1-smooth(47,76,v));
+    return (1-smooth(108,169,Math.abs(u))) * smooth(-146,-90,v) * (1-smooth(108,193,v));
+  }
+
+  function routeClearance(a,I) {
+    const segments = I.PATHS.filter(({ id }) => id.startsWith('U4-') || id === 'U5-a').flatMap(({ pts }) => {
+      const route = pts.map(([x,z,,width])=>[...local(a,x,z),width]);
+      return route.slice(1).map(([u,v,w],i)=>{
+        const [u0,v0,w0] = route[i];
+        const du = u-u0, dv = v-v0;
+        return { u0,v0,w0,du,dv,dw:w-w0,length2:du*du+dv*dv };
+      });
+    });
+    return (u,v) => {
+      let distance = Infinity;
+      for (const { u0,v0,w0,du,dv,dw,length2 } of segments) {
+        const t = clamp(((u-u0)*du+(v-v0)*dv)/length2,0,1);
+        distance = Math.min(distance, Math.hypot(u-u0-du*t,v-v0-dv*t)-w0-dw*t);
+      }
+      return distance;
+    };
   }
   const id = 'U4', YAW = HEADING + Math.PI;
   const UP = 3.45;
@@ -88,15 +190,35 @@
   // lets players exit the central portal, independently of the original road to the Seven Gates.
   function terrain(a, grid, I) {
     const { nx, nz, h } = grid, { minX, cell } = I.WORLD;
+    const clearance = routeClearance(a,I);
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const x = minX + i * cell, z = -j * cell;
-      if (Math.abs(x - a[0]) > 292 || z < a[2] - 145 || z > a[2] + 285) continue;
+      if (Math.abs(x - a[0]) > 295 || Math.abs(z - a[2]) > 296) continue;
       const [u, v] = local(a, x, z);
+      if (!surrounds(u,v,12)) continue;
       const k = j * nx + i;
       const w = (1 - smooth(37, 56, Math.abs(u))) * smooth(-64, -42, v) * (1 - smooth(51, 70, v));
       const plaza = a[1] - .40 * (1 - smooth(-42, 0, v));
       const terrace = UP * smooth(16.6, 20.1, v) * (1 - smooth(29, 43, v)) * (1 - smooth(17.5, 29, Math.abs(u)));
       h[k] += w * (plaza + terrace - h[k]);
+      if (w > .995) continue;
+      const roadside = smooth(4,22,clearance(u,v));
+      if (roadside < .001) continue;
+      // Cut the untextured legacy peaks into a bench behind the dressed faces.
+      // The 4 m grid keeps these pockets and their camera floor in agreement.
+      const rim = Math.max(smooth(72,111,Math.abs(u)),smooth(65,111,v))*smooth(-117,-82,v);
+      const bench = a[1] + 7 - 3*Math.max(smooth(190,227,v),smooth(145,173,Math.abs(u)));
+      h[k] += (Math.min(h[k],bench)-h[k])*rim*roadside;
+      let lift = 0, cut = 0;
+      for (const [bu,bv,ru,rv,rise] of BANKS) {
+        const r = ((u-bu)/ru)**2 + ((v-bv)/rv)**2;
+        if (r >= 1) continue;
+        const y = rise * (1-r)**2;
+        lift = Math.max(lift,y);
+        cut = Math.min(cut,y);
+      }
+      const edge = (1-smooth(33,56,Math.abs(u))) * smooth(-70,-48,v) * (1-smooth(49,73,v));
+      h[k] += (lift+cut) * roadside * (1-edge);
     }
   }
 
@@ -140,11 +262,19 @@
   function create(T, ctx) {
     const I = root.SinIrkalla, a = I.ANCHOR.U4, group = new T.Group();
     group.name = 'U4_ReturnlessLand_Authored';
-    const state = { phase: 'idle', placements: LAYOUT.length, triangles: 0, draws: 0, error: null };
+    const clearance = routeClearance(a,I);
+    const layout = LAYOUT.concat(OUTSKIRTS.filter(([,u,v,, , ,shape]) =>
+      clearance(u,v) > (shape ? Math.hypot(...shape) : 3) + 1));
+    const rocks = ESCARPMENTS.filter(([,u,v,[w,,d]]) => clearance(u,v) > Math.hypot(w,d)*.5 + 2);
+    const assets = root.SinIrkallaAssets;
+    const state = { phase: 'idle', placements: layout.length, rocks: rocks.length, triangles: 0, draws: 0, rockLOD: [], error: null };
     const url = src => root.__sinAsset ? root.__sinAsset(src) : src;
     const lightDirection = [S, C];
-    const samples = [], flames = new Map();
+    const samples = [], flames = new Map(), rockBatches = [], ruinBatches = [], held = [];
+    const scanNames = [...new Set(rocks.map(([name])=>name))];
+    const eye = new T.Vector3();
     let scene = null, pending = null, textures = [], active = false, disposed = false, clock = 0;
+    let focusX = a[0], focusZ = a[2], scanClock = 0;
     const floor = (x,z) => I.sampleGrid(ctx.grid,x,z);
     const base = (name, x, z, embed) => name === 'Processional_Temple_Gate' ? a[1] + UP - .04 : floor(x,z) - embed;
     const boxes = [];
@@ -152,9 +282,17 @@
       const [cx,cz] = point(a,u,v);
       boxes.push({ cx, cz, hx, hz, y0:y-.15, y1:y+h, yaw, c:Math.cos(yaw), s:Math.sin(yaw), tag:'u4-authored' });
     }
-    for (const [name,u,v,scale,turn,embed,shape] of LAYOUT) {
+    for (const [name,u,v,scale,turn,embed,shape] of layout) {
       if (!shape) continue;
       const [x,z] = point(a,u,v), y = base(name,x,z,embed);
+      if (name === 'Ruined_Rectangular_Portal' || name === 'Four_Bay_Colonnade') {
+        const piers = name === 'Ruined_Rectangular_Portal' ? [-.76,.76] : [-.88,-.30,.30,.88];
+        for (const offset of piers) {
+          const span = offset*shape[0];
+          solid(u+Math.cos(turn)*span,v+Math.sin(turn)*span,.48,shape[1],y,5.9,YAW+turn);
+        }
+        continue;
+      }
       solid(u,v,...shape,y, Math.max(.62, (Array.isArray(scale) ? scale[1] : scale) * 2.1-embed),YAW+turn);
     }
     // The portal colliders leave the actual openings free. There are no visible collision proxies.
@@ -167,6 +305,15 @@
       const u=18.9+x*Math.cos(-.66), v=6.2+x*Math.sin(-.66);
       solid(u,v,.46,.46,a[1]-.5,7,YAW-.66);
     }
+    const rockSeats = rocks.map(([name,u,v,[w,h,d],turn,embed]) => {
+      const [x,z] = point(a,u,v), yaw = Math.atan2(a[0]-x,a[2]-z)+turn;
+      const fx = Math.sin(yaw), fz = Math.cos(yaw);
+      const frontX = x+fx*d*.34, frontZ = z+fz*d*.34, side = w*.36;
+      const y = Math.min(floor(x,z),floor(frontX,frontZ),
+        floor(frontX+fz*side,frontZ-fx*side), floor(frontX-fz*side,frontZ+fx*side))-embed;
+      solid(u,v,w*.37,d*.32,y,h,yaw);
+      return { name,x,y,z,yaw,size:[w,h,d] };
+    });
 
     function clear() {
       ctx.material().userData.setU4Ground?.(null);
@@ -175,18 +322,24 @@
       group.clear();
       if (scene) disposeImported(scene);
       for (const t of textures) t.dispose();
+      for (const key of held.splice(0)) assets.release(key);
+      rockBatches.length = 0;
+      ruinBatches.length = 0;
       scene = null; textures = []; flames.clear(); samples.length = 0;
     }
     async function load() {
       state.phase = 'loading';
       state.error = null;
-      const loader = await root.SinIrkallaAssets.gltfLoader(T, ctx.renderer());
+      const renderer = ctx.renderer(), loader = await assets.gltfLoader(T, renderer);
       if (disposed) return;
       const image = new T.TextureLoader();
-      const [model, ground, reliefs] = await Promise.allSettled([
-        loader.loadAsync(url(MODEL)), image.loadAsync(url(GROUND)), image.loadAsync(url(RELIEFS))
+      const hold = (key,promise) => { held.push(key); return promise; };
+      const results = await Promise.allSettled([
+        loader.loadAsync(url(MODEL)), image.loadAsync(url(GROUND)), image.loadAsync(url(RELIEFS)),
+        hold('terrain-layers',assets.terrainLayers(T,renderer)),
+        ...scanNames.map(name=>hold('kit:'+name,assets.kit(T,renderer,name)))
       ]);
-      const results = [model,ground,reliefs];
+      const [model,ground,reliefs,layers,...kits] = results;
       scene = model.value?.scene || null;
       textures = [ground.value, reliefs.value].filter(Boolean);
       if (disposed || !active) { clear(); if (!disposed) state.phase = 'idle'; return; }
@@ -196,7 +349,7 @@
       scene.updateMatrixWorld(true);
       const matrix = new T.Matrix4(), rotation = new T.Quaternion(), height = new T.Vector3(), sizing = new T.Vector3();
       const groups = new Map();
-      for (const [name,u,v,scale,turn,embed] of LAYOUT) {
+      for (const [i,[name,u,v,scale,turn,embed]] of layout.entries()) {
         const template = scene.getObjectByName(name);
         if (!template) throw Error('Missing U4 asset: ' + name);
         if (!groups.has(template)) groups.set(template,[]);
@@ -205,7 +358,10 @@
         rotation.setFromAxisAngle(T.Object3D.DEFAULT_UP,YAW+turn);
         if (Array.isArray(scale)) sizing.fromArray(scale);
         else sizing.setScalar(scale);
-        groups.get(template).push(new T.Matrix4().compose(height,rotation,sizing));
+        const transform = new T.Matrix4().compose(height,rotation,sizing);
+        const range = i < LAYOUT.length ? Infinity : name.startsWith('Dry_') ? 69 :
+          /Rubble|Column|Boulder|Trough/.test(name) ? 142 : 275;
+        groups.get(template).push({x,z,range,transform});
       }
       state.triangles = state.draws = 0;
       for (const [template, placements] of groups) {
@@ -220,7 +376,11 @@
           }
           const item = new T.InstancedMesh(mesh.geometry, mesh.material, placements.length);
           item.name = 'U4_' + template.name;
-          placements.forEach((p,i)=>item.setMatrixAt(i,p.clone().multiply(relative)));
+          placements.forEach(({transform},i)=>item.setMatrixAt(i,transform.clone().multiply(relative)));
+          if (placements.some(({range})=>range!==Infinity)) {
+            item.instanceMatrix.setUsage(T.DynamicDrawUsage);
+            ruinBatches.push({item,relative,placements,visible:null});
+          }
           item.computeBoundingSphere();
           item.receiveShadow = true;
           item.castShadow = /Lamassu|Temple|Tree|Column_Tall|Stela/.test(template.name);
@@ -231,7 +391,31 @@
           if (template.name === 'Ruined_Stairway') samples.push(item);
         });
       }
-      ctx.material().userData.setU4Ground?.({ map:ground.value, origin:a, direction:lightDirection });
+      for (const { value:kit } of kits) {
+        const { name,levels,meta } = kit, [,low,coarse,horizon] = levels;
+        // A scanned bank is always at least 50 m from the core. Reuse the kit's
+        // three coarse meshes and shared compressed material, without a new shadow pass.
+        const placements = rockSeats.filter(seat=>seat.name===name).map(({x,y,z,yaw,size})=>{
+          height.set(x,y,z);
+          sizing.set(...size.map((n,i)=>n/meta.size[i]));
+          rotation.setFromAxisAngle(T.Object3D.DEFAULT_UP,yaw-Math.atan2(...meta.front));
+          return { x,z, level:-1, transform:new T.Matrix4().compose(height,rotation,sizing) };
+        });
+        const variant = [low,coarse,horizon].map(({geometry,material,matrix},i)=>{
+          const batch = new T.InstancedMesh(geometry,material,placements.length);
+          batch.name = 'U4_Escarpment_' + name + '_LOD' + (i+1);
+          batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+          for (let j=0;j<placements.length;j++) batch.setColorAt(j,rockTint);
+          batch.userData.noReflect = true;
+          batch.receiveShadow = true;
+          batch.count = 0;
+          group.add(batch);
+          return { batch,matrix };
+        });
+        rockBatches.push({ placements,variant });
+      }
+      updateOutskirts(focusX,focusZ);
+      ctx.material().userData.setU4Ground?.({ map:ground.value, origin:a, direction:lightDirection, layers:layers.value });
       group.updateMatrixWorld(true);
       stair = [];
       for (let i=0;i<=140;i++) {
@@ -241,6 +425,47 @@
       ctx.root.add(group);
       group.updateMatrixWorld(true);
       state.phase = 'ready';
+    }
+
+    const scanTransform = new T.Matrix4(), rockTint = new T.Color().setRGB(.81,.70,.59);
+    function updateOutskirts(x,z) {
+      for (const b of ruinBatches) {
+        const visible = b.placements.map((p,i)=>Math.hypot(x-p.x,z-p.z)<p.range+(b.visible?.[i] ? 10 : 0));
+        if (b.visible && visible.every((shown,i)=>shown===b.visible[i])) continue;
+        b.visible = visible;
+        b.item.count = 0;
+        for (let i=0;i<b.placements.length;i++) {
+          if (visible[i]) b.item.setMatrixAt(b.item.count++,scanTransform.copy(b.placements[i].transform).multiply(b.relative));
+        }
+        b.item.visible = b.item.count > 0;
+        if (!b.item.visible) continue;
+        b.item.instanceMatrix.needsUpdate = true;
+        b.item.computeBoundingSphere();
+      }
+      const counts = [0,0,0];
+      for (const { placements,variant } of rockBatches) {
+        let changed = false;
+        for (const p of placements) {
+          const distance = Math.hypot(p.x-x,p.z-z);
+          const next = distance < (p.level===0 ? 92 : 80) ? 0 : distance < (p.level===2 ? 159 : 177) ? 1 : 2;
+          changed ||= next !== p.level;
+          p.level = next;
+          counts[next]++;
+        }
+        if (!changed) continue;
+        for (const {batch} of variant) batch.count = 0;
+        for (const p of placements) {
+          const {batch,matrix} = variant[p.level];
+          batch.setMatrixAt(batch.count++,scanTransform.copy(p.transform).multiply(matrix));
+        }
+        for (const {batch} of variant) {
+          batch.visible = batch.count > 0;
+          if (!batch.visible) continue;
+          batch.instanceMatrix.needsUpdate = true;
+          batch.computeBoundingSphere();
+        }
+      }
+      state.rockLOD = counts;
     }
 
     let ray, origin, down, stair = null;
@@ -265,26 +490,33 @@
     return { id, state, boxes, floorAt, viewDirection:lightDirection,
       lightWeight: (x,z) => lightWeight(a,x,z),
       update(x,z) {
+        focusX = x; focusZ = z;
         const d = Math.hypot(x-a[0],z-a[2]);
-        if (d < 190) {
+        if (d < 280) {
           active = true;
           if (!pending && state.phase === 'idle') pending = load().catch(e=>{
             clear(); if (!disposed) { state.error = String(e); state.phase = 'failed'; console.error('[U4]',e); }
           }).finally(()=>{ pending = null; });
-        } else if (d > 245 && active) {
+        } else if (d > 335 && active) {
           active = false;
           if (!pending) { clear(); stair = null; state.phase = 'idle'; }
         }
       },
-      frame(dt) {
+      frame(dt,camera) {
         if (state.phase !== 'ready') return;
         clock += dt;
         for (const [m,n] of flames) m.emissiveIntensity = n * (.87 + .06*Math.sin(clock*7.1) + .035*Math.sin(clock*11.3));
+        scanClock += dt;
+        if (camera && scanClock >= .24) {
+          scanClock = 0;
+          ctx.root.worldToLocal(camera.getWorldPosition(eye));
+          updateOutskirts(eye.x,eye.z);
+        }
       },
       ready() { return pending || Promise.resolve(); },
       dispose() { disposed = true; active = false; clear(); state.phase = 'disposed'; }
     };
   }
-  root.SinIrkallaU4 = { id, point, local, within, backdrop, lightWeight, terrain, create, heading:HEADING };
+  root.SinIrkallaU4 = { id, point, local, within, exclusion, lightWeight, terrain, create, heading:HEADING };
   if (typeof module === 'object') module.exports = root.SinIrkallaU4;
 })(typeof window === 'undefined' ? globalThis : window);
