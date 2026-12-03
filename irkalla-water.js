@@ -169,13 +169,15 @@
       float bd = length(rel);
       if (bd < 120.0) {
         vec2 fwd = vec2(sin(uBoat.z), cos(uBoat.z));
-        float spd = clamp(abs(uBoat.w) / 4.5, 0.0, 1.3);
+        float speed = abs(uBoat.w);
+        float spd = min(1.65, sqrt(speed / 5.0));
+        if (uBoat.w < -0.2) fwd = -fwd;
         float v = dot(rel, fwd), u = dot(rel, vec2(fwd.y, -fwd.x));
         float e = length(vec2(u / uBoatSize.y, v / uBoatSize.x));
         float collar = (e - 1.0) / 0.075;
         float ring = exp(-collar * collar);
         float bow = smoothstep(0.1, 0.9, v / uBoatSize.x) * spd;
-        foam += ring * (0.18 + 0.9 * bow) * smoothstep(0.25, 0.7, fTex + 0.35 * bow);
+        foam += ring * (0.15 + 0.68 * bow + 0.28 * spd) * smoothstep(0.27, 0.76, fTex + 0.24 * bow);
         // the bow pushes a low wave out to the sides
         float bowDist = (e - 1.25 - 0.25 * spd) / 0.22;
         float bowWave = exp(-bowDist * bowDist) * smoothstep(-0.2, 0.8, v / uBoatSize.x);
@@ -194,7 +196,7 @@
         }
         float behind = smoothstep(-0.2, 1.2, -(v + uBoatSize.x));
         if (best < 40.0 && uWakeN > 1.5) {
-          float s = clamp(sp / 4.5, 0.0, 1.3);
+          float s = min(1.65, sqrt(max(sp, 0.0) / 5.0));
           float run = age * max(sp, 0.0);                       // metres the boat went on since
           // Kelvin arms (19.5°): crests travelling out from the track, fading with age
           float arm = best - 0.354 * run - 0.4;
@@ -204,9 +206,14 @@
           foam += armEnv * smoothstep(0.55, 0.95, fTex) * exp(-age / 2.2) * 0.6;
           // the turbulent strip right behind the stern: churned, foamy, rougher
           float strip = exp(-best * best / pow(0.55 + 0.11 * run, 2.0)) * exp(-age / 4.5) * s * behind;
-          foam += strip * smoothstep(0.3, 0.8, fTex + 0.25 * strip) * 0.85;
-          slope += rp * strip * 0.08;
+          foam += strip * smoothstep(0.24, 0.86, fTex + 0.29 * strip) * 1.06;
+          slope += rp * strip * 0.09;
         }
+        #else
+          float aft = -(v + uBoatSize.x);
+          float stream = u / (0.56 + max(0.0, aft) * 0.08);
+          float wash = spd * smoothstep(-0.35, 0.8, aft) * exp(-max(0.0, aft) / (2.1 + 0.48 * speed)) * exp(-stream * stream);
+          foam += wash * smoothstep(0.32, 0.88, fTex + 0.18 * wash);
         #endif
       }
       // ---- paddle rings and splash froth
@@ -215,11 +222,15 @@
         float age = uTime - r.z;
         if (age < 0.0 || age > 3.2 || r.w <= 0.0) continue;
         vec2 o = p - r.xy;
-        float d = length(o), R = 0.12 + 1.05 * sqrt(age) * 0.9;
+        float dsq = dot(o, o);
+        if (dsq > 5.0) continue;
+        float d = sqrt(dsq), R = 0.12 + 1.05 * sqrt(age) * 0.9;
         float ringDist = (d - R) / (0.1 + 0.1 * age);
         float env = exp(-ringDist * ringDist) * exp(-age * 1.15) * r.w;
         slope += (o / max(d, 1e-3)) * env * sin((d - R) * 16.0) * 0.45;
-        foam += exp(-d * d / (0.05 + 0.25 * age)) * exp(-age * 2.6) * r.w * 0.9 * smoothstep(0.2, 0.6, fTex + 0.3);
+        float churn = exp(-dsq / (0.12 + 0.37 * age)) * exp(-age * 1.95) * r.w;
+        float bubbles = smoothstep(0.31, 0.78, 0.54 * fTex + 0.46 * flowFoam(p / 1.65, drift / 1.65, phase) + 0.2 * churn);
+        foam += (churn * 1.10 + env * .19) * bubbles;
       }
       foam = clamp(foam, 0.0, 1.0);
 
@@ -543,19 +554,24 @@
 
     // ---- boat wake trail and paddle rings
     const trail = [];                                    // newest first: { x, z, t, s }
-    let ringIndex = 0, trailClock = 0;
+    let ringIndex = 0, trailClock = 0, headingSign = 1;
     function setBoat(x, z, yaw, speed, dt, sailing) {
       uniforms.uBoat.value.set(x, z, yaw, speed);
       trailClock += dt;
       const t = uniforms.uTime.value;
-      if (sailing && (Math.abs(speed) > 0.25 || trail.length && t - trail[0].t < 0.5) && trailClock > 0.22) {
+      const pace = Math.abs(speed);
+      if (pace > 0.25) headingSign = Math.sign(speed);
+      const stern = (uniforms.uBoatSize.value.x - .25) * headingSign;
+      const sx = x - Math.sin(yaw) * stern, sz = z - Math.cos(yaw) * stern;
+      if (!sailing || trail.length && Math.hypot(sx - trail[0].x, sz - trail[0].z) > 25) trail.length = 0;
+      if (sailing && pace > 0.25 && trailClock > 0.20) {
         trailClock = 0;
-        trail.unshift({ x, z, t, s: Math.max(0, speed) });
+        trail.unshift({ x: sx, z: sz, t, s: pace });
         if (trail.length > WAKE_N - 1) trail.length = WAKE_N - 1;
       }
-      while (trail.length && t - trail[trail.length - 1].t > 14) trail.pop();
+      while (trail.length && t - trail[trail.length - 1].t > 10) trail.pop();
       const W = uniforms.uWake.value;
-      W[0].set(x, z, t, Math.max(0, speed));
+      W[0].set(sx, sz, t, pace);
       for (let i = 0; i < trail.length; i++) W[i + 1].set(trail[i].x, trail[i].z, trail[i].t, trail[i].s);
       uniforms.uWakeN.value = trail.length ? trail.length + 1 : 0;
     }

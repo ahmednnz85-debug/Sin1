@@ -12,7 +12,8 @@ function scenario(hz, clear = () => true) {
       control.tick(1 / hz, { fw, st });
       const { phase } = control.view();
       const wet = contact && control.state === 'row' && phase > .25 && phase < .62;
-      control.propel(1 / hz, { wet, load: wet ? 1 : 0 });
+      const load = wet ? motion.ease((phase - .25) / .085) * (1 - motion.ease((phase - .53) / .09)) : 0;
+      control.propel(1 / hz, { wet, load });
     }
   };
   control.enter('board');
@@ -89,4 +90,27 @@ test('a dry or stationary blade cannot propel the hull', () => {
   assert.equal(boat.distance, 0);
   assert.equal(boat.yaw, 0);
   assert.equal(control.stroke, 1);
+});
+
+test('long crossings reach cruising speed and a fast hull still checks intermediate positions', () => {
+  const long = scenario(60);
+  long.run(23, 1);
+  assert(long.boat.maxSpeed >= 13);
+  assert(long.boat.distance > 180);
+  const thin = scenario(60, (x, z) => !(z > .17 && z < .54));
+  thin.boat.speed = world.BOAT.speed;
+  thin.control.tick(.05, { fw: 1, st: 0 });
+  thin.control.propel(.05, { wet: false, load: 0 });
+  assert(thin.boat.z < .17, 'a full-speed step cannot cross a thin obstruction');
+});
+
+test('the boarding and exit root paths meet each landing with zero terminal speed', () => {
+  for (const boarding of [true, false]) {
+    assert.deepEqual(motion.transfer(0, boarding), { cross: 0, lift: 0 });
+    assert.deepEqual(motion.transfer(1, boarding), { cross: 1, lift: 0 });
+    const first = boarding ? .25 : .15, last = boarding ? .92 : .91;
+    assert(motion.transfer(first + .005, boarding).cross < 0.00001);
+    assert(1 - motion.transfer(last - .005, boarding).cross < 0.00001);
+    assert(motion.transfer(.58, boarding).lift > 0.24);
+  }
 });

@@ -5,6 +5,11 @@
   const blend = (dt, rate) => 1 - Math.exp(-dt * rate);
   const angle = x => Math.atan2(Math.sin(x), Math.cos(x));
   const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  const smoothStep = x => { x = clamp(x, 0, 1); return x * x * x * (10 + x * (-15 + 6 * x)); };
+  function transfer(t, boarding) {
+    const cross = boarding ? smoothStep((t - .25) / .67) : smoothStep((t - .15) / .76);
+    return { cross, lift: 4 * (boarding ? .26 : .29) * cross * (1 - cross) };
+  }
   const BOARD_SECONDS = 1.38, EXIT_SECONDS = 1.28, HANDLE_SECONDS = .56;
   const SIT_SECONDS = .52, STAND_SECONDS = .52;
   // One complete stroke from the retargeted Mixamo recording: lift, catch, draw and recovery.
@@ -54,7 +59,9 @@
       throttle = ahead * trim;
       steering = right * trim;
       request = Math.max(Math.abs(throttle), Math.abs(steering) * .78);
-      power += (request - power) * blend(dt, 6);
+      const approach = blend(dt, 6);
+      const averagePower = request + (power - request) * approach / (6 * dt);
+      power += (request - power) * approach;
       const nextSide = Math.abs(steering) > .13 ? Math.sign(steering) * (throttle > .15 ? -1 : 1) : 0;
       const nextReverse = throttle < -.04 ? -1 : 1;
       if (request > .01 && state === 'idle') {
@@ -64,10 +71,15 @@
       if (state === 'row') {
         change = Math.min(1, change + dt / (fromSide === side ? .36 : .62));
         // Finish the recovery on a released stick, so the blade lifts out before settling.
-        phase = Math.min(1, phase + dt * lerp(1, 1.18, power) / ROW_SECONDS);
+        phase += dt * lerp(1.10, 1.85, averagePower) / ROW_SECONDS;
         if (request <= .01 && (phase < .23 || phase > .76)) {
+          phase = Math.min(1, phase);
           enter('idle'); settling = 0; change = 1;
-        } else if (phase === 1) startStroke(nextSide || -side, nextReverse, 1);
+        } else if (phase >= 1) {
+          const remainder = phase - 1;
+          startStroke(nextSide || -side, nextReverse, 1);
+          phase = remainder;
+        }
       }
     }
 
@@ -78,11 +90,21 @@
       if (state !== 'row' && state !== 'idle') return;
       // Load is supplied by the moving blade's measured depth and longitudinal sweep.
       const impulse = request > .01 ? contact?.load || 0 : 0;
-      const accel = throttle * (Math.sign(throttle) === reverse ? 6.6 : 0) * impulse;
-      const drag = request > .01 ? .48 : .87;
+      const accel = (throttle > 0 ? 14.4 : 7.5) * throttle * (Math.sign(throttle) === reverse ? impulse : 0);
+      const drag = request > .01 ? .23 : .87 + .044 * Math.abs(boat.speed);
       const speed = clamp(boat.speed + (accel - boat.speed * drag) * dt, -limits.reverse, limits.speed);
       const speedNext = request <= .01 && Math.abs(speed) < .025 ? 0 : speed;
-      yawSpeed += (-steering * impulse * 2.7 - yawSpeed) * blend(dt, 4);
+      yawSpeed += (-steering * impulse * (2.7 / (1 + .032 * Math.abs(boat.speed))) - yawSpeed) * blend(dt, 4);
+      // Sweep the same hull test along a fast step, including the pivot of the bow.
+      const steps = Math.max(1, Math.ceil((Math.abs(speedNext) + Math.abs(yawSpeed) * limits.length / 2) * dt / .36));
+      const step = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        if (!advance(step, speedNext)) break;
+      }
+      boat.maxSpeed = Math.max(boat.maxSpeed, Math.abs(boat.speed));
+    }
+
+    function advance(dt, speedNext) {
       const yaw = angle(boat.yaw + yawSpeed * dt);
       const x = boat.x + Math.sin(yaw) * speedNext * dt, z = boat.z + Math.cos(yaw) * speedNext * dt;
       if (clear(x, z, yaw)) {
@@ -96,10 +118,11 @@
           boat.distance += Math.abs(speedNext * dt);
         } else {
           if (clear(boat.x, boat.z, yaw)) boat.yaw = yaw;
-          boat.speed *= Math.exp(-dt * 22);
+          boat.speed = speedNext * Math.exp(-dt * 22);
+          return false;
         }
       }
-      boat.maxSpeed = Math.max(boat.maxSpeed, Math.abs(boat.speed));
+      return true;
     }
 
     function reset() {
@@ -123,14 +146,21 @@
     const bones = new Map();
     model.traverse(bone => { if (bone.isBone) bones.set(bone.name, bone); });
     const v = () => new T.Vector3(), q = () => new T.Quaternion();
-    const saved = [...bones.values()].map(bone => [bone, q()]);
+    const idle = fighter.lib?.idle;
+    const idleKeys = new Map((idle?.tracks || []).map(track => [track.name, track.createInterpolant()]));
+    const saved = [...bones.values()].map(bone => {
+      const key = idleKeys.get(bone.name + '.quaternion');
+      return { bone, ground: q(), entry: q(), idle: key && q().fromArray(key.evaluate(0)) };
+    });
     const tracks = new Map(motion.animations.map(clip => [clip.name, new Map(
       clip.tracks.filter(track => track.name.endsWith('.quaternion'))
         .map(track => [track.name.slice(0, -11), track.createInterpolant()])
     )]));
     const row = tracks.get('BoatRow');
     const durations = new Map(motion.animations.map(clip => [clip.name, clip.duration]));
-    const pelvis = bones.get('pelvis'), pelvisBase = v(), rootBase = q();
+    const pelvis = bones.get('pelvis'), pelvisBase = v(), pelvisEntry = v(), rootBase = q();
+    const idleHips = idleKeys.get('pelvis.position');
+    const pelvisIdle = idleHips && v().fromArray(idleHips.evaluate(0));
     const sample = q(), oldSample = q(), restSample = q(), mirrored = q();
     const reference = new Map();
     motion.scene.updateMatrixWorld(true);
@@ -161,10 +191,14 @@
     let dirty = false;
     function restore() {
       if (!dirty) return;
-      for (const [bone, rotation] of saved) bone.quaternion.copy(rotation);
+      for (const { bone, ground } of saved) bone.quaternion.copy(ground);
       pelvis.position.copy(pelvisBase);
       hero.quaternion.copy(rootBase);
       dirty = false;
+    }
+    function captureBoard() {
+      for (const { bone, entry } of saved) entry.copy(bone.quaternion);
+      pelvisEntry.copy(pelvis.position);
     }
     function play(name, time, weight) {
       for (const [boneName, track] of tracks.get(name)) {
@@ -311,14 +345,24 @@
       }
     }
     function apply({ state, time, vessel, oar, rest, restRotation, view, seated, pins, carry, hold, seat, bladeSurface }) {
-      for (const [bone, rotation] of saved) rotation.copy(bone.quaternion);
+      const boarding = state === 'board', exiting = state === 'exit';
+      const exitBlend = exiting ? smoothStep((time / EXIT_SECONDS - .79) / .21) : 0;
+      const entryBlend = boarding ? smoothStep(time / .30) : 1;
+      // The boat owns the base stance during a transfer. The live ground animation
+      // is restored before the main mixer runs, and blended back at the dock.
+      for (const { bone, ground, entry, idle } of saved) {
+        ground.copy(bone.quaternion);
+        bone.quaternion.copy(entry).slerp(idle || entry, entryBlend).slerp(ground, exitBlend);
+      }
       pelvisBase.copy(pelvis.position); rootBase.copy(hero.quaternion);
+      pelvis.position.copy(pelvisEntry).lerp(pelvisIdle || pelvisEntry, entryBlend).lerp(pelvisBase, exitBlend);
       dirty = true;
-      if (state === 'board') {
-        play('BoatBoard', time / BOARD_SECONDS * durations.get('BoatBoard'), ease(time / .18) * ease((BOARD_SECONDS - time) / .21));
-      } else if (state === 'exit') {
+      if (boarding) {
+        play('BoatBoard', time / BOARD_SECONDS * durations.get('BoatBoard'),
+          smoothStep(time / .22) * smoothStep((BOARD_SECONDS - time) / .27));
+      } else if (exiting) {
         const fraction = clamp(time / EXIT_SECONDS, 0, 1);
-        play('BoatExit', (.07 + fraction * .63) * durations.get('BoatExit'), 1 - ease((fraction - .76) / .24));
+        play('BoatExit', (.07 + fraction * .63) * durations.get('BoatExit'), smoothStep(time / .21) * (1 - exitBlend));
       }
 
       vessel.getWorldQuaternion(vesselRotation);
@@ -344,10 +388,11 @@
           chain(leg.thigh, leg.knee, leg.foot, vessel.localToWorld(target), seated, footRotation, vessel.localToWorld(kneeGuide));
         }
       }
-      for (const leg of sides) if (pins?.[leg.side]) {
-        kneeGuide.copy(pins[leg.side]).addScaledVector(up, .52);
-        kneeGuide.addScaledVector(vessel.getWorldDirection(placement), .4);
-        chain(leg.thigh, leg.knee, leg.foot, pins[leg.side], pins.weight, null, kneeGuide);
+      for (const leg of sides) {
+        const pin = pins?.[leg.side];
+        if (!pin || pin.weight <= 0) continue;
+        kneeGuide.copy(pin.point).addScaledVector(up, .52).addScaledVector(pin.heading, .38);
+        chain(leg.thigh, leg.knee, leg.foot, pin.point, pin.weight, null, kneeGuide);
       }
       if (hold > 0) drawOar(vessel, oar, rest, restRotation, view, carry, hold, seat, bladeSurface);
       else {
@@ -355,10 +400,10 @@
         oar.quaternion.copy(restRotation);
       }
     }
-    return { restore, apply };
+    return { restore, captureBoard, apply };
   }
 
-  const api = { controller, poseLayer, clamp, blend, ease, angle, BOARD_SECONDS, EXIT_SECONDS, HANDLE_SECONDS,
+  const api = { controller, poseLayer, clamp, blend, ease, smoothStep, transfer, angle, BOARD_SECONDS, EXIT_SECONDS, HANDLE_SECONDS,
     SIT_SECONDS, STAND_SECONDS, BLADE_TIP, BLADE_HEEL };
   root.SinIrkallaBoat = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
