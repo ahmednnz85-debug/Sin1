@@ -10,6 +10,7 @@
      mooring E reaches Kurnugi, the Seven Gates, the dais and Ganzir; closing any gate's opening cuts the
      chain there (no bypass); every island deck is an island of its own
    - boat: the sailing route A → E is navigable along its whole length (hull clearance, 1 m draught)
+   - the Kurnugi block's probes are given in its authored frame and moved with it (I.KURNUGI)
    Writes <out>/plan.json and <out>/height.f32 / walk.u8 for tools/irkalla-plan-map.py. */
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -45,9 +46,10 @@ for (const p of I.PATHS) {
 // ---- anchors: the terrain under every spec anchor
 report.anchors = Object.fromEntries(Object.entries(I.ANCHOR).map(([k, [x, y, z]]) => [k, { spec: y, terrain: +at(x, z).toFixed(2) }]));
 
-// ---- cliffs: highest bank within 90 m of the gorge centre line, relative to the water
+// ---- cliffs: highest bank within 90 m of the outlet gorge's centre line (inside the world), relative to the water
 {
-  const gorge = I.ROUTE.filter(p => p.u >= 4 + 7 && p.u <= 4 + 8.4);
+  const last = 4 + I.RIVER_GUIDE.length - 1;
+  const gorge = I.MAIN.filter(p => p.u >= last + 1.2 && p.u <= last + 3 && p.x > W.minX + 20 && p.z > W.minZ + 20);
   let lo = Infinity, hi = 0;
   for (const p of gorge.filter((_, i) => i % 6 === 0)) {
     for (const side of [-1, 1]) {
@@ -103,9 +105,11 @@ function flood(seeds) {
 }
 const reach = (seen, x, z) => seen[Math.round(-z / C) * NX + Math.round((x - W.minX) / C)] === 1;
 const L = I.PLAN.landmarks, deck = id => { const m = L.moorings.find(q => q.id === id); return [m.b.cx, m.b.cz, 0.5]; };
+// the Kurnugi block's probes are authored (phase 01 frame) and moved with it
+const K = (x, z) => I.KURNUGI.toKingdom(x, z);
 const probes = {
-  U2: [-322, -184], A: deck('A').slice(0, 2), E: deck('E').slice(0, 2), U4: [848, -1100], G1court: [505, -875], G2ravine: [420, -680],
-  G3court: [530, -536], G4path: [720, -525], G5court: [880, -575], G6gorge: [915, -410], U6: [860, -230], U7hall: [1080, -160],
+  U2: [-322, -184], A: deck('A').slice(0, 2), E: deck('E').slice(0, 2), U4: K(848, -1100), G1court: K(505, -875), G2ravine: K(420, -680),
+  G3court: K(530, -536), G4path: K(720, -525), G5court: K(880, -575), G6gorge: K(915, -410), U6: K(860, -230), U7hall: K(1080, -160),
   IB: deck('IB').slice(0, 2), ID: deck('ID').slice(0, 2), IT: deck('IT').slice(0, 2)
 };
 const T0 = Date.now();
@@ -153,7 +157,18 @@ report.dais = { centre: [L.dais.x, L.dais.y, L.dais.z], diameter: 2 * L.dais.r, 
   report.palace = { depthX: Math.max(...xs) - Math.min(...xs), widthZ: Math.max(...zs) - Math.min(...zs), height: Math.max(...ys) - L.palace.y, base: L.palace.y };
 }
 report.areas = I.AREAS.map(([id]) => ({ id, spawn: I.areaSpawn(id) }));
+// for the map: the frame, the anchors, the route, the moorings and the islands
+{
+  let water = 0;
+  for (let k = 0; k < grid.h.length; k++) if (grid.h[k] < 0) water++;
+  report.waterAreaKm2 = +(water * C * C / 1e6).toFixed(3);
+  report.frame = { minX: W.minX, maxX: W.maxX, minZ: W.minZ, maxZ: W.maxZ, cell: C, nx: NX, nz: NZ, sector: W.sector };
+  report.anchorXZ = Object.fromEntries(Object.entries(I.ANCHOR).map(([k, [x, , z]]) => [k, [+x.toFixed(1), +z.toFixed(1)]]));
+  report.routeXZ = I.ROUTE.filter((_, i) => i % 6 === 0).map(p => [+p.x.toFixed(1), +p.z.toFixed(1)]);
+  report.mooringXZ = L.moorings.map(m => ({ id: m.id, kind: m.kind, shore: m.shore.map(v => +v.toFixed(1)), tip: m.tip.map(v => +v.toFixed(1)) }));
+  report.islandXZ = I.ISLANDS.map(i => ({ id: i.id, c: i.c, islet: !!i.islet }));
+}
 fs.writeFileSync(path.join(OUT, 'plan.json'), JSON.stringify(report, null, 1));
 fs.writeFileSync(path.join(OUT, 'height.f32'), Buffer.from(grid.h.buffer));
 fs.writeFileSync(path.join(OUT, 'walk.u8'), Buffer.from(walkable.buffer));
-console.log(JSON.stringify({ gridMs, floodMs: report.floodMs, route: report.routeLength, gorgeCliffs: report.gorgeCliffs, connectivity: report.connectivity, gateBypass: report.gateBypass, islands: report.islands, boatRoute: report.boatRoute }, null, 1));
+console.log(JSON.stringify({ gridMs, floodMs: report.floodMs, route: report.routeLength, sailingAE: report.sailingAE, waterAreaKm2: report.waterAreaKm2, gorgeCliffs: report.gorgeCliffs, connectivity: report.connectivity, gateBypass: report.gateBypass, islands: report.islands, boatRoute: report.boatRoute }, null, 1));

@@ -91,12 +91,24 @@ test('rock courses: the real scans from base to summit, grounded, facing the wat
     const r = I.riverAt(p.cx, p.cz);
     assert.ok(s > Math.min(12, (r.seg >= 0 ? r.hw : 40) * 0.5) || I.sampleGrid(vgrid, p.cx, p.cz) > 0, 'a rock in the lane at ' + p.cx.toFixed(0) + ',' + p.cz.toFixed(0));
   }
-  assert.ok(F.length > 2000);
+  // the route A → E since the compaction (phase 02): ~0.9 km (phase 01: 2.5 km)
+  assert.ok(F.length > 800 && F.length < 1020, 'route ' + F.length);
   // deterministic
   const g2 = I.createGrid(); I.fillRows(g2, 0, g2.nz);
   const again = U3.plan(I, U2.plan(I, g2).vgrid, { avoid: c2.photo });
   assert.equal(again.pieces.length, comp.pieces.length);
   assert.deepEqual(again.pieces.slice(0, 50).map(p => [p.x, p.y, p.z]), comp.pieces.slice(0, 50).map(p => [p.x, p.y, p.z]));
+});
+
+test('no bank or skyline rock blocks a road: the routes through Kurnugi and the gates stay open', () => {
+  const seg = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l)); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
+  const blocking = [];
+  for (const c of comp.colliders.filter(q => q.tag === 'u3-rock')) for (const p of I.PATHS)
+    for (let k = 0; k < p.pts.length - 1; k++) if (seg(c.x, c.z, p.pts[k], p.pts[k + 1]) < c.r + 0.4) blocking.push([p.id, +c.x.toFixed(0), +c.z.toFixed(0), +c.r.toFixed(1)]);
+  assert.deepEqual(blocking, []);
+  // the skyline masses stand on the high ground, never on walkable ground
+  for (const q of comp.pieces.filter(q => q.kind === 'crest')) assert.ok(I.opennessAt(q.cx, q.cz) <= 0.2, 'crest on walkable ground at ' + q.cx.toFixed(0) + ',' + q.cz.toFixed(0));
 });
 
 test('the reference tableau: lamassu at A, the inscribed cylinder in the shallows, arch, columns, tower', () => {
@@ -115,6 +127,8 @@ test('the reference tableau: lamassu at A, the inscribed cylinder in the shallow
 test('splat: one pair over the kingdom grid, cavities shaded, the rectangle and mask sane', async () => {
   const sp = await U3.splat(null, I, vgrid, comp, null);
   assert.equal(sp.nx, Math.round((U3.SPLAT.x1 - U3.SPLAT.x0) / U3.SPLAT.cell) + 1);
+  // the splat covers exactly the kingdom grid
+  assert.deepEqual([U3.SPLAT.x0, U3.SPLAT.x1, U3.SPLAT.z0, U3.SPLAT.z1], [I.WORLD.minX, I.WORLD.maxX, I.WORLD.maxZ, I.WORLD.minZ]);
   let mn = 255, mask = 0;
   for (let k = 0; k < sp.B.length; k += 4) { mn = Math.min(mn, sp.B[k + 3]); if (sp.B[k + 2] === 255) mask++; }
   assert.ok(mn >= 96 && mn < 200, 'cavity shading ' + mn);

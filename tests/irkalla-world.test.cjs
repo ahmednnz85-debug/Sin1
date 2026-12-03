@@ -1,4 +1,4 @@
-// Irkalla_World phase 01 greybox: plan, dimensions, river, walkability, gates, registry (no browser).
+// Irkalla_World: plan, dimensions, river, walkability, gates, registry, the phase-02 compaction (no browser).
 //   node --test tests/irkalla-world.test.cjs
 'use strict';
 const test = require('node:test');
@@ -7,28 +7,93 @@ const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const I = require('../irkalla-world.js');
 
-test('world frame: 2400 × 2000 m, 1 unit = 1 m, river surface y = 0, threshold at (0, 40, 0)', () => {
-  assert.equal(I.WORLD.width, 2400); assert.equal(I.WORLD.depth, 2000);
-  assert.deepEqual([I.WORLD.minX, I.WORLD.maxX, I.WORLD.minZ, I.WORLD.maxZ], [-1200, 1200, -2000, 0]);
+// phase 01 (before the compaction): the route A → E, the sailing distance between the decks
+const PHASE01 = { route: 2543.4, sailing: 2487, sectors: 120, water: 0.641 };
+const KURNUGI = ['E', 'U4', 'G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'U6', 'U7'];
+
+test('world frame: 1800 × 2000 m, 1 unit = 1 m, river surface y = 0, threshold at (0, 40, 0)', () => {
+  assert.equal(I.WORLD.width, 1800); assert.equal(I.WORLD.depth, 2000);
+  assert.deepEqual([I.WORLD.minX, I.WORLD.maxX, I.WORLD.minZ, I.WORLD.maxZ], [-1200, 600, -2000, 0]);
+  assert.equal(I.WORLD.width / I.WORLD.sector * I.WORLD.depth / I.WORLD.sector, 90, 'sectors (phase 01: ' + PHASE01.sectors + ')');
   assert.equal(I.WORLD.water, 0);
   assert.deepEqual(I.ANCHOR.threshold, [0, 40, 0]);
-  // the spec anchor table
-  const table = { U2: [-320, 45, -180], A: [-768, 0.5, -440], B: [-280, 0, -600], C: [-20, 0, -980], D: [60, 0, -1304], E: [624, 0.5, -1376],
+  // the spec anchor table, as authored; the removed gorge C and confluence D are gone
+  const table = { U2: [-320, 45, -180], A: [-768, 0.5, -440], B: [-280, 0, -600], E: [624, 0.5, -1376],
     U4: [848, 18, -1100], G1: [600, 24, -940], G2: [400, 20, -800], G3: [440, 30, -580], G4: [620, 26, -500], G5: [800, 38, -620],
     G6: [960, 34, -500], G7: [860, 48, -340], U6: [860, 52, -208], U7: [1080, 58, -160] };
-  for (const [k, v] of Object.entries(table)) assert.deepEqual(I.ANCHOR[k], v, k);
+  for (const [k, v] of Object.entries(table)) assert.deepEqual(I.AUTHORED_ANCHOR[k], v, k);
+  assert.ok(!('C' in I.ANCHOR) && !('D' in I.ANCHOR));
+  // west of the compaction: unchanged; the Kurnugi block: moved with it
+  for (const k of ['threshold', 'U2', 'A', 'B']) assert.deepEqual(I.ANCHOR[k], I.AUTHORED_ANCHOR[k], k);
+  for (const k of KURNUGI) {
+    const [x, y, z] = I.AUTHORED_ANCHOR[k], [X, Z] = I.KURNUGI.toKingdom(x, z);
+    assert.deepEqual(I.ANCHOR[k], [X, y, Z], k);
+  }
 });
 
-test('Hubur: the guide centres, route length 2500–2800 m, widths, depths, basins, three islands, five moorings', () => {
-  assert.equal(I.RIVER_GUIDE.length, 15);
+test('compaction: the Kurnugi block moves as one rigid unit (no scaling), its data kept in the authored frame', () => {
+  const K = I.KURNUGI;
+  // a rigid transform: every distance between the block's anchors and every height kept, the inverse exact
+  for (const a of KURNUGI) for (const b of KURNUGI) {
+    const p = I.AUTHORED_ANCHOR[a], q = I.AUTHORED_ANCHOR[b], P = I.ANCHOR[a], Q = I.ANCHOR[b];
+    assert.ok(Math.abs(Math.hypot(p[0] - q[0], p[2] - q[2]) - Math.hypot(P[0] - Q[0], P[2] - Q[2])) < 1e-6, a + '–' + b);
+    assert.equal(P[1], p[1]);
+  }
+  for (const [x, z] of [[848, -1100], [0, 0], [-1200, -2000]]) {
+    const [ax, az] = K.toAuthored(...K.toKingdom(x, z));
+    assert.ok(Math.abs(ax - x) < 1e-9 && Math.abs(az - z) < 1e-9);
+  }
+  // the block's roads and courts: the same shapes, moved (widths, floors and margins kept)
+  for (const p of I.PATHS) {
+    const a = I.AUTHORED_PATHS.find(q => q.id === p.id);
+    assert.equal(p.m, a.m);
+    p.pts.forEach((q, k) => { assert.equal(q[2], a.pts[k][2]); assert.equal(q[3], a.pts[k][3]); });
+  }
+  for (const z of I.ZONES) { const a = I.AUTHORED_ZONES.find(q => q.id === z.id); assert.deepEqual(z.r, a.r); assert.equal(z.y, a.y); }
+  // the structures: the gates turned with the block, the palace's boxes the same sizes
+  const L = I.PLAN.landmarks;
+  assert.ok(Math.abs(L.palace.yaw - K.yaw) < 1e-12);
+  for (const b of L.palace.parts) assert.ok(Math.abs(b.yaw - K.yaw) < 1e-12);
+  for (const g of L.gates) {
+    const [x, , z] = I.ANCHOR[g.id];
+    assert.ok(Math.hypot(g.x - x, g.z - z) < 1e-6, g.id);
+  }
+  // the moved islands keep their shape and relief: the same heights around their own centres
+  for (const id of ['ID', 'IT']) {
+    const i = I.ISLANDS.find(q => q.id === id);
+    assert.ok(i.from, id + ' authored centre');
+    assert.ok(I.heightAt(i.c[0], i.c[1]) > i.peak - 1.5, id + ' summit');
+  }
+  // the land of the block is read in its authored frame: inside its footprint the weight is whole
+  assert.equal(I.kurnugiWeight(I.ANCHOR.U4[0], I.ANCHOR.U4[2]), 1);
+  assert.equal(I.kurnugiWeight(...I.ANCHOR.U7.filter((_, k) => k !== 1)), 1);
+  assert.equal(I.kurnugiWeight(I.ANCHOR.U2[0], I.ANCHOR.U2[2]), 0);
+  assert.equal(I.kurnugiWeight(I.ANCHOR.A[0], I.ANCHOR.A[2]), 0);
+  // the whole block inside the (smaller) world
+  for (const k of KURNUGI) {
+    const [x, , z] = I.ANCHOR[k];
+    assert.ok(x > I.WORLD.minX + 100 && x < I.WORLD.maxX - 100 && z > I.WORLD.minZ + 100 && z < I.WORLD.maxZ - 100, k);
+  }
+});
+
+test('Hubur: route A → E ≤ 40 % of phase 01, widths, depths, basin B, no tributaries, three islands, five moorings', () => {
+  assert.equal(I.RIVER_GUIDE.length, 7);
   const m = I.measure();
-  assert.ok(m.routeLength >= 2500 && m.routeLength <= 2800, 'route ' + m.routeLength);
+  assert.ok(m.routeLength >= 800 && m.routeLength <= 0.4 * PHASE01.route, 'route ' + m.routeLength);
+  assert.ok(m.sailingAE >= 750 && m.sailingAE <= 0.4 * PHASE01.sailing, 'sailing ' + m.sailingAE);
   assert.ok(m.widths.main[0] >= 100 && m.widths.main[1] <= 144, 'main ' + m.widths.main);
-  assert.ok(m.widths.gorge[0] >= 45 && m.widths.gorge[1] <= 65, 'gorge ' + m.widths.gorge);
-  for (const [, w] of m.widths.tributaries) assert.ok(w >= 60 && w <= 80);
-  for (const b of I.BASINS.filter(b => b.id !== 'Tpool')) assert.ok(2 * Math.min(...b.r) >= 244 && 2 * Math.min(...b.r) <= 316, b.id);
+  assert.ok(m.widths.outlet[0] >= 45 && m.widths.outlet[0] <= 65 && m.widths.outlet[1] <= 124, 'outlet ' + m.widths.outlet);
+  assert.equal(I.TRIBS.length, 0);
+  assert.deepEqual(I.BASINS.map(b => b.id), ['B']);
+  for (const b of I.BASINS) assert.ok(2 * Math.min(...b.r) >= 244 && 2 * Math.min(...b.r) <= 316, b.id);
   assert.ok(m.depth[0] >= 5 && m.depth[1] <= 18);
   assert.equal(I.ISLANDS.filter(i => !i.islet).length, 3);
+  // every main island stands in basin B (the islets are the authored rocks of its shores)
+  const B = I.BASINS[0];
+  for (const i of I.ISLANDS.filter(q => !q.islet)) {
+    const dx = i.c[0] - B.c[0], dz = i.c[1] - B.c[1], c = Math.cos(B.rot), s = Math.sin(B.rot);
+    assert.ok(Math.hypot((dx * c + dz * s) / B.r[0], (-dx * s + dz * c) / B.r[1]) < 0.85, i.id);
+  }
   const moor = I.PLAN.landmarks.moorings;
   assert.equal(moor.length, 5);
   assert.deepEqual(moor.filter(q => q.kind === 'main').map(q => q.size), [[30, 8], [30, 8]]);
@@ -42,9 +107,14 @@ test('structures: seven gates 36 × 26 × 10 (opening 14 × 19), dais Ø30 × 2 
   assert.equal(L.gates.length, 7);
   for (const g of L.gates) for (const w of g.walls) assert.ok(w.y1 - g.y >= 18 && w.y1 - g.y <= 24, g.id + ' side wall height');
   assert.equal(L.dais.r * 2, 30); assert.equal(L.dais.top - L.dais.y, 2); assert.equal(L.dais.seats.length, 7);
-  const zs = L.palace.parts.flatMap(b => [b.cz - b.hz, b.cz + b.hz]), ys = L.palace.parts.map(b => b.y1);
-  assert.equal(Math.max(...zs) - Math.min(...zs), 210);
-  assert.equal(Math.max(...ys) - L.palace.y, 48);
+  // the palace measured in its own frame (it turned with the Kurnugi block): u across, w into it
+  const P = L.palace, c = Math.cos(P.yaw), s = Math.sin(P.yaw);
+  const us = P.parts.flatMap(b => { const u = (b.cx - P.x) * s + (b.cz - P.z) * c; return [u - b.hz, u + b.hz]; });
+  const ws = P.parts.flatMap(b => { const w = (b.cx - P.x) * c - (b.cz - P.z) * s; return [w - b.hx, w + b.hx]; });
+  assert.ok(Math.abs(Math.max(...us) - Math.min(...us) - 210) < 1e-6);
+  assert.ok(Math.abs(Math.max(...ws) - Math.min(...ws) - 108) < 1e-6);
+  const ys = P.parts.map(b => b.y1);
+  assert.equal(Math.max(...ys) - P.y, 48);
 });
 
 // The full 4 m grid (the game's own collision field) is built once for the remaining checks.
@@ -78,7 +148,7 @@ test('movement rules: no deep water, no cliff, no world edge, the gate leaves bl
   const L = I.PLAN.landmarks;
   const deep = I.ROUTE[200];
   assert.equal(I.blocked(grid, deep.x, deep.z, deep.x + 0.1, deep.z, 0), 'water');
-  assert.equal(I.blocked(grid, 1199, -500, 1198, -500, 40), 'bounds');
+  assert.equal(I.blocked(grid, I.WORLD.maxX - 1, -500, I.WORLD.maxX - 2, -500, 40), 'bounds');
   assert.ok(I.blocked(grid, 0, 3, 0, -1, 40), 'the sealed gate behind the threshold');
   const g = L.gates[0], pyl = [g.x + Math.cos(g.yaw) * 12, g.z - Math.sin(g.yaw) * 12];
   assert.equal(I.blocked(grid, pyl[0], pyl[1], pyl[0] + 0.2, pyl[1], g.y), 'solid');

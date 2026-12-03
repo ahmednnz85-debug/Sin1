@@ -23,7 +23,10 @@
 (function (root) {
   'use strict';
   const BASE = 'assets/irkalla/u2/';
-  const LOAD = 1100, UNLOAD = 1450, CENTRE = [-420, -290];
+  // The compacted kingdom: the whole Hubur trip (A ≤ 425 m, the mooring at E 729 m) stays within LOAD; the
+  // first step ashore at E (≥ 747 m) is past UNLOAD, and no walkable ground of Kurnugi (≥ 760 m) comes back
+  // inside LOAD, so the district is released at the crossing and stays released through U4…U7.
+  const LOAD = 620, UNLOAD = 740, CENTRE = [-420, -290];
   // the district rectangle (local metres) for grading and the detailed ground normals
   const RECT = { x0: -930, x1: 200, z0: 80, z1: -640, cell: 4, fade: 90 };   // past the gate side: the corridor is fully inside
   // the ground layers reach on to the world's west edge (the far shore of the Hubur seen down the valley);

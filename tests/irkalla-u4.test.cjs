@@ -173,6 +173,8 @@ test('budget: the city stays an instanced set of authored pieces', () => {
 test('wiring: the game loads the city, its assets exist, the dev hub is never called', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.match(html, /irkalla-u4\.js\?v=\d+/);
+  // the city turns with the Kurnugi block: the world (its region transform) loads first
+  assert.ok(html.indexOf('irkalla-world.js?') > 0 && html.indexOf('irkalla-world.js?') < html.indexOf('irkalla-u4.js?'), 'the world before the city');
   const src = fs.readFileSync(path.join(ROOT, 'irkalla-u4.js'), 'utf8');
   assert.ok(!/SinDevHub/.test(src));
   for (const m of src.matchAll(/'(assets\/[^']+\.(?:glb|JPG))'/g)) assert.ok(fs.existsSync(path.join(ROOT, m[1])), m[1]);

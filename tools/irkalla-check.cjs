@@ -214,6 +214,8 @@ async function ortho(page, file, { w = 1440, h = 1200 } = {}) {
         return res;
       }
       const P = id => I.PATHS.find(p => p.id === id).pts.map(q => [q[0], q[2], q[1]]);
+      // points authored in the Kurnugi block's own frame (the east before the compaction) → kingdom (irkalla-world.js KURNUGI)
+      const K = (x, y, z) => { const [a, b] = I.KURNUGI.toKingdom(x, z); return [a, y, b]; };
       const deck = id => { const m = I.PLAN.landmarks.moorings.find(q => q.id === id); return m; };
       const A = deck('A'), E = deck('E');
       const onDeck = (m, d) => [m.shore[0] + Math.sin(m.yaw) * d, 0.5, m.shore[1] + Math.cos(m.yaw) * d];
@@ -237,12 +239,38 @@ async function ortho(page, file, { w = 1440, h = 1200 } = {}) {
         // from the route point nearest the boat, steer toward the point 30 m ahead; at the end, toward the E deck.
         // Like a player: when the bow touches the shallows, back off for a moment and turn.
         let i = 0, best = Infinity, still = 0, back = 0, last = performance.now();
+        // the boat lies alongside the deck (a few cm clear): first row straight out past the deck's end, as a
+        // player does, then follow the route (turning at the berth swings the hull into the deck)
+        const out = [Math.sin(m.yaw), Math.cos(m.yaw)];
+        let unberth = true;
+        const eM = st.plan.landmarks.moorings.find(d => d.id === 'E');
+        let coast = 0, tries = 0;
         route.forEach((q, k) => { const d = Math.hypot(q[0] - b.x, q[1] - b.z); if (d < best) { best = d; i = k; } });
         st.testStick = boat => {
           const now = performance.now(), dt = (now - last) / 1000; last = now;
           if (Math.abs(boat.speed) < 0.12) still += dt; else still = 0;
           if (still > 1.5 && back <= 0) { back = 1.6; still = 0; }
+          if (unberth && (boat.x - m.tip[0]) * out[0] + (boat.z - m.tip[1]) * out[1] > 8) unberth = false;
+          if (unberth) return { fw: 1, st: 0 };
           while (i < route.length - 1 && Math.hypot(route[i][0] - boat.x, route[i][1] - boat.z) < 30) i++;
+          // arrival, like a player: row to a point alongside the outer half of the E deck (the boat's side of it),
+          // let go of the oar there (the dock is offered only to an idle boat), dock when offered; else come closer
+          if (i >= route.length - 1) {
+            const c = Math.cos(eM.yaw), s = Math.sin(eM.yaw), side = (boat.x - eM.b.cx) * c - (boat.z - eM.b.cz) * s >= 0 ? 1 : -1;
+            const off = eM.b.hx + 1.2 + Math.max(0, 3 - tries), al = eM.b.hz - 6;
+            const tx = eM.b.cx + side * off * c + al * s, tz = eM.b.cz - side * off * s + al * c;
+            const d = Math.hypot(tx - boat.x, tz - boat.z);
+            if (back > 0 && coast <= 0) { back -= dt; return { fw: -1, st: 0 }; }
+            if (coast > 0 || d < 4) {
+              if (coast <= 0) coast = 5;
+              coast -= dt; still = 0;
+              if (st.boatCanDock()) st.requestBoatDock();
+              else if (coast <= 0) tries++;
+              return { fw: 0, st: 0 };
+            }
+            const error = Math.atan2(tx - boat.x, tz - boat.z) - boat.yaw, power = d < 25 ? .45 : 1;
+            return { fw: Math.max(0, Math.cos(error)) * power, st: -Math.sin(error) * power };
+          }
           const tgt = i >= route.length - 1 ? eDeck : route[i];
           if (back > 0) {
             back -= dt;
@@ -277,7 +305,7 @@ async function ortho(page, file, { w = 1440, h = 1200 } = {}) {
       // east: from the E deck through Kurnugi, the Seven Gates, the dais and into the throne hall
       const east = [onDeck(E, 6), onDeck(E, -3), ...P('U4-road'), ...P('U5-a').slice(1), ...P('U5-b').slice(1), ...P('U5-c').slice(1),
         ...P('U5-d').slice(1), ...P('U5-e').slice(1), ...P('U5-f').slice(1), ...P('U5-g').slice(1), ...P('U6-ramp').slice(1),
-        [860, 52, -240], [880, 52, -205], ...P('U7-road'), [1030, 58, -160], [1060, 58, -160], [1086, 58, -160]];
+        K(860, 52, -240), K(880, 52, -205), ...P('U7-road'), K(1030, 58, -160), K(1060, 58, -160), K(1086, 58, -160)];
       await walk('east: E deck → Kurnugi → seven gates → dais → Ganzir hall', east);
       await page.screenshot({ path: path.join(OUT, 'east-ganzir-hall.jpg'), type: 'jpeg', quality: 80 });
       // the dais by its ramp (from the court onto the top) and off the edge (must be blocked)
@@ -290,18 +318,18 @@ async function ortho(page, file, { w = 1440, h = 1200 } = {}) {
         return { blocked: g.blocked(x, z), why: st.lastBlock };
       }, { dais: { x: dais.x, z: dais.z } });
       // aerial views of the east
-      await aerial(page, 'aerial-gates.jpg', { at: [520, 420, -160], look: [720, 30, -620], fov: 55 });
-      await aerial(page, 'aerial-ganzir.jpg', { at: [880, 120, -40], look: [1080, 70, -160], fov: 50 });
-      await aerial(page, 'aerial-kurnugi.jpg', { at: [620, 220, -760], look: [848, 18, -1150], fov: 55 });
+      await aerial(page, 'aerial-gates.jpg', { at: K(520, 420, -160), look: K(720, 30, -620), fov: 55 });
+      await aerial(page, 'aerial-ganzir.jpg', { at: K(880, 120, -40), look: K(1080, 70, -160), fov: 50 });
+      await aerial(page, 'aerial-kurnugi.jpg', { at: K(620, 220, -760), look: K(848, 18, -1150), fov: 55 });
       // round trips: the far end and back, three times (streaming load / release, accumulation)
       r.cycles = [];
       for (let k = 0; k < 3; k++) {
-        await walk('cycle ' + k + ' → U4', [[1086, 58, -160], [1004, 58, -164], ...P('U7-road').reverse(), [860, 52, -240], ...P('U6-ramp').reverse(), ...P('U5-g').reverse().slice(1), ...P('U5-f').reverse().slice(1), ...P('U5-e').reverse().slice(1), ...P('U5-d').reverse().slice(1), ...P('U5-c').reverse().slice(1), ...P('U5-b').reverse().slice(1), ...P('U5-a').reverse().slice(1)]);
-        await walk('cycle ' + k + ' → Ganzir', [[848, 18, -1100], ...P('U5-a').slice(1), ...P('U5-b').slice(1), ...P('U5-c').slice(1), ...P('U5-d').slice(1), ...P('U5-e').slice(1), ...P('U5-f').slice(1), ...P('U5-g').slice(1), ...P('U6-ramp').slice(1), [860, 52, -240], [880, 52, -205], ...P('U7-road'), [1086, 58, -160]]);
+        await walk('cycle ' + k + ' → U4', [K(1086, 58, -160), K(1004, 58, -164), ...P('U7-road').reverse(), K(860, 52, -240), ...P('U6-ramp').reverse(), ...P('U5-g').reverse().slice(1), ...P('U5-f').reverse().slice(1), ...P('U5-e').reverse().slice(1), ...P('U5-d').reverse().slice(1), ...P('U5-c').reverse().slice(1), ...P('U5-b').reverse().slice(1), ...P('U5-a').reverse().slice(1)]);
+        await walk('cycle ' + k + ' → Ganzir', [I.ANCHOR.U4.slice(), ...P('U5-a').slice(1), ...P('U5-b').slice(1), ...P('U5-c').slice(1), ...P('U5-d').slice(1), ...P('U5-e').slice(1), ...P('U5-f').slice(1), ...P('U5-g').slice(1), ...P('U6-ramp').slice(1), K(860, 52, -240), K(880, 52, -205), ...P('U7-road'), K(1086, 58, -160)]);
         await waitGame(page, 1);
         r.cycles.push(await info(page)); save();
       }
-      await aerial(page, 'aerial-kingdom.jpg', { at: [0, 2300, 600], look: [0, 0, -1000], fov: 60, far: 6000 });
+      await aerial(page, 'aerial-kingdom.jpg', { at: [(I.WORLD.minX + I.WORLD.maxX) / 2, 2300, 600], look: [(I.WORLD.minX + I.WORLD.maxX) / 2, 0, -1000], fov: 60, far: 6000 });
       r.errors = log.errors;
       save();
       await ctx.close();

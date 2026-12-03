@@ -20,7 +20,11 @@
   const GROUND = 'assets/خامات ارضية اللاعودة.JPG';
   const PAVING = 'assets/خامات ارضية اللاعوده 2.JPG';
   const RELIEFS = 'assets/نقوش ارض اللاعودة.JPG';
-  const HEADING = Math.atan2(44, 60), S = Math.sin(HEADING), C = Math.cos(HEADING);
+  // The city's axis: authored (phase 01) at atan2(44, 60), turned with the Kurnugi block, which irkalla-world.js moves
+  // as one unit (its region root transform); the world loads first.
+  const World = root.SinIrkalla || (typeof module === 'object' && module.exports ? require('./irkalla-world.js') : null);
+  if (!World || !World.KURNUGI) throw new Error('irkalla-u4.js needs irkalla-world.js loaded first (the Kurnugi transform)');
+  const HEADING = Math.atan2(44, 60) + World.KURNUGI.yaw, S = Math.sin(HEADING), C = Math.cos(HEADING);
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const smooth = (a, b, x) => { const q = clamp((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
   const point = (a, u, v) => [a[0] - C * u + S * v, a[2] + S * u + C * v];

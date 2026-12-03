@@ -437,7 +437,7 @@ async function place(page, p, yaw) {
     }
     if (run('stream')) {
       report.stream = [];
-      const far = [848, 18, -1100], home = [-322, 45, -184];        // U4 road: 1505 m from the district centre (release at 1450 m)
+      const far = I.ANCHOR.U4, home = [-322, 45, -184];             // Kurnugi (U4): 964 m from the district centre (release past U2.UNLOAD)
       for (let k = 0; k < 4; k++) {
         await place(page, far, 0); await waitGame(page, 1.5);
         const out = await info(page);

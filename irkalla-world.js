@@ -1,23 +1,32 @@
-/* Irkalla_World — PHASE 01: architectural greybox of the kingdom beyond the Gate of Irkalla.
+/* Irkalla_World — the kingdom beyond the Gate of Irkalla (phase 01 greybox, phase 02 compaction).
    ---------------------------------------------------------------------------------------------
    One Three.js unit = one metre. Local frame: X east (width), Y up, Z depth; the playable world is
-   X ∈ [-1200, 1200], Z ∈ [0, -2000] (2400 × 2000 m, 4.8 km²). The Hubur river surface is Y = 0.
+   X ∈ [-1200, 600], Z ∈ [0, -2000] (1800 × 2000 m, 3.6 km²). The Hubur river surface is Y = 0.
    The local origin is tied to the threshold of the existing Gate of Irkalla (U1-03): the threshold
    is local (0, 40, 0) and the crossing direction of the gate is local -Z.
+
+   Phase 02 (compaction) keeps every approved region as it was built and shortens the Hubur: the middle of the
+   river (gorge C, the confluence basin D, both tributaries and the tributary pool) is gone, and the Kurnugi
+   block (mooring E with its landing and its reach of the river, U4, the Seven Gates of U5, the U6 dais, U7
+   Ganzir) stands beside basin B, moved as ONE rigid unit by a region root transform (KURNUGI: a turn about the
+   vertical and a move, no scaling). Its data keeps the authored (phase 01) frame and is evaluated there, so its
+   ground, roads, gates, palace and city are the very same; the islands of D and of the pool sail into basin B
+   as units. The route A → E is ~860 m instead of ~2490 m; the river leaves the world through a narrow gorge.
 
    Everything here is deterministic (seeded noise, fixed plan): the layout never changes between runs.
 
    Layers
-     plan      anchors, river centres / widths / depths, tributaries, basins, islands, moorings, open
-               shapes (walkable corridors, clearings, plains) and highland masses (natural barriers)
-     field     heightAt(x, z): terrain = open floor + highland relief, carved by the water network
+     plan      anchors, river centres / widths / depths, basins, islands, moorings, open shapes (walkable
+               corridors, clearings, plains) and highland masses (natural barriers); the Kurnugi transform
+     field     heightAt(x, z): terrain = open floor + highland relief, carved by the water network (the Kurnugi
+               block's land read in its authored frame, blended into the kingdom's at its footprint's rim)
      grid      the field sampled every 4 m over the whole kingdom (collision, ground and every mesh LOD
                read this one grid, so ground, sector edges and normals always agree)
      solids    gates, judgment dais, seats, Ganzir palace, moorings, the sealed gate behind the
                threshold: oriented boxes for collision, platforms for walkable tops
      stream    200 × 200 m sectors, LOD0 4 m / LOD1 8 m / LOD2 20 m with skirts, a coarse horizon ring
                and one water surface; budgeted builds, predictive loading, distance + budget eviction
-     boat      6.4 × 1.92 m boat for navigation, with speed tuned for the long crossing between moorings
+     boat      6.4 × 1.92 m boat for navigation between the moorings
 
    Owner of the chapter 'irkalla' and of its areas in the area registry (sin-areas.js).
    Classic script; reads window.THREE only inside mount(). */
@@ -25,43 +34,55 @@
   'use strict';
 
   // ============================================================================ plan
-  const WORLD = Object.freeze({ name: 'Irkalla_World', minX: -1200, maxX: 1200, minZ: -2000, maxZ: 0,
-    width: 2400, depth: 2000, sector: 200, cell: 4, water: 0 });
-  // Main anchors (spec table): x, y, z.
-  const ANCHOR = Object.freeze({
-    threshold: [0, 40, 0], U2: [-320, 45, -180], A: [-768, 0.5, -440], B: [-280, 0, -600], C: [-20, 0, -980],
-    D: [60, 0, -1304], E: [624, 0.5, -1376], U4: [848, 18, -1100],
+  const WORLD = Object.freeze({ name: 'Irkalla_World', minX: -1200, maxX: 600, minZ: -2000, maxZ: 0,
+    width: 1800, depth: 2000, sector: 200, cell: 4, water: 0 });
+  // The phase-01 frame the Kurnugi block was authored in (its land is evaluated there, with these bounds).
+  const AUTHORED = Object.freeze({ minX: -1200, maxX: 1200, minZ: -2000, maxZ: 0 });
+
+  // Region root transform of the Kurnugi block (authored x, z → kingdom): a turn by `yaw` about the authored E
+  // guide point, which then stands at `at`. Rigid (lengths, heights, local coordinates kept); Three's convention
+  // (a rotation about +Y): an authored heading h becomes h + yaw.
+  const KURNUGI = (() => {
+    const pivot = [624, -1376], at = [-612, -956], yaw = 108 * Math.PI / 180, c = Math.cos(yaw), s = Math.sin(yaw);
+    const toKingdom = (x, z) => { const dx = x - pivot[0], dz = z - pivot[1]; return [at[0] + dx * c + dz * s, at[1] - dx * s + dz * c]; };
+    const toAuthored = (x, z) => { const dx = x - at[0], dz = z - at[1]; return [pivot[0] + dx * c - dz * s, pivot[1] + dx * s + dz * c]; };
+    return Object.freeze({ id: 'Kurnugi', pivot, at, yaw, toKingdom, toAuthored });
+  })();
+  const KURNUGI_ANCHORS = ['E', 'U4', 'G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'U6', 'U7'];
+  const moveAnchor = ([x, y, z]) => { const [X, Z] = KURNUGI.toKingdom(x, z); return Object.freeze([X, y, Z]); };
+  // Main anchors (spec table), authored frame: x, y, z. (C, the gorge, and D, the confluence, were removed.)
+  const AUTHORED_ANCHOR = Object.freeze({
+    threshold: [0, 40, 0], U2: [-320, 45, -180], A: [-768, 0.5, -440], B: [-280, 0, -600],
+    E: [624, 0.5, -1376], U4: [848, 18, -1100],
     G1: [600, 24, -940], G2: [400, 20, -800], G3: [440, 30, -580], G4: [620, 26, -500], G5: [800, 38, -620],
     G6: [960, 34, -500], G7: [860, 48, -340], U6: [860, 52, -208], U7: [1080, 58, -160]
   });
-  // Main course of the Hubur (spec guide centres) and its natural extension beyond the playable bounds.
-  const RIVER_GUIDE = [[-800, -480], [-710, -600], [-610, -720], [-470, -720], [-280, -600], [-100, -620], [40, -760],
-    [-20, -980], [-170, -1120], [-130, -1250], [60, -1304], [240, -1250], [390, -1200], [530, -1260], [660, -1400]];
+  // The anchors in the kingdom frame (the Kurnugi block's moved with it).
+  const ANCHOR = Object.freeze(Object.fromEntries(Object.entries(AUTHORED_ANCHOR)
+    .map(([k, v]) => [k, KURNUGI_ANCHORS.includes(k) ? moveAnchor(v) : v])));
+  // The Hubur. Guide 0–3: mooring A's reach into basin B (as authored); guide 4–6: the Kurnugi block's own reach
+  // (authored, moved with the block), entered through basin B's north shore; then the outlet: the authored
+  // continuation past E (moved), narrowed into a gorge that leaves the world.
+  const RIVER_GUIDE = [[-800, -480], [-710, -600], [-610, -720], [-470, -720],
+    ...[[390, -1200], [530, -1260], [660, -1400]].map(([x, z]) => KURNUGI.toKingdom(x, z))];
   const RIVER_WEST = [[-1700, -360], [-1450, -372], [-1220, -398], [-1010, -432]];
-  const RIVER_EAST = [[790, -1522], [960, -1636], [1170, -1748], [1420, -1872], [1700, -1990]];
+  const RIVER_EAST = [[790, -1522], [960, -1636], [1170, -1748], [1420, -1872], [1700, -1990]].map(([x, z]) => KURNUGI.toKingdom(x, z));
   // Per control point: channel width (m), bed depth (m), bank width (m: small = cliff banks).
-  //                west extension …………  guide 0 … 14 ……………………………………………………………………  east extension
-  const RIVER_W = [124, 122, 120, 118, 118, 112, 120, 128, 132, 124, 112, 58, 50, 62, 124, 116, 120, 128, 120, 120, 120, 122, 124, 126];
-  const RIVER_D = [9, 9, 9, 9, 9, 10, 10, 9, 9, 10, 11, 17, 18, 16, 10, 11, 11, 10, 10, 10, 10, 10, 10, 10];
-  const RIVER_BANK = [40, 40, 40, 60, 90, 70, 30, 34, 40, 34, 16, 7, 6, 8, 18, 26, 26, 40, 70, 60, 30, 30, 30, 30];
-  // Tributaries (60–80 m): T1 from the north-west into the A–B reach, T2 from the north into the confluence D.
-  const TRIBS = [
-    { id: 'T1', pts: [[-1700, -1716], [-1450, -1708], [-1180, -1672], [-920, -1626], [-700, -1560], [-575, -1496],
-      [-520, -1390], [-560, -1250], [-610, -1100], [-640, -960], [-640, -835], [-612, -742]],
-      w: 70, d: 6, bank: 24 },
-    { id: 'T2', pts: [[150, -2400], [150, -2160], [118, -1960], [88, -1760], [66, -1590], [60, -1470]], w: 64, d: 6, bank: 20 }
-  ];
-  // Large basins (244–316 m) and the tributary pool: centre, radii, rotation, depth, bank width.
+  //                  west extension …   guide 0 … 3 (A)  guide 4 … 6 (E)   outlet (E's own first 200 m, then the gorge)
+  const RIVER_W =    [124, 122, 120, 118, 118, 112, 120, 128, 120, 128, 120, 120, 62, 56, 56, 56];
+  const RIVER_D =    [9, 9, 9, 9, 9, 10, 10, 9, 11, 10, 10, 10, 15, 16, 16, 16];
+  const RIVER_BANK = [40, 40, 40, 60, 90, 70, 30, 34, 26, 40, 70, 60, 9, 7, 7, 7];
+  const TRIBS = [];                                       // the tributaries were removed (phase 02)
+  // Basin B (the lake below the U2 lookout): centre, radii, rotation, depth, bank width.
   const BASINS = [
-    { id: 'B', c: [-300, -646], r: [262, 150], rot: -0.06, d: 9, bank: 34 },
-    { id: 'D', c: [48, -1366], r: [160, 148], rot: 0.2, d: 10, bank: 22 },
-    { id: 'Tpool', c: [-572, -1500], r: [112, 92], rot: 0.3, d: 7, bank: 24 }
+    { id: 'B', c: [-300, -646], r: [262, 150], rot: -0.06, d: 9, bank: 34 }
   ];
-  // Three main islands, asymmetric: in basin B, in the confluence D, in the tributary pool.
+  // Three main islands, asymmetric, and two rock islets, all in basin B. ID and IT were authored in the confluence
+  // D and the tributary pool (`from`: their authored centre): moved as units (their relief is read there).
   const ISLANDS = [
     { id: 'IB', c: [-240, -712], r: [50, 32], rot: -0.25, peak: 8 },
-    { id: 'ID', c: [18, -1452], r: [44, 30], rot: 0.35, peak: 7 },
-    { id: 'IT', c: [-575, -1518], r: [36, 26], rot: 0.1, peak: 5 },
+    { id: 'ID', c: [-150, -650], r: [44, 30], rot: 0.35, peak: 7, from: [18, -1452] },
+    { id: 'IT', c: [-420, -640], r: [36, 26], rot: 0.1, peak: 5, from: [-575, -1518] },
     // two rock islets of basin B (no mooring): the scattered rocks of the reference plate
     { id: 'iB1', c: [-445, -566], r: [20, 13], rot: 0.5, peak: 6, islet: true },
     { id: 'iB2', c: [-118, -548], r: [17, 12], rot: -0.3, peak: 5, islet: true }
@@ -72,15 +93,16 @@
   // Moorings: kind, guide point; the plan snaps each to the real water edge (side: which bank faces it).
   const MOORINGS = [
     { id: 'A', kind: 'main', near: [-768, -440], toward: [-700, -360] },
-    { id: 'E', kind: 'main', near: [624, -1376], toward: [700, -1300] },
+    { id: 'E', kind: 'main', near: KURNUGI.toKingdom(624, -1376), toward: KURNUGI.toKingdom(700, -1300) },
     { id: 'IB', kind: 'sub', island: 'IB', toward: [-280, -600] },
-    { id: 'ID', kind: 'sub', island: 'ID', toward: [60, -1304] },
-    { id: 'IT', kind: 'sub', island: 'IT', toward: [-540, -1420] }
+    // the moved islands keep their decks where they were on them (toward: the phase 01 offset from the centre)
+    { id: 'ID', kind: 'sub', island: 'ID', toward: [-150 + 42, -650 + 148] },
+    { id: 'IT', kind: 'sub', island: 'IT', toward: [-420 + 35, -640 + 98] }
   ];
 
   // Walkable open shapes. path: [x, z, floor y, half width] vertices; zone: centre, radii, rotation, floor,
   // relief amplitude; margin: the fall-off into the surrounding highland (narrow = rock walls).
-  const PATHS = [
+  const AUTHORED_PATHS = [
     // U2 — Road of No Return: 25 m rock corridor behind the gate, the lookout ridge, the winding descent to A.
     { id: 'U2-corridor', m: 7, pts: [[0, 8, 40, 7], [0, -25, 40, 8.5], [-26, -48, 40.5, 9]] },
     { id: 'U2-ridge', m: 22, pts: [[-26, -48, 40.5, 9], [-70, -84, 41.5, 11], [-130, -122, 43, 12], [-205, -158, 44.5, 14], [-260, -172, 45, 16]] },
@@ -107,7 +129,7 @@
     { id: 'U6-ramp', m: 18, pts: [[860, -340, 48, 18], [860, -300, 50, 20], [860, -262, 52, 22]] },
     { id: 'U7-road', m: 20, pts: [[900, -202, 52, 16], [945, -190, 54.3, 17], [978, -175, 57, 19], [1004, -164, 58, 22]] }
   ];
-  const ZONES = [
+  const AUTHORED_ZONES = [
     { id: 'U2-lookout', c: [-322, -184], r: [70, 50], rot: -0.35, y: 45, amp: 1.2, m: 30 },
     { id: 'U2-clearing', c: [-542, -314], r: [42, 30], rot: -0.4, y: 27.5, amp: 0.8, m: 26 },
     { id: 'A-landing', c: [-746, -410], r: [46, 32], rot: -0.6, y: 4, amp: 0.6, m: 26 },
@@ -123,6 +145,13 @@
     { id: 'U7-forecourt', c: [1004, -160], r: [24, 62], rot: 0, y: 58, amp: 0, m: 16, flat: true },
     { id: 'U7-base', c: [1082, -160], r: [64, 116], rot: 0, y: 58, amp: 0, m: 14, flat: true, rect: true }
   ];
+  // The Kurnugi block's open shapes; the kingdom's copies (PATHS, ZONES) are moved with the block. An ellipse's
+  // rotation turns the other way round (its axis is (cos rot, sin rot)).
+  const KURNUGI_SHAPE = id => /^(E-landing|U4-|U5-|U6-|U7-|G\d-court)/.test(id);
+  const PATHS = AUTHORED_PATHS.map(p => !KURNUGI_SHAPE(p.id) ? p
+    : Object.freeze({ ...p, pts: p.pts.map(([x, z, y, w]) => [...KURNUGI.toKingdom(x, z), y, w]) }));
+  const ZONES = AUTHORED_ZONES.map(z => !KURNUGI_SHAPE(z.id) ? z
+    : Object.freeze({ ...z, c: KURNUGI.toKingdom(...z.c), rot: z.rot - KURNUGI.yaw }));
   // Highland masses: natural barriers and the map's raised land (centre, radii, rotation, relief metres).
   const MASSES = [
     { c: [-650, -1880], r: [620, 150], rot: 0.04, a: 140 },    // northern range above the tributary
@@ -264,16 +293,21 @@
 
   // ============================================================================ field
   // Open shapes: openness 1 inside the walkable core, 0 in the highland; floor height where open.
-  const SHAPES = [
-    ...PATHS.map(p => {
-      const xs = p.pts.map(q => q[0]), zs = p.pts.map(q => q[1]), pad = Math.max(...p.pts.map(q => q[3])) + p.m;
-      return { kind: 'path', ...p, box: [Math.min(...xs) - pad, Math.max(...xs) + pad, Math.min(...zs) - pad, Math.max(...zs) + pad] };
-    }),
-    ...ZONES.map(z => {
-      const pad = Math.max(z.r[0], z.r[1]) + z.m;
-      return { kind: 'zone', ...z, box: [z.c[0] - pad, z.c[0] + pad, z.c[1] - pad, z.c[1] + pad] };
-    })
-  ];
+  function shapesOf(paths, zones) {
+    return [
+      ...paths.map(p => {
+        const xs = p.pts.map(q => q[0]), zs = p.pts.map(q => q[1]), pad = Math.max(...p.pts.map(q => q[3])) + p.m;
+        return { kind: 'path', ...p, box: [Math.min(...xs) - pad, Math.max(...xs) + pad, Math.min(...zs) - pad, Math.max(...zs) + pad] };
+      }),
+      ...zones.map(z => {
+        const pad = Math.max(z.r[0], z.r[1]) + z.m;
+        return { kind: 'zone', ...z, box: [z.c[0] - pad, z.c[0] + pad, z.c[1] - pad, z.c[1] + pad] };
+      })
+    ];
+  }
+  // the kingdom's own shapes (the Kurnugi block's are read in its authored frame, as authored)
+  const SHAPES = shapesOf(PATHS.filter(p => !KURNUGI_SHAPE(p.id)), ZONES.filter(z => !KURNUGI_SHAPE(z.id)));
+  const AUTHORED_SHAPES = shapesOf(AUTHORED_PATHS, AUTHORED_ZONES);
   const shapeOut = { o: 0, y: 0, amp: 0, flat: false };
   function shapeAt(sh, x, z) {
     if (x < sh.box[0] || x > sh.box[1] || z < sh.box[2] || z > sh.box[3]) return null;
@@ -293,16 +327,19 @@
       return shapeOut.o > 0 ? shapeOut : null;
     }
     let r;
-    if (sh.rect) r = Math.max(Math.abs(x - sh.c[0]) / sh.r[0], Math.abs(z - sh.c[1]) / sh.r[1]);
+    if (sh.rect) {
+      const dx = x - sh.c[0], dz = z - sh.c[1], c = Math.cos(sh.rot || 0), s = Math.sin(sh.rot || 0);
+      r = Math.max(Math.abs(dx * c + dz * s) / sh.r[0], Math.abs(-dx * s + dz * c) / sh.r[1]);
+    }
     else r = ellipse(sh, x, z) * (1 + (sh.flat ? 0 : 0.09 * (fbm(x / 60, z / 60, 2) - 0.5)));
     const rmin = Math.min(sh.r[0], sh.r[1]);
     shapeOut.o = 1 - sstep(1, 1 + sh.m / rmin, r);
     shapeOut.y = sh.y; shapeOut.amp = sh.amp; shapeOut.flat = !!sh.flat;
     return shapeOut.o > 0 ? shapeOut : null;
   }
-  function massAt(x, z) {
+  function massAt(x, z, B) {
     // border ranges: everything beyond the playable rectangle rises (the river canyons cut through)
-    const out = Math.max(WORLD.minX + 60 - x, x - WORLD.maxX + 60, WORLD.minZ + 60 - z, z - WORLD.maxZ + 40);
+    const out = Math.max(B.minX + 60 - x, x - B.maxX + 60, B.minZ + 60 - z, z - B.maxZ + 40);
     let a = 68 + 90 * sstep(-40, 160, out);            // nothing outside the open shapes is flat: rugged highland (30–85 m)
     for (const m of MASSES) {
       const r = ellipse(m, x, z);
@@ -314,30 +351,85 @@
   let landOpen = 0;
   // how open (walkable design) the ground is at (x, z): 1 on roads and clearings, 0 in the highland
   function opennessAt(x, z) { landAt(x, z); return landOpen; }
-  function landAt(x, z) {
-    // zones (clearings, plains, courts) blend among themselves; a road owns its own corridor
-    let open = 0, wsum = 0, ysum = 0, amp = 0, flat = 0, pOpen = 0, pw = 0, py = 0;
-    for (const sh of SHAPES) {
-      const s = shapeAt(sh, x, z);
-      if (!s) continue;
-      const w = s.o * s.o * s.o * s.o + 1e-6;
-      if (sh.kind === 'path') { const wp = Math.pow(s.o, 12) + 1e-9; pw += wp; py += wp * s.y; if (s.o > pOpen) pOpen = s.o; }
-      else { wsum += w; ysum += w * s.y; amp += w * s.amp; if (s.flat) flat = Math.max(flat, s.o); }
-      if (s.o > open) open = s.o;
+  // the land of a set of open shapes within bounds B
+  function landField(shapes, B) {
+    return function (x, z) {
+      // zones (clearings, plains, courts) blend among themselves; a road owns its own corridor
+      let open = 0, wsum = 0, ysum = 0, amp = 0, flat = 0, pOpen = 0, pw = 0, py = 0;
+      for (const sh of shapes) {
+        const s = shapeAt(sh, x, z);
+        if (!s) continue;
+        const w = s.o * s.o * s.o * s.o + 1e-6;
+        if (sh.kind === 'path') { const wp = Math.pow(s.o, 12) + 1e-9; pw += wp; py += wp * s.y; if (s.o > pOpen) pOpen = s.o; }
+        else { wsum += w; ysum += w * s.y; amp += w * s.amp; if (s.flat) flat = Math.max(flat, s.o); }
+        if (s.o > open) open = s.o;
+      }
+      // ground level away from every shape: rolling lowland
+      const base = 7 + 6 * (fbm(x / 240, z / 240, 3) - 0.5);
+      let floor = wsum > 0 ? lerp(base, ysum / wsum, Math.min(1, wsum * 30)) : base;
+      const relief = (wsum > 0 ? amp / wsum : 2.5) * (1 - flat);
+      floor += relief * 2 * (fbm(x / 140 + 3.3, z / 140 - 1.7, 3) - 0.5);
+      if (pw > 0) floor = lerp(floor, py / pw + 0.2 * 2 * (fbm(x / 31, z / 31, 2) - 0.5), sstep(0.15, 0.95, pOpen));
+      const mass = massAt(x, z, B);
+      // sharp crests and gullies (two ridged scales), plus a little break-up of the surfaces
+      const m = mass * (0.46 + 0.5 * ridged(x / 190, z / 190) + 0.2 * fbm(x / 80 + 5.1, z / 80 - 2.3, 3))
+        + 5 * (fbm(x / 46, z / 46, 2) - 0.5) * (mass > 30 ? 1 : 0.3);
+      const highland = Math.pow(1 - open, 1.25);
+      landOpen = open;
+      return Math.max(1.2, floor + highland * Math.max(0, m));
+    };
+  }
+  const landKingdom = landField(SHAPES, WORLD), landAuthored = landField(AUTHORED_SHAPES, AUTHORED);
+  // The Kurnugi block's footprint in its authored frame: its open shapes and its reach of the river (the authored
+  // guide 13 → the first outlet point, with its banks), as a distance (m) on an 8 m lattice. The block's own land
+  // within FOOT.inner, the kingdom's beyond FOOT.outer, blended between (in the highland round the block).
+  const FOOT = (() => {
+    const C = 8, x0 = 240, x1 = 1480, z0 = 200, z1 = -2160, nx = (x1 - x0) / C + 1, nz = (z0 - z1) / C + 1;
+    const d = new Float32Array(nx * nz).fill(1e6), shapes = AUTHORED_SHAPES.filter(sh => KURNUGI_SHAPE(sh.id));
+    const reach = [[530, -1260], [660, -1400], [790, -1522]];
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const x = x0 + i * C, z = z0 - j * C;
+      let seed = shapes.some(sh => shapeAt(sh, x, z));
+      for (let k = 0; !seed && k < reach.length - 1; k++) {
+        const a = reach[k], b = reach[k + 1], dx = b[0] - a[0], dz = b[1] - a[1];
+        const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1);
+        seed = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < 60 + 30;
+      }
+      if (seed) d[j * nx + i] = 0;
     }
-    // ground level away from every shape: rolling lowland
-    const base = 7 + 6 * (fbm(x / 240, z / 240, 3) - 0.5);
-    let floor = wsum > 0 ? lerp(base, ysum / wsum, Math.min(1, wsum * 30)) : base;
-    const relief = (wsum > 0 ? amp / wsum : 2.5) * (1 - flat);
-    floor += relief * 2 * (fbm(x / 140 + 3.3, z / 140 - 1.7, 3) - 0.5);
-    if (pw > 0) floor = lerp(floor, py / pw + 0.2 * 2 * (fbm(x / 31, z / 31, 2) - 0.5), sstep(0.15, 0.95, pOpen));
-    const mass = massAt(x, z);
-    // sharp crests and gullies (two ridged scales), plus a little break-up of the surfaces
-    const m = mass * (0.46 + 0.5 * ridged(x / 190, z / 190) + 0.2 * fbm(x / 80 + 5.1, z / 80 - 2.3, 3))
-      + 5 * (fbm(x / 46, z / 46, 2) - 0.5) * (mass > 30 ? 1 : 0.3);
-    const highland = Math.pow(1 - open, 1.25);
-    landOpen = open;
-    return Math.max(1.2, floor + highland * Math.max(0, m));
+    const a1 = C, a2 = C * Math.SQRT2;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+        const k = j * nx + i; let v = d[k];
+        if (i > 0) v = Math.min(v, d[k - 1] + a1);
+        if (j > 0) { v = Math.min(v, d[k - nx] + a1); if (i > 0) v = Math.min(v, d[k - nx - 1] + a2); if (i < nx - 1) v = Math.min(v, d[k - nx + 1] + a2); }
+        d[k] = v;
+      }
+      for (let j = nz - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) {
+        const k = j * nx + i; let v = d[k];
+        if (i < nx - 1) v = Math.min(v, d[k + 1] + a1);
+        if (j < nz - 1) { v = Math.min(v, d[k + nx] + a1); if (i < nx - 1) v = Math.min(v, d[k + nx + 1] + a2); if (i > 0) v = Math.min(v, d[k + nx - 1] + a2); }
+        d[k] = v;
+      }
+    }
+    // distance (m) from the block at an authored point (bilinear); far outside the lattice: none
+    const at = (x, z) => {
+      const gx = (x - x0) / C, gz = (z0 - z) / C;
+      if (gx < 0 || gz < 0 || gx >= nx - 1 || gz >= nz - 1) return 1e6;
+      const i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j, o = j * nx + i;
+      return (d[o] * (1 - fx) + d[o + 1] * fx) * (1 - fz) + (d[o + nx] * (1 - fx) + d[o + nx + 1] * fx) * fz;
+    };
+    return { at, inner: 100, outer: 220 };
+  })();
+  // how much of the Kurnugi block's own land a kingdom point takes (1 inside its footprint, 0 away from it)
+  function kurnugiWeight(x, z) { const [ax, az] = KURNUGI.toAuthored(x, z); return 1 - sstep(FOOT.inner, FOOT.outer, FOOT.at(ax, az)); }
+  function landAt(x, z) {
+    const [ax, az] = KURNUGI.toAuthored(x, z), w = 1 - sstep(FOOT.inner, FOOT.outer, FOOT.at(ax, az));
+    if (w <= 0) return landKingdom(x, z);
+    if (w >= 1) return landAuthored(ax, az);
+    const a = landAuthored(ax, az), open = landOpen, k = landKingdom(x, z);
+    landOpen += (open - landOpen) * w;
+    return k + (a - k) * w;
   }
   // Water bodies: river network, basins. Returns { sd (edge distance), bed, bank }.
   const water = { sd: 0, bed: 0, bank: 0 };
@@ -356,7 +448,9 @@
   function islandAt(x, z) {
     let y = -Infinity;
     for (const i of ISLANDS) {
-      const q = ellipse(i, x, z) * (1 + 0.12 * (fbm(x / 18, z / 18, 2) - 0.5));
+      // a moved island keeps its own relief: its noise is read at its authored place
+      const nx = i.from ? x - i.c[0] + i.from[0] : x, nz = i.from ? z - i.c[1] + i.from[1] : z;
+      const q = ellipse(i, x, z) * (1 + 0.12 * (fbm(nx / 18, nz / 18, 2) - 0.5));
       // a low rocky mound with a walkable rim, then a shelf falling under the water
       if (q < 1.8) y = Math.max(y, i.peak * sstep(1.06, 0.3, q) - 4.5 * clamp((q - 0.97) / 0.45, 0, 1));
     }
@@ -419,61 +513,65 @@
     const a = pts[Math.max(0, p - 1)], b = pts[Math.min(pts.length - 1, p + 1)];
     return Math.atan2(b[0] - a[0], b[1] - a[1]);
   }
-  function routeOf(points) { return points.flatMap((id, k) => PATHS.find(p => p.id === id).pts.slice(k ? 1 : 0)); }
+  function routeOf(points) { return points.flatMap((id, k) => AUTHORED_PATHS.find(p => p.id === id).pts.slice(k ? 1 : 0)); }
   const GATE_ROUTE = routeOf(['U4-road', 'U5-a', 'U5-b', 'U5-c', 'U5-d', 'U5-e', 'U5-f', 'U5-g', 'U6-ramp']);
 
+  // an authored box of the Kurnugi block in the kingdom
+  function moveBox(b) { const [cx, cz] = KURNUGI.toKingdom(b.cx, b.cz); return obb(cx, cz, b.hx, b.hz, b.yaw + KURNUGI.yaw, b.y0, b.y1, b.tag); }
   function buildPlan() {
     const solids = [], platforms = [], visuals = [], landmarks = {};
     // ---- the sealed gate behind the threshold (closed, U1 side): wall, frame, two leaves
     visuals.push({ kind: 'backGate', x: 0, z: 2.5, y: 40 });
     solids.push(obb(0, 3.2, 16, 1.6, 0, 40, 72, 'back-gate'));
+    // ---- the Kurnugi block: built in its authored frame (as in phase 01), then moved as one unit
+    const block = { solids: [], platforms: [] };
     // ---- Seven Gates
     const gates = ['G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7'].map((id, k) => {
-      const [x, y, z] = ANCHOR[id];
+      const [x, y, z] = AUTHORED_ANCHOR[id];
       const yaw = pathDirection(GATE_ROUTE, [x, y, z]);         // passage axis (gate local +Z along the route)
       const W = GATE.width / 2, D = GATE.depth / 2, side = (W - GATE.openW / 2) / 2, off = GATE.openW / 2 + side;
       for (const sgn of [-1, 1]) {
         const [ox, oz] = rot(yaw, sgn * off, 0);
-        solids.push(obb(x + ox, z + oz, side, D, yaw, y - 2, y + GATE.height, id + '-pylon'));
+        block.solids.push(obb(x + ox, z + oz, side, D, yaw, y - 2, y + GATE.height, id + '-pylon'));
       }
       const wall = GATE_WALLS[k], walls = [];
       for (const [i, sgn] of [[0, -1], [1, 1]]) {
         // side wall: from the pylon's outer face outward, bent toward the slope, 3 m thick
         const len = wall.len[i], a = yaw + sgn * wall.bend[i], [ox, oz] = rot(yaw, sgn * W, 0), [dx, dz] = rot(a, sgn * len / 2, 0);
         const b = obb(x + ox + dx, z + oz + dz, len / 2, 1.5, a, y - 6, y + wall.h[i], id + '-wall');
-        solids.push(b); walls.push(b);
+        block.solids.push(b); walls.push(b);
       }
       return { id, x, y, z, yaw, walls, index: k + 1 };
     });
     landmarks.gates = gates;
     // ---- U6 Judgment Dais: court Ø100 at y 52, dais Ø30 × 2 m, two ramps, seven seats on the far arc
     {
-      const [x, y, z] = ANCHOR.U6, r = DAIS.diameter / 2, top = y + DAIS.height;
-      const entry = Math.atan2(ANCHOR.G7[0] - x, ANCHOR.G7[2] - z), exit = Math.atan2(ANCHOR.U7[0] - x, ANCHOR.U7[2] - z);
+      const [x, y, z] = AUTHORED_ANCHOR.U6, r = DAIS.diameter / 2, top = y + DAIS.height, G7 = AUTHORED_ANCHOR.G7, U7 = AUTHORED_ANCHOR.U7;
+      const entry = Math.atan2(G7[0] - x, G7[2] - z), exit = Math.atan2(U7[0] - x, U7[2] - z);
       const ramps = [entry, exit].map(a => {
         const len = 17, [ox, oz] = [Math.sin(a) * (r + len / 2 - 0.5), Math.cos(a) * (r + len / 2 - 0.5)];
         // box local +X across, +Z along a (outward); top falls from the dais to the court
         return { kind: 'ramp', b: obb(x + ox, z + oz, 4.5, len / 2, a + Math.PI / 2 - Math.PI / 2, y, top), from: top, to: y, a };
       });
-      platforms.push({ kind: 'disc', x, z, r, top });
-      for (const p of ramps) platforms.push(p);
+      block.platforms.push({ kind: 'disc', x, z, r, top });
+      for (const p of ramps) block.platforms.push(p);
       // seats: opposite both entrances, a half circle facing the dais
       const far = Math.atan2(-(Math.sin(entry) + Math.sin(exit)), -(Math.cos(entry) + Math.cos(exit)));
       const seats = [];
       for (let k = 0; k < DAIS.seats; k++) {
         const a = far + (k - 3) * 0.44, sx = x + Math.sin(a) * 40, sz = z + Math.cos(a) * 40;
         const b = obb(sx, sz, 4, 5, a, y, y + 13, 'seat');
-        solids.push(b); seats.push(b);
+        block.solids.push(b); seats.push(b);
       }
       landmarks.dais = { x, y, z, r, top, ramps, seats };
     }
     // ---- U7 Ganzir: stepped Babylonian mass, 210 × 100 × 48, front (west) toward the dais, throne hall inside
     {
-      const [x, y, z] = ANCHOR.U7, parts = [];
+      const [x, y, z] = AUTHORED_ANCHOR.U7, parts = [];
       // palace frame: w into the palace (world +X), u across (world Z)
       const box = (u0, u1, w0, w1, y0, y1, tag = 'palace') => {
         const b = obb(x + (w0 + w1) / 2, z + (u0 + u1) / 2, (w1 - w0) / 2, (u1 - u0) / 2, 0, y + y0, y + y1, tag);
-        parts.push(b); solids.push(b); return b;
+        parts.push(b); block.solids.push(b); return b;
       };
       const HW = 23, H0 = 20;
       box(-105, -HW, -50, 50, 0, H0); box(HW, 105, -50, 50, 0, H0);          // tier 1 wings
@@ -487,6 +585,22 @@
       box(-20, 20, 0, 30, 44, PALACE.height);                                 // crown
       box(-6, 6, 6, 16, 0, 1.2, 'throne-dais'); box(-1.6, 1.6, 11, 14, 1.2, 4.6, 'throne');
       landmarks.palace = { x, y, z, parts, hall: { w0: -44, w1: 18, u: HW, height: H0 }, entrance: [x - 50, y, z] };
+    }
+    // the block in the kingdom: every box turned and moved with it, the landmarks' places and headings too
+    const moved = new Map();
+    const mv = b => { if (!moved.has(b)) moved.set(b, moveBox(b)); return moved.get(b); };
+    for (const b of block.solids) solids.push(mv(b));
+    const at = (x, z) => KURNUGI.toKingdom(x, z), yaw = KURNUGI.yaw;
+    for (const p of block.platforms) {
+      if (p.kind === 'disc') { const [x, z] = at(p.x, p.z); platforms.push({ ...p, x, z }); }
+      else platforms.push({ ...p, b: mv(p.b), a: p.a + yaw });
+    }
+    landmarks.gates = gates.map(g => { const [x, z] = at(g.x, g.z); return { ...g, x, z, yaw: g.yaw + yaw, walls: g.walls.map(mv) }; });
+    {
+      const d = landmarks.dais, [x, z] = at(d.x, d.z);
+      landmarks.dais = { ...d, x, z, ramps: d.ramps.map(r => ({ ...r, b: mv(r.b), a: r.a + yaw })), seats: d.seats.map(mv) };
+      const P = landmarks.palace, [px, pz] = at(P.x, P.z), [ex, ez] = at(P.entrance[0], P.entrance[2]);
+      landmarks.palace = { ...P, x: px, z: pz, yaw, parts: P.parts.map(mv), entrance: [ex, P.entrance[1], ez] };
     }
     // ---- moorings: snapped to the real water edge
     const moorings = MOORINGS.map(m => {
@@ -603,13 +717,16 @@
   // ============================================================================ registry (sin-areas.js)
   // Area spawns are local Irkalla metres { irk: [x, y, z], yaw } (yaw 0 = local +Z). The chapter boots
   // through the sealed-chapter loader (PalaceInterior.enterR3Direct), the same loader as the gate crossing.
+  // The Kurnugi block's spawns are authored (phase 01 frame) and moved with it.
+  const inKurnugi = ([x, y, z], yaw) => { const [X, Z] = KURNUGI.toKingdom(x, z); return [[X, y, Z], yaw + KURNUGI.yaw]; };
   const AREAS = [
     ['U2_ReturnlessRoad', 'طريق اللاعودة', 'Road of No Return', [0, 40, -14], Math.PI],
     ['U3_HuburRiver', 'نهر هوبور', 'Hubur River', null, 0],
-    ['U4_Kurnugi', 'أرض اللاعودة (كورنوغي)', 'Kurnugi, Land of No Return', [ANCHOR.U4[0] - 26.6, ANCHOR.U4[1], ANCHOR.U4[2] - 36.3], Math.atan2(44,60)],
-    ['U5_SevenGates', 'البوابات السبع', 'The Seven Gates', [700, 21, -1003], -2.1],
-    ['U6_JudgmentDais', 'منصة القضاء', 'Judgment Dais', [860, 52, -262], 0],
-    ['U7_Ganzir', 'قصر غانزير', 'Ganzir Palace', [990, 58, -160], Math.PI / 2]
+    ['U4_Kurnugi', 'أرض اللاعودة (كورنوغي)', 'Kurnugi, Land of No Return',
+      ...inKurnugi([AUTHORED_ANCHOR.U4[0] - 26.6, AUTHORED_ANCHOR.U4[1], AUTHORED_ANCHOR.U4[2] - 36.3], Math.atan2(44, 60))],
+    ['U5_SevenGates', 'البوابات السبع', 'The Seven Gates', ...inKurnugi([700, 21, -1003], -2.1)],
+    ['U6_JudgmentDais', 'منصة القضاء', 'Judgment Dais', ...inKurnugi([860, 52, -262], 0)],
+    ['U7_Ganzir', 'قصر غانزير', 'Ganzir Palace', ...inKurnugi([990, 58, -160], Math.PI / 2)]
   ];
   function areaSpawn(id) {
     const a = AREAS.find(q => q[0] === id);
@@ -1411,8 +1528,10 @@
     // ---------------------------------------------------------------- stage interface (stage space)
     const local = { x: 0, y: 0, z: 0 };
     function loc(x, z, y) { const [lx, lz] = toLocal(x, z); local.x = lx; local.z = lz; local.y = y - oy(); return local; }
+    // the throne hall's roof over Sîn (palace frame: w into the palace, u across; turned with the Kurnugi block)
+    const hallC = Math.cos(PLAN.landmarks.palace.yaw || 0), hallS = Math.sin(PLAN.landmarks.palace.yaw || 0);
     function hallAt(x, z) {
-      const P = PLAN.landmarks.palace, w = x - P.x, u = z - P.z;
+      const P = PLAN.landmarks.palace, dx = x - P.x, dz = z - P.z, w = dx * hallC - dz * hallS, u = dx * hallS + dz * hallC;
       return w > P.hall.w0 && w < P.hall.w1 && Math.abs(u) < P.hall.u ? P.y + P.hall.height : Infinity;
     }
     let readyState = 'idle', renderer = null, envScene = null, sky = null, shadowCtl = null, valleyLook = null, u4Look = null;
@@ -1716,23 +1835,27 @@
   // ============================================================================ measurements (plan report)
   function measure() {
     const width = s => s.hw * 2;
-    const seg = (a, b) => ROUTE.filter(p => p.u >= GUIDE0 + a && p.u <= GUIDE0 + b);
+    const last = GUIDE0 + RIVER_GUIDE.length - 1;
     const widths = arr => arr.map(width);
+    // the sailing distance between the main moorings: along the route, from the route point nearest each deck tip
+    const along = m => ROUTE.reduce((best, p) => Math.hypot(p.x - m.tip[0], p.z - m.tip[1]) < best.d ? { d: Math.hypot(p.x - m.tip[0], p.z - m.tip[1]), s: p.s } : best, { d: Infinity, s: 0 }).s;
+    const [A, E] = ['A', 'E'].map(id => PLAN.landmarks.moorings.find(m => m.id === id));
+    const outlet = MAIN.filter(p => p.u >= last + 1 && p.x > WORLD.minX && p.z > WORLD.minZ);
     return {
       routeLength: +routeLength.toFixed(1),
+      sailingAE: +(along(E) - along(A)).toFixed(1),
       mainCourseLength: +(MAIN[MAIN.length - 1].s).toFixed(1),
-      tributaryLength: TRIB_COURSES.map(c => +c[c.length - 1].s.toFixed(1)),
       widths: {
-        main: [Math.min(...widths(seg(0, 2.5))), Math.max(...widths(seg(10.5, 14)))],
-        gorge: [Math.min(...widths(seg(7, 8.4))), Math.max(...widths(seg(7, 8.4)))],
-        basins: BASINS.map(b => [b.id, 2 * Math.min(...b.r), 2 * Math.max(...b.r)]),
-        tributaries: TRIBS.map(t => [t.id, t.w])
+        main: [Math.min(...widths(ROUTE)), Math.max(...widths(ROUTE))],
+        outlet: [Math.min(...widths(outlet)), Math.max(...widths(outlet))],
+        basins: BASINS.map(b => [b.id, 2 * Math.min(...b.r), 2 * Math.max(...b.r)])
       },
       depth: [Math.min(...MAIN.map(p => p.d)), Math.max(...MAIN.map(p => p.d))]
     };
   }
 
-  root.SinIrkalla = { WORLD, ANCHOR, GATE, DAIS, PALACE, BOAT, MOORING_MAIN, MOORING_SUB, PATHS, ZONES, MASSES, BASINS, ISLANDS, TRIBS,
+  root.SinIrkalla = { WORLD, AUTHORED, KURNUGI, ANCHOR, AUTHORED_ANCHOR, GATE, DAIS, PALACE, BOAT, MOORING_MAIN, MOORING_SUB, PATHS, ZONES,
+    AUTHORED_PATHS, AUTHORED_ZONES, MASSES, BASINS, ISLANDS, TRIBS, kurnugiWeight,
     RIVER_GUIDE, MAIN, ROUTE, TRIB_COURSES, PLAN, AREAS, areaSpawn, heightAt, landAt, waterAt, riverAt, createGrid, fillRows,
     sampleGrid, slopeGrid, surfaceAt, blocked, boatClear, solidHit, addSolids, clearSolids, opennessAt, measure, mount, MAX_SLOPE, MAX_STEP, WADE, active: null };
   if (typeof module === 'object' && module.exports) module.exports = root.SinIrkalla;

@@ -1,6 +1,7 @@
-/* Irkalla — U3 Hubur River: the river corridor between the moorings A and E (2.5 km of gorge, basins B and D).
+/* Irkalla — U3 Hubur River: the river corridor between the moorings A and E (since the compaction of phase 02:
+   ~0.9 km — mooring A's reach, the island lake of basin B, its north mouth, the reach at E — and the outlet gorge).
    ---------------------------------------------------------------------------------------------
-   The plan stays as it is (MP-02 coordinates, the A ↔ E route, the U2 / U4 connections, the collision grid):
+   The plan stays as irkalla-world.js makes it (the A ↔ E route, the U2 / U4 connections, the collision grid):
    this district dresses the shown ground, it moves nothing.
      • ground: the kingdom's shared PBR layer set (irkalla-assets.js) through the terrain's second splat slot over
        the corridor — rock on the faces by geology (the terrain shader), wet sand and gravel on the shores, river
@@ -14,7 +15,8 @@
        which the boat never reaches);
      • ruins from the U2 relic and ruin packs, composed after the reference plate from the A mooring: the arch
        and two columns on the far bank downstream, a ruined tower on the near ridge, the lamassu relief at the
-       mooring, an inscribed cylinder half sunk in the shallows; sunken masonry in basins B and D; rubble at E;
+       mooring, an inscribed cylinder half sunk in the shallows; a drowned colonnade at basin B's mouth, a drowned
+       arch in the mouth's narrows; rubble at E;
      • low river mist over the water along the banks.
    Performance: every kit piece is one instance of one InstancedMesh per (asset, LOD) for the whole corridor,
    culled per instance on the CPU (expanded frustum, recomputed when the camera moved or turned), LOD by
@@ -26,11 +28,12 @@
 (function (root) {
   'use strict';
   const LOAD = 950, UNLOAD = 1250;
-  // the corridor (local metres; z0 > z1): relief, rock rows, crests, emergent stones
-  const BOX = { x0: -1100, x1: 860, z0: -300, z1: -1600 };
+  // the corridor (local metres; z0 > z1): relief, rock rows, crests, emergent stones (the route A → E, its outlet
+  // and the banks seen from it)
+  const BOX = { x0: -1150, x1: 350, z0: -300, z1: -1500 };
   // the ground layers' splat: the whole kingdom grid (the far banks and the mountains seen from the river are
   // textured rock too, not the greybox); U2's own pair keeps its rectangle
-  const SPLAT = { x0: -1200, x1: 1200, z0: 0, z1: -2000, cell: 4, fade: 40 };
+  const SPLAT = { x0: -1200, x1: 600, z0: 0, z1: -2000, cell: 4, fade: 40 };
   // tiles (metres per repeat): the same as U2's (the layer set is one; its tile uniforms are shared)
   const GROUND_TILE = [3.0, 2.2, 2.4, 4.5, 3.4, 2.0], ROCK_TILE = [10, 18, 9, 10, 7, 4.5];
   // the scans (assets/irkalla/u2/kit/kit.json): size w, h, d (m) and the scanned face direction (model x, z)
@@ -397,6 +400,9 @@
       for (const [u, v] of [[0, 0], [-0.45, 0.45], [0.45, 0.45], [-0.45, -0.4], [0.45, -0.4], [0, 0.5]]) {
         low = Math.min(low, H(cx + rx * u * w * sx + fx * v * d * sz, cz + rz * u * w * sx + fz * v * d * sz));
       }
+      // the skyline masses stay off walkable ground (roads, courts, gates): not their body, not their face's ends
+      if (opt.dry && [[0, 0], [-0.45, 0], [0.45, 0], [0, 0.5]].some(([u, v]) =>
+        open(cx + rx * u * w * sx + fx * v * d * sz, cz + rz * u * w * sx + fz * v * d * sz) > 0.2) || (opt.dry && open(px, pz) > 0.2)) return;
       const y = Math.min(low, opt.maxBase ?? Infinity) - hh * sy * (opt.sink ?? 0.2);
       const yaw = Math.atan2(fx, fz) - Math.atan2(K.front[0], K.front[1]) + (opt.turn || 0);
       const p = { asset, x: cx, y, z: cz, sx, sy, sz, yaw, fx, fz, d: d * sz, lean: opt.lean ?? -0.06, roll: opt.roll || 0,
@@ -484,16 +490,17 @@
       ruin('InscribedJar', jx, jz, 1.7, { pack: 'relics', y: H(jx, jz) - 0.15 + 0.0, yaw: yawTo(rx * 0.8 + fx * 0.6, rz * 0.8 + fz * 0.6), roll: Math.PI / 2 - 0.12, rad: 1.6 });
       const tx = jx - fx * 3.5 - rx * 2.5, tz = jz - fz * 3.5 - rz * 2.5;
       ruin('CuneiformTablet', tx, tz, 0.9, { pack: 'relics', yaw: yawTo(fx, fz), tilt: 0.42, roll: 0.2, rad: 1, y: Math.min(H(tx, tz), -0.2) - 0.45 });
-      // sunken masonry along the crossing: basin B (a drowned colonnade), confluence D (a drowned arch), E
+      // sunken masonry along the crossing: a drowned colonnade on the shelf where the route leaves basin B (its left,
+      // north-west shore), a drowned arch on the right bank of the mouth's narrows
       const sunk = (s, side, name, scale, o = {}) => {
         const c = edgeAt(s, side, -0.6), x = c.x - c.ix * (o.out || 3), z = c.z - c.iz * (o.out || 3);
         return ruin(name, x, z, scale, { yaw: o.face ? Math.atan2(-c.ix, -c.iz) : yawTo(c.tx, c.tz), tilt: o.tilt || 0, roll: o.roll || 0, rad: 1.5,
           y: o.y ?? (H(x, z) + (o.lift || 0)) });
       };
-      sunk(690, 1, 'ColumnTall', 2.4, { lift: -0.6, tilt: 0.16 });
-      sunk(702, 1, 'ColumnTall', 2.2, { lift: -0.5, tilt: -0.05 });
-      sunk(716, 1, 'DrumRubble', 1.6, { lift: -0.4, out: 1.5 });
-      sunk(1840, -1, 'Arch', 3.0, { face: true, lift: -0.9, out: 4 });
+      sunk(486, -1, 'ColumnTall', 2.4, { lift: -0.6, tilt: 0.16 });
+      sunk(498, -1, 'ColumnTall', 2.2, { lift: -0.5, tilt: -0.05 });
+      sunk(512, -1, 'DrumRubble', 1.6, { lift: -0.4, out: 1.5 });
+      sunk(610, 1, 'Arch', 3.0, { face: true, lift: -0.9, out: 4 });
       // E: a fallen column on the landing and rubble on the shore
       const gx = Math.sin(E.yaw), gz = Math.cos(E.yaw), qx = -gz, qz = gx;
       const cx = E.shore[0] - qx * 11 - gx * 6, cz = E.shore[1] - qz * 11 - gz * 6;
@@ -588,7 +595,7 @@
         const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l;
         const asset = rnd(jx, jz, 53) < 0.55 ? 'mountainside' : 'namaqualand_cliff_02';
         const s = (asset === 'mountainside' ? 3.6 : 3.0) * (1 + sstep(150, 800, dR) * 1.0) * (0.85 + rnd(jx, jz, 54) * 0.4);
-        place(asset, jx, jz, fx, fz, s, { sink: 0.28, back: 0.5, lean: -0.04, turn: (rnd(jx, jz, 55) - 0.5) * 1.1, tall: 1 + rnd(jx, jz, 57) * 0.35, kind: 'crest' });
+        place(asset, jx, jz, fx, fz, s, { sink: 0.28, back: 0.5, lean: -0.04, turn: (rnd(jx, jz, 55) - 0.5) * 1.1, tall: 1 + rnd(jx, jz, 57) * 0.35, kind: 'crest', dry: true });
       }
     }
 

@@ -130,7 +130,7 @@ const VIEWS = (() => {
   v.push({ name: 'dock-A', focus: [A.shore[0], 0.5, A.shore[1]], at: [A.shore[0] - deckFwd[0] * 6, 4.2, A.shore[1] - deckFwd[1] * 6], look: [A.tip[0] + deckFwd[0] * 40, -2, A.tip[1] + deckFwd[1] * 40] });
   const [m0, m1] = ahead(0.3);
   v.push({ name: 'mid-river', focus: [m0.x, 0.5, m0.z], at: [m0.x, 3.2, m0.z], look: [m1.x, 0, m1.z] });
-  // the gorge (narrow, cliff banks: RIVER_BANK 6–8 m)
+  // the reach below the islands lake, toward Kurnugi (the banks rise into the moved Kurnugi highland)
   const g0 = at(0.6), g1 = at(0.66);
   v.push({ name: 'banks-cliffs', focus: [g0.x, 0.5, g0.z], at: [g0.x, 2.5, g0.z], look: [g1.x, 8, g1.z] });
   // shallows: the landing shore beside A, looking along the bank
@@ -161,6 +161,12 @@ async function crossing(page) {
     route.forEach((q, k) => { const d = Math.hypot(q[0] - b.x, q[1] - b.z); if (d < best) { best = d; i = k; } });
     const phases = { reverse: 0, turnL: 0, turnR: 0, stop: 0 };
     let tt = 0;
+    // the boat lies alongside the deck (a few cm clear): after the manoeuvres, row straight out past the deck's
+    // end as a player does, then follow the route (turning at the berth swings the hull into the deck)
+    const out = [Math.sin(m.yaw), Math.cos(m.yaw)];
+    let unberth = true;
+    const eM = st.plan.landmarks.moorings.find(d => d.id === 'E');
+    let coast = 0, tries = 0;
     st.testStick = boat => {
       const now = performance.now(), dt = (now - last) / 1000; last = now; tt += dt;
       // a short manoeuvre test at the start: reverse, stop, turn both ways, then the route
@@ -168,9 +174,29 @@ async function crossing(page) {
       if (tt < 2.2) { phases.stop++; return { fw: 0, st: 0 }; }
       if (tt < 3.0) { phases.turnL++; return { fw: .4, st: 1 }; }
       if (tt < 3.8) { phases.turnR++; return { fw: .4, st: -1 }; }
+      if (unberth && (boat.x - m.tip[0]) * out[0] + (boat.z - m.tip[1]) * out[1] > 8) unberth = false;
+      if (unberth) return { fw: 1, st: 0 };
       if (Math.abs(boat.speed) < 0.12) still += dt; else still = 0;
       if (still > 1.5 && back <= 0) { back = 1.6; still = 0; }
       while (i < route.length - 1 && Math.hypot(route[i][0] - boat.x, route[i][1] - boat.z) < 30) i++;
+      // arrival, like a player: row to a point alongside the outer half of the E deck (the boat's side of it),
+      // let go of the oar there (the dock is offered only to an idle boat), dock when offered; else come closer
+      if (i >= route.length - 1) {
+        const c = Math.cos(eM.yaw), s = Math.sin(eM.yaw), side = (boat.x - eM.b.cx) * c - (boat.z - eM.b.cz) * s >= 0 ? 1 : -1;
+        const off = eM.b.hx + 1.2 + Math.max(0, 3 - tries), al = eM.b.hz - 6;
+        const tx = eM.b.cx + side * off * c + al * s, tz = eM.b.cz - side * off * s + al * c;
+        const d = Math.hypot(tx - boat.x, tz - boat.z);
+        if (back > 0 && coast <= 0) { back -= dt; return { fw: -1, st: 0 }; }
+        if (coast > 0 || d < 4) {
+          if (coast <= 0) coast = 5;
+          coast -= dt; still = 0;
+          if (st.boatCanDock()) st.requestBoatDock();
+          else if (coast <= 0) tries++;
+          return { fw: 0, st: 0 };
+        }
+        const error = Math.atan2(tx - boat.x, tz - boat.z) - boat.yaw, power = d < 25 ? .45 : 1;
+        return { fw: Math.max(0, Math.cos(error)) * power, st: -Math.sin(error) * power };
+      }
       const tgt = i >= route.length - 1 ? eDeck : route[i];
       if (back > 0) { back -= dt; return { fw: -1, st: 0 }; }
       const dx = tgt[0] - boat.x, dz = tgt[1] - boat.z, d = Math.hypot(dx, dz) || 1;
