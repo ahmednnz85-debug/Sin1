@@ -525,6 +525,8 @@
   // Highest walkable surface under (x, z) reachable from feet height y (terrain or platform top).
   function surfaceAt(grid, x, z, y) {
     let s = sampleGrid(grid, x, z), plat = false;
+    const tread = grid.u4Floor?.(x,z);
+    if (tread != null && tread > s && tread <= y + .62) { s = tread; plat = true; }
     for (const p of PLAN.platforms) {
       const t = platformTop(p, x, z);
       if (t != null && t > s && t <= y + 0.62) { s = t; plat = true; }
@@ -533,20 +535,20 @@
   }
   // District colliders (simplified, independent of the detailed meshes): vertical cylinders { x, z, r, y0, y1 }.
   // Registered as data when a district is created, so collision exists before (and without) its visuals.
-  const DISTRICT_SOLIDS = [];
+  const DISTRICT_SOLIDS = [], U4_BOXES = [], SOLID_SETS = [PLAN.solids,U4_BOXES];
   function addSolids(list) { for (const c of list) DISTRICT_SOLIDS.push(c); }
-  function clearSolids() { DISTRICT_SOLIDS.length = 0; }
+  function clearSolids() { DISTRICT_SOLIDS.length = 0; U4_BOXES.length = 0; }
   function solidHit(x, z, feet, radius) {
     for (const c of DISTRICT_SOLIDS) {
       if (c.y0 >= feet + 1.9 || c.y1 <= feet + 0.08) continue;
       const dx = x - c.x, dz = z - c.z, r = c.r + radius;
       if (dx * dx + dz * dz < r * r) return c;
     }
-    for (const b of PLAN.solids) {
-      if (b.y0 >= feet + 1.9 || b.y1 <= feet + 0.08) continue;
-      const [u, v] = toBox(b, x, z);
-      const du = Math.max(0, Math.abs(u) - b.hx), dv = Math.max(0, Math.abs(v) - b.hz);
-      if (du * du + dv * dv < radius * radius) return b;
+    for (const b of SOLID_SETS) for (const box of b) {
+      if (box.y0 >= feet + 1.9 || box.y1 <= feet + 0.08) continue;
+      const [u, v] = toBox(box, x, z);
+      const du = Math.max(0, Math.abs(u) - box.hx), dv = Math.max(0, Math.abs(v) - box.hz);
+      if (du * du + dv * dv < radius * radius) return box;
     }
     return null;
   }
@@ -557,7 +559,7 @@
     if (!inWorld(x, z)) return 'bounds';
     const from = surfaceAt(grid, px, pz, feet), to = surfaceAt(grid, x, z, from.y);
     if (to.y < WADE) return 'water';
-    if (Math.abs(to.y - from.y) > MAX_STEP) return 'step';
+    if (Math.abs(to.y - from.y) > MAX_STEP || (grid.u4Floor?.(x,z) ?? -Infinity) > to.y + MAX_STEP) return 'step';
     // a platform out of a step's reach (the dais, a ramp's side) is a wall
     for (const p of PLAN.platforms) { const t = platformTop(p, x, z); if (t != null && t > to.y + MAX_STEP) return 'step'; }
     if (!to.platform) {
@@ -602,7 +604,7 @@
   const AREAS = [
     ['U2_ReturnlessRoad', 'طريق اللاعودة', 'Road of No Return', [0, 40, -14], Math.PI],
     ['U3_HuburRiver', 'نهر هوبور', 'Hubur River', null, 0],
-    ['U4_Kurnugi', 'أرض اللاعودة (كورنوغي)', 'Kurnugi, Land of No Return', [ANCHOR.U4[0], ANCHOR.U4[1], ANCHOR.U4[2] + 40], Math.PI],
+    ['U4_Kurnugi', 'أرض اللاعودة (كورنوغي)', 'Kurnugi, Land of No Return', [ANCHOR.U4[0] - 26.6, ANCHOR.U4[1], ANCHOR.U4[2] - 36.3], Math.atan2(44,60)],
     ['U5_SevenGates', 'البوابات السبع', 'The Seven Gates', [700, 21, -1003], -2.1],
     ['U6_JudgmentDais', 'منصة القضاء', 'Judgment Dais', [860, 52, -262], 0],
     ['U7_Ganzir', 'قصر غانزير', 'Ganzir Palace', [990, 58, -160], Math.PI / 2]
@@ -1411,10 +1413,18 @@
       const P = PLAN.landmarks.palace, w = x - P.x, u = z - P.z;
       return w > P.hall.w0 && w < P.hall.w1 && Math.abs(u) < P.hall.u ? P.y + P.hall.height : Infinity;
     }
-    let readyState = 'idle', renderer = null, envScene = null, sky = null, shadowCtl = null, valleyLook = null;
+    let readyState = 'idle', renderer = null, envScene = null, sky = null, shadowCtl = null, valleyLook = null, u4Look = null;
     function updateDistricts(x, z) {
       for (const d of districts) d.update(x, z);
-      if (valleyLook) valleyLook.set(valleyLook.district.valleyLight(x, z));
+      const dusk = u4Look?.district.lightWeight(x,z) || 0;
+      materials.terrain.userData.uniforms?.irkU4View && (materials.terrain.userData.uniforms.irkU4View.value = dusk);
+      if (dusk) {
+        valleyLook?.set(0);
+        u4Look.set(dusk);
+      } else {
+        u4Look?.set(0);
+        if (valleyLook) valleyLook.set(valleyLook.district.valleyLight(x,z));
+      }
     }
     const focusV = new T.Vector3();
     const districts = [];
@@ -1442,14 +1452,21 @@
         stage.lastBlock = why;
         return !!why;
       },
+      approachFraming(x,z) {
+        const U4 = root.SinIrkallaU4;
+        if (!U4) return 0;
+        const [lx,lz] = toLocal(x-stageOrigin.x,z-stageOrigin.z);
+        const [u,v] = U4.local(ANCHOR.U4,lx,lz);
+        return (1-sstep(4,13,Math.abs(u))) * sstep(-68,-51,v) * (1-sstep(-22,-6,v));
+      },
       cameraSurfaceAt(x, z) {
         const [lx, lz] = toLocal(x, z);
         const dy = detail ? detailY(lx, lz) : null;
-        return { y: Math.max(sampleGrid(grid, lx, lz), dy !== null ? dy : sampleGrid(visGrid, lx, lz)) + oy(), ceiling: hallAt(lx, lz) + oy() };   // the camera stays out of the visible rock
+        return { y: Math.max(sampleGrid(grid, lx, lz), dy !== null ? dy : sampleGrid(visGrid, lx, lz), grid.u4Floor?.(lx,lz) ?? -Infinity) + oy(), ceiling: hallAt(lx, lz) + oy() };   // the camera stays out of the visible rock
       },
       cameraBoxesAt(x, z) {
         const [lx, lz] = toLocal(x, z), out = [];
-        for (const b of PLAN.solids) {
+        for (const boxes of SOLID_SETS) for (const b of boxes) {
           if (Math.abs(b.cx - lx) > b.hx + b.hz + 30 || Math.abs(b.cz - lz) > b.hx + b.hz + 30) continue;
           // world AABB of the oriented box
           const ex = Math.abs(b.c) * b.hx + Math.abs(b.s) * b.hz, ez = Math.abs(b.s) * b.hx + Math.abs(b.c) * b.hz;
@@ -1515,7 +1532,8 @@
           await new Promise(r => setTimeout(r, 0));
         }
         stats.gridMs = Math.round(performance.now() - t0);
-        const Terrain = root.SinIrkallaTerrain;
+        const Terrain = root.SinIrkallaTerrain, U4 = root.SinIrkallaU4;
+        if (U4 && Terrain) U4.terrain(ANCHOR.U4,grid,root.SinIrkalla);
         // districts: their sculpted visual heights and colliders now (data), their dressing streamed by distance
         if (root.SinIrkallaU2 && Terrain) {
           districts.push(root.SinIrkallaU2.create(T, { grid, material: () => materials.terrain, root: rootNode, renderer: () => renderer }));
@@ -1525,7 +1543,9 @@
         if (root.SinIrkallaU3 && Terrain) {
           const u2 = districts.find(d => d.id === 'U2');
           districts.push(root.SinIrkallaU3.create(T, { grid: visGrid, material: () => materials.terrain, root: rootNode, renderer: () => renderer,
-            water: () => water, avoid: u2 ? u2.comp.photo : [] }));
+            water: () => water, avoid: u2 ? u2.comp.photo : [],
+            excludes: U4 && ((x,z,pad) => U4.within(ANCHOR.U4,x,z,pad) || U4.backdrop(ANCHOR.U4,x,z,pad)),
+            scanRange: U4 && ((x,z) => lerp(2400,110,U4.lightWeight(ANCHOR.U4,x,z))) }));
         }
         // the shared terrain material: one kingdom normal texture from the shown surface (all LODs lit alike)
         if (Terrain) {
@@ -1543,6 +1563,18 @@
             await new Promise(res => setTimeout(res, 0));
           }
         }
+        let u4 = null;
+        if (U4 && Terrain) {
+          // U3 shapes its own visual copy. Restore the U4 floor from the unchanged collision grid.
+          if (visGrid.h !== grid.h) for (let j=0;j<NZ;j++) for (let i=0;i<NX;i++) {
+            const x = WORLD.minX + i * WORLD.cell, z = -j * WORLD.cell;
+            if (U4.within(ANCHOR.U4,x,z,14)) visGrid.h[j*NX+i] = grid.h[j*NX+i];
+          }
+          u4 = U4.create(T,{ grid,material:()=>materials.terrain,root:rootNode,renderer:()=>renderer });
+          U4_BOXES.push(...u4.boxes);
+          grid.u4Floor = u4.floorAt;
+          districts.push(u4);
+        }
         // the kingdom sky (shared by every Irkalla area) and the light it implies
         const Atmos = root.SinIrkallaAtmosphere;
         if (Atmos && renderer && envScene) {
@@ -1555,6 +1587,11 @@
             for (const [k, m] of Object.entries(materials)) if (k !== 'terrain' && m.color) m.color.multiplyScalar(Atmos.GREYBOX_EXPOSURE);
             shadowCtl = Atmos.shadows(T, renderer, rootNode.parent || rootNode, sky);
             stats.shadowMap = shadowCtl ? shadowCtl.size : 0;
+            if (u4) {
+              const [x,z] = u4.viewDirection;
+              const heading = new T.Vector3(x,0,z).applyQuaternion(rootNode.getWorldQuaternion(new T.Quaternion()));
+              u4Look = { district:u4,...Atmos.valleyLook(T,envScene,rootNode.parent || rootNode,sky,heading,shadowCtl,'u4') };
+            }
             const valley = districts.find(d => d.valleyLight);
             if (valley) {
               const [dx, dz] = valley.viewDirection;
@@ -1609,6 +1646,7 @@
         stage.spawnFacing = (opts.spawnYaw ?? Math.PI) + yaw0;
         stream(sp[0], sp[2], 0, true);
         updateDistricts(sp[0], sp[2]);
+        if (u4 && U4.within(ANCHOR.U4,sp[0],sp[2])) await u4.ready();
         shadowCtl?.follow(...stage.spawn);                // stage space = the envelope's local space
         rootNode.updateMatrixWorld(true);
         return stats;
@@ -1638,6 +1676,7 @@
         droplets?.material.dispose();
         droplets?.geometry.dispose();
         valleyLook?.dispose(); valleyLook = null;
+        u4Look?.dispose(); u4Look = null;
         for (const d of districts) d.dispose();
         districts.length = 0; clearSolids();
         rootNode.traverse(o => { if (o.isMesh) o.geometry.dispose(); });

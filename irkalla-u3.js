@@ -374,6 +374,7 @@
     const nearDock = (x, z, r) => moorings.some(m => Math.hypot(x - m.b.cx, z - m.b.cz) < r);
     const open = (x, z) => I.opennessAt(x, z);
     const pieces = [], colliders = [], keepOff = [];
+    const excludes = opts.excludes || (() => false);
     // spatial spacing per row (greedy, deterministic)
     const taken = new Map();
     const key = (x, z) => Math.floor(x / 24) * 8192 + Math.floor(z / 24);
@@ -391,6 +392,7 @@
       const K = KIT[asset], [w, hh, d] = K.size, sx = s * (opt.wide || 1), sy = s * (opt.tall || 1), sz = s;
       const back = d * sz * (opt.back ?? 0.38);
       const cx = px - fx * back, cz = pz - fz * back, rx = fz, rz = -fx;            // r: along the face
+      if (excludes(cx, cz, .5 * Math.hypot(w * sx, d * sz))) return;
       let low = Infinity;
       for (const [u, v] of [[0, 0], [-0.45, 0.45], [0.45, 0.45], [-0.45, -0.4], [0.45, -0.4], [0, 0.5]]) {
         low = Math.min(low, H(cx + rx * u * w * sx + fx * v * d * sz, cz + rz * u * w * sx + fz * v * d * sz));
@@ -425,6 +427,7 @@
       return { x: f.x + f.nx * side * d, z: f.z + f.nz * side * d, ix: f.nx * side, iz: f.nz * side, tx: f.tx, tz: f.tz };
     };
     const ruin = (name, x, z, scale, o = {}) => {
+      if (excludes(x,z,(o.rad ?? scale) * 2)) return;
       const y = o.y ?? seat(x, z, o.rad ?? scale) - (o.sink ?? 0.2);
       const r = { name, x, z, y, yaw: o.yaw || 0, tilt: o.tilt || 0, roll: o.roll || 0, scale, sx: o.sx, sy: o.sy, sz: o.sz, pack: o.pack || 'ruins' };
       (o.pack === 'relics' ? relics : ruins).push(r);
@@ -438,6 +441,7 @@
       return r;
     };
     const block = (kind, x, z, s, yaw, sink = 0.3) => {
+      if (excludes(x,z,s)) return;
       const y = seat(x, z, s * 0.6) - s * sink;
       const block = { kind, x, z, y, s, yaw, tint: 0.9 + rnd(x, z, 3) * 0.16 };
       if (open(x, z) > 0.2 && s > 1.1) {
@@ -600,7 +604,7 @@
       if (b > -0.25 || b < -0.95 || F.dist(jx, jz) > 320 || rnd(jx, jz, 63) > 0.16) continue;
       const s = 0.35 + rnd(jx, jz, 64) * 0.75, rr = s * 1.4;
       if ([[rr, 0], [-rr, 0], [0, rr], [0, -rr]].some(([u, v]) => H(jx + u, jz + v) < -1.0)) continue;
-      if (nearDock(jx, jz, 12) || nearRuin(jx, jz, 1)) continue;
+      if (nearDock(jx, jz, 12) || nearRuin(jx, jz, 1) || excludes(jx,jz,rr)) continue;
       emergent.push({ kind: rnd(jx, jz, 65) < 0.5 ? 'JaggedOutcrop' : 'Rubble', x: jx, z: jz, y: b - s * 0.15, s: s * 1.5, yaw: rnd(jx, jz, 66) * 6.283, tint: 0.85 + rnd(jx, jz, 67) * 0.2 });
     }
 
@@ -769,7 +773,7 @@
   // ---------------------------------------------------------------- runtime
   function create(T, ctx) {
     const I = root.SinIrkalla, grid = ctx.grid;
-    const comp = plan(I, grid, { avoid: ctx.avoid });
+    const comp = plan(I, grid, { avoid: ctx.avoid, excludes:ctx.excludes });
     I.addSolids(comp.colliders);                                  // collision first, independent of loading
     const group = new T.Group(); group.name = 'U3_HuburRiver_Dressing';
     const state = { phase: 'idle', loads: 0, unloads: 0, ms: {}, error: null, counts: { plan: comp.counts, pieces: comp.pieces.length } };
@@ -931,13 +935,14 @@
       // main frustum reflected (exact, and current, unlike the mirror camera of the last pass)
       if (mcam) for (let i = 0; i < 6; i++) { const a = frM.planes[i], b = frR.planes[i]; b.normal.set(a.normal.x, -a.normal.y, a.normal.z); b.constant = a.constant; }
       const K = (root.innerHeight || 720) / (2 * Math.tan((camera.fov || 50) * Math.PI / 360));
+      const scanRange = ctx.scanRange?.(camL.x, camL.z) ?? 2400;
       counts.fill(0);
       let mirrorN = 0;
       for (const name in res.assets) {
         const A = res.assets[name], cntM = A.main.map(() => 0), cntR = A.mirror.map(() => 0);
         for (const it of A.list) {
           const d = Math.max(1, Math.hypot(it.cx - camL.x, it.cy - camL.y, it.cz - camL.z));
-          if (d > 2400) continue;
+          if (d > scanRange) continue;
           const px = it.h / d * K;
           sph.center.set(it.cx, it.cy, it.cz); sph.radius = it.r + 6 + d * 0.06;
           // main

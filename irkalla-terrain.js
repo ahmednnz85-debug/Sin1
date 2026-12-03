@@ -55,6 +55,27 @@
 
   const FRAG_DECL = /* glsl */`
     varying vec3 vIrkLocal;
+    uniform sampler2D irkU4Atlas;
+    uniform vec4 irkU4Frame;
+    uniform float irkU4On;
+    vec3 irkU4Tile(vec2 p, vec2 cell) {
+      return texture2D(irkU4Atlas, (cell + .07 + fract(p) * .86) / vec2(4.,3.)).rgb;
+    }
+    vec3 irkU4Ground(vec2 p) {
+      float edge = .38 * sin(p.y * .23) + .26 * sin(p.y * .77);
+      float road = (1. - smoothstep(2.5, 4.9, abs(p.x-edge))) * (1. - smoothstep(15.,26.,p.y));
+      vec2 q = mat2(.91,.41,-.41,.91) * p;
+      vec3 base = mix(irkU4Tile(p / 3.7, vec2(0.,2.)), irkU4Tile(q / 2.85, vec2(3.,0.)),
+        smoothstep(-.45,.7, sin(p.x*.27+p.y*.43)*cos(p.y*.19-p.x*.33)));
+      vec2 courses = vec2((p.x - edge) / 1.6, p.y / 1.04 + .052 * sin(p.x * 5.9));
+      courses.x += .5 * mod(floor(courses.y),2.);
+      vec2 b = fract(courses);
+      float grout = (1. - smoothstep(.02,.075,min(min(b.x,1.-b.x),min(b.y,1.-b.y)))) *
+        (.64 + .36 * sin(p.x * 2.9 + p.y * 3.1));
+      vec3 worn = mix(irkU4Tile(p / 3.8, vec2(0.,2.)), irkU4Tile(q / 2.9, vec2(3.,0.)), .28);
+      worn *= (1.31 - grout * .50);
+      return mix(base,worn,road * .92);
+    }
     uniform sampler2D irkNormals;
     varying vec3 vIrkN;
     uniform vec4 irkNormalRect;          // minX, cell, nx, nz
@@ -262,6 +283,16 @@
       // the greybox outside the district keeps the exposure it had under the test lights (the kingdom sky's key
       // and image-based fill are brighter): its colour is scaled, the district's PBR layers are not
       diffuseColor.rgb = mix(irkAlbedo * irkGreybox, irkAlbedo, irkMask) * irkAO;
+      if (irkU4On > 0.5) {
+        vec2 d4 = vIrkLocal.xz - irkU4Frame.xy;
+        vec2 p4 = vec2(dot(d4,vec2(-irkU4Frame.w,irkU4Frame.z)),dot(d4,irkU4Frame.zw));
+        float mask4 = (1. - smoothstep(37.,57.,abs(p4.x))) * smoothstep(-65.,-47.,p4.y) *
+          (1. - smoothstep(54.,72.,p4.y));
+        if (mask4 > 0.) {
+          diffuseColor.rgb = mix(diffuseColor.rgb, irkU4Ground(p4) * vec3(.98,.92,.87), mask4);
+          irkRough = mix(irkRough,.95,mask4);
+        }
+      }
       if (irkWaterOn > 0.5) {
         // the wet band over the waterline (wavy, a little higher where the swell reaches) and the bed under it:
         // darker, a little glossier, the river's silt; caustics play on the bed near the eye
@@ -290,6 +321,7 @@
     blankArray.needsUpdate = true;
     const blank = new T.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blank.needsUpdate = true;
     const uniforms = {
+      irkU4Atlas: { value: blank }, irkU4Frame: { value: new T.Vector4() }, irkU4On: { value: 0 }, irkU4View: { value: 0 },
       irkNormals: { value: normals }, irkNormalRect: { value: new T.Vector4(...normals.userData.rect) },
       irkRootRot: { value: new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationY(rootRotation)) },
       irkLayersOn: { value: 0 }, irkSplatA: { value: blank }, irkSplatB: { value: blank }, irkSplatRect: { value: new T.Vector4(0, 0, 1, 1) },
@@ -307,13 +339,22 @@
     m.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vIrkLocal; varying vec3 vIrkN;')
+        .replace('#include <common>', '#include <common>\nvarying vec3 vIrkLocal; varying vec3 vIrkN; uniform vec4 irkU4Frame; uniform float irkU4View;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           #ifdef USE_INSTANCING
             vIrkLocal = (instanceMatrix * vec4(position, 1.0)).xyz;           // rock blocks: their place in the Irkalla frame
             vIrkN = normalize(inverse(transpose(mat3(instanceMatrix))) * objectNormal);
           #else
-            vIrkLocal = position; vIrkN = objectNormal;
+            if (irkU4View > .01) {
+              // Lower only the distant terrain behind the ancient skyline while viewed from Kurnugi.
+              vec2 u4d = position.xz - irkU4Frame.xy;
+              float u4v = dot(u4d,irkU4Frame.zw);
+              float u4u = abs(dot(u4d,vec2(-irkU4Frame.w,irkU4Frame.z)));
+              float beyondWalls = max(smoothstep(52.,104.,u4v),smoothstep(54.,132.,u4u));
+              float horizon = beyondWalls * smoothstep(-68.,-22.,u4v);
+              transformed.y = mix(transformed.y,min(transformed.y,20.5),horizon * irkU4View);
+            }
+            vIrkLocal = transformed; vIrkN = objectNormal;
           #endif`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\n' + FRAG_DECL)
@@ -322,7 +363,12 @@
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
           if (irkN.y > -1.5) { normal = normalize((viewMatrix * vec4(irkRootRot * irkN, 0.0)).xyz); nonPerturbedNormal = normal; }`);
     };
-    m.customProgramCacheKey = () => 'irk-terrain-28';
+    m.customProgramCacheKey = () => 'irk-terrain-29';
+    m.userData.setU4Ground = data => {
+      uniforms.irkU4Atlas.value = data?.map || blank;
+      uniforms.irkU4On.value = data ? 1 : 0;
+      if (data) uniforms.irkU4Frame.value.set(data.origin[0],data.origin[2],...data.direction);
+    };
     m.userData.uniforms = uniforms;
     m.userData.blank = [blank, blankArray];
     // districts plug their layer set and splat pair in / out (textures stay owned by the districts; the layer

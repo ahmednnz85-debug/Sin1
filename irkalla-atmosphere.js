@@ -117,18 +117,20 @@
 
   // Reorient the existing sky and key around the U2 lookout without another
   // texture, light or shadow map. A zero weight gives the chapter look back.
-  function valleyLook(T, scene, envelope, sky, heading, shadow) {
+  function valleyLook(T, scene, envelope, sky, heading, shadow, profile) {
+    const sunsetLook = profile === 'u4';
     const key = envelope.children.find(o => o.isDirectionalLight);
     const fill = envelope.children.find(o => o.isHemisphereLight);
     const baseRotation = new T.Quaternion().setFromEuler(scene.backgroundRotation);
-    const targetSun = new T.Vector3(heading.x - heading.z * .39, .49, heading.z + heading.x * .39).normalize();
+    const targetSun = new T.Vector3(heading.x - heading.z * .39, sunsetLook ? .22 : .49, heading.z + heading.x * .39).normalize();
     const turn = new T.Quaternion().setFromUnitVectors(sky.sun, targetSun);
-    const rotation = new T.Quaternion(), swing = new T.Quaternion(), sun = new T.Vector3();
-    const fog = scene.fog, baseFog = fog.color.clone(), dust = new T.Color(0x686570);
+    const reflectingLight = new T.Vector3(-heading.x - heading.z * .65, .68, -heading.z + heading.x * .65).normalize();
+    const rotation = new T.Quaternion(), swing = new T.Quaternion(), sun = new T.Vector3(), bounce = new T.Vector3();
+    const fog = scene.fog, baseFog = fog.color.clone(), dust = new T.Color(sunsetLook ? 0x98715f : 0x686570);
     const base = { sky: scene.backgroundIntensity, environment: scene.environmentIntensity, near: fog.near, far: fog.far,
       fill: fill?.intensity, key: key?.intensity };
     const uniforms = { panorama: { value: sky.texture }, toPanorama: { value: new T.Matrix3() },
-      sunDirection: { value: sun }, valleyWeight: { value: 0 }, skyExposure: { value: base.sky } };
+      sunDirection: { value: sun }, valleyWeight: { value: 0 }, sunset: { value: sunsetLook ? 1 : 0 }, skyExposure: { value: base.sky } };
     const clouds = new T.Mesh(new T.BoxGeometry(1, 1, 1), new T.ShaderMaterial({
       uniforms, fog: false, side: T.BackSide, depthTest: false, depthWrite: false, toneMapped: false,
       vertexShader: `varying vec3 direction;
@@ -140,7 +142,7 @@
       fragmentShader: `uniform sampler2D panorama;
         uniform mat3 toPanorama;
         uniform vec3 sunDirection;
-        uniform float valleyWeight, skyExposure;
+        uniform float valleyWeight, skyExposure, sunset;
         varying vec3 direction;
         void main() {
           vec3 ray = normalize(direction), d = normalize(toPanorama * ray);
@@ -150,11 +152,13 @@
           vec3 overcast = vec3(.71, .83, .98) * (0.021 + pow(lum, 1.18) * 0.49);
           float lit = smoothstep(.87, .985, dot(ray, sunDirection)) * smoothstep(.12, .59, lum);
           vec3 opening = mix(vec3(lum), original, .7) * 1.1;
-          gl_FragColor = vec4(mix(original * skyExposure, mix(overcast, opening, lit), valleyWeight), 1.0);
+          vec3 redDusk = mix(vec3(.61,.44,.50) * (0.026 + lum * .48), original * vec3(.89,.69,.61), .59);
+          vec3 glow = vec3(.75,.24,.11) * pow(max(0.,dot(ray,sunDirection)),34.) * .28;
+          gl_FragColor = vec4(mix(original * skyExposure, mix(mix(overcast, opening, lit), redDusk + glow, sunset), valleyWeight),1.0);
           #include <colorspace_fragment>
         }`
     }));
-    clouds.name = 'U2_CloudOpening';
+    clouds.name = sunsetLook ? 'U4_Sunset' : 'U2_CloudOpening';
     clouds.visible = false;
     clouds.frustumCulled = false;
     clouds.renderOrder = -100000;
@@ -178,17 +182,18 @@
       scene.backgroundRotation.setFromQuaternion(rotation);
       scene.environmentRotation.copy(scene.backgroundRotation);
       scene.backgroundIntensity = T.MathUtils.lerp(base.sky, .54, weight);
-      scene.environmentIntensity = T.MathUtils.lerp(base.environment, .44, weight);
+      scene.environmentIntensity = T.MathUtils.lerp(base.environment, sunsetLook ? .74 : .44, weight);
       if (scene.fog === fog) {
         fog.color.copy(baseFog).lerp(dust, weight);
-        fog.near = T.MathUtils.lerp(base.near, -135, weight);
-        fog.far = T.MathUtils.lerp(base.far, 1770, weight);
+        fog.near = T.MathUtils.lerp(base.near, sunsetLook ? 5 : -135, weight);
+        fog.far = T.MathUtils.lerp(base.far, sunsetLook ? 455 : 1770, weight);
       }
-      if (fill) fill.intensity = T.MathUtils.lerp(base.fill, 1.14, weight);
+      if (fill) fill.intensity = T.MathUtils.lerp(base.fill, sunsetLook ? 1.78 : 1.14, weight);
       if (key) {
-        key.intensity = T.MathUtils.lerp(base.key, 3.12, weight);
-        if (shadow) shadow.setDirection(sun);
-        else key.position.copy(key.target.position).addScaledVector(sun, 400);
+        key.intensity = T.MathUtils.lerp(base.key, sunsetLook ? 3.55 : 3.12, weight);
+        const direction = sunsetLook ? bounce.copy(sky.sun).lerp(reflectingLight,weight).normalize() : sun;
+        if (shadow) shadow.setDirection(direction);
+        else key.position.copy(key.target.position).addScaledVector(direction, 400);
       }
     }
     return { set, dispose() { set(0); clouds.removeFromParent(); clouds.geometry.dispose(); clouds.material.dispose(); } };
