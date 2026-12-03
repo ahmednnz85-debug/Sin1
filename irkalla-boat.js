@@ -6,266 +6,360 @@
   const angle = x => Math.atan2(Math.sin(x), Math.cos(x));
   const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
   const BOARD_SECONDS = 1.38, EXIT_SECONDS = 1.28, HANDLE_SECONDS = .56;
-  const GRIP = -.64;
+  const SIT_SECONDS = .52, STAND_SECONDS = .52;
+  // One complete stroke from the retargeted Mixamo recording: lift, catch, draw and recovery.
+  const ROW_START = 1.2, ROW_END = 4.8, ROW_SECONDS = ROW_END - ROW_START, REST_TIME = 3.75;
+  const LOWER_GRIP = -1.00, TOP_GRIP = -1.38, BLADE_TIP = 1.64, BLADE_HEEL = .50;
+  const lerp = (a, b, w) => a + (b - a) * w;
 
-  function controller(boat, limits, clear, splash) {
-    let state = 'shore', time = 0, clock = 0, phase = 0, side = 1, yawSpeed = 0;
-    let power = 0, sweep = 0, reverse = 1, turn = 0, throttle = 0, balance = 0, recovery = 0;
-    let wasWet = false, inputTurn = 0, stroke = 0, reach = 1;
-    function enter(next) { state = next; time = 0; boat.sailing = state !== 'shore'; }
-    function drive(dt, input) {
-      const right = input?.st || 0, ahead = input?.fw || 0;
-      const mag = Math.min(1, Math.hypot(right, ahead));
-      const scaled = mag > .12 ? (mag - .12) / (.88 * mag) : 0;
-      inputTurn = right * scaled;
-      throttle = ahead * scaled;
-      const request = Math.max(Math.abs(throttle), Math.abs(inputTurn) * .78);
-      if (request > .01 && state === 'idle') enter('row');
-      if (request <= .01 && state === 'row') enter('idle');
-      power += (request - power) * blend(dt, request > power ? 6 : 5);
-      const active = power > .015;
-      if (!active) { phase = 0; sweep = 0; wasWet = false; }
-      const steeringSide = Math.abs(inputTurn) > .13 ? Math.sign(inputTurn) * (throttle > .15 ? -1 : 1) : 0;
-      const requestedReverse = throttle < -.04 ? -1 : 1;
-      if (phase === 0) side = steeringSide || side;
-      if (phase < .13 || phase > .68) reverse = requestedReverse;
-      if (active) phase += dt * (.84 + power * .49);
-      if (phase >= 1) {
-        phase %= 1;
-        side = steeringSide || -side;
-        reverse = requestedReverse;
+  function controller(boat, limits, clear) {
+    let state = 'shore', time = 0, phase = 0, side = 1, reverse = 1, yawSpeed = 0;
+    let power = 0, stroke = 0, wasWet = false, fromSide = 1, fromReverse = 1, fromPhase = 0, change = 1;
+    let request = 0, throttle = 0, steering = 0, fromRest = 1, settling = 1;
+
+    function enter(next) {
+      if (next === 'dock' && side < 0) {
+        startStroke(1, 1, phase);
+        fromRest = 1;
       }
-      reach += (side - reach) * blend(dt, 12);
-      const wet = phase >= .19 && phase < .63;
-      if (wet && !wasWet && request > .01) { stroke++; splash(side); }
-      wasWet = wet;
-      const draw = ease((phase - .19) / .44);
-      sweep = (.66 - 1.32 * (phase < .63 ? draw : 1 - ease((phase - .63) / .37))) * reverse;
-      const impulse = wet && request > .01 ? Math.sin(Math.PI * draw) : 0;
-      const speedMax = boat.speed < 0 ? limits.reverse : limits.speed;
-      const accel = (throttle * (reverse === requestedReverse ? 5.9 : 0) * impulse) - boat.speed * (request > .01 ? .52 : .87);
-      let speed = clamp(boat.speed + accel * dt, -speedMax, speedMax);
-      if (request <= .01 && Math.abs(speed) < .025) speed = 0;
-      yawSpeed += (-inputTurn * (.42 + .94 * impulse) - yawSpeed) * blend(dt, 3);
-      turn = yawSpeed;
-      const yaw = angle(boat.yaw + yawSpeed * dt);
-      const x = boat.x + Math.sin(yaw) * speed * dt, z = boat.z + Math.cos(yaw) * speed * dt;
-      if (clear(x, z, yaw)) {
-        boat.distance += Math.hypot(x - boat.x, z - boat.z);
-        Object.assign(boat, { x, z, yaw, speed });
-      } else if (speed && clear(boat.x + Math.sin(boat.yaw) * speed * dt, boat.z + Math.cos(boat.yaw) * speed * dt, boat.yaw)) {
-        boat.x += Math.sin(boat.yaw) * speed * dt;
-        boat.z += Math.cos(boat.yaw) * speed * dt;
-        boat.speed = speed;
-        boat.distance += Math.abs(speed * dt);
-      } else {
-        if (Math.abs(speed) > .8 && recovery <= 0) recovery = 1;
-        if (clear(boat.x, boat.z, yaw)) boat.yaw = yaw;
-        boat.speed *= Math.exp(-dt * 22);
-      }
-      balance += (clamp(Math.abs(yawSpeed) * .68 + Math.abs(accel) * .06, 0, 1) - balance) * blend(dt, 4);
-      boat.maxSpeed = Math.max(boat.maxSpeed, Math.abs(boat.speed));
+      state = next; time = 0; boat.sailing = state !== 'shore';
     }
+
+    function startStroke(nextSide, nextReverse, previousPhase) {
+      fromSide = side; fromReverse = reverse; fromPhase = previousPhase;
+      fromRest = state === 'idle' ? ease(settling) : 0;
+      side = nextSide; reverse = nextReverse; phase = 0; change = 0;
+    }
+
     function tick(dt, input) {
       time += dt;
-      clock += dt;
-      recovery = Math.max(0, recovery - dt * .63);
-      if (state === 'board' && time >= BOARD_SECONDS) enter('pickup');
+      if (state !== 'row') settling = Math.min(1, settling + dt / .44);
+      if (state === 'board' && time >= BOARD_SECONDS) enter('sit');
+      if (state === 'sit' && time >= SIT_SECONDS) enter('pickup');
       if (state === 'pickup' && time >= HANDLE_SECONDS) enter('idle');
-      if (state === 'stow' && time >= HANDLE_SECONDS) enter('exit');
-      if (state === 'idle' || state === 'row') drive(dt, input);
-      else if (state === 'dock') { power *= Math.exp(-dt * 7); boat.speed *= Math.exp(-dt * 4); turn *= Math.exp(-dt * 4); }
-      else { boat.speed = 0; power = 0; turn = 0; }
+      if (state === 'stow' && time >= HANDLE_SECONDS) enter('stand');
+      if (state === 'stand' && time >= STAND_SECONDS) enter('exit');
+
+      if (state !== 'idle' && state !== 'row') {
+        if (state === 'dock') change = Math.min(1, change + dt / .62);
+        request = throttle = steering = 0;
+        power *= Math.exp(-dt * 6);
+        yawSpeed *= Math.exp(-dt * 5);
+        boat.speed = state === 'dock' ? boat.speed * Math.exp(-dt * 4) : 0;
+        return;
+      }
+      const right = input?.st || 0, ahead = input?.fw || 0;
+      const mag = Math.min(1, Math.hypot(right, ahead));
+      const trim = mag > .12 ? (mag - .12) / (.88 * mag) : 0;
+      throttle = ahead * trim;
+      steering = right * trim;
+      request = Math.max(Math.abs(throttle), Math.abs(steering) * .78);
+      power += (request - power) * blend(dt, 6);
+      const nextSide = Math.abs(steering) > .13 ? Math.sign(steering) * (throttle > .15 ? -1 : 1) : 0;
+      const nextReverse = throttle < -.04 ? -1 : 1;
+      if (request > .01 && state === 'idle') {
+        startStroke(nextSide || side, nextReverse, phase);
+        enter('row');
+      }
+      if (state === 'row') {
+        change = Math.min(1, change + dt / (fromSide === side ? .36 : .62));
+        // Finish the recovery on a released stick, so the blade lifts out before settling.
+        phase = Math.min(1, phase + dt * lerp(1, 1.18, power) / ROW_SECONDS);
+        if (request <= .01 && (phase < .23 || phase > .76)) {
+          enter('idle'); settling = 0; change = 1;
+        } else if (phase === 1) startStroke(nextSide || -side, nextReverse, 1);
+      }
     }
+
+    function propel(dt, contact) {
+      const wet = !!contact?.wet;
+      if (wet && !wasWet && state === 'row') stroke++;
+      wasWet = wet;
+      if (state !== 'row' && state !== 'idle') return;
+      // Load is supplied by the moving blade's measured depth and longitudinal sweep.
+      const impulse = request > .01 ? contact?.load || 0 : 0;
+      const accel = throttle * (Math.sign(throttle) === reverse ? 6.6 : 0) * impulse;
+      const drag = request > .01 ? .48 : .87;
+      const speed = clamp(boat.speed + (accel - boat.speed * drag) * dt, -limits.reverse, limits.speed);
+      const speedNext = request <= .01 && Math.abs(speed) < .025 ? 0 : speed;
+      yawSpeed += (-steering * impulse * 2.7 - yawSpeed) * blend(dt, 4);
+      const yaw = angle(boat.yaw + yawSpeed * dt);
+      const x = boat.x + Math.sin(yaw) * speedNext * dt, z = boat.z + Math.cos(yaw) * speedNext * dt;
+      if (clear(x, z, yaw)) {
+        boat.distance += Math.hypot(x - boat.x, z - boat.z);
+        Object.assign(boat, { x, z, yaw, speed: speedNext });
+      } else {
+        const straightX = boat.x + Math.sin(boat.yaw) * speedNext * dt;
+        const straightZ = boat.z + Math.cos(boat.yaw) * speedNext * dt;
+        if (speedNext && clear(straightX, straightZ, boat.yaw)) {
+          Object.assign(boat, { x: straightX, z: straightZ, speed: speedNext });
+          boat.distance += Math.abs(speedNext * dt);
+        } else {
+          if (clear(boat.x, boat.z, yaw)) boat.yaw = yaw;
+          boat.speed *= Math.exp(-dt * 22);
+        }
+      }
+      boat.maxSpeed = Math.max(boat.maxSpeed, Math.abs(boat.speed));
+    }
+
     function reset() {
-      clock = phase = yawSpeed = power = sweep = turn = throttle = balance = recovery = inputTurn = 0;
-      side = reverse = reach = 1;
+      phase = fromPhase = yawSpeed = power = request = throttle = steering = 0;
+      side = fromSide = reverse = fromReverse = change = settling = 1;
+      fromRest = 1;
       wasWet = false;
       enter('shore');
       boat.speed = 0;
     }
     return {
-      enter, tick, reset, get state() { return state; }, get time() { return time; }, get stroke() { return stroke; },
-      view: () => ({ phase, side, reach, power, sweep, reverse, turn, balance, recovery, clock }),
+      enter, tick, propel, reset, get state() { return state; }, get time() { return time; }, get stroke() { return stroke; },
+      view: () => ({ phase, side, reverse, fromSide, fromReverse, fromPhase, fromRest, change,
+        resting: state === 'row' ? 0 : ease(settling), turn: yawSpeed }),
       get active() { return state !== 'shore'; }, get steering() { return state === 'idle' || state === 'row'; }
     };
   }
 
-  function poseLayer(T, fighter, clips) {
-    const model = fighter.model;
+  function poseLayer(T, fighter, motion) {
+    const { model, root: hero } = fighter;
     const bones = new Map();
-    model.traverse(b => { if (b.isBone) bones.set(b.name, b); });
-    const q = () => new T.Quaternion(), v = () => new T.Vector3();
-    const saved = new Map([...bones.values()].map(b => [b, b.quaternion.clone()]));
-    const tracks = new Map(clips.map(clip => [clip.name, {
-      duration: clip.duration,
-      channels: clip.tracks.filter(t => t.name.endsWith('.quaternion')).flatMap(t => {
-        const name = t.name.slice(0, -11), b = bones.get(name);
-        return b ? [{ name, b, sample: t.createInterpolant() }] : [];
-      })
-    }]));
-    const scratch = q(), first = q(), second = q();
-    const torso = /^(spine|clavicle|head|neck)/;
-    const grip = new Map();
-    // Sample both finger curls from Sîn's authored two-handed sweep.
-    const gripClip = fighter.lib?.sweep;
-    for (const t of gripClip?.tracks || []) {
-      const name = t.name.slice(0, -11);
-      if (/^(index|middle|ring|pinky|thumb)/.test(name) && t.name.endsWith('.quaternion')) {
-        grip.set(name, q().fromArray(t.createInterpolant().evaluate(gripClip.duration * .34)));
-      }
+    model.traverse(bone => { if (bone.isBone) bones.set(bone.name, bone); });
+    const v = () => new T.Vector3(), q = () => new T.Quaternion();
+    const saved = [...bones.values()].map(bone => [bone, q()]);
+    const tracks = new Map(motion.animations.map(clip => [clip.name, new Map(
+      clip.tracks.filter(track => track.name.endsWith('.quaternion'))
+        .map(track => [track.name.slice(0, -11), track.createInterpolant()])
+    )]));
+    const row = tracks.get('BoatRow');
+    const durations = new Map(motion.animations.map(clip => [clip.name, clip.duration]));
+    const pelvis = bones.get('pelvis'), pelvisBase = v(), rootBase = q();
+    const sample = q(), oldSample = q(), restSample = q(), mirrored = q();
+    const reference = new Map();
+    motion.scene.updateMatrixWorld(true);
+    for (const [name] of bones) {
+      const bone = motion.scene.getObjectByName(name);
+      if (bone) reference.set(name, { local: bone.quaternion, parent: bone.parent.getWorldQuaternion(q()) });
     }
+    const channels = [...row].flatMap(([name, track]) => {
+      const bone = bones.get(name), target = reference.get(name);
+      const counterpart = name.replace(/_([lr])$/, (_, side) => side === 'l' ? '_r' : '_l');
+      const sourceName = row.has(counterpart) ? counterpart : name;
+      const source = reference.get(sourceName);
+      if (!bone || !source || !target) return [];
+      return [{
+        bone, track, source: row.get(sourceName),
+        toModel: source.parent, inverseRest: source.local.clone().invert().multiply(source.parent.clone().invert()),
+        fromModel: target.parent.clone().invert(), toRest: target.parent.clone().multiply(target.local)
+      }];
+    });
+    function rowAt(channel, side, t, out) {
+      if (side > 0) return out.fromArray(channel.track.evaluate(t));
+      mirrored.fromArray(channel.source.evaluate(t)).premultiply(channel.toModel).multiply(channel.inverseRest);
+      mirrored.set(mirrored.x, -mirrored.y, -mirrored.z, mirrored.w);
+      return out.copy(mirrored).premultiply(channel.fromModel).multiply(channel.toRest).normalize();
+    }
+    const rowTime = (phase, reverse) => lerp(ROW_START, ROW_END, reverse > 0 ? phase : 1 - phase);
 
-    const hips = bones.get('pelvis'), hipsBase = v(), hipsWorld = v();
     let dirty = false;
     function restore() {
       if (!dirty) return;
-      for (const [b, quat] of saved) b.quaternion.copy(quat);
-      hips?.position.copy(hipsBase);
+      for (const [bone, rotation] of saved) bone.quaternion.copy(rotation);
+      pelvis.position.copy(pelvisBase);
+      hero.quaternion.copy(rootBase);
       dirty = false;
     }
-    function clip(name, fraction, weight, mask, mirror = false) {
-      const c = tracks.get(name);
-      if (!c || weight <= 0) return;
-      const t = clamp(fraction, 0, 1) * c.duration;
-      for (const ch of c.channels) {
-        if (mask && !mask.test(ch.name)) continue;
-        scratch.fromArray(ch.sample.evaluate(t));
-        // A slight opposite torso bias is applied after sampling for the other gunwale.
-        ch.b.quaternion.slerp(scratch, mirror ? weight * .65 : weight);
+    function play(name, time, weight) {
+      for (const [boneName, track] of tracks.get(name)) {
+        bones.get(boneName)?.quaternion.slerp(sample.fromArray(track.evaluate(time)), weight);
       }
     }
-    const a = v(), b = v(), c = v(), dir = v(), pole = v(), elbow = v(), end = v(), delta = v();
-    function aim(bone, child, target) {
+
+    const a = v(), b = v(), c = v(), axis = v(), pole = v(), joint = v(), end = v(), target = v();
+    const first = q(), second = q(), handGoal = q(), turnHand = q(), gripRoll = q(), vesselRotation = q();
+    function aim(bone, child, point) {
       bone.getWorldPosition(a);
-      dir.copy(target).sub(a).normalize();
       child.getWorldPosition(b).sub(a).normalize();
-      if (dir.lengthSq() < .5 || b.lengthSq() < .5) return;
-      first.setFromUnitVectors(b, dir);
+      c.copy(point).sub(a).normalize();
+      first.setFromUnitVectors(b, c);
       bone.getWorldQuaternion(second).premultiply(first);
       bone.parent.getWorldQuaternion(first).invert();
       bone.quaternion.copy(first.multiply(second));
     }
-    function chain(one, two, three, target, hint, weight, orientation) {
-      if (!one || !two || !three || weight <= 0) return;
-      three.getWorldPosition(end).lerp(target, weight);
-      one.getWorldPosition(a); two.getWorldPosition(b); three.getWorldPosition(c);
+    function chain(one, two, three, point, weight, orientation, guide) {
+      one.getWorldPosition(a);
+      two.getWorldPosition(b);
+      three.getWorldPosition(c);
+      end.copy(c).lerp(point, weight);
+      axis.subVectors(end, a);
       const l1 = a.distanceTo(b), l2 = b.distanceTo(c);
-      const distance = clamp(dir.copy(end).sub(a).length(), .06, l1 + l2 - .004);
-      if (!Number.isFinite(distance) || distance <= 0) return;
-      dir.normalize();
-      end.copy(a).addScaledVector(dir, distance);
-      pole.copy(hint).sub(a).addScaledVector(dir, -delta.copy(hint).sub(a).dot(dir)).normalize();
+      const distance = clamp(axis.length(), Math.abs(l1 - l2) + .002, l1 + l2 - .003);
+      if (axis.lengthSq() < 1e-8) return;
+      axis.normalize();
+      pole.copy(guide || b).sub(a);
+      pole.addScaledVector(axis, -pole.dot(axis));
+      if (pole.lengthSq() < 1e-8) return;
+      pole.normalize();
       const along = (l1 * l1 - l2 * l2 + distance * distance) / (2 * distance);
-      elbow.copy(a).addScaledVector(dir, along).addScaledVector(pole, Math.sqrt(Math.max(0, l1 * l1 - along * along)));
-      aim(one, two, elbow); aim(two, three, end);
+      end.copy(a).addScaledVector(axis, distance);
+      joint.copy(a).addScaledVector(axis, along).addScaledVector(pole, Math.sqrt(Math.max(0, l1 * l1 - along * along)));
+      aim(one, two, joint);
+      aim(two, three, end);
       if (orientation) {
         three.parent.getWorldQuaternion(first).invert();
         three.quaternion.slerp(first.multiply(orientation), weight);
       }
     }
-    const target = v(), hint = v(), shaftAxis = v(), oarAxis = v(), palmAxis = v(), handGoal = q();
-    const palm = v(), palmOffset = v(), handOrigin = v();
-    const deckFrames = {};
-    for (const s of ['l', 'r']) deckFrames[s] = {
-      foot: bones.get('foot_' + s), orientation: q(), locked: false
-    };
-    function apply({ state, time, vessel, oar, view, hands, feet, pins, carry, reach }) {
-      for (const [b, quat] of saved) quat.copy(b.quaternion);
-      if (hips) {
-        hipsBase.copy(hips.position);
-        hips.getWorldPosition(hipsWorld);
-        hipsWorld.y -= feet * (.064 + view.power * .022 + .17 * reach);
-        vessel.getWorldDirection(pole);
-        hipsWorld.x -= pole.z * view.reach * .12 * feet;
-        hipsWorld.z += pole.x * view.reach * .12 * feet;
-        hips.position.copy(hips.parent.worldToLocal(hipsWorld));
+    const sides = ['l', 'r'].map((side, index) => ({
+      side, sign: index === 0 ? 1 : -1,
+      thigh: bones.get('thigh_' + side), knee: bones.get('calf_' + side), foot: bones.get('foot_' + side),
+      flat: bones.get('foot_' + side).getWorldQuaternion(q()).premultiply(hero.getWorldQuaternion(q()).invert()),
+      upper: bones.get('upperarm_' + side), elbow: bones.get('lowerarm_' + side), hand: bones.get('hand_' + side),
+      index: bones.get('index_01_' + side), pinky: bones.get('pinky_01_' + side), middle: bones.get('middle_01_' + side), middleTip: bones.get('middle_03_' + side),
+      palm: v()
+    }));
+    const authoredGrip = new Map();
+    const grip = fighter.lib?.sweep;
+    for (const track of grip?.tracks || []) {
+      if (/^(index|middle|ring|pinky|thumb).*\.quaternion$/.test(track.name)) {
+        authoredGrip.set(bones.get(track.name.slice(0, -11)), q().fromArray(track.createInterpolant().evaluate(grip.duration * .34)));
       }
-      dirty = true;
-      const peak = (t, duration) => ease(t / .18) * (1 - ease((t - (duration - .25)) / .25));
-      if (state === 'board') clip('BoatBoard', time / BOARD_SECONDS, peak(time, BOARD_SECONDS));
-      else if (state === 'exit') {
-        // The supplied hop contains a long airborne recovery. Retain the step and touchdown.
-        clip('BoatExit', .07 + clamp(time / EXIT_SECONDS, 0, 1) * .63, peak(time, EXIT_SECONDS));
-      } else {
-        clip('BoatBalance', .035 + .145 * (.5 + .5 * Math.sin(view.clock * 1.1)), .13 + .36 * view.balance);
-        if (view.recovery > 0) clip('BoatRecovery', 1 - view.recovery, view.recovery * .54);
-        const rowingTime = .16 + (view.reverse > 0 ? view.phase : 1 - view.phase) * .23;
-        clip('BoatRow', rowingTime, view.power * .52, torso, view.side < 0);
-        const spine = bones.get('spine_02');
-        if (spine) {
-          spine.parent.getWorldQuaternion(first).invert();
-          vessel.getWorldQuaternion(second);
-          pole.set(1, 0, 0).applyQuaternion(second).applyQuaternion(first);
-          spine.quaternion.premultiply(scratch.setFromAxisAngle(pole, .27 * reach));
-          pole.set(0, 0, 1).applyQuaternion(second).applyQuaternion(first);
-          spine.quaternion.premultiply(scratch.setFromAxisAngle(pole, view.reach * .15));
-          pole.set(0, 1, 0).applyQuaternion(second).applyQuaternion(first);
-          spine.quaternion.premultiply(scratch.setFromAxisAngle(pole, view.side * view.sweep * view.power * .18));
+    }
+
+    const placement = v(), kneeGuide = v(), footRotation = q();
+    const palmBase = v(), finger = v(), wrist = v(), gripWidth = v(), shaftWorld = v();
+    const lower = v(), upper = v(), shaft = v(), gripOffset = v(), carryRotation = q();
+    const forward = v().set(0, 0, 1), up = v().set(0, 1, 0), elbowGuide = v();
+    function drawOar(vessel, oar, rest, restRotation, view, carry, hold, seat, bladeSurface) {
+      for (const arm of sides) vessel.worldToLocal(arm.middle.getWorldPosition(arm.palm));
+      const low = view.side > 0 ? sides[0] : sides[1];
+      const high = view.side > 0 ? sides[1] : sides[0];
+      const switching = view.fromSide !== view.side && view.change < 1;
+      const transfer = switching ? ease(view.change) : 1;
+      lower.copy(high.palm).lerp(low.palm, transfer);
+      upper.copy(low.palm).lerp(high.palm, transfer);
+      const t = rowTime(view.phase, view.reverse);
+      // Feather above the gunwale during recovery. During the draw, fit the shaft to the
+      // measured palm sweep and the water's current height while clearing the gunwale.
+      const dip = (1 - view.resting) * ease((t - 1.85) / .45)
+        * (1 - ease((t - 3.4) / .52)) * ease(view.change);
+      const paddleSide = lerp(view.fromSide, view.side, transfer);
+      const crossing = 1 - Math.abs(paddleSide);
+      const foreAngle = Math.asin(clamp((lower.z - upper.z) * 2.1, -.55, .55));
+      const heading = paddleSide * (Math.PI / 2 - foreAngle);
+      lower.x = paddleSide * Math.max(lerp(.30, .61, dip), Math.abs(lower.x));
+      lower.y = Math.max(lower.y, lerp(1.25, 1.35, dip)) + .10 * crossing;
+      lower.z = clamp(lower.z, seat.z - .31, seat.z + .53) + .28 * crossing;
+      // The recorded recovery passes close to the torso. Clearance for Sîn's armour
+      // and shoulder is added as the blade feathers, after the loaded stroke.
+      const recovery = ease((t - 3.36) / .26) * (1 - ease((t - 4.04) / .36));
+      lower.z = lerp(lower.z, Math.max(lower.z, seat.z + .19), recovery);
+      lower.y += .08 * recovery;
+      const tipLength = (BLADE_TIP - LOWER_GRIP) * oar.scale.z;
+      const down = clamp((lower.y - bladeSurface + .16) / tipLength, 0, .78);
+      const tilt = lerp(-.12, -down, dip);
+      const horizontal = Math.sqrt(1 - tilt * tilt);
+      shaft.set(Math.sin(heading) * horizontal, tilt, Math.cos(heading) * horizontal);
+      const across = Math.abs(shaft.x);
+      if (across > .1 && shaft.y < 0) {
+        const railDistance = Math.max(0, .93 - Math.abs(lower.x)) / across;
+        lower.y = Math.max(lower.y, .98 - railDistance * shaft.y);
+      }
+      carryRotation.setFromUnitVectors(forward, shaft);
+      // Swing around the draw hand during pickup and stow, keeping the butt off Sîn's lap.
+      gripOffset.set(0, 0, LOWER_GRIP * oar.scale.z);
+      oar.quaternion.copy(restRotation).slerp(carryRotation, carry);
+      oar.position.copy(gripOffset).applyQuaternion(restRotation).add(rest).lerp(lower, carry);
+      oar.position.sub(gripOffset.applyQuaternion(oar.quaternion));
+      const lift = 4 * carry * (1 - carry);
+      oar.position.y += .24 * lift;
+      oar.position.x += .08 * lift;
+      oar.updateWorldMatrix(true, false);
+      oar.getWorldDirection(shaftWorld);
+
+      for (const [bone, rotation] of authoredGrip) if (bone) bone.quaternion.slerp(rotation, hold);
+      for (const arm of sides) {
+        let contact = hold * (arm === low ? 1 : ease((carry - .20) / .55));
+        let gripPoint = arm === low ? LOWER_GRIP : TOP_GRIP;
+        if (switching) {
+          // The previous draw hand supports the shaft as the other hand changes ends.
+          if (arm === high) gripPoint = lerp(LOWER_GRIP, TOP_GRIP, ease((view.change - .20) / .55));
+          else {
+            const release = 1 - ease((view.change - .10) / .24);
+            const regrip = ease((view.change - .55) / .40);
+            contact *= release + regrip;
+            if (release > 0) gripPoint = TOP_GRIP;
+          }
         }
+        if (contact <= 0) continue;
+        oar.localToWorld(target.set(.015, .018, gripPoint));
+        arm.hand.getWorldPosition(wrist);
+        arm.middle.getWorldPosition(palmBase).lerp(arm.middleTip.getWorldPosition(finger), .35).sub(wrist);
+        arm.index.getWorldPosition(gripWidth).sub(arm.pinky.getWorldPosition(placement)).normalize();
+        axis.copy(shaftWorld);
+        if (axis.dot(gripWidth) < 0) axis.negate();
+        turnHand.setFromUnitVectors(gripWidth, axis);
+        // Roll the wrist around the shaft as it swings onto or off its rest.
+        turnHand.premultiply(gripRoll.setFromAxisAngle(shaftWorld, -arm.sign * .95 * lift));
+        arm.hand.getWorldQuaternion(handGoal).premultiply(turnHand);
+        target.sub(palmBase.applyQuaternion(turnHand));
+        // Guide the support elbow away from the butt of the shaft as the wrist rolls at the catch.
+        const clearance = arm === high ? ease((t - 1.70) / .15) * (1 - ease((t - 2.06) / .18)) : 0;
+        arm.elbow.getWorldPosition(elbowGuide);
+        placement.set(arm.sign * .22, -.14, -.09).applyQuaternion(vesselRotation);
+        elbowGuide.addScaledVector(placement, clearance);
+        placement.set(arm.sign * .18, -.24, -.08).applyQuaternion(vesselRotation);
+        elbowGuide.addScaledVector(placement, lift);
+        chain(arm.upper, arm.elbow, arm.hand, target, contact, handGoal, elbowGuide);
+      }
+    }
+    function apply({ state, time, vessel, oar, rest, restRotation, view, seated, pins, carry, hold, seat, bladeSurface }) {
+      for (const [bone, rotation] of saved) rotation.copy(bone.quaternion);
+      pelvisBase.copy(pelvis.position); rootBase.copy(hero.quaternion);
+      dirty = true;
+      if (state === 'board') {
+        play('BoatBoard', time / BOARD_SECONDS * durations.get('BoatBoard'), ease(time / .18) * ease((BOARD_SECONDS - time) / .21));
+      } else if (state === 'exit') {
+        const fraction = clamp(time / EXIT_SECONDS, 0, 1);
+        play('BoatExit', (.07 + fraction * .63) * durations.get('BoatExit'), 1 - ease((fraction - .76) / .24));
       }
 
-      for (const s of ['l', 'r']) {
-        const sign = s === 'l' ? 1 : -1;
-        const { foot } = deckFrames[s];
-        const pin = deckFrames[s];
-        if (foot && feet > 0) {
-          vessel.getWorldQuaternion(handGoal);
-          if (!pin.locked || feet < .9) {
-            foot.getWorldQuaternion(pin.orientation).premultiply(scratch.copy(handGoal).invert());
-            pin.locked = true;
+      vessel.getWorldQuaternion(vesselRotation);
+      hero.quaternion.slerp(vesselRotation, seated);
+      if (seated > 0) {
+        for (const channel of channels) {
+          rowAt(channel, view.side, rowTime(view.phase, view.reverse), sample);
+          if (view.resting > 0) sample.slerp(rowAt(channel, view.side, REST_TIME, oldSample), view.resting);
+          if (view.change < 1) {
+            rowAt(channel, view.fromSide, rowTime(view.fromPhase, view.fromReverse), oldSample);
+            if (view.fromRest > 0) oldSample.slerp(rowAt(channel, view.fromSide, REST_TIME, restSample), view.fromRest);
+            sample.copy(oldSample.slerp(sample, ease(view.change)));
           }
-          handGoal.multiply(pin.orientation);
-          target.set(sign * .255, .55 + .14, sign * .12);
-          hint.set(sign * .37, .95, .9);
-          chain(bones.get('thigh_' + s), bones.get('calf_' + s), foot, vessel.localToWorld(target), vessel.localToWorld(hint), feet, handGoal);
-        } else pin.locked = false;
-        if (foot && pins?.[s]) {
-          vessel.getWorldDirection(hint).multiplyScalar(.5).add(pins[s]);
-          hint.y += .52;
-          chain(bones.get('thigh_' + s), bones.get('calf_' + s), foot, pins[s], hint, pins.weight);
+          channel.bone.quaternion.slerp(sample, seated);
         }
-        if (!oar || hands <= 0) continue;
-        const hand = bones.get('hand_' + s), middle = bones.get('middle_01_' + s);
-        const upperArm = bones.get('upperarm_' + s), lowerArm = bones.get('lowerarm_' + s);
-        if (!hand || !middle || !upperArm || !lowerArm) continue;
-        const contact = hands * (s === 'l' ? ease((carry - .16) / .65) : 1);
-        if (contact <= 0) continue;
-        target.set(0, 0, GRIP - sign * .17 * view.side);
-        oar.localToWorld(target);
-        hint.set(sign * .58, .91, .33);
-        vessel.localToWorld(hint);
-        // Align the palm's finger line along the shaft before compensating wrist-to-palm distance.
-        oar.getWorldDirection(shaftAxis);
-        oarAxis.copy(shaftAxis);
-        hand.getWorldPosition(handOrigin);
-        middle.getWorldPosition(palm);
-        palmOffset.copy(palm).sub(handOrigin);
-        palmAxis.copy(palmOffset).normalize();
-        if (palmAxis.dot(oarAxis) < 0) oarAxis.negate();
-        hand.getWorldQuaternion(handGoal);
-        const palmTurn = scratch.setFromUnitVectors(palmAxis, oarAxis);
-        handGoal.premultiply(palmTurn);
-        target.sub(palmOffset.applyQuaternion(palmTurn).multiplyScalar(.84));
-        // The support hand can slide up the grip during the far-side catch. Keep the wrist target on the
-        // shaft's line even when the nominal grip is outside this arm's reach.
-        if (sign * view.side > 0) {
-          upperArm.getWorldPosition(a);
-          lowerArm.getWorldPosition(b);
-          const armReach = a.distanceTo(b) + b.distanceTo(handOrigin) - .025;
-          const along = delta.copy(target).sub(a).dot(shaftAxis);
-          const crossSq = Math.max(0, delta.lengthSq() - along * along);
-          const reachable = Math.sqrt(Math.max(0, armReach * armReach - crossSq));
-          target.addScaledVector(shaftAxis, -clamp(along - reachable, 0, .22));
+        pelvis.getWorldPosition(placement);
+        placement.lerp(vessel.localToWorld(target.copy(seat)), seated);
+        pelvis.position.copy(pelvis.parent.worldToLocal(placement));
+        for (const leg of sides) {
+          target.set(leg.sign * .22, .68, seat.z + .44);
+          kneeGuide.set(leg.sign * .22, seat.y, seat.z + .52);
+          footRotation.copy(vesselRotation).multiply(leg.flat);
+          chain(leg.thigh, leg.knee, leg.foot, vessel.localToWorld(target), seated, footRotation, vessel.localToWorld(kneeGuide));
         }
-        chain(upperArm, lowerArm, hand, target, hint, contact, handGoal);
-        for (const [name, quat] of grip) if (name.endsWith('_' + s)) bones.get(name)?.quaternion.slerp(quat, contact);
+      }
+      for (const leg of sides) if (pins?.[leg.side]) {
+        kneeGuide.copy(pins[leg.side]).addScaledVector(up, .52);
+        kneeGuide.addScaledVector(vessel.getWorldDirection(placement), .4);
+        chain(leg.thigh, leg.knee, leg.foot, pins[leg.side], pins.weight, null, kneeGuide);
+      }
+      if (hold > 0) drawOar(vessel, oar, rest, restRotation, view, carry, hold, seat, bladeSurface);
+      else {
+        oar.position.copy(rest);
+        oar.quaternion.copy(restRotation);
       }
     }
     return { restore, apply };
   }
 
-  const api = { controller, poseLayer, ease, blend, angle, BOARD_SECONDS, EXIT_SECONDS, HANDLE_SECONDS };
+  const api = { controller, poseLayer, clamp, blend, ease, angle, BOARD_SECONDS, EXIT_SECONDS, HANDLE_SECONDS,
+    SIT_SECONDS, STAND_SECONDS, BLADE_TIP, BLADE_HEEL };
   root.SinIrkallaBoat = api;
-  if (typeof module === 'object') module.exports = api;
-})(globalThis);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);

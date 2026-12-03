@@ -21,7 +21,7 @@
        no dust, veils or particles), golden sun glints, depth absorption along the view path.
    Interaction (local, analytic, no simulation): the boat's Kelvin wake and turbulent stern trail from a
      short history of its positions, the bow wave and hull contact foam, paddle rings at each blade entry and
-     exit, splash froth. A depth-only hull mask keeps the water out of the boat.
+     exit, splash froth. The opaque hull provides its own water occlusion.
    Classic script; reads window.THREE only inside create(). */
 (function (root) {
   'use strict';
@@ -172,11 +172,13 @@
         float spd = clamp(abs(uBoat.w) / 4.5, 0.0, 1.3);
         float v = dot(rel, fwd), u = dot(rel, vec2(fwd.y, -fwd.x));
         float e = length(vec2(u / uBoatSize.y, v / uBoatSize.x));
-        float ring = exp(-pow((e - 1.0) / 0.075, 2.0));
+        float collar = (e - 1.0) / 0.075;
+        float ring = exp(-collar * collar);
         float bow = smoothstep(0.1, 0.9, v / uBoatSize.x) * spd;
         foam += ring * (0.18 + 0.9 * bow) * smoothstep(0.25, 0.7, fTex + 0.35 * bow);
         // the bow pushes a low wave out to the sides
-        float bowWave = exp(-pow((e - 1.25 - 0.25 * spd) / 0.22, 2.0)) * smoothstep(-0.2, 0.8, v / uBoatSize.x);
+        float bowDist = (e - 1.25 - 0.25 * spd) / 0.22;
+        float bowWave = exp(-bowDist * bowDist) * smoothstep(-0.2, 0.8, v / uBoatSize.x);
         slope += normalize(rel + 1e-4) * bowWave * spd * 0.22;
         #ifndef WATER_LOW
         // the trail: nearest segment of the recent track behind the stern
@@ -214,7 +216,8 @@
         if (age < 0.0 || age > 3.2 || r.w <= 0.0) continue;
         vec2 o = p - r.xy;
         float d = length(o), R = 0.12 + 1.05 * sqrt(age) * 0.9;
-        float env = exp(-pow((d - R) / (0.1 + 0.1 * age), 2.0)) * exp(-age * 1.15) * r.w;
+        float ringDist = (d - R) / (0.1 + 0.1 * age);
+        float env = exp(-ringDist * ringDist) * exp(-age * 1.15) * r.w;
         slope += (o / max(d, 1e-3)) * env * sin((d - R) * 16.0) * 0.45;
         foam += exp(-d * d / (0.05 + 0.25 * age)) * exp(-age * 2.6) * r.w * 0.9 * smoothstep(0.2, 0.6, fTex + 0.3);
       }
@@ -234,7 +237,8 @@
       vec2 vf = normalize(vWorld.xz - cameraPosition.xz + 1e-4), vs = vec2(vf.y, -vf.x);
       float nA = dot(N.xz, vf), nS = dot(N.xz, vs), rk = 0.0025 + 1.0 / max(dist, 2.0);
       vec2 ruv = rc.xy / max(rc.w, 1e-4) + vec2(nS * rk * 1.6, nA * (rk * 1.6 + 0.05));
-      float inR = smoothstep(0.0, 0.04, ruv.x) * smoothstep(1.0, 0.96, ruv.x) * smoothstep(0.0, 0.04, ruv.y) * smoothstep(1.0, 0.96, ruv.y) * step(0.0, rc.w);
+      vec2 border = smoothstep(vec2(0.0), vec2(0.04), ruv) * (1.0 - smoothstep(vec2(0.96), vec2(1.0), ruv));
+      float inR = border.x * border.y * step(0.0, rc.w);
       vec3 mirror = texture2D(uRefl, clamp(ruv, 0.002, 0.998)).rgb;
       #ifndef WATER_LOW
         // the streaks: two more reads along the screen's vertical, their spread from the swell's slope
@@ -589,28 +593,11 @@
       stats.rung = rung;
     }
 
-    // ---- hull mask: the inside of the boat writes depth only, before the water (no water inside the hull)
-    function hullMask(length, beam, height) {
-      const s = new T.Shape(), n = 28;
-      for (let i = 0; i <= n; i++) {
-        const a = i / n * Math.PI * 2, c = Math.cos(a), si = Math.sin(a);
-        // a boat planform: full amidships, drawn in to points at bow and stern
-        const w = beam / 2 * Math.sign(si) * Math.pow(Math.abs(si), 0.8);
-        s[i ? 'lineTo' : 'moveTo'](w, length / 2 * c);
-      }
-      const g = new T.ShapeGeometry(s).rotateX(Math.PI / 2).translate(0, height, 0);
-      const m = new T.Mesh(g, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true, side: T.DoubleSide }));
-      m.name = 'IRK_BoatWaterMask';
-      m.renderOrder = 1;
-      m.userData.noReflect = true;
-      return m;
-    }
-
     let disposed = false;
     return {
       mesh, material, uniforms, colours: COLOURS, waves: WAVES, stats, layer: LAYER,
       ready: () => loadTextures(),
-      setField, setEnvironment, frame, render: renderReflection, setBoat, addRing, heightAt, hullMask,
+      setField, setEnvironment, frame, render: renderReflection, setBoat, addRing, heightAt,
       reflectionCamera: () => refl?.camera,
       reflection: () => refl && { ...refl.stats, rung, scale: LADDER[rung].scale, every: LADDER[rung].every, on: uniforms.uReflOn.value },
       setQuality(r, lock = true) { rung = clamp(r | 0, 0, LADDER.length - 1); lockRung = lock; if (!LADDER[rung].every) uniforms.uReflOn.value = 0; },
