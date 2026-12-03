@@ -178,5 +178,16 @@ test('wiring: the game loads the city, its assets exist, the dev hub is never ca
   for (const m of src.matchAll(/'(assets\/[^']+\.(?:glb|JPG))'/g)) assert.ok(fs.existsSync(path.join(ROOT, m[1])), m[1]);
   const terrain = fs.readFileSync(path.join(ROOT, 'irkalla-terrain.js'), 'utf8');
   assert.match(terrain, /irkU4Plan/);
-  assert.match(terrain, /irkU4Paving/);
+  assert.match(terrain, /irkU4Atlas/);
+});
+
+test('the terrain\'s program fits a phone: at most 16 texture units with the standard material\'s three', () => {
+  // an iPhone's GPU gives a fragment shader 16 texture units; past that the program does not link and the ground
+  // is not drawn at all. The standard material adds envMap, dfgLUT and the sun's shadow map.
+  const terrain = fs.readFileSync(path.join(ROOT, 'irkalla-terrain.js'), 'utf8');
+  const samplers = [...terrain.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?\w*sampler\w*\s+(\w+)/g)].map(m => m[1]);
+  assert.ok(samplers.length + 3 <= 16, `${samplers.length} samplers + 3: ${samplers.join(', ')}`);
+  // the city's two photographs are read from one stacked texture
+  const src = fs.readFileSync(path.join(ROOT, 'irkalla-u4.js'), 'utf8');
+  assert.match(src, /stackImages\(T, ground\.value, paving\.value\)/);
 });

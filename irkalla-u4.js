@@ -722,6 +722,22 @@
     for (const t of textures) t.dispose();
   }
 
+  // Two photographs stacked in one texture (the first over the second), each one's place in it as UV scale and
+  // offset (flipY, as the images were): [sx, sy, ox, oy]
+  function stackImages(T, top, bottom) {
+    const a = top.image, b = bottom.image, W = Math.max(a.width, b.width), H = a.height + b.height;
+    const canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    const g = canvas.getContext('2d');
+    g.drawImage(a, 0, 0);
+    g.drawImage(b, 0, a.height);
+    const texture = new T.CanvasTexture(canvas);
+    texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = 8;
+    texture.minFilter = T.LinearMipmapLinearFilter; texture.generateMipmaps = true;
+    texture.name = 'U4_GroundAtlas';
+    return { texture, soil: [a.width / W, a.height / H, 0, b.height / H], paving: [b.width / W, b.height / H, 0, 0] };
+  }
+
   function create(T, ctx) {
     const I = root.SinIrkalla, a = I.ANCHOR.U4, group = new T.Group();
     group.name = 'U4_Kurnugi_City';
@@ -782,7 +798,6 @@
       const failure = results.find(r => r.status === 'rejected');
       if (failure) throw failure.reason;
       for (const t of textures) { t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; }
-      paving.value.anisotropy = 8;
       for (const m of models) m.updateMatrixWorld(true);
       const find = name => { for (const m of models) { const o = m.getObjectByName(name); if (o) return o; } return null; };
       const matrix = new T.Matrix4(), rotation = new T.Quaternion(), tilt = new T.Quaternion(), position = new T.Vector3(), sizing = new T.Vector3(), euler = new T.Euler();
@@ -877,7 +892,11 @@
       planMap.wrapS = planMap.wrapT = T.ClampToEdgeWrapping; planMap.colorSpace = T.NoColorSpace; planMap.needsUpdate = true;
       planMap.name = 'U4_GroundPlan';
       textures.push(planMap);
-      ctx.material().userData.setU4Ground?.({ map: ground.value, paving: paving.value, plan: planMap, planRect: mask.rect,
+      // the soils and the pavements in one texture (the terrain's program keeps within a phone's 16 samplers)
+      const stack = stackImages(T, ground.value, paving.value);
+      textures.push(stack.texture);
+      for (const t of [ground.value, paving.value]) { t.dispose(); textures.splice(textures.indexOf(t), 1); }
+      ctx.material().userData.setU4Ground?.({ atlas: stack.texture, soil: stack.soil, paving: stack.paving, plan: planMap, planRect: mask.rect,
         medallions: city.ground.medallions, courts: city.ground.courts, origin: a, direction: lightDirection, layers: layers.value });
       group.updateMatrixWorld(true);
       stair = [];

@@ -88,8 +88,11 @@
     // Kurnugi (irkalla-u4.js): the soils of "خامات ارضية اللاعودة" (a 4 x 3 atlas) and the pavements of
     // "خامات ارضية اللاعوده 2" laid from the city's ground plan (R processional way, G plazas and streets,
     // B floors, A the city's ground). Explicit gradients: no mip seams at the tile borders.
+    // Both photographs share one texture (irkalla-u4.js stacks them): this program stays within the 16 samplers
+    // of a phone's GPU (iPhone), with the three of the standard material (envMap, dfgLUT, the sun's shadow).
     uniform sampler2D irkU4Atlas;
-    uniform sampler2D irkU4Paving;
+    uniform vec4 irkU4SoilXf;            // the soils' place in the shared texture: scale xy, offset zw
+    uniform vec4 irkU4PaveXf;            // the pavements' place
     uniform sampler2D irkU4Plan;
     uniform vec4 irkU4Frame;             // origin x, z; the axis direction
     uniform vec4 irkU4PlanRect;          // u0, v0, width, depth
@@ -108,7 +111,8 @@
     // a soil cell, its photographed vignette (dark by up to 28 % at the border: a grid from afar) evened out
     vec3 irkU4Soil(vec2 p, vec2 cell, vec2 gx, vec2 gy, float vignette) {
       vec2 k = vec2(.86 / 4., .86 / 3.), f = fract(p);
-      vec3 c = textureGrad(irkU4Atlas, (cell + .07) / vec2(4., 3.) + f * k, gx * k, gy * k).rgb;
+      vec2 s = irkU4SoilXf.xy;
+      vec3 c = textureGrad(irkU4Atlas, ((cell + .07) / vec2(4., 3.) + f * k) * s + irkU4SoilXf.zw, gx * k * s, gy * k * s).rgb;
       float r = max(abs(f.x - .5), abs(f.y - .5));
       return c / (1. - vignette * smoothstep(.06, .5, r));
     }
@@ -117,8 +121,8 @@
       vec2 f = fract(p), id = floor(p);
       vec2 flip = step(.5, vec2(irkHash(id + 3.1), irkHash(id + 7.9))) * mirror;
       f = mix(f, 1. - f, flip);
-      vec2 k = r.zw * .99;
-      return textureGrad(irkU4Paving, r.xy + r.zw * .005 + f * k, gx * k, gy * k).rgb;
+      vec2 k = r.zw * .99, s = irkU4PaveXf.xy;
+      return textureGrad(irkU4Atlas, (r.xy + r.zw * .005 + f * k) * s + irkU4PaveXf.zw, gx * k * s, gy * k * s).rgb;
     }
     // the city's ground at p (U4 frame, metres); gx, gy its screen gradients
     vec3 irkU4City(vec2 p, vec4 plan, vec2 gx, vec2 gy) {
@@ -167,8 +171,9 @@
         float w = smoothstep(-.1, .5, e + (n3 - .5) * .5) * (1. - .55 * smoothstep(.62, .86, wear));
         if (w <= .003) continue;
         vec4 r = m.w < .5 ? U4_SUN : m.w < 1.5 ? U4_ROSETTE : U4_STAR;
-        vec2 k = r.zw * .99 / (2. * m.z);
-        c = mix(c, textureGrad(irkU4Paving, r.xy + r.zw * .005 + clamp(d, 0., 1.) * r.zw * .99, gx * k, gy * k).rgb * .95, w);
+        vec2 k = r.zw * .99 / (2. * m.z) * irkU4PaveXf.xy;
+        vec2 uv = (r.xy + r.zw * .005 + clamp(d, 0., 1.) * r.zw * .99) * irkU4PaveXf.xy + irkU4PaveXf.zw;
+        c = mix(c, textureGrad(irkU4Atlas, uv, gx * k, gy * k).rgb * .95, w);
       }
       return c;
     }
@@ -405,7 +410,7 @@
     const blank = new T.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blank.needsUpdate = true;
     const uniforms = {
       irkU4Atlas: { value: blank }, irkU4Frame: { value: new T.Vector4() }, irkU4On: { value: 0 }, irkU4View: { value: 0 },
-      irkU4Paving: { value: blank }, irkU4Plan: { value: blank }, irkU4PlanRect: { value: new T.Vector4(0, 0, 1, 1) },
+      irkU4SoilXf: { value: new T.Vector4(1, 1, 0, 0) }, irkU4PaveXf: { value: new T.Vector4(1, 1, 0, 0) }, irkU4Plan: { value: blank }, irkU4PlanRect: { value: new T.Vector4(0, 0, 1, 1) },
       irkU4Med: { value: [0, 1, 2].map(() => new T.Vector4()) }, irkU4Courts: { value: [0, 1].map(() => new T.Vector4()) },
       irkNormals: { value: normals }, irkNormalRect: { value: new T.Vector4(...normals.userData.rect) },
       irkRootRot: { value: new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationY(rootRotation)) },
@@ -450,10 +455,11 @@
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
           if (irkN.y > -1.5) { normal = normalize((viewMatrix * vec4(irkRootRot * irkN, 0.0)).xyz); nonPerturbedNormal = normal; }`);
     };
-    m.customProgramCacheKey = () => 'irk-terrain-32';
+    m.customProgramCacheKey = () => 'irk-terrain-33';
     m.userData.setU4Ground = data => {
-      uniforms.irkU4Atlas.value = data?.map || blank;
-      uniforms.irkU4Paving.value = data?.paving || blank;
+      uniforms.irkU4Atlas.value = data?.atlas || blank;
+      uniforms.irkU4SoilXf.value.fromArray(data?.soil || [1, 1, 0, 0]);
+      uniforms.irkU4PaveXf.value.fromArray(data?.paving || [1, 1, 0, 0]);
       uniforms.irkU4Plan.value = data?.plan || blank;
       uniforms.irkU4On.value = data ? 1 : 0;
       if (data) uniforms.irkU4Frame.value.set(data.origin[0],data.origin[2],...data.direction);

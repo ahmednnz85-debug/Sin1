@@ -44,11 +44,18 @@ async function open(browser) {
   page.on('console', m => {
     if (m.type() === 'error') log.errors.push('console: ' + m.text().slice(0, 400));
     if (m.type() === 'warning' && /shader|program|irk|u4|texture|gltf|ktx/i.test(m.text())) log.warnings.push(m.text().slice(0, 300));
+    // past the phone's texture units (below) a program does not link on an iPhone: the ground vanishes
+    if (/texture units/i.test(m.text())) log.errors.push('iPhone limit: ' + m.text().slice(0, 300));
   });
   page.on('requestfailed', r => log.failed.push(r.url().slice(-140)));
   page.on('response', r => { if (r.status() >= 400) log.notFound.push(r.status() + ' ' + decodeURIComponent(r.url()).slice(-140)); });
   await page.addInitScript(() => {
     try { Object.defineProperty(Performance.prototype, 'memory', { get() { return undefined; }, configurable: true }); } catch (_) {}
+    // an iPhone's GPU: 16 texture units per fragment shader (this browser has more); three.js warns past it
+    for (const C of [self.WebGL2RenderingContext, self.WebGLRenderingContext].filter(Boolean)) {
+      const get = C.prototype.getParameter;
+      C.prototype.getParameter = function (p) { const v = get.call(this, p); return p === 0x8872 ? Math.min(16, v) : v; };
+    }
     window.__gt = 0; let last = 0; const f = ts => { if (last) window.__gt += Math.min(0.05, (ts - last) / 1000); last = ts; requestAnimationFrame(f); }; requestAnimationFrame(f);
   });
   // --swap DIR: serve these modules from DIR instead (the same cameras over an earlier Kurnugi, for comparisons)
