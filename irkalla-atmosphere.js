@@ -126,7 +126,7 @@
     const turn = new T.Quaternion().setFromUnitVectors(sky.sun, targetSun);
     const reflectingLight = new T.Vector3(-heading.x - heading.z * .65, .68, -heading.z + heading.x * .65).normalize();
     const rotation = new T.Quaternion(), swing = new T.Quaternion(), sun = new T.Vector3(), bounce = new T.Vector3();
-    const fog = scene.fog, baseFog = fog.color.clone(), dust = new T.Color(sunsetLook ? 0x98715f : 0x686570);
+    const fog = scene.fog, baseFog = fog.color.clone(), dust = new T.Color(sunsetLook ? 0x8d7468 : 0x686570);
     const base = { sky: scene.backgroundIntensity, environment: scene.environmentIntensity, near: fog.near, far: fog.far,
       fill: fill?.intensity, key: key?.intensity };
     const uniforms = { panorama: { value: sky.texture }, toPanorama: { value: new T.Matrix3() },
@@ -185,8 +185,8 @@
       scene.environmentIntensity = T.MathUtils.lerp(base.environment, sunsetLook ? .74 : .44, weight);
       if (scene.fog === fog) {
         fog.color.copy(baseFog).lerp(dust, weight);
-        fog.near = T.MathUtils.lerp(base.near, sunsetLook ? 5 : -135, weight);
-        fog.far = T.MathUtils.lerp(base.far, sunsetLook ? 455 : 1770, weight);
+        fog.near = T.MathUtils.lerp(base.near, sunsetLook ? 16 : -135, weight);
+        fog.far = T.MathUtils.lerp(base.far, sunsetLook ? 505 : 1770, weight);
       }
       if (fill) fill.intensity = T.MathUtils.lerp(base.fill, sunsetLook ? 1.78 : 1.14, weight);
       if (key) {

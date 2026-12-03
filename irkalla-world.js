@@ -89,7 +89,9 @@
     { id: 'U2-spur', m: 26, pts: [[-526, -302, 28.9, 10], [-470, -350, 24.5, 9], [-410, -392, 19.5, 9], [-340, -430, 14, 10]] },
     // East bank: arrival mooring E → Kurnugi.
     { id: 'U4-road', m: 20, pts: [[688, -1312, 3, 10], [722, -1270, 6.5, 11], [760, -1216, 12.5, 12], [804, -1160, 16, 13], [848, -1100, 18, 14]] },
-    { id: 'U4-east', m: 20, pts: [[848, -1100, 18, 8], [930, -1236, 20, 8], [1010, -1150, 23.5, 8], [992, -1018, 22, 9], [906, -958, 20, 9]] },
+    // Bend around the original portal piers before joining the east terrace road.
+    { id: 'U4-east', m: 20, pts: [[848, -1100, 18, 8], [862.6,-1115.6,18,8], [867.1,-1131.4,18.2,8],
+      [930, -1236, 20, 8], [1010, -1150, 23.5, 8], [992, -1018, 22, 9], [906, -958, 20, 9]] },
     { id: 'U4-west', m: 20, pts: [[804, -1160, 16, 8], [700, -1150, 16.5, 8], [652, -1060, 20, 8], [680, -985, 22, 10]] },
     // U5 — the valley chain through the Seven Gates (half width at each gate = the gate's 18 m).
     { id: 'U5-a', m: 18, pts: [[848, -1100, 18, 13], [760, -1030, 20, 12], [680, -985, 22, 12], [636, -960, 23, 15], [600, -940, 24, 18]] },
@@ -1544,8 +1546,12 @@
           const u2 = districts.find(d => d.id === 'U2');
           districts.push(root.SinIrkallaU3.create(T, { grid: visGrid, material: () => materials.terrain, root: rootNode, renderer: () => renderer,
             water: () => water, avoid: u2 ? u2.comp.photo : [],
-            excludes: U4 && ((x,z,pad) => U4.within(ANCHOR.U4,x,z,pad) || U4.backdrop(ANCHOR.U4,x,z,pad)),
+            excludes: U4 && ((x,z,pad) => U4.exclusion(ANCHOR.U4,x,z,pad)),
             scanRange: U4 && ((x,z) => lerp(2400,110,U4.lightWeight(ANCHOR.U4,x,z))) }));
+        }
+        if (U4 && visGrid.h !== grid.h) for (let j=0;j<NZ;j++) for (let i=0;i<NX;i++) {
+          const x = WORLD.minX + i * WORLD.cell, z = -j * WORLD.cell;
+          if (U4.exclusion(ANCHOR.U4,x,z)) visGrid.h[j*NX+i] = grid.h[j*NX+i];
         }
         // the shared terrain material: one kingdom normal texture from the shown surface (all LODs lit alike)
         if (Terrain) {
@@ -1565,11 +1571,6 @@
         }
         let u4 = null;
         if (U4 && Terrain) {
-          // U3 shapes its own visual copy. Restore the U4 floor from the unchanged collision grid.
-          if (visGrid.h !== grid.h) for (let j=0;j<NZ;j++) for (let i=0;i<NX;i++) {
-            const x = WORLD.minX + i * WORLD.cell, z = -j * WORLD.cell;
-            if (U4.within(ANCHOR.U4,x,z,14)) visGrid.h[j*NX+i] = grid.h[j*NX+i];
-          }
           u4 = U4.create(T,{ grid,material:()=>materials.terrain,root:rootNode,renderer:()=>renderer });
           U4_BOXES.push(...u4.boxes);
           grid.u4Floor = u4.floorAt;

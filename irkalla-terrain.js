@@ -162,6 +162,23 @@
         float m2 = b2.b * (1.0 - sb.b), mm = sb.b + m2;
         if (mm > 0.0) { float w2 = m2 / mm; sa = mix(sa, a2, w2); sb = mix(sb, b2, w2); sb.b = mm; irkW2 = w2; }
       }
+      vec2 p4 = vec2(0.0);
+      float land4 = 0.0;
+      if (irkU4On > 0.5 && inGrid) {
+        vec2 d4 = vIrkLocal.xz - irkU4Frame.xy;
+        p4 = vec2(dot(d4,vec2(-irkU4Frame.w,irkU4Frame.z)),dot(d4,irkU4Frame.zw));
+        land4 = (1.0-smoothstep(149.,197.,abs(p4.x))) *
+          smoothstep(-164.,-104.,p4.y) * (1.0-smoothstep(205.,257.,p4.y));
+        if (land4 > .003) {
+          float weathering = irkNoise(p4 / 22.0);
+          float scree = smoothstep(.04,.38,1.0-irkN.y);
+          float soil = mix(.38,.67,weathering) * (1.0-.82*scree);
+          float rubble = mix(.19,.44,weathering) * (1.0-.41*scree);
+          float cracked = (1.0-weathering)*.36*(1.0-scree);
+          sa = mix(sa,vec4(cracked,soil,rubble,0.),land4);
+          sb = mix(sb,vec4(0.,.12,1.,1.),land4);
+        }
+      }
       if (sb.b > 0.003) {
         irkMask = sb.b; irkAO = mix(1.0, sb.a, irkMask);
         if (irkMask > 0.003) {
@@ -250,7 +267,7 @@
             // the second district's grade: one warm ochre-brown family for every layer (the scans' own palette),
             // the pale dust a little darker; the texture's contrast kept (luminance times the tint)
             // (over the river corridor, whichever district's splat paints it: the landing at A is U2's)
-            float gw = irkGrade2.a * smoothstep(0.0, 120.0, min(min(irkP.x - irkGradeRect.x, irkGradeRect.z - irkP.x), min(irkGradeRect.y - irkP.z, irkP.z - irkGradeRect.w)));
+            float gw = irkGrade2.a * (1.0-land4) * smoothstep(0.0, 120.0, min(min(irkP.x - irkGradeRect.x, irkGradeRect.z - irkP.x), min(irkGradeRect.y - irkP.z, irkP.z - irkGradeRect.w)));
             if (gw > 0.0) {
               float la = dot(a, vec3(0.299, 0.587, 0.114));
               // the pale dust and sand darkened most (they read as snow under the open sky next to the scans)
@@ -283,11 +300,9 @@
       // the greybox outside the district keeps the exposure it had under the test lights (the kingdom sky's key
       // and image-based fill are brighter): its colour is scaled, the district's PBR layers are not
       diffuseColor.rgb = mix(irkAlbedo * irkGreybox, irkAlbedo, irkMask) * irkAO;
-      if (irkU4On > 0.5) {
-        vec2 d4 = vIrkLocal.xz - irkU4Frame.xy;
-        vec2 p4 = vec2(dot(d4,vec2(-irkU4Frame.w,irkU4Frame.z)),dot(d4,irkU4Frame.zw));
-        float mask4 = (1. - smoothstep(37.,57.,abs(p4.x))) * smoothstep(-65.,-47.,p4.y) *
-          (1. - smoothstep(54.,72.,p4.y));
+      if (land4 > .003) {
+        float mask4 = (1. - smoothstep(37.,79.,abs(p4.x))) * smoothstep(-100.,-47.,p4.y) *
+          (1. - smoothstep(54.,101.,p4.y));
         if (mask4 > 0.) {
           diffuseColor.rgb = mix(diffuseColor.rgb, irkU4Ground(p4) * vec3(.98,.92,.87), mask4);
           irkRough = mix(irkRough,.95,mask4);
@@ -350,9 +365,11 @@
               vec2 u4d = position.xz - irkU4Frame.xy;
               float u4v = dot(u4d,irkU4Frame.zw);
               float u4u = abs(dot(u4d,vec2(-irkU4Frame.w,irkU4Frame.z)));
-              float beyondWalls = max(smoothstep(52.,104.,u4v),smoothstep(54.,132.,u4u));
-              float horizon = beyondWalls * smoothstep(-68.,-22.,u4v);
-              transformed.y = mix(transformed.y,min(transformed.y,20.5),horizon * irkU4View);
+              float rim = max(smoothstep(75.,112.,u4u),smoothstep(67.,112.,u4v));
+              float beyondScans = max(smoothstep(213.,251.,u4v),smoothstep(154.,190.,u4u));
+              float ceiling = mix(32.5,21.2,beyondScans);
+              transformed.y = mix(transformed.y,min(transformed.y,ceiling),
+                rim * smoothstep(-122.,-78.,u4v) * irkU4View);
             }
             vIrkLocal = transformed; vIrkN = objectNormal;
           #endif`);
@@ -363,11 +380,13 @@
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
           if (irkN.y > -1.5) { normal = normalize((viewMatrix * vec4(irkRootRot * irkN, 0.0)).xyz); nonPerturbedNormal = normal; }`);
     };
-    m.customProgramCacheKey = () => 'irk-terrain-29';
+    m.customProgramCacheKey = () => 'irk-terrain-30';
     m.userData.setU4Ground = data => {
       uniforms.irkU4Atlas.value = data?.map || blank;
       uniforms.irkU4On.value = data ? 1 : 0;
       if (data) uniforms.irkU4Frame.value.set(data.origin[0],data.origin[2],...data.direction);
+      u4Layers = data?.layers || null;
+      applyLayers();
     };
     m.userData.uniforms = uniforms;
     m.userData.blank = [blank, blankArray];
@@ -375,8 +394,9 @@
     // set is the kingdom's shared one, irkalla-assets.js): slot 1 (U2), slot 2 (U3); the arrays stay bound
     // while either slot is on
     const slots = [null, null];
+    let u4Layers = null;
     function applyLayers() {
-      const L = slots[0] || slots[1];
+      const L = slots[0] || slots[1] || u4Layers;
       if (!L) {
         uniforms.irkGAlb.value = uniforms.irkGNrh.value = uniforms.irkRAlb.value = uniforms.irkRNrh.value = blankArray;
       } else {
