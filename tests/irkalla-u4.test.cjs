@@ -89,10 +89,33 @@ test('the gates open: the royal gate\'s and the portal\'s passages are free unde
   }
 });
 
+// is the point (u, v) inside a piece's footprint (grown by g)?
+function under(p, u, v, g = 0) {
+  const c = Math.cos(p.yaw - U4.heading - Math.PI), sn = Math.sin(p.yaw - U4.heading - Math.PI);
+  const x = (u - p.u) * c + (v - p.v) * sn, z = -(u - p.u) * sn + (v - p.v) * c;
+  return Math.abs(x) <= p.size[0] / 2 + g && Math.abs(z) <= p.size[2] / 2 + g;
+}
+
 test('the walled causeway: from the landing at mooring E to the royal gate, walled on both sides, open between', () => {
   const E = I.PLAN.landmarks.moorings.find(m => m.id === 'E'), [su, sv] = U4.local(a, ...E.shore);
-  const walls = city.pieces.filter(p => p.tag === 'causeway' && !/Brazier|Rubble/.test(p.name));
-  for (const sgn of [-1, 1]) assert.ok(walls.filter(p => Math.sign(p.u - 1.5) === sgn).length >= 8, 'walls on side ' + sgn);
+  const walls = city.pieces.filter(p => p.tag === 'causeway' && !/Brazier/.test(p.name));
+  assert.ok(!walls.some(p => /Rubble|Ruined|Pilaster/.test(p.name) || p.tilt), 'whole walls only: no heaps, ruins or leaning pieces');
+  // both curtains run unbroken from the royal gate's face to the landing gate's bastions
+  const gate = city.pieces.find(p => p.name === 'Royal_Fortress_Gate');
+  const landing = city.pieces.find(p => p.name === 'Twin_Lamassu_Portal' && p.v < -200);
+  const bastions = city.pieces.filter(p => p.name === 'Battered_Corner_Tower' && p.v < -200);
+  assert.equal(bastions.length, 2);
+  const L = Math.hypot(landing.u, landing.v + 150), tu = landing.u / L, tv = (landing.v + 150) / L;
+  for (const sgn of [-1, 1]) {
+    let open = 0, n = 0;
+    for (let s = -3; s <= L; s += .5) {
+      const u = tu * s + tv * sgn * 16, v = -150 + tv * s - tu * sgn * 16;
+      if (![...walls, gate, ...bastions].some(p => under(p, u, v, .05))) open++;
+      n++;
+    }
+    assert.equal(open, 0, `side ${sgn}: ${open * .5} m open`);
+    assert.ok(walls.filter(p => Math.sign(p.u - 1.5) === sgn).length >= 6, 'walls on side ' + sgn);
+  }
   // the floor is level across the walled way and climbs walkably from the shore to the gate
   let prev = null;
   for (let v = Math.ceil(sv) + 2; v <= -150; v += 1) {

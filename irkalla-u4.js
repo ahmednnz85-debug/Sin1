@@ -2,9 +2,9 @@
 
    The fortress kit ("اسوار ارض اللاعوده.glb") rings the city: corner bastions, the royal gate where the road from
    the river arrives, a lamassu portal toward the Seven Gates, breaches where the old roads leave, the temple gate
-   set in the back wall between two bastions. From the landing at mooring E a walled causeway climbs to the royal
-   gate: a lamassu gate over the quay, its walls fallen in stretches. The ruins collection ("اثاث ارض اللاعودة.glb")
-   fills the quarters on both sides of the processional axis: walled courts, colonnades, a round dais of fire bowls,
+   set in the back wall between two bastions. From a lamassu gate over the landing at mooring E a causeway climbs
+   to the royal gate between two unbroken curtains of relief walls and gallery towers. The ruins collection
+   ("اثاث ارض اللاعودة.glb") fills the quarters on both sides of the processional axis: walled courts, colonnades, a round dais of fire bowls,
    the colossal lamassu, a leaning stela, the dead tree, and the foundations of the fallen houses. The fire bowls
    stand cold (their flames are not drawn). Both models are drawn as authored
    (no simplified copies): instanced per template, each placement culled by the camera's frustum and the small props by
@@ -337,20 +337,20 @@
       for (let b = 0; b < nb; b++) {
         if (b) {
           const [u, v] = at(s + T / 2);
-          const t = add('Open_Gallery_Tower', u, v, kit, rot, { keep: true, shadow: kit === KIT, fit: .9, fitD: .9, tag: 'tower' });
-          if (t && o.banners && hash(seed + b * 3.1) > .35) banner(t, rot);
+          const t = add('Open_Gallery_Tower', u, v, kit, rot, { keep: true, shadow: o.shadow ?? kit === KIT, fit: .9, fitD: .9, tag: o.tag || 'tower' });
+          if (t && o.banners && (o.banners === 'all' || hash(seed + b * 3.1) > .35)) banner(t, rot);
           s += T;
         }
         if (Lb < SIZE.Priest_Relief_Wall[0] * kit * .7) {          // a short bay: one pilaster
           const [u, v] = at(s + Lb / 2);
-          add('Rosette_Pilaster', u, v, [Lb / SIZE.Rosette_Pilaster[0], kit, kit], rot, { keep: true });
+          add('Rosette_Pilaster', u, v, [Lb / SIZE.Rosette_Pilaster[0], kit, kit], rot, { keep: true, tag: o.tag || '' });
           s += Lb; continue;
         }
         const combo = pick(Lb, kit, seed + b * 7.3);
         const sx = Lb / combo.reduce((t, n) => t + SIZE[n][0] * kit, 0);
         for (const n of combo) {
           const w = SIZE[n][0] * kit * sx, [u, v] = at(s + w / 2);
-          add(n, u, v, [kit * sx, kit, kit], rot, { keep: true, shadow: kit === KIT, embed: .5, fit: .98, fitD: .8, tag: 'curtain' });
+          add(n, u, v, [kit * sx, kit, kit], rot, { keep: true, shadow: o.shadow ?? kit === KIT, embed: .5, fit: .98, fitD: .8, tag: o.tag || 'curtain' });
           s += w;
         }
       }
@@ -452,8 +452,9 @@
     for (const v of [-121.5, -98.5, -75.5, -52.5, -29.5]) for (const sgn of [-1, 1]) {
       add('Tattered_Sun_Banner', sgn * 11.2, v, 2.3, 0, { keep: true, embed: .05, range: 340, solid: [[0, .55, .55, 6.5]], tag: 'axis' });
     }
-    // ---- the walled causeway from the landing (mooring E) up to the royal gate: fire bowls on both edges of the
-    // climb, its walls fallen in stretches, a lamassu gate over the landing
+    // ---- the walled causeway from the landing (mooring E) up to the royal gate: two unbroken curtains of the
+    // city's own kit, bays and gallery towers joined end to end, from the royal gate's towers down to the bastions
+    // of the lamassu gate over the landing; cold fire bowls in pairs along the climb
     const way = causewayLine(a, I);
     for (const v of [-168, -192, -216, -240]) for (const sgn of [-1, 1]) {
       add('Brazier_With_Fire', lineU(way, v) + sgn * 9.6, v, 1.5, 0, { keep: true, embed: .1, range: 420, solid: [[0, .95, .95, 3.4]], tag: 'causeway' });
@@ -461,48 +462,21 @@
     {
       const P0 = [0, -150], P1 = [lineU(way, PORTAL_V), PORTAL_V], L = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]);
       const tu = (P1[0] - P0[0]) / L, tv = (P1[1] - P0[1]) / L, nu = tv, nv = -tu;        // t toward the landing, n to -u
-      const OFF = 16, CK = 3;                                                              // wall line, kit scale
-      const at = (s, off) => [P0[0] + tu * s + nu * off, P0[1] + tv * s + nv * off];
-      const KINDS = ['tower', 'wall', 'gap', 'ruin', 'tower', 'wall', 'ruin', 'gap', 'wall', 'tower', 'ruin', 'wall', 'gap'];
-      const WALLS_ = ['Lion_Relief_Wall', 'Winged_Sun_Relief_Wall', 'Priest_Relief_Wall'];
+      const OFF = 16, CK = COURT_KIT;                                                      // wall line, kit scale
+      const TW = SIZE.Battered_Corner_Tower[0] * 4.2;                                      // the landing bastions
       for (const sgn of [-1, 1]) {
-        const off = sgn * OFF, rot = facing(-sgn * nu, -sgn * nv);                       // faces the road
-        let s = 13, k = sgn > 0 ? 3 : 0;
-        while (s < L - 14) {
-          const kind = KINDS[k % KINDS.length], h = hash(sgn * 31.7 + k * 7.13);
-          if (kind === 'tower') {
-            const len = SIZE.Open_Gallery_Tower[0] * 3.2, [u, v] = at(s + len / 2, off);
-            add('Open_Gallery_Tower', u, v, [3.2, 3.2 * (h < .55 ? .5 + .25 * h : 1), 3.2], rot, { shadow: true, fit: .9, fitD: .9, tag: 'causeway' });
-            s += len;
-          } else if (kind === 'wall') {
-            const name = WALLS_[Math.floor(h * 3)], len = SIZE[name][0] * CK, [u, v] = at(s + len / 2, off);
-            const lean = h > .55 ? [(hash(k + sgn) < .5 ? -1 : 1) * (.05 + .05 * hash(k * 3 + sgn)), 0] : null;
-            add(name, u, v, [CK, CK * (.8 + .2 * hash(k + 9 * sgn)), CK], rot, { shadow: true, embed: .45, tilt: lean, fit: .98, fitD: .8, tag: 'causeway' });
-            s += len;
-          } else if (kind === 'ruin') {
-            const len = SIZE.Ruined_Double_Arch_Wall[0] * 1.55, [u, v] = at(s + len / 2, off);
-            add('Ruined_Double_Arch_Wall', u, v, [1.55, 2.4 + .6 * h, 2.2], rot, { shadow: true, embed: .25, tag: 'causeway' });
-            s += len;
-          } else {
-            // fallen: a pilaster stub and the masonry in heaps along the line, a little toward the road
-            const len = 6 + 3 * h, [pu, pv] = at(s + 1.5, off);
-            add('Rosette_Pilaster', pu, pv, [CK, CK * (.35 + .25 * h), CK], rot, { tag: 'causeway' });
-            for (const f of [.45, .8]) {
-              const [u, v] = at(s + len * f, off - sgn * 1.2);
-              add('Fallen_Masonry_Rubble', u, v, [1.1 + .3 * hash(k + f), 1.4 + .6 * hash(k * f), 2], rot + (hash(k + f * 3) - .5) * .5, { range: 320, tag: 'causeway' });
-            }
-            s += len;
-          }
-          k++;
-        }
+        const rot = facing(-sgn * nu, -sgn * nv);                                          // the reliefs face the road
+        // from inside the royal gate's front (P0 is its outer face) to inside the landing bastion
+        fill([P0[0] + nu * sgn * OFF, P0[1] + nv * sgn * OFF], tu, tv, -.6, L - TW / 2 + .6, rot, CK, 57 + sgn * 13,
+          { tag: 'causeway', shadow: true, banners: 'all', bay: 21 });
       }
-      // the landing gate: lamassu toward the river, two bastions (one broken) with standards
+      // the landing gate: lamassu toward the river between two bastions with standards; the curtains run into them
       const rot = facing(tu, tv);
       lift(gateway('Twin_Lamassu_Portal', P1[0], P1[1], 3.6, rot, { shadow: true, tag: 'portal' }), 'Twin_Lamassu_Portal');
-      const half = SIZE.Twin_Lamassu_Portal[0] * 3.6 / 2, tw = SIZE.Battered_Corner_Tower[0] * 4.2;
+      const half = SIZE.Twin_Lamassu_Portal[0] * 3.6 / 2, tw = TW;
       for (const sgn of [-1, 1]) {
         const [u, v] = [P1[0] + nu * sgn * (half + tw / 2 - .3), P1[1] + nv * sgn * (half + tw / 2 - .3)];
-        const t = add('Battered_Corner_Tower', u, v, [4.2, 4.2 * (sgn > 0 ? .78 : 1), 4.2], rot, { keep: true, shadow: true, fit: .92, fitD: .92, tag: 'portal' });
+        const t = add('Battered_Corner_Tower', u, v, 4.2, rot, { keep: true, shadow: true, fit: .92, fitD: .92, tag: 'portal' });
         banner(t, rot);
       }
       // the landing: two cold fire bowls where the quay meets the shore
