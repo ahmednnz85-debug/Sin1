@@ -55,27 +55,6 @@
 
   const FRAG_DECL = /* glsl */`
     varying vec3 vIrkLocal;
-    uniform sampler2D irkU4Atlas;
-    uniform vec4 irkU4Frame;
-    uniform float irkU4On;
-    vec3 irkU4Tile(vec2 p, vec2 cell) {
-      return texture2D(irkU4Atlas, (cell + .07 + fract(p) * .86) / vec2(4.,3.)).rgb;
-    }
-    vec3 irkU4Ground(vec2 p) {
-      float edge = .38 * sin(p.y * .23) + .26 * sin(p.y * .77);
-      float road = (1. - smoothstep(2.5, 4.9, abs(p.x-edge))) * (1. - smoothstep(15.,26.,p.y));
-      vec2 q = mat2(.91,.41,-.41,.91) * p;
-      vec3 base = mix(irkU4Tile(p / 3.7, vec2(0.,2.)), irkU4Tile(q / 2.85, vec2(3.,0.)),
-        smoothstep(-.45,.7, sin(p.x*.27+p.y*.43)*cos(p.y*.19-p.x*.33)));
-      vec2 courses = vec2((p.x - edge) / 1.6, p.y / 1.04 + .052 * sin(p.x * 5.9));
-      courses.x += .5 * mod(floor(courses.y),2.);
-      vec2 b = fract(courses);
-      float grout = (1. - smoothstep(.02,.075,min(min(b.x,1.-b.x),min(b.y,1.-b.y)))) *
-        (.64 + .36 * sin(p.x * 2.9 + p.y * 3.1));
-      vec3 worn = mix(irkU4Tile(p / 3.8, vec2(0.,2.)), irkU4Tile(q / 2.9, vec2(3.,0.)), .28);
-      worn *= (1.31 - grout * .50);
-      return mix(base,worn,road * .92);
-    }
     uniform sampler2D irkNormals;
     varying vec3 vIrkN;
     uniform vec4 irkNormalRect;          // minX, cell, nx, nz
@@ -106,6 +85,93 @@
     float irkNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       return mix(mix(irkHash(i), irkHash(i + vec2(1, 0)), f.x), mix(irkHash(i + vec2(0, 1)), irkHash(i + vec2(1, 1)), f.x), f.y); }
     vec3 irkN; vec3 irkAlbedo; float irkRough; float irkMask; float irkAO;
+    // Kurnugi (irkalla-u4.js): the soils of "خامات ارضية اللاعودة" (a 4 x 3 atlas) and the pavements of
+    // "خامات ارضية اللاعوده 2" laid from the city's ground plan (R processional way, G plazas and streets,
+    // B floors, A the city's ground). Explicit gradients: no mip seams at the tile borders.
+    uniform sampler2D irkU4Atlas;
+    uniform sampler2D irkU4Paving;
+    uniform sampler2D irkU4Plan;
+    uniform vec4 irkU4Frame;             // origin x, z; the axis direction
+    uniform vec4 irkU4PlanRect;          // u0, v0, width, depth
+    uniform vec4 irkU4Med[3];            // inlaid medallions: u, v, half size, kind (0 sun, 1 rosette, 2 star)
+    uniform vec4 irkU4Courts[2];         // walled courts: u, v, half width, half depth (patterned floors)
+    uniform float irkU4On;
+    // the paving atlas (UV rects, flipY): slabs, slabs with rosette bands, medallions, patterned floors
+    const vec4 U4_SLABS = vec4(.0104,.6709,.2298,.3135);
+    const vec4 U4_FLAGS = vec4(.2585,.6709,.2324,.3135);
+    const vec4 U4_WAY = vec4(.5085,.6709,.2409,.3135);
+    const vec4 U4_ROSETTE = vec4(.7650,.6631,.2298,.3291);
+    const vec4 U4_STAR = vec4(.0046,.4248,.1777,.2285);
+    const vec4 U4_SUN = vec4(.1914,.4248,.1634,.2285);
+    const vec4 U4_HERRING = vec4(.3685,.4316,.1523,.2148);
+    const vec4 U4_DIAMOND = vec4(.5365,.4316,.1523,.2148);
+    // a soil cell, its photographed vignette (dark by up to 28 % at the border: a grid from afar) evened out
+    vec3 irkU4Soil(vec2 p, vec2 cell, vec2 gx, vec2 gy, float vignette) {
+      vec2 k = vec2(.86 / 4., .86 / 3.), f = fract(p);
+      vec3 c = textureGrad(irkU4Atlas, (cell + .07) / vec2(4., 3.) + f * k, gx * k, gy * k).rgb;
+      float r = max(abs(f.x - .5), abs(f.y - .5));
+      return c / (1. - vignette * smoothstep(.06, .5, r));
+    }
+    // a paving tile: rect r, p in tiles; each tile mirrored at random (the slabs' joints stay on its border)
+    vec3 irkU4Pave(vec2 p, vec4 r, vec2 gx, vec2 gy, float mirror) {
+      vec2 f = fract(p), id = floor(p);
+      vec2 flip = step(.5, vec2(irkHash(id + 3.1), irkHash(id + 7.9))) * mirror;
+      f = mix(f, 1. - f, flip);
+      vec2 k = r.zw * .99;
+      return textureGrad(irkU4Paving, r.xy + r.zw * .005 + f * k, gx * k, gy * k).rgb;
+    }
+    // the city's ground at p (U4 frame, metres); gx, gy its screen gradients
+    vec3 irkU4City(vec2 p, vec4 plan, vec2 gx, vec2 gy) {
+      mat2 turn = mat2(.91, .41, -.41, .91);
+      vec2 q = turn * p, qx = turn * gx, qy = turn * gy;
+      float n1 = irkNoise(p / 21.), n2 = irkNoise(q / 6.7), n3 = irkNoise(p / 1.9 + 4.3);
+      // soils: dirt and dried mud in broad patches, drifts of dust, broken stone where the pavements fray
+      vec3 soil = mix(irkU4Soil(p / 4.4, vec2(0., 0.), gx / 4.4, gy / 4.4, .27), irkU4Soil(q / 3.8, vec2(0., 2.), qx / 3.8, qy / 3.8, 0.),
+        smoothstep(.44, .7, n1));
+      soil = mix(soil, irkU4Soil(q / 3.3, vec2(1., 1.), qx / 3.3, qy / 3.3, .23), smoothstep(.5, .8, n2) * .7);
+      soil *= .9 + .2 * irkNoise(q / 41. + 2.7);                       // broad weathering
+      float paved = max(max(plan.r, plan.g), plan.b);
+      float fray = smoothstep(.06, .3, paved) * (1. - smoothstep(.55, .95, paved));
+      soil = mix(soil, irkU4Soil(p / 3.5, vec2(3., 1.), gx / 3.5, gy / 3.5, .1), fray * smoothstep(.3, .62, n3 * .6 + n2 * .4));
+      vec3 c = soil;
+      float wear = n2 * .55 + n3 * .25 + n1 * .2;
+      // plazas and streets: slabs worn through to the soil
+      float pg = smoothstep(.42, .6, plan.g + (wear - .5) * .6);
+      if (pg > .003) c = mix(c, irkU4Pave(p / vec2(4.6, 4.2), U4_SLABS, gx / vec2(4.6, 4.2), gy / vec2(4.6, 4.2), 1.) * .94, pg);
+      // floors: flagstones in the houses, patterned in the courts
+      float pb = smoothstep(.42, .6, plan.b + (wear - .5) * .5);
+      if (pb > .003) {
+        vec3 f = irkU4Pave(p / vec2(5.3, 4.8), U4_FLAGS, gx / vec2(5.3, 4.8), gy / vec2(5.3, 4.8), 1.);
+        for (int i = 0; i < 2; i++) {
+          vec4 k = irkU4Courts[i];
+          if (k.z > 0. && abs(p.x - k.x) < k.z && abs(p.y - k.y) < k.w)
+            f = irkU4Pave(p / 3.2, i == 0 ? U4_HERRING : U4_DIAMOND, gx / 3.2, gy / 3.2, 0.);
+        }
+        c = mix(c, f * .9, pb);
+      }
+      // the processional way: one tile across (16 m), its rosette bands along the axis
+      float pr = smoothstep(.4, .58, plan.r + (wear - .5) * .45 + (irkNoise(p / 3.3 + 9.1) - .5) * .5);
+      if (pr > .003) {
+        vec2 s = vec2(1. / 16., 1. / 13.9);
+        c = mix(c, irkU4Pave(vec2(p.x + 8., p.y) * s, U4_WAY, gx * s, gy * s, 0.) * .95, pr);
+      }
+      // drifted dust over the stone, thicker away from the middle of the ways
+      float drift = smoothstep(.55, .85, n1 * .5 + n2 * .5) * paved * .35;
+      c = mix(c, soil * 1.06, drift);
+      // medallions inlaid in the pavement, cracked and dusted
+      for (int i = 0; i < 3; i++) {
+        vec4 m = irkU4Med[i];
+        if (m.z <= 0.) continue;
+        vec2 d = (p - m.xy) / (2. * m.z) + .5;
+        float e = min(min(d.x, 1. - d.x), min(d.y, 1. - d.y)) * 2. * m.z;   // metres inside the inlay's edge
+        float w = smoothstep(-.1, .5, e + (n3 - .5) * .5) * (1. - .55 * smoothstep(.62, .86, wear));
+        if (w <= .003) continue;
+        vec4 r = m.w < .5 ? U4_SUN : m.w < 1.5 ? U4_ROSETTE : U4_STAR;
+        vec2 k = r.zw * .99 / (2. * m.z);
+        c = mix(c, textureGrad(irkU4Paving, r.xy + r.zw * .005 + clamp(d, 0., 1.) * r.zw * .99, gx * k, gy * k).rgb * .95, w);
+      }
+      return c;
+    }
     // Stochastic sampling (measured cheapest that removes the repetition): the tile plane is cut into warped cells
     // about 1.6 tiles wide; each cell reads the tile at its own random offset; within 14 % of a cell border the
     // neighbour cell is height-blended in (2 reads there, 1 elsewhere). Explicit gradients: continuous mips.
@@ -167,8 +233,8 @@
       if (irkU4On > 0.5 && inGrid) {
         vec2 d4 = vIrkLocal.xz - irkU4Frame.xy;
         p4 = vec2(dot(d4,vec2(-irkU4Frame.w,irkU4Frame.z)),dot(d4,irkU4Frame.zw));
-        land4 = (1.0-smoothstep(149.,197.,abs(p4.x))) *
-          smoothstep(-164.,-104.,p4.y) * (1.0-smoothstep(205.,257.,p4.y));
+        land4 = (1.0-smoothstep(170.,215.,abs(p4.x))) *
+          smoothstep(-264.,-222.,p4.y) * (1.0-smoothstep(205.,257.,p4.y));
         if (land4 > .003) {
           float weathering = irkNoise(p4 / 22.0);
           float scree = smoothstep(.04,.38,1.0-irkN.y);
@@ -300,12 +366,14 @@
       // the greybox outside the district keeps the exposure it had under the test lights (the kingdom sky's key
       // and image-based fill are brighter): its colour is scaled, the district's PBR layers are not
       diffuseColor.rgb = mix(irkAlbedo * irkGreybox, irkAlbedo, irkMask) * irkAO;
-      if (land4 > .003) {
-        float mask4 = (1. - smoothstep(37.,79.,abs(p4.x))) * smoothstep(-100.,-47.,p4.y) *
-          (1. - smoothstep(54.,101.,p4.y));
-        if (mask4 > 0.) {
-          diffuseColor.rgb = mix(diffuseColor.rgb, irkU4Ground(p4) * vec3(.98,.92,.87), mask4);
-          irkRough = mix(irkRough,.95,mask4);
+      if (irkU4On > 0.5 && inGrid) {                                      // the city and its causeway to the landing
+        vec2 pu = (p4 - irkU4PlanRect.xy) / irkU4PlanRect.zw;
+        vec4 plan = texture2D(irkU4Plan, clamp(pu, 0., 1.));
+        float city = plan.a * step(0., pu.x) * step(pu.x, 1.) * step(0., pu.y) * step(pu.y, 1.);
+        if (city > .003) {
+          vec3 c = irkU4City(p4, plan, dFdx(p4), dFdy(p4));
+          diffuseColor.rgb = mix(diffuseColor.rgb, c * vec3(.98,.92,.87) * irkAO, city);
+          irkRough = mix(irkRough, .93, city);
         }
       }
       if (irkWaterOn > 0.5) {
@@ -337,6 +405,8 @@
     const blank = new T.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blank.needsUpdate = true;
     const uniforms = {
       irkU4Atlas: { value: blank }, irkU4Frame: { value: new T.Vector4() }, irkU4On: { value: 0 }, irkU4View: { value: 0 },
+      irkU4Paving: { value: blank }, irkU4Plan: { value: blank }, irkU4PlanRect: { value: new T.Vector4(0, 0, 1, 1) },
+      irkU4Med: { value: [0, 1, 2].map(() => new T.Vector4()) }, irkU4Courts: { value: [0, 1].map(() => new T.Vector4()) },
       irkNormals: { value: normals }, irkNormalRect: { value: new T.Vector4(...normals.userData.rect) },
       irkRootRot: { value: new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationY(rootRotation)) },
       irkLayersOn: { value: 0 }, irkSplatA: { value: blank }, irkSplatB: { value: blank }, irkSplatRect: { value: new T.Vector4(0, 0, 1, 1) },
@@ -380,11 +450,16 @@
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
           if (irkN.y > -1.5) { normal = normalize((viewMatrix * vec4(irkRootRot * irkN, 0.0)).xyz); nonPerturbedNormal = normal; }`);
     };
-    m.customProgramCacheKey = () => 'irk-terrain-30';
+    m.customProgramCacheKey = () => 'irk-terrain-32';
     m.userData.setU4Ground = data => {
       uniforms.irkU4Atlas.value = data?.map || blank;
+      uniforms.irkU4Paving.value = data?.paving || blank;
+      uniforms.irkU4Plan.value = data?.plan || blank;
       uniforms.irkU4On.value = data ? 1 : 0;
       if (data) uniforms.irkU4Frame.value.set(data.origin[0],data.origin[2],...data.direction);
+      if (data?.planRect) uniforms.irkU4PlanRect.value.fromArray(data.planRect);
+      uniforms.irkU4Med.value.forEach((m, i) => m.fromArray(data?.medallions?.[i] || [0, 0, 0, 0]));
+      uniforms.irkU4Courts.value.forEach((m, i) => m.fromArray(data?.courts?.[i] || [0, 0, 0, 0]));
       u4Layers = data?.layers || null;
       applyLayers();
     };
