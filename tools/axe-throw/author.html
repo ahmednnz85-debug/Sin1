@@ -226,5 +226,120 @@ function resampleTrack(tr, fps) {
   return new tr.constructor(tr.name, times, vals);
 }
 
+
+// ===================================================================== axe-1.2: matched to the user's GoW reference
+// THROW (axw_throw3): axw_throw2 + the LEFT arm raised forward as the aim guide (two-bone IK to a point ahead of the left
+// shoulder, slightly bent elbow, in from 0 and held through the recovery) + a deep follow-through that drags the right
+// hand across the body to the front of the LEFT hip after the release. RECALL (axw_recall2): axw_recall's arm, with the
+// palm turned up / slightly in (forearm supination, half on the twist bone) and the fingers spread and rigid at full reach.
+const HGT = (() => { apply(PI0); return wp(B('head')).y - wp(B('foot_l')).y; })();
+const LA = { up: B('upperarm_l'), low: B('lowerarm_l'), hand: B('hand_l') }, RA = { up: upR, low: lowR, hand: handR };
+function aimBone(bone, from, to) { const d = q4().setFromUnitVectors(from.clone().normalize(), to.clone().normalize()).multiply(wq(bone)); bone.quaternion.copy(wq(bone.parent).invert().multiply(d)); bone.updateMatrixWorld(true); }
+function ik2(A, target, pole, w) {
+  if (w <= 1e-4) return;
+  const q0 = [A.up.quaternion.clone(), A.low.quaternion.clone()];
+  const a = wp(A.up), b = wp(A.low), c = wp(A.hand), L1 = a.distanceTo(b), L2 = b.distanceTo(c);
+  const D = v3().subVectors(target, a); const d = Math.min(Math.max(D.length(), Math.abs(L1 - L2) + 0.002), L1 + L2 - 0.003); D.normalize();
+  const N = pole.clone().addScaledVector(D, -pole.dot(D)).normalize();
+  const along = (L1 * L1 - L2 * L2 + d * d) / (2 * d), side = Math.sqrt(Math.max(0, L1 * L1 - along * along));
+  const X = a.clone().addScaledVector(D, along).addScaledVector(N, side);
+  aimBone(A.up, v3().subVectors(b, a), v3().subVectors(X, a));
+  const b2 = wp(A.low), c2 = wp(A.hand); aimBone(A.low, v3().subVectors(c2, b2), a.clone().addScaledVector(D, d).sub(b2));
+  if (w < 1) { A.up.quaternion.copy(q0[0].slerp(A.up.quaternion, w)); A.low.quaternion.copy(q0[1].slerp(A.low.quaternion, w)); model.updateMatrixWorld(true); }
+}
+const smo = (a, b, x) => sm((x - a) / (b - a));
+const P12 = { aimF: +(qs.get('af') || 0.93), aimU: +(qs.get('au') || 0.2), aimR: +(qs.get('ar') || 0.16), reach: +(qs.get('reach') || 0.965),
+  ftF: +(qs.get('ftf') || 0.12), ftU: +(qs.get('ftu') || 0.02), ftR: +(qs.get('ftr') || 0.0), ftA: +(qs.get('fta') || 0.04), ftB: +(qs.get('ftb') || 0.46), ftW: +(qs.get('ftw') || 0.85) };
+const REL3 = WIND + 0.683 - COCK;
+function wAim(t) { return smo(0.0, 0.2, t) * (1 - smo(1.05, 1.5, t)); }
+function wFt(t) { return smo(REL3 + P12.ftA, REL3 + 0.2, t) * (1 - smo(REL3 + 0.3, REL3 + P12.ftB + 0.25, t)) * P12.ftW; }
+function aimPose(t) {
+  const w = wAim(t); if (w <= 0) return;
+  const s = wp(LA.up), L = s.distanceTo(wp(LA.low)) + wp(LA.low).distanceTo(wp(LA.hand));
+  const dir = v3().addScaledVector(FWD, P12.aimF).addScaledVector(UP, P12.aimU).addScaledVector(RIGHT, P12.aimR).normalize();
+  ik2(LA, s.clone().addScaledVector(dir, L * P12.reach), v3().addScaledVector(UP, -0.75).addScaledVector(RIGHT, -0.55), w);
+}
+function ftPose(t) {
+  const w = wFt(t); if (w <= 0) return;
+  const T = wp(B('thigh_l')).addScaledVector(FWD, P12.ftF * HGT).addScaledVector(UP, P12.ftU * HGT).addScaledVector(RIGHT, P12.ftR * HGT);
+  ik2(RA, T, v3().addScaledVector(RIGHT, 0.75).addScaledVector(UP, 0.35).addScaledVector(FWD, -0.2), w);
+}
+function pose3(t) { newPose(t); aimPose(t); ftPose(t); seatAxe('hand'); model.updateMatrixWorld(true); }
+// left-arm joint measures (mirror of joints())
+function jointsL() {
+  const A = wp(LA.up), Bp = wp(LA.low), C = wp(LA.hand), Rs = wp(upR);
+  const left = v3().subVectors(A, Rs).normalize(); const neck = wp(B('neck_01')), sp = wp(B('spine_01'));
+  const up = v3().subVectors(neck, sp); up.addScaledVector(left, -up.dot(left)).normalize(); const fwd = v3().crossVectors(left, up).normalize();
+  const u = v3().subVectors(Bp, A).normalize();
+  return { lflex: +deg(Math.atan2(u.dot(fwd), -u.dot(up))).toFixed(1), labd: +deg(Math.atan2(u.dot(left), -u.dot(up))).toFixed(1),
+    lelbow: +(180 - deg(Math.acos(Math.max(-1, Math.min(1, v3().subVectors(A, Bp).normalize().dot(v3().subVectors(C, Bp).normalize())))))).toFixed(1) };
+}
+// hand-to-body clearance: right hand / forearm points vs the trunk & thigh capsules (cm, real scale ~ HGT 1.0 = 1.9 m)
+const CM = 190 / HGT;
+function clear() {
+  const segs = [['spine_01', 'neck_01', 0.07], ['thigh_l', 'calf_l', 0.045], ['thigh_r', 'calf_r', 0.045], ['pelvis', 'spine_01', 0.08]].map(([a, b, r]) => [wp(B(a)), wp(B(b)), r * HGT]);
+  const pts = [wp(handR), wp(lowR).lerp(wp(handR), 0.5), B('middle_02_r') ? wp(B('middle_02_r')) : wp(handR)];
+  let worst = 1e9; for (const p of pts) for (const [a, b, r] of segs) { const ab = v3().subVectors(b, a); const k = Math.max(0, Math.min(1, v3().subVectors(p, a).dot(ab) / ab.lengthSq())); const dd = p.distanceTo(a.clone().addScaledVector(ab, k)) - r; worst = Math.min(worst, dd); }
+  return +(worst * CM).toFixed(1);
+}
+function row4(t, opts = {}) { pose3(t); return { t: +t.toFixed(3), wA: +wAim(t).toFixed(2), wF: +wFt(t).toFixed(2), ...trunk(), ...joints(), ...jointsL(), clr: clear(), ...(opts.pen && t <= REL3 ? { pen: pen(false).cm } : {}) }; }
+function bakeThrow3() {
+  const fps = 30, d = NEWDUR, N = Math.round(d * fps), times = [], up = bones.filter(b => !LOWER.test(b.name) && !/^Axe/.test(b.name)), Q = new Map(up.map(b => [b.name, []]));
+  for (let i = 0; i <= N; i++) { const t = Math.min(d, i / fps); times.push(t); pose3(t); for (const b of up) Q.get(b.name).push(...b.quaternion.toArray()); }
+  return new THREE.AnimationClip('axw_throw3', d, up.map(b => new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', times, Q.get(b.name))));
+}
+// ---- recall
+const RARM = new Set(); B('clavicle_r').traverse(o => { if (o.isBone) RARM.add(o.name); });
+const RC = { open: +(qs.get('ropen') || 1), sup: +(qs.get('rsup') || 1), spread: +(qs.get('rspread') || 1), nx: +(qs.get('rnx') || -0.4), nu: +(qs.get('rnu') || 0.8), nf: +(qs.get('rnf') || 0.15), a: +(qs.get('ra') || 1.0), b: +(qs.get('rb') || 1.6) };
+const FN = ['index', 'middle', 'ring', 'pinky'], SPREAD = { index: -9, middle: 0, ring: 7, pinky: 15 };
+function palmN() {
+  const h = wp(handR), f = wp(B('middle_01_r')).sub(h).normalize(), a = wp(B('index_01_r')).sub(wp(B('pinky_01_r'))).normalize();
+  let n = v3().crossVectors(f, a).normalize(); const th = wp(B('thumb_01_r')).sub(h); if (n.dot(th) < 0) n.negate(); return { n, f, a };
+}
+function recallPose(t) {
+  const P = sample('axw_recall', t); apply(PI0); apply(P, n => RARM.has(n)); seatAxe('back');
+  const w = smo(RC.a, RC.b, t);
+  if (w > 0) {
+    // fingers straight (rest = flat hand in the bind pose) and spread about the palm normal, thumb out
+    // fingers: each joint straightened onto its parent's line, then a small even tensed curl (rigid, not a claw)
+    for (const f of FN) for (const k of ['02', '03']) {
+      const b = B(f + '_' + k + '_r'), pa = b && b.parent, ch = b && b.children.find(c => c.isBone); if (!b || !ch) continue;
+      const q0 = b.quaternion.clone(); aimBone(b, wp(ch).sub(wp(b)), wp(b).sub(wp(pa))); b.quaternion.copy(q0.slerp(b.quaternion, w * RC.open)); b.updateMatrixWorld(true);
+    }
+    for (const f of FN) { const b = B(f + '_01_r'), ch = b && b.children.find(c => c.isBone); if (!b || !ch) continue; const q0 = b.quaternion.clone(); aimBone(b, wp(ch).sub(wp(b)), wp(b).sub(wp(lowR)).lerp(wp(ch).sub(wp(b)).normalize(), 0.4)); b.quaternion.copy(q0.slerp(b.quaternion, w * RC.open * 0.8)); b.updateMatrixWorld(true); }
+    model.updateMatrixWorld(true);
+    const { n } = palmN();
+    for (const f of FN) { const b = B(f + '_01_r'); if (b && SPREAD[f]) pushW(b, n, SPREAD[f] * Math.PI / 180 * w * RC.spread * -1); }
+    // palm up / slightly in: rotate about the forearm axis (half on the twist bone, all on the hand)
+    const ax = wp(handR).sub(wp(lowR)).normalize(); const nn = palmN().n;
+    const tgt = v3().addScaledVector(UP, RC.nu).addScaledVector(RIGHT, RC.nx).addScaledVector(FWD, RC.nf).normalize();
+    const p1 = nn.clone().addScaledVector(ax, -nn.dot(ax)).normalize(), p2 = tgt.clone().addScaledVector(ax, -tgt.dot(ax)).normalize();
+    const ang = Math.atan2(v3().crossVectors(p1, p2).dot(ax), p1.dot(p2)) * w * RC.sup;
+    pushW(handR, ax, ang); if (twL) pushW(twL, ax, ang * 0.5);
+  }
+  model.updateMatrixWorld(true);
+}
+function bakeRecall2() {
+  const src = clips['axw_recall'], fps = 30, d = src.duration, N = Math.round(d * fps), times = [], arm = bones.filter(b => RARM.has(b.name)), Q = new Map(arm.map(b => [b.name, []]));
+  for (let i = 0; i <= N; i++) { const t = Math.min(d, i / fps); times.push(t); recallPose(t); for (const b of arm) Q.get(b.name).push(...b.quaternion.toArray()); }
+  const keep = src.tracks.filter(tr => !RARM.has(tr.name.split('.')[0]) && /quaternion$/.test(tr.name));
+  return new THREE.AnimationClip('axw_recall2', d, [...keep.map(t => t.clone()), ...arm.map(b => new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', times, Q.get(b.name)))]);
+}
+Object.assign(window.__at, {
+  scan4(step = 1 / 15, opts = {}) { const out = []; for (let t = 0; t <= NEWDUR + 1e-6; t += step) out.push(row4(t, opts)); return out; },
+  shot4(t, view, focus, dist) { pose3(t); return frameCam(view, focus, dist); },
+  shotR(t, view, focus, dist) { recallPose(t); return frameCam(view, focus, dist); },
+  recallInfo(t) { recallPose(t); const { n, f } = palmN(); return { t, d: +clips['axw_recall'].duration.toFixed(3), n: [n.dot(RIGHT), n.dot(UP), n.dot(FWD)].map(x => +x.toFixed(2)), f: [f.dot(RIGHT), f.dot(UP), f.dot(FWD)].map(x => +x.toFixed(2)), ...joints(), tracks: clips['axw_recall'].tracks.length }; },
+  info12: () => ({ HGT, REL3, NEWDUR, CM }),
+  async export12() {
+    const c3 = bakeThrow3(), r2 = bakeRecall2();
+    const root = new THREE.Object3D(); root.name = 'Sin_AxeThrow3_Anims';
+    const copy = o => { const c = new THREE.Object3D(); c.name = o.name; c.position.copy(o.position); c.quaternion.copy(o.quaternion); for (const k of o.children) if (k.isBone) c.add(copy(k)); return c; };
+    resetRest(); root.add(copy(B('root') || pelvis));
+    const buf = await new GLTFExporter().parseAsync(root, { binary: true, animations: [c3, r2] });
+    let s = ''; const u8 = new Uint8Array(buf); for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return { b64: s && btoa(s), clips: [c3, r2].map(c => [c.name, +c.duration.toFixed(3), c.tracks.length]) };
+  }
+});
 window.__adReady = true;
 </script></body></html>
