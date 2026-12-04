@@ -129,7 +129,7 @@
     { id: 'U5-g', m: 13, pts: [[960, -500, 34, 18], [951, -472, 35.8, 14], [944, -452, 37, 13], [915, -410, 41, 12], [886, -372, 45, 13], [868, -352, 46.8, 15], [860, -340, 48, 18]] },
     // U6 → U7.
     { id: 'U6-ramp', m: 18, pts: [[860, -340, 48, 18], [860, -300, 50, 20], [860, -262, 52, 22]] },
-    { id: 'U7-road', m: 20, pts: [[900, -202, 52, 16], [945, -190, 54.3, 17], [978, -175, 57, 19], [1004, -164, 58, 22]] }
+    { id: 'U7-road', m: 20, pts: [[900, -202, 52, 16], [945, -190, 54.3, 17], [978, -173, 57, 19], [997, -161, 57.9, 20], [1009, -160, 58, 22]] }
   ];
   const AUTHORED_ZONES = [
     { id: 'U2-lookout', c: [-322, -184], r: [70, 50], rot: -0.35, y: 45, amp: 1.2, m: 30 },
@@ -1264,7 +1264,7 @@
       if (motionRequest || performance.now() < motionRetryAt) return;
       const name = 'assets/irkalla/boat-motion.glb';
       motionRequest = new T.GLTFLoader().loadAsync(root.__sinAsset ? root.__sinAsset(name) : name)
-        .then(gltf => { if (readyState === 'ready') motion = gltf; })
+        .then(gltf => { if (readyState === 'ready' && !retired) motion = gltf; })
         .catch(err => { console.warn('[Hubur boat animation]', err); motionRequest = null; motionRetryAt = performance.now() + 5000; });
     }
 
@@ -1543,6 +1543,7 @@
     const [sillX,sillY,sillZ] = PLAN.landmarks.palace.entrance;
     const palace = Ganzir.create(T,{ x:sillX,y:sillY,z:sillZ,yaw:PLAN.landmarks.palace.yaw },{
       parent:rootNode,developer:opts.developer,sealed:retired,retired:()=>retired,
+      enablePortalClipping() { if (renderer) renderer.localClippingEnabled=true; },
       onSeal() {
         // Developer traversal must leave other test areas available.
         if (opts.developer) return;
@@ -1592,8 +1593,8 @@
     }
     let outsideLight = null;
     const hiddenOutside = new Map();
-    function viewGanzir(x,z) {
-      const look = palace.view(x,z);
+    function viewGanzir(x,z,camera) {
+      const look = palace.view(x,z,camera);
       // The authored ziggurat is shallower than the interior. The opaque
       // entrance, then the vestibule, separate the render sets at the sill.
       if (look.occlude && !retired) {
@@ -1697,7 +1698,8 @@
           palace.nextFrame(dt,lx,p.y-stageOrigin.y-oy(),lz);
         }
         const cam = ctx.camera.position;
-        const look = viewGanzir(...toLocal(cam.x-stageOrigin.x,cam.z-stageOrigin.z));
+        const [vx,vz] = toLocal(cam.x-stageOrigin.x,cam.z-stageOrigin.z);
+        const look = viewGanzir(vx,vz,cam);
         if (retired || look.occlude) return;
         for (const d of districts) d.frame(dt, ctx.camera);
         if (shadowCtl && ctx.hero && rootNode.parent) { rootNode.parent.worldToLocal(focusV.copy(ctx.hero.position)); shadowCtl.follow(focusV.x, focusV.y, focusV.z); }
@@ -1730,7 +1732,7 @@
         if (camera) {
           const p = camera.position, [x,z] = toLocal(p.x-stageOrigin.x,p.z-stageOrigin.z);
           if (!loadGanzir && palaceNear(x,z) && performance.now()>=ganzirRetry) readyGanzir().catch(console.error);
-          viewGanzir(x,z);
+          viewGanzir(x,z,p);
           for (const d of districts) d.preview?.(camera);
         }
       },
