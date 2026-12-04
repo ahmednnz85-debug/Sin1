@@ -282,18 +282,25 @@
   // (0-0.30, no low back-swing past the thigh), then the take's whip / release / follow-through from its cocked frame
   // (axw_throw 0.44 -> 0.30). The chest turn is capped (<= 24 deg vs the pelvis) and spread evenly over spine_01..03
   // (<= 10 deg per bone, no candy-wrap at the belt); the head stays on the aim through neck + head. No extra twist layer.
-  const AXE_THROW_CLIPS = { axThrow: 'axw_throw2', axRecall: 'axw_recall' };
-  const AXE_THROW_FALLBACK = { axThrow: 'axw_throw' };
+  // axe-1.2 (the user's GoW reference video): axw_throw3 / axw_recall2 (assets/Sin_AxeThrow3_Anims.glb, same tool):
+  // throw2 + the LEFT arm raised forward as the aim guide through the throw, and a deep follow-through that drags the
+  // right hand across the body to the front of the left hip; recall2 = the approved recall arm with the palm turned up /
+  // slightly in and the fingers straight, spread and tensed at full reach. The left-foot step / hip dip of the throw and
+  // the catch's knee dip are procedural (lowerBody(), leg two-bone IK, feet planted).
+  const AXE_THROW_CLIPS = { axThrow: 'axw_throw3', axRecall: 'axw_recall2' };
+  const AXE_THROW_FALLBACK = { axThrow: ['axw_throw2', 'axw_throw'], axRecall: ['axw_recall'] };
   const THROW = {
     start: 0.0,
     windTop: 0.30, release: 0.543, end: 0.96, moveCancel: 0.74,
-    tempo: [[0, 1.6], [0.30, 1.5], [0.58, 1.8]],      // light throw: wind-up 0.19 s, release at 0.35 s, follow-through, ~0.57 s total
+    tempo: [[0, 1.25], [0.30, 1.1], [0.58, 1.0]],     // axe-1.2 (reference): wind-up 0.24 s, release at ~0.46 s, deep follow-through, ~1.0 s total
     chargeAt: 0.30, chargeFull: 0.6,                   // hold the button: the cocked pose waits at chargeAt (breathing), heavy from 30 %
     breath: { amp: 0.018, hz: 0.32 },                  // chest / collar-bone rise while the charge is held (rad, Hz)
     speed: [27, 36], gravity: 4.2, pitch: 0.035, spin: [17, 23], range: 34, aimCone: 0.5, aimRange: 28,
     dmg: [16, 30], ripDmg: 5, returnDmg: 10,
-    recall: { rate: 1.55, extended: 1.85, rip: 0.16, speed: 34, minT: 0.26, maxT: 1.0 },
-    autoRecall: 25, catchRecoil: 0.32, hitstop: { light: 0.055, heavy: 0.075, catch: 0.06 }
+    recall: { rate: 2.1, extended: 1.85, rip: 0.16, speed: 34, minT: 0.26, maxT: 1.0 },
+    autoRecall: 25, catchRecoil: 0.42, hitstop: { light: 0.055, heavy: 0.075, catch: 0.07 },
+    step: { dip: 0.075, fwd: 0.05, len: 0.2, lift: 0.045 },   // throw lower body, x hip height: hip dip, weight shift, left-foot step + its lift
+    catchDip: 0.06                                             // catch knee dip, x hip height
   };
   const GUARD_T = 0.02;                           // guard pose: km_dodge_back frame 0 (axe raised across the head)
   const STAGGER = { to: 0.72 };                  // medium hit: first stumble of `fall`
@@ -424,7 +431,7 @@
     for (const [key, name] of Object.entries({ ...HIT_REACTIONS, ...JUMP_CLIPS, ...GUARD_CLIPS, ...AXE_ATTACK_CLIPS, ...RELAX_CLIPS, ...RAGE_CLIPS, ...AXE_THROW_CLIPS })) {
       if (byName.has(name)) selected[key] = name;
       else if (RAGE_FALLBACK[key] && byName.has(RAGE_FALLBACK[key])) selected[key] = RAGE_FALLBACK[key];
-      else if (AXE_THROW_FALLBACK[key] && byName.has(AXE_THROW_FALLBACK[key])) selected[key] = AXE_THROW_FALLBACK[key];
+      else if (AXE_THROW_FALLBACK[key] && [].concat(AXE_THROW_FALLBACK[key]).some(n => byName.has(n))) selected[key] = [].concat(AXE_THROW_FALLBACK[key]).find(n => byName.has(n));
       else if (HIT_REACTIONS[key] === name && byName.has('Hit_' + key.replace(/^(Light|Heavy)/, '$1_'))) selected[key] = 'Hit_' + key.replace(/^(Light|Heavy)/, '$1_');   // no Mixamo pack: the authored reaction
     }
     const model = gltf.scene;
@@ -2013,8 +2020,8 @@
       TH.state = 'none'; TH.recoil = 0; TH.freeze = THROW.hitstop.catch;
       TH.recoilDir.copy(TH.fwd);
       TH.stats.catches++;
-      if (fx) fx.impulse(0.3);
-      vib(22);
+      if (fx) fx.impulse(0.5);   // axe-1.2: sharp, aggressive shake on the catch frame (reference)
+      vib(26);
       events.emit('axe:catch', {});
     }
     function snapHome() {   // zone change / reset: the axe is simply back in the hand
@@ -2059,9 +2066,45 @@
     }
     // post-pose (after the mixer and the hip / flinch layers): breathing while the charge is held, the catch recoil
     // (axe-1.1: no extra chest turn any more, the clip carries the whole, capped, turn)
+    // ---- axe-1.2 lower body: hip dip / weight shift / left-foot step (throw) and the knee dip (catch). The pelvis goes down
+    // and forward, then each leg is solved back (two-bone IK) onto its planted foot (the left one stepped forward and set
+    // down again), foot orientation kept. Nothing when moving, airborne, reacting or dodging.
+    const lb = { legs: [['thigh_l', 'calf_l', 'foot_l'], ['thigh_r', 'calf_r', 'foot_r']].map(([a, b, c]) => ({ up: model.getObjectByName(a), low: model.getObjectByName(b), hand: model.getObjectByName(c) })),
+      pelvis: model.getObjectByName('pelvis'), set: new T.Vector3(), off: new T.Vector3(), has: false, P: [new T.Vector3(), new T.Vector3()], Q: [new T.Quaternion(), new T.Quaternion()], v: new T.Vector3(), w: new T.Vector3(), q: new T.Quaternion(), f: new T.Vector3() };
+    const lbWant = { drop: 0, fwd: 0, step: 0, lift: 0 };
+    const lbOk = lb.pelvis && lb.pelvis.parent && lb.legs.every(l => l.up && l.low && l.hand);
+    function lowerBody() {
+      if (!lbOk) return;
+      if (lb.has && lb.pelvis.position.equals(lb.set)) lb.pelvis.position.sub(lb.off);   // not re-keyed by the mixer this frame
+      lb.has = false;
+      const W = lbWant; const any = W.drop > 1e-4 || Math.abs(W.fwd) > 1e-4 || W.step > 1e-4 || W.lift > 1e-4;
+      if (!any || jump || dead || combat.react || combat.dodge) { W.drop = W.fwd = W.step = W.lift = 0; return; }
+      const L = lb.legs; lb.pelvis.updateMatrixWorld(true);
+      lb.pelvis.getWorldPosition(lb.v); L[0].hand.getWorldPosition(lb.P[0]); L[1].hand.getWorldPosition(lb.P[1]);
+      const hip = Math.max(0.05, lb.v.y - Math.min(lb.P[0].y, lb.P[1].y));
+      lb.f.set(Math.sin(facing), 0, Math.cos(facing));
+      for (let i = 0; i < 2; i++) L[i].hand.getWorldQuaternion(lb.Q[i]);
+      lb.P[0].addScaledVector(lb.f, W.step * hip); lb.P[0].y += W.lift * hip;
+      lb.w.copy(lb.v); lb.w.y -= W.drop * hip; lb.w.addScaledVector(lb.f, W.fwd * hip);
+      const p0 = lb.pelvis.position.clone(); lb.pelvis.parent.worldToLocal(lb.w); lb.pelvis.position.copy(lb.w); lb.off.subVectors(lb.w, p0); lb.set.copy(lb.w); lb.has = true;
+      lb.pelvis.updateMatrixWorld(true);
+      for (let i = 0; i < 2; i++) {
+        twoBoneTo(L[i], lb.P[i]);
+        L[i].hand.parent.getWorldQuaternion(lb.q).invert(); L[i].hand.quaternion.copy(lb.q.multiply(lb.Q[i])); L[i].hand.updateMatrixWorld(true);
+      }
+      W.drop = W.fwd = W.step = W.lift = 0;
+    }
     function throwBones(dt) {
       const st = S.axThrow;
       const A = TH.anim;
+      if (A && st && st.u > 1e-3 && !A.moving && !A.charging) {
+        const c = st.time, SP = THROW.step, sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+        const out = sm(0.22, 0.44, c), back = sm(0.78, 0.96, c);
+        lbWant.drop += SP.dip * sm(0.28, 0.5, c) * (1 - sm(0.62, 0.96, c)) * st.u;
+        lbWant.fwd += SP.fwd * sm(0.28, 0.5, c) * (1 - sm(0.66, 0.96, c)) * st.u;
+        lbWant.step += SP.len * out * (1 - back) * st.u;
+        lbWant.lift += SP.lift * (Math.sin(Math.PI * out) + Math.sin(Math.PI * back)) * st.u;
+      }
       if (A && A.charging) A.breath = (A.breath || 0) + dt; else if (A) A.breath = 0;
       if (st && st.u > 1e-3 && A && A.charging) {
         const fxw = Math.sin(facing), fzw = Math.cos(facing);
@@ -2075,11 +2118,18 @@
         const t = TH.recoil, k = Math.sin(Math.min(1, t / 0.04) * Math.PI / 2) * Math.exp(-t / 0.1);
         const fxw = Math.sin(facing), fzw = Math.cos(facing);
         thX.set(fzw, 0, -fxw).negate();    // body right
-        bonePush(thBones.up, TH_UP, -0.32 * k);
-        bonePush(thBones.low, thX, 0.38 * k);
-        bonePush(thBones.hand, thX, 0.55 * k);
-        bonePush(thBones.chest, TH_UP, -0.09 * k);
+        // axe-1.2 (reference): the hand / arm snap back, the elbow bends sharply and drops back past the torso, the upper body
+        // is pushed back and twists right, the knees dip; then straight back to ready (the layers fade), no flourish
+        bonePush(thBones.chest, thX, 0.11 * k);           // pushed back
+        bonePush(thBones.chest, TH_UP, -0.14 * k);        // twist right
+        bonePush(thBones.up, TH_UP, -0.40 * k);
+        bonePush(thBones.up, thX, -0.38 * k);             // elbow down / back past the torso
+        bonePush(thBones.low, thX, 0.85 * k);             // sharp elbow bend
+        bonePush(thBones.hand, thX, 0.45 * k);
+        const kd = Math.min(1, t / 0.05) * Math.exp(-Math.max(0, t - 0.05) / 0.12);
+        lbWant.drop += THROW.catchDip * kd;
       }
+      lowerBody();
     }
     // post-IK: the thrown axe's pose (needs the final hand for the return)
     function throwPost(dt, ctx) {
