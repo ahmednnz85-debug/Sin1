@@ -297,7 +297,7 @@
     breath: { amp: 0.018, hz: 0.32 },                  // chest / collar-bone rise while the charge is held (rad, Hz)
     speed: [27, 36], gravity: 4.2, pitch: 0.035, spin: [17, 23], range: 34, aimCone: 0.5, aimRange: 28,
     dmg: [16, 30], ripDmg: 5, returnDmg: 10,
-    recall: { rate: 2.1, extended: 1.85, rip: 0.16, speed: 34, minT: 0.26, maxT: 1.0 },
+    recall: { start: 0.8, rate: 3.0, extended: 1.85, rip: 0.16, speed: 34, minT: 0.26, maxT: 1.0 },
     autoRecall: 25, catchRecoil: 0.42, hitstop: { light: 0.055, heavy: 0.075, catch: 0.07 },
     step: { dip: 0.075, fwd: 0.05, len: 0.2, lift: 0.045 },   // throw lower body, x hip height: hip dip, weight shift, left-foot step + its lift
     catchDip: 0.06                                             // catch knee dip, x hip height
@@ -1951,7 +1951,7 @@
     function startRecall(auto) {
       if (TH.state !== 'flying' && TH.state !== 'embedded') return false;
       TH.prev = TH.state; TH.state = 'recalling'; TH.recallT = 0; TH.auto = !!auto;
-      if (S.axRecall) S.axRecall.time = 0;
+      if (S.axRecall) S.axRecall.time = THROW.recall.start || 0;   // axe-1.2: the arm is thrown out (the clip's slow lift from the side skipped), then held until the catch
       TH.stats.recalls++; if (auto) TH.stats.auto++;
       events.emit('axe:recall', { auto: !!auto });
       return true;
@@ -3113,7 +3113,7 @@
         ray: (from, dir, far) => { const sc = topScene(); if (!sc) return null; const keep = TH.scene; TH.scene = sc; const h = surfaceRay(from, dir, far); TH.scene = keep; return h ? { dist: h.dist, obj: TH.hitObj } : null; },
         buildColliders: () => { const t0 = performance.now(); const sc = topScene(); if (sc) gatherColliders(sc); colWarm(1e6); return +(performance.now() - t0).toFixed(1); },   // dev: finish the background grids now (tests)
         colliders: () => ({ list: COL.list.length, big: COL.list.filter(e => e.big).length, queued: COL.queue.length, built: COL.list.filter(e => e.big && COL.grids.get(e.o.geometry)?.done).length }),
-        debug: () => ({ state: TH.state, anim: TH.anim ? { t: +S.axThrow.time.toFixed(3), released: TH.anim.released, charging: TH.anim.charging, charge: +TH.anim.charge.toFixed(2) } : null,
+        debug: () => ({ state: TH.state, recoil: +Math.min(9, TH.recoil).toFixed(3), freeze: +TH.freeze.toFixed(3), recallT: +(S.axRecall?.time || 0).toFixed(2), anim: TH.anim ? { t: +S.axThrow.time.toFixed(3), released: TH.anim.released, charging: TH.anim.charging, charge: +TH.anim.charge.toFixed(2) } : null,
           heavy: TH.heavy, seat: weapon.seat, weapon: weapon.state, parent: axe.parent && (axe.parent.isScene ? 'scene' : axe.parent.name), region: TH.region, surface: TH.surface,
           pos: axe.getWorldPosition(new T.Vector3()).toArray().map(v => +v.toFixed(2)),
           head: axe.localToWorld(thCM.clone()).toArray().map(v => +v.toFixed(2)), dist: TH.dist != null ? +TH.dist.toFixed(2) : null, layers: { throw: +(S.axThrow?.u || 0).toFixed(2), recall: +(S.axRecall?.a || 0).toFixed(2) }, ms: +TH.ms.toFixed(3),

@@ -114,22 +114,23 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
   console.log('throw probes', JSON.stringify(probes));
   ok('throw: no axe in the body while in hand', probes.filter(x => x.pen && x.state !== 'flying' && x.state !== 'embedded').every(x => x.pen.cm <= 0.5), probes.map(x => [x.tag, x.state, x.pen]));
   const st = probes.find(x => x.tag === 'release');
-  ok('throw: hip dip + left-foot step, soles not under the floor', st && st.lb.hip < lb0.hip - 1 && st.lb.lAhead > lb0.lAhead + 4 && probes.every(x => x.lb.fl >= lb0.fl - 1.5 && x.lb.fr >= lb0.fr - 1.5), { idle: lb0, at: probes.map(x => [x.tag, x.lb]) });
+  const ck = probes.find(x => x.tag === 'cock');
+  ok('throw: hip dip (vs the cocked pose) + left-foot step, soles not under the floor', st && ck && st.lb.hip < ck.lb.hip - 2 && st.lb.lAhead > lb0.lAhead + 4 && probes.every(x => x.lb.fl >= lb0.fl - 1.5 && x.lb.fr >= lb0.fr - 1.5), { idle: lb0, at: probes.map(x => [x.tag, x.lb]) });
   // ---- 3. recall: the reach (palm up, fingers spread) held until the catch, then the catch recoil, in slow motion
   await back();
   await p.evaluate(() => { window.__sinTimeScale = 1; window.__sinHero().axe.throw(); }); await waitGame(1.6);
   await p.evaluate(() => { window.__sinTimeScale = 0.15; window.__sinHero().axe.recall(); });
-  await waitGame(0.12);   // ~0.8 s real of reach
+  await waitGame(0.4);   // the reach held, before the axe arrives
   await p.evaluate(() => { window.__holdSim = true; });
   const rp = await p.evaluate(() => ({ st: window.__sinHero().axe.state(), ...window.__probe(), lb: window.__lb() }));
   await close('recall_reach_rb', 'rb', 'spine_03', 1.9); await close('recall_hand_rf', 'rf', 'hand_r', 0.6); await close('recall_reach_lf', 'lf', 'spine_03', 2.0);
   await release();
-  for (let i = 0; i < 600 && (await p.evaluate(() => window.__sinHero().axe.state())) !== 'none'; i++) await sleep(10);
+  // freeze the sim from inside the page on the exact recoil times (catch frame, peak, settle)
   const catches = [];
-  for (const [tag, dt] of [['catch', 0.075], ['recoil', 0.03], ['settle', 0.06]]) {
-    if (dt) await waitGame(dt);
-    await p.evaluate(() => { window.__holdSim = true; });
-    catches.push({ tag, ...(await p.evaluate(() => ({ ...window.__probe(), pen: window.__pen(), lb: window.__lb(), trauma: window.__sinHero().axe.debug().fx?.trauma }))) });
+  for (const [tag, at] of [['catch', 0.0], ['recoil', 0.05], ['settle', 0.16]]) {
+    await p.evaluate(at => { window.__holdAt = at; const h = window.__sinHero(); const f = () => { const d = h.axe.debug(); if (d.state === 'none' && d.recoil <= 1 && d.recoil >= window.__holdAt) { window.__holdSim = true; return; } requestAnimationFrame(f); }; requestAnimationFrame(f); }, at);
+    for (let i = 0; i < 400 && !(await p.evaluate(() => window.__holdSim)); i++) await sleep(50);
+    catches.push({ tag, ...(await p.evaluate(() => ({ ...window.__probe(), pen: window.__pen(), lb: window.__lb(), d: (({ recoil, freeze }) => ({ recoil, freeze }))(window.__sinHero().axe.debug()), trauma: window.__sinHero().axe.debug().fx?.trauma }))) });
     await close('catch_' + tag + '_rb', 'rb', 'spine_03', 1.9); await close('catch_' + tag + '_lf', 'lf', 'spine_03', 2.0);
     await release();
   }
