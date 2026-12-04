@@ -3055,6 +3055,9 @@
       // round 6: thrown axe (tests and the HUD)
       axe: { state: () => TH.anim && TH.state === 'none' ? (TH.anim.released ? 'none' : TH.anim.charging ? 'charging' : 'windup') : TH.state,
         throw: yaw => startThrow(yaw), recall: () => startRecall(false), snapHome,
+        // dev / tests: one throw-collision query (the flight's sub-step ray) from -> dir * far in the current scene; grids: built / queued
+        ray: (from, dir, far) => { const sc = topScene(); if (!sc) return null; const keep = TH.scene; TH.scene = sc; const h = surfaceRay(from, dir, far); TH.scene = keep; return h ? { dist: h.dist, obj: TH.hitObj } : null; },
+        colliders: () => ({ list: COL.list.length, big: COL.list.filter(e => e.big).length, queued: COL.queue.length, built: COL.list.filter(e => e.big && COL.grids.get(e.o.geometry)?.done).length }),
         debug: () => ({ state: TH.state, anim: TH.anim ? { t: +S.axThrow.time.toFixed(3), released: TH.anim.released, charging: TH.anim.charging, charge: +TH.anim.charge.toFixed(2) } : null,
           heavy: TH.heavy, seat: weapon.seat, weapon: weapon.state, parent: axe.parent && (axe.parent.isScene ? 'scene' : axe.parent.name), region: TH.region, surface: TH.surface,
           pos: axe.getWorldPosition(new T.Vector3()).toArray().map(v => +v.toFixed(2)),
