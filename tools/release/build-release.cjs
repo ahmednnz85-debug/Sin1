@@ -4,7 +4,7 @@
    node tools/release/build-release.cjs --out <dir> [--report <dir>] [--trace <trace.json>[,<trace.json>…]] [--check]
 
    Builds a standalone release folder that holds only the files the game needs, and its reports. Nothing in the
-   repository is changed, moved or deleted: the release is a copy (same paths, same names, same bytes).
+   repository is changed, moved or deleted: the release preserves resource paths and bytes and enables the production bootstrap.
 
    The dependency graph (repository files tracked by git only):
      1. Runtime text closure from index.html. Every text file the game ships (JS, JSON, CSS, HTML, GLTF, GLSL) is
@@ -40,6 +40,7 @@ const REPORT = path.resolve(opt('report', OUT + '-report'));
 const TRACES = (opt('trace', '') || '').split(',').filter(Boolean)
   .concat(fs.existsSync(path.join(__dirname, 'data', 'traces')) ? fs.readdirSync(path.join(__dirname, 'data', 'traces')).filter(f => f.endsWith('.json')).map(f => path.join(__dirname, 'data', 'traces', f)) : []);
 const CHECK = args.includes('--check');
+const INVENTORY = opt('inventory', null);
 if (OUT === ROOT || ROOT.startsWith(OUT + path.sep)) throw new Error('--out must be outside the repository root');
 
 // ---- repository files (git-tracked only: the release never depends on local, ignored or generated files) ----
@@ -47,17 +48,16 @@ const files = execFileSync('git', ['-c', 'core.quotepath=off', 'ls-files', '-z']
   .split('\0').filter(f => f && fs.existsSync(path.join(ROOT, f)) && fs.statSync(path.join(ROOT, f)).isFile());
 const size = f => fs.statSync(path.join(ROOT, f)).size;
 const ext = f => path.extname(f).toLowerCase();
-const TEXT = new Set(['.js', '.mjs', '.json', '.css', '.html', '.gltf', '.glsl', '.txt']);
+const TEXT = new Set(['.js', '.mjs', '.json', '.webmanifest', '.css', '.html', '.gltf', '.glsl', '.txt']);
 
 // ---- fixed knowledge ----
-const ENTRY = 'index.html';
-const ALWAYS = ['index.html', 'build.json', 'favicon.ico'];                      // the page, its build stamp, the tab icon
+const ALWAYS = ['index.html', 'build.json', 'favicon.ico', 'manifest.webmanifest', 'sin-service-worker.js', 'vfx-lab.html'];
 // generated into the release by tools/prepare-hero.py from assets/Sin_Final_Enhanced.zip (as the Pages build does)
 const GENERATED = ['assets/Sin_Final_Enhanced.glb', 'assets/Sin_Final_Animation_Data.json'];
 const DEV_DIRS = ['tests/', 'tools/', 'docs/', 'evidence/', '.github/'];
 const DEV_ROOT = new Set(['static-server.mjs', 'ASSET_MAPPING.csv', '.gitignore']);
 // formats no runtime loader reads (the game has no zip / FBX / Blender / Python / video / audio loader)
-const NO_LOADER = new Set(['.zip', '.fbx', '.blend', '.blend1', '.psd', '.py', '.pyc', '.cjs', '.md', '.mp4', '.gif', '.csv', '.max', '.ma', '.mb', '.obj', '.mtl']);
+const NO_LOADER = new Set(['.zip', '.fbx', '.blend', '.blend1', '.psd', '.py', '.pyc', '.cjs', '.md', '.csv', '.max', '.ma', '.mb', '.obj', '.mtl']);
 // sources whose runtime copy is a different file (named in comments only): the approved Pages build leaves them out
 const SOURCE_KNOWN = {
   'assets/Sin_Final_Enhanced.zip': 'hero source archive: tools/prepare-hero.py extracts the hero model and animation data into the release',
@@ -65,9 +65,9 @@ const SOURCE_KNOWN = {
 };
 
 function classPath(f) {
-  if (DEV_DIRS.some(d => f.startsWith(d))) return 'development';
+  if (DEV_DIRS.some(d => f.startsWith(d)) || /^assets\/vfx\/(preview|source)\//.test(f)) return 'development';
   if (!f.includes('/') && (ext(f) === '.md' || DEV_ROOT.has(f))) return 'development';
-  if (!f.includes('/') && ext(f) === '.html' && f !== ENTRY) return 'development';   // lab / test pages (vfx-lab, wings-test)
+  if (!f.includes('/') && ext(f) === '.html' && !ALWAYS.includes(f)) return 'development';
   return null;
 }
 
@@ -171,6 +171,24 @@ const rows = files.map(f => {
 });
 const byClass = c => rows.filter(r => r.class === c);
 const ship = rows.filter(r => r.class === 'runtime' || r.class === 'uncertain');
+function inventoryRows() {
+  const dependencies = new Map(), callers = new Map();
+  for (const [asset, uses] of evidence) for (const use of uses) {
+    if (!STRONG.has(use.kind) || !fileByNfc.has(use.from.normalize('NFC'))) continue;
+    if (!dependencies.has(use.from)) dependencies.set(use.from, new Set());
+    if (!callers.has(asset)) callers.set(asset, new Set());
+    dependencies.get(use.from).add(asset);
+    callers.get(asset).add(use.from);
+  }
+  return rows.map(row => ({
+    path: row.file, classification: row.class, dependencies: [...(dependencies.get(row.file) || [])],
+    usedBy: [...(callers.get(row.file) || [])], areas: [...(traced.get(row.file.normalize('NFC')) || [])]
+  }));
+}
+if (INVENTORY) {
+  fs.writeFileSync(INVENTORY, JSON.stringify(inventoryRows()));
+  process.exit(0);
+}
 
 // ---- build the release folder ----
 fs.rmSync(OUT, { recursive: true, force: true });
@@ -229,5 +247,14 @@ for (const t of TRACES) { const j = JSON.parse(fs.readFileSync(t, 'utf8')); for 
 } }
 fs.writeFileSync(path.join(REPORT, 'area-manifests.json'), JSON.stringify(areas, null, 1));
 fs.writeFileSync(path.join(OUT, 'release-manifest.json'), JSON.stringify({ commit: summary.commit, files: [...releaseSet].sort().length, MB: summary.release.MB }, null, 1));
+const os = require('node:os');
+const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'sin-asset-inventory-'));
+try {
+  const inventory = path.join(temporary, 'inventory.json');
+  fs.writeFileSync(inventory, JSON.stringify(inventoryRows()));
+  execFileSync(process.env.PYTHON || 'python3', [path.join(__dirname, 'asset-manifest.py'), OUT, '--inventory', inventory], {stdio: 'inherit'});
+} finally {
+  fs.rmSync(temporary, {recursive: true, force: true});
+}
 console.log(JSON.stringify({ ...summary, missing: summary.missing.slice(0, 20), preexisting: summary.preexisting.slice(0, 5) }, null, 1));
 if (CHECK && summary.missing.length) { console.error('MISSING DEPENDENCIES: ' + summary.missing.length); process.exit(1); }

@@ -27,3 +27,15 @@
 /assets/البوابات السبعة.glb
 /assets/خامات ارضية 22.PNG
 /assets/خامات الجبال 11.PNG
+# Developer-only experiment and VFX source sheets. The playable VFX Lab and its runtime atlases ship.
+/wings-test.html
+/assets/vfx/preview/
+/assets/vfx/source/
+/assets/.gitkeep
+/assets/lod/README.md
+# Unreferenced source uploads verified by the release graph and existing area traces.
+/assets/0A9D3E21-25A7-4290-9722-B68258367588.png
+/assets/1F9C927B-4439-48C5-86A6-F5E9C8C2C7BD.png
+/assets/3F580150-FF2A-4AD4-A87E-599574FB4ABA.png
+/assets/غبار.glb
+/assets/جزيئات.glb

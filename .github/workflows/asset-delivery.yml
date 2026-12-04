@@ -1,0 +1,35 @@
+name: Verify persistent asset delivery
+
+on:
+  pull_request:
+    paths:
+      - 'asset-delivery/**'
+      - 'sin-service-worker.js'
+      - 'manifest.webmanifest'
+      - 'index.html'
+      - 'tools/release/**'
+      - 'tests/asset-delivery.test.cjs'
+      - '.github/pages/**'
+      - '.github/workflows/asset-delivery.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/asset-delivery.test.cjs
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/sin-browser" --no-audit --no-fund playwright@1.65.1
+          "$RUNNER_TEMP/sin-browser/node_modules/.bin/playwright" install --with-deps "${{ matrix.browser }}"
+      - run: NODE_PATH="$RUNNER_TEMP/sin-browser/node_modules" node tools/release/check-asset-delivery.cjs "${{ matrix.browser }}"

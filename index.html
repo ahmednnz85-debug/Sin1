@@ -10,7 +10,8 @@
    is stale, location.replace with ?sin=<id> — a new URL that both Fastly
    and Safari treat as a new cache key. A visible build stamp lets the player
    confirm which deploy is running. */
-window.__SIN_BUILD__ = "20261204-u5-seven-gates";
+window.__SIN_BUILD__ = "20261204-persistent-assets";
+window.__SIN_ASSET_RELEASE__ = false; // enabled after the deployment inventory is complete
 (function(){
   function badge(id){
     try{
@@ -35,6 +36,7 @@ window.__SIN_BUILD__ = "20261204-u5-seven-gates";
   }
   try{ badge(window.__SIN_BUILD__); }catch(e){}
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', function(){ badge(window.__SIN_BUILD__); });
+  if(window.__SIN_ASSET_RELEASE__)return;
   var qs = new URLSearchParams(location.search);
   fetch('build.json?t=' + Date.now(), { cache: 'no-store' })
     .then(function(r){ return r.ok ? r.json() : null; })
@@ -59,11 +61,15 @@ window.__sinSetTexDiag = function(t){
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>سين: لعنة بابل — المشهد الأول</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="asset-delivery/icon-192.png">
+<link rel="apple-touch-icon" href="asset-delivery/icon-192.png">
+<meta name="theme-color" content="#0b0805">
 <link rel="stylesheet" href="sin-hud.css?v=20261130-r2s4">
 <link rel="stylesheet" href="guardian-encounter.css?v=1">
 <script>/* Exterior preload hints. A developer chapter link (?dev=1&level=…) may
    start past the exterior: the exterior then loads only if its own start runs. */
-(function(){var q=location.search;if(/[?&]dev=1(&|$)/.test(q)&&/[?&]level=/.test(q))return;
+(function(){if(window.__SIN_ASSET_RELEASE__)return;var q=location.search;if(/[?&]dev=1(&|$)/.test(q)&&/[?&]level=/.test(q))return;
 ['assets/lod/outdoor-lod.json?v=20261112r6','assets/lod/outdoor-hlod.json?v=20261112r1'].forEach(function(h){var l=document.createElement('link');l.rel='preload';l.href=h;l.as='fetch';l.crossOrigin='anonymous';document.head.appendChild(l);});})();</script>
 <style>
 :root{--ui-bg:rgba(24,16,8,.72);--ui-fg:#f6e8d0;--ui-accent:#e8a64f;--page:#0b0805}
@@ -151,6 +157,14 @@ body.lunar-cinematic #touch{pointer-events:none}
  #quality-setting{margin:20px 0 12px}#perf-setting{min-height:44px;width:100%;margin:14px 0 4px;padding:8px 18px;border:1px solid rgba(225,183,111,.42);border-radius:2px;color:#f6e9d2;background:rgba(20,16,12,.6);font:inherit;letter-spacing:.06em}
  .settings-note{font-size:12px;line-height:1.7;color:rgba(238,224,193,.7)}
  #settings-back{width:auto;min-width:150px;justify-content:center;margin-top:14px}
+ .asset-install #bar i{width:0;transform:none;animation:none;background:linear-gradient(90deg,#a9783e,#f1d18d)}
+ #asset-progress:empty,#asset-settings-status:empty{display:none}
+ #asset-progress,#asset-settings-info,#asset-settings-status{font-size:13px;line-height:1.6;color:#e5d5b6;font-variant-numeric:tabular-nums}
+ #asset-retry,.asset-actions button{padding:8px 12px;border:1px solid #a9783e;background:#211a13;color:#f6e8d0;border-radius:3px}
+ #asset-settings{margin-top:10px;font-size:13px;color:#e1b76f}
+ #asset-settings summary{cursor:pointer;padding:5px 0}
+ .asset-actions{display:flex;gap:5px;flex-wrap:wrap}
+ .settings-card:has(#asset-settings[open]){max-height:100%;overflow:auto;touch-action:pan-y}
  #orient-gate{display:none;position:fixed;inset:0;z-index:300;align-items:center;justify-content:center;padding:calc(24px + env(safe-area-inset-top,0px)) 24px calc(24px + env(safe-area-inset-bottom,0px));background:#0b0805;color:#f4e6cd;text-align:center}
  .orient-card{width:min(340px,100%);display:flex;flex-direction:column;align-items:center;gap:14px}
  .orient-device{width:54px;height:88px;border:2px solid #e1b76f;border-radius:10px;position:relative;animation:orientTurn 2.2s ease-in-out infinite}
@@ -169,7 +183,7 @@ body.playing.boat-active #stick.sin-stick{display:block;visibility:visible}
 body:not(.boat-active) #boat-action{bottom:calc(6.75rem + env(safe-area-inset-bottom,0px))}
 </style>
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}
+{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}
 </script>
 </head>
 <body>
@@ -190,6 +204,8 @@ body:not(.boat-active) #boat-action{bottom:calc(6.75rem + env(safe-area-inset-bo
     <div class="loading-subtitle">THE CURSE OF BABYLON</div>
     <div id="bar" role="progressbar" aria-label="Loading game assets"><i></i></div>
     <p id="st">جارٍ تحميل الأصول…</p>
+    <div id="asset-progress" aria-live="polite"></div>
+    <button id="asset-retry" type="button" hidden>متابعة التنزيل</button>
     <div id="msg"></div>
   </section>
   <section id="main-menu" style="display:none">
@@ -219,6 +235,18 @@ body:not(.boat-active) #boat-action{bottom:calc(6.75rem + env(safe-area-inset-bo
       <input id="fov" type="range" min="60" max="90" step="1" value="73" aria-label="Camera field of view">
       <button id="perf-setting" type="button" class="perf-toggle">PERFORMANCE MONITOR <span id="perf-value">OFF</span></button>
       <p class="settings-note">يُحفظ مستوى الجودة وحساسية الكاميرا محليًا إن سمح المتصفح. تُحفظ الاكتشافات القمرية محليًا على هذا الجهاز.</p>
+      <details id="asset-settings" hidden>
+        <summary>موارد اللعبة على الجهاز</summary>
+        <p id="asset-settings-info"></p>
+        <p id="asset-settings-status" role="status"></p>
+        <div class="asset-actions">
+          <button type="button" data-asset-mode="install">فحص التحديث وتثبيته</button>
+          <button type="button" data-asset-mode="verify">التحقق من السلامة</button>
+          <button type="button" data-asset-mode="repair">إصلاح الموارد</button>
+          <button type="button" data-asset-mode="persist">طلب التخزين الدائم</button>
+          <button type="button" data-asset-mode="reset">حذف الموارد وإعادة التنزيل</button>
+        </div>
+      </details>
       <button id="settings-back" type="button">BACK&nbsp; / &nbsp;العودة</button>
     </div>
   </section>
@@ -1505,6 +1533,14 @@ window.__releaseExteriorStage=function(){
   });
 })();
 </script>
-<script type="module" src="three-compat.js?v=r187engine&fix=20261117-l1-stairs&ktx=20261125"></script>
+<script type="module">
+  try {
+    const ready = !window.__SIN_ASSET_RELEASE__ || await (await import('./asset-delivery/ui.mjs')).start();
+    if (ready) await import('./three-compat.js?v=r187engine&fix=20261117-l1-stairs&ktx=20261125');
+  } catch (error) {
+    document.getElementById('st').textContent = 'تعذّر بدء اللعبة. أعد فتحها للمحاولة.';
+    console.error('[Sîn asset boot]', error);
+  }
+</script>
 </body>
 </html>
