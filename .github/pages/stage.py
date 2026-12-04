@@ -43,9 +43,9 @@ names = {f.stem for f in (src / 'assets').rglob('*') if f.is_file() and excluded
          and f.parent.name != 'lod' and not f.is_relative_to(src / 'assets/vfx')}
 # VFX source filenames remain in atlas provenance, and the nested README is documentation.
 # Rebuilt into the bundle by prepare-hero below; the axe source is only named in comments (the game loads Sin_hero_runtime.glb)
-names -= {'Sin_Final_Enhanced', 'Sin_Final_Animation_Data', 'Sin_combat_FINAL3_axe', 'grass'}
+names -= {'Sin_Final_Enhanced', 'Sin_Final_Animation_Data', 'Sin_combat_FINAL3_axe', 'grass', 'قصر غانزير'}
 # "grass" is also a terrain channel in several districts. The filename is the actual source reference.
-names.add('grass.glb')
+names.update({'grass.glb', 'قصر غانزير.glb'}) # Ganzir is also a UI label
 used = [(n, t.relative_to(dest).as_posix()) for t in dest.rglob('*') if t.suffix in ('.js', '.html', '.json', '.mjs', '.css')
         for n in names if n in t.read_text(encoding='utf-8', errors='ignore')]
 if used: sys.exit('excluded assets referenced by the site: ' + ', '.join('%s (in %s)' % u for u in used))

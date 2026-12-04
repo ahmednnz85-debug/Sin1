@@ -45,3 +45,6 @@
 /assets/reed_plants_pack.glb
 /assets/F611C9E6-3538-4EBA-A2B5-3B9F0C301BC1.PNG
 /assets/realistic_hd_yellow_bush_lupine_125.glb
+
+# Ganzir source upload. The authored atlas and hinged leaves ship in the Meshopt runtime pack.
+/assets/قصر غانزير.glb

@@ -1,0 +1,211 @@
+{
+ "base": "http://127.0.0.1:8197/index.html",
+ "results": {
+  "direct": {
+   "U7_Ganzir": {
+    "wallSeconds": 58.926,
+    "level": "U7_Ganzir",
+    "ready": true,
+    "ms": 39396,
+    "error": null,
+    "phase": "R3",
+    "hero": [
+     1739.63,
+     -426.29,
+     577.06
+    ],
+    "blockedAtHero": false,
+    "geometries": 111,
+    "textures": 31,
+    "calls": 28,
+    "triangles": 574019,
+    "est": {
+     "cpuMB": 57.1,
+     "gpuMB": 114
+    },
+    "url": "?dev=1&level=U7_Ganzir",
+    "movedAfterWalk": 1.31,
+    "heroAfterWalk": [
+     1740.88,
+     -426.25,
+     576.66
+    ],
+    "blockedAfterWalk": false,
+    "glbRequests": 10,
+    "assets": {
+     "count": 26,
+     "MiB": 68.4,
+     "files": [
+      "assets/Sin_Final_Enhanced.glb",
+      "assets/Sin_Mixamo_Anims.glb",
+      "assets/Sin_Shield.glb",
+      "assets/irkalla/boat.glb",
+      "assets/irkalla/sky.json",
+      "assets/irkalla/sky.ktx2",
+      "assets/irkalla/u3/water-ripple.png",
+      "assets/irkalla/u3/water-swell.png",
+      "assets/irkalla/u5/horizon.glb",
+      "assets/irkalla/u5/materials.glb",
+      "assets/irkalla/u5/wall-lod.glb",
+      "assets/irkalla/u7/ganzir.glb",
+      "assets/ktx2/4cv0-rx5sve-1r31vq4.ktx2",
+      "assets/ktx2/4irg-7n6051-1aid0kh.ktx2",
+      "assets/ktx2/5v26-17oijkg-1cjfyjm.ktx2",
+      "assets/ktx2/9q9t-1uznd8u-1hsq3o8.ktx2",
+      "assets/ktx2/k2nu-6irt01-41jg04.ktx2",
+      "assets/ktx2/kyaf-107tleb-1ahwk5s.ktx2",
+      "assets/ktx2/manifest.json",
+      "assets/اثاث ارض اللاعودة.glb",
+      "assets/اسوار ارض اللاعوده.glb",
+      "assets/خامات ارضية اللاعودة.JPG",
+      "assets/خامات ارضية اللاعوده 2.JPG",
+      "assets/خامات المرسى.JPG",
+      "assets/نقوش ارض اللاعودة.JPG",
+      "data/palace-colliders.json"
+     ]
+    },
+    "screenshot": true,
+    "errors": [],
+    "console": [
+     "info: [dev-hub] ready U7_Ganzir in 39396 ms"
+    ]
+   },
+   "U7_ThroneHall": {
+    "wallSeconds": 60.05,
+    "level": "U7_ThroneHall",
+    "ready": true,
+    "ms": 44617,
+    "error": null,
+    "phase": "R3",
+    "hero": [
+     1780.53,
+     -413.39,
+     563.77
+    ],
+    "blockedAtHero": false,
+    "geometries": 115,
+    "textures": 31,
+    "calls": 51,
+    "triangles": 237294,
+    "est": {
+     "cpuMB": 56.9,
+     "gpuMB": 113.7
+    },
+    "url": "?dev=1&level=U7_ThroneHall",
+    "movedAfterWalk": 1.28,
+    "heroAfterWalk": [
+     1781.75,
+     -413.39,
+     563.38
+    ],
+    "blockedAfterWalk": false,
+    "glbRequests": 10,
+    "assets": {
+     "count": 26,
+     "MiB": 68.4,
+     "files": [
+      "assets/Sin_Final_Enhanced.glb",
+      "assets/Sin_Mixamo_Anims.glb",
+      "assets/Sin_Shield.glb",
+      "assets/irkalla/boat.glb",
+      "assets/irkalla/sky.json",
+      "assets/irkalla/sky.ktx2",
+      "assets/irkalla/u3/water-ripple.png",
+      "assets/irkalla/u3/water-swell.png",
+      "assets/irkalla/u5/horizon.glb",
+      "assets/irkalla/u5/materials.glb",
+      "assets/irkalla/u5/wall-lod.glb",
+      "assets/irkalla/u7/ganzir.glb",
+      "assets/ktx2/4cv0-rx5sve-1r31vq4.ktx2",
+      "assets/ktx2/4irg-7n6051-1aid0kh.ktx2",
+      "assets/ktx2/5v26-17oijkg-1cjfyjm.ktx2",
+      "assets/ktx2/9q9t-1uznd8u-1hsq3o8.ktx2",
+      "assets/ktx2/k2nu-6irt01-41jg04.ktx2",
+      "assets/ktx2/kyaf-107tleb-1ahwk5s.ktx2",
+      "assets/ktx2/manifest.json",
+      "assets/اثاث ارض اللاعودة.glb",
+      "assets/اسوار ارض اللاعوده.glb",
+      "assets/خامات ارضية اللاعودة.JPG",
+      "assets/خامات ارضية اللاعوده 2.JPG",
+      "assets/خامات المرسى.JPG",
+      "assets/نقوش ارض اللاعودة.JPG",
+      "data/palace-colliders.json"
+     ]
+    },
+    "screenshot": true,
+    "errors": [],
+    "console": [
+     "info: [dev-hub] ready U7_ThroneHall in 44617 ms"
+    ]
+   },
+   "U7_TransitChamber": {
+    "wallSeconds": 68.5,
+    "level": "U7_TransitChamber",
+    "ready": true,
+    "ms": 50779,
+    "error": null,
+    "phase": "R3",
+    "hero": [
+     1825.99,
+     -410.99,
+     549
+    ],
+    "blockedAtHero": false,
+    "geometries": 120,
+    "textures": 30,
+    "calls": 43,
+    "triangles": 237596,
+    "est": {
+     "cpuMB": 56.8,
+     "gpuMB": 113.6
+    },
+    "url": "?dev=1&level=U7_TransitChamber",
+    "movedAfterWalk": 1.39,
+    "heroAfterWalk": [
+     1827.31,
+     -410.99,
+     548.57
+    ],
+    "blockedAfterWalk": false,
+    "glbRequests": 10,
+    "assets": {
+     "count": 26,
+     "MiB": 68.4,
+     "files": [
+      "assets/Sin_Final_Enhanced.glb",
+      "assets/Sin_Mixamo_Anims.glb",
+      "assets/Sin_Shield.glb",
+      "assets/irkalla/boat.glb",
+      "assets/irkalla/sky.json",
+      "assets/irkalla/sky.ktx2",
+      "assets/irkalla/u3/water-ripple.png",
+      "assets/irkalla/u3/water-swell.png",
+      "assets/irkalla/u5/horizon.glb",
+      "assets/irkalla/u5/materials.glb",
+      "assets/irkalla/u5/wall-lod.glb",
+      "assets/irkalla/u7/ganzir.glb",
+      "assets/ktx2/4cv0-rx5sve-1r31vq4.ktx2",
+      "assets/ktx2/4irg-7n6051-1aid0kh.ktx2",
+      "assets/ktx2/5v26-17oijkg-1cjfyjm.ktx2",
+      "assets/ktx2/9q9t-1uznd8u-1hsq3o8.ktx2",
+      "assets/ktx2/k2nu-6irt01-41jg04.ktx2",
+      "assets/ktx2/kyaf-107tleb-1ahwk5s.ktx2",
+      "assets/ktx2/manifest.json",
+      "assets/اثاث ارض اللاعودة.glb",
+      "assets/اسوار ارض اللاعوده.glb",
+      "assets/خامات ارضية اللاعودة.JPG",
+      "assets/خامات ارضية اللاعوده 2.JPG",
+      "assets/خامات المرسى.JPG",
+      "assets/نقوش ارض اللاعودة.JPG",
+      "data/palace-colliders.json"
+     ]
+    },
+    "screenshot": true,
+    "errors": [],
+    "console": [
+     "info: [dev-hub] ready U7_TransitChamber in 50779 ms"
+    ]
+   }
+  }
+ }
+}

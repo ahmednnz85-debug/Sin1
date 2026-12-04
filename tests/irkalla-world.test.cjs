@@ -50,10 +50,13 @@ test('compaction: the Kurnugi block moves as one rigid unit (no scaling), its da
     p.pts.forEach((q, k) => { assert.equal(q[2], a.pts[k][2]); assert.equal(q[3], a.pts[k][3]); });
   }
   for (const z of I.ZONES) { const a = I.AUTHORED_ZONES.find(q => q.id === z.id); assert.deepEqual(z.r, a.r); assert.equal(z.y, a.y); }
-  // the structures: the gates turned with the block, the palace's boxes the same sizes
+  // The authored palace doorway still faces the same approach from the dais.
   const L = I.PLAN.landmarks;
-  assert.ok(Math.abs(L.palace.yaw - K.yaw) < 1e-12);
-  for (const b of L.palace.parts) assert.ok(Math.abs(b.yaw - K.yaw) < 1e-12);
+  const [px,,pz] = I.AUTHORED_ANCHOR.U7;
+  assert.ok(Math.abs(L.palace.yaw - K.yaw - Math.PI/2) < 1e-12);
+  const [x,z] = K.toAuthored(L.palace.entrance[0],L.palace.entrance[2]);
+  assert.ok(Math.abs(x-px-I.PALACE.entranceOffset)<1e-9 && Math.abs(z-pz)<1e-9);
+  assert.ok(!I.PLAN.solids.some(b=>b.tag==='palace'));
   for (const g of L.gates) {
     const [x, , z] = I.ANCHOR[g.id];
     assert.ok(Math.hypot(g.x - x, g.z - z) < 1e-6, g.id);
@@ -101,20 +104,15 @@ test('Hubur: route A → E ≤ 40 % of phase 01, widths, depths, basin B, no tri
   assert.deepEqual([I.BOAT.length, I.BOAT.beam], [6.4, 1.92]);
 });
 
-test('structures: seven gates 36 × 26 × 10 (opening 14 × 19), dais Ø30 × 2 in a Ø100 court with seven seats, Ganzir 210 × 100 × 48', () => {
+test('structures: seven gates 36 × 26 × 10 (opening 14 × 19), dais Ø30 × 2 in a Ø100 court with seven seats, Ganzir has an authored exterior and a raised sill', () => {
   assert.deepEqual({ ...I.GATE }, { width: 36, height: 26, depth: 10, openW: 14, openH: 19 });
   const L = I.PLAN.landmarks;
   assert.equal(L.gates.length, 7);
   for (const g of L.gates) for (const w of g.walls) assert.ok(w.y1 - g.y >= 18 && w.y1 - g.y <= 24, g.id + ' side wall height');
   assert.equal(L.dais.r * 2, 30); assert.equal(L.dais.top - L.dais.y, 2); assert.equal(L.dais.seats.length, 7);
-  // the palace measured in its own frame (it turned with the Kurnugi block): u across, w into it
-  const P = L.palace, c = Math.cos(P.yaw), s = Math.sin(P.yaw);
-  const us = P.parts.flatMap(b => { const u = (b.cx - P.x) * s + (b.cz - P.z) * c; return [u - b.hz, u + b.hz]; });
-  const ws = P.parts.flatMap(b => { const w = (b.cx - P.x) * c - (b.cz - P.z) * s; return [w - b.hx, w + b.hx]; });
-  assert.ok(Math.abs(Math.max(...us) - Math.min(...us) - 210) < 1e-6);
-  assert.ok(Math.abs(Math.max(...ws) - Math.min(...ws) - 108) < 1e-6);
-  const ys = P.parts.map(b => b.y1);
-  assert.equal(Math.max(...ys) - P.y, 48);
+  const P = L.palace;
+  assert.ok(P.entrance[1] > P.y);
+  assert.equal(P.parts,undefined,'procedural exterior no longer part of the plan');
 });
 
 // The full 4 m grid (the game's own collision field) is built once for the remaining checks.

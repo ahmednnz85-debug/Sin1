@@ -32,6 +32,7 @@
    Classic script; reads window.THREE only inside mount(). */
 (function (root) {
   'use strict';
+  const Ganzir = root.SinGanzir || (typeof module === 'object' ? require('./irkalla-u7.js') : null);
   const SevenGates = root.SinIrkallaU5 || (typeof module === 'object' ? require('./irkalla-u5.js') : null);
 
   // ============================================================================ plan
@@ -181,7 +182,7 @@
     { len: [44, 44], h: [24, 24], bend: [-0.22, -0.22] }
   ];
   const DAIS = Object.freeze({ court: 100, diameter: 30, height: 2, seats: 7 });
-  const PALACE = Object.freeze({ width: 210, depth: 100, height: 48 });
+  const PALACE = Object.freeze({ width: 60.05, depth: 58.97, height: 67.50, entranceOffset: -50 });
 
   // ============================================================================ math, noise
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -568,26 +569,10 @@
       }
       landmarks.dais = { x, y, z, r, top, ramps, seats };
     }
-    // ---- U7 Ganzir: stepped Babylonian mass, 210 × 100 × 48, front (west) toward the dais, throne hall inside
+    // Original sill and route heading, raised by the authored stair's climb.
     {
-      const [x, y, z] = AUTHORED_ANCHOR.U7, parts = [];
-      // palace frame: w into the palace (world +X), u across (world Z)
-      const box = (u0, u1, w0, w1, y0, y1, tag = 'palace') => {
-        const b = obb(x + (w0 + w1) / 2, z + (u0 + u1) / 2, (w1 - w0) / 2, (u1 - u0) / 2, 0, y + y0, y + y1, tag);
-        parts.push(b); block.solids.push(b); return b;
-      };
-      const HW = 23, H0 = 20;
-      box(-105, -HW, -50, 50, 0, H0); box(HW, 105, -50, 50, 0, H0);          // tier 1 wings
-      box(-HW, HW, 18, 50, 0, H0);                                            // behind the throne hall
-      box(-HW, -8, -50, -44, 0, H0); box(8, HW, -50, -44, 0, H0);             // front wall either side of the door
-      box(-8, 8, -50, -44, 16, H0);                                           // lintel over the 16 × 16 m entrance
-      box(-HW, HW, -44, 18, H0, H0 + 2);                                      // hall roof
-      box(-36, -HW, -58, -44, 0, 30); box(HW, 36, -58, -44, 0, 30);           // entrance towers
-      box(-75, 75, -35, 45, H0, 34);                                          // tier 2
-      box(-45, 45, -20, 40, 34, 44);                                          // tier 3
-      box(-20, 20, 0, 30, 44, PALACE.height);                                 // crown
-      box(-6, 6, 6, 16, 0, 1.2, 'throne-dais'); box(-1.6, 1.6, 11, 14, 1.2, 4.6, 'throne');
-      landmarks.palace = { x, y, z, parts, hall: { w0: -44, w1: 18, u: HW, height: H0 }, entrance: [x - 50, y, z] };
+      const [x, y, z] = AUTHORED_ANCHOR.U7;
+      landmarks.palace = { x, y, z, entrance: [x + PALACE.entranceOffset, y + (Ganzir?.RAISE ?? 0), z] };
     }
     // the block in the kingdom: every box turned and moved with it, the landmarks' places and headings too
     const moved = new Map();
@@ -603,7 +588,7 @@
       const d = landmarks.dais, [x, z] = at(d.x, d.z);
       landmarks.dais = { ...d, x, z, ramps: d.ramps.map(r => ({ ...r, b: mv(r.b), a: r.a + yaw })), seats: d.seats.map(mv) };
       const P = landmarks.palace, [px, pz] = at(P.x, P.z), [ex, ez] = at(P.entrance[0], P.entrance[2]);
-      landmarks.palace = { ...P, x: px, z: pz, yaw, parts: P.parts.map(mv), entrance: [ex, P.entrance[1], ez] };
+      landmarks.palace = { ...P, x: px, z: pz, yaw: yaw + Math.PI / 2, entrance: [ex, P.entrance[1], ez] };
     }
     // ---- moorings: snapped to the real water edge
     const moorings = MOORINGS.map(m => {
@@ -731,8 +716,12 @@
     ['U5_SevenGates', 'البوابات السبع', 'The Seven Gates', ...inKurnugi(gateApproachSpawn,
       Math.atan2(firstGate[0]-gateApproachSpawn[0],firstGate[2]-gateApproachSpawn[2]))],
     ['U6_JudgmentDais', 'منصة القضاء', 'Judgment Dais', ...inKurnugi([860, 52, -262], 0)],
-    ['U7_Ganzir', 'قصر غانزير', 'Ganzir Palace', ...inKurnugi([990, 58, -160], Math.PI / 2)]
+    ['U7_Ganzir', 'قصر غانزير', 'Ganzir Palace', ...inKurnugi([AUTHORED_ANCHOR.U7[0] + PALACE.entranceOffset - 31, AUTHORED_ANCHOR.U7[1], AUTHORED_ANCHOR.U7[2]], Math.PI / 2)]
   ];
+  function ganzirSpawn(u,v) {
+    const p = PLAN.landmarks.palace, [dx,dz] = rot(p.yaw,u,v);
+    return { irk: [p.entrance[0]+dx,p.entrance[1]+(Ganzir?.localFloor(u,v)?.y || 0),p.entrance[2]+dz], yaw:p.yaw };
+  }
   function areaSpawn(id) {
     const a = AREAS.find(q => q[0] === id);
     if (id === 'U3_HuburRiver') {
@@ -750,6 +739,12 @@
       preview: view => root.PalaceInterior.previewR3(view) }, 'irkalla-world');
     root.SinAreas.group('irkalla', 'مملكة إركالا (المرحلة 01)', 'Kingdom of Irkalla (phase 01)', 72);
     for (const [id, ar, en] of AREAS) root.SinAreas.register({ id, stage: 'irkalla', group: 'irkalla', ar, en, spawn: areaSpawn(id) }, 'irkalla-world');
+    if (Ganzir) for (const [id,ar,en,spawn] of [
+      ['U7_Vestibule','دهليز غانزير','Ganzir vestibule',ganzirSpawn(0,5.2)],
+      ['U7_ThroneHall','قاعة عرش غانزير','Ganzir throne hall',ganzirSpawn(0,Ganzir.layout.VEST+4)],
+      ['U7_TransitChamber','غرفة العبور السرية','Secret transit chamber',ganzirSpawn(0,Ganzir.layout.PARTITION+3.8)]
+    ]) root.SinAreas.register({id,stage:'irkalla',group:'irkalla',ar,en,spawn},'irkalla-world');
+
   }
 
   // ============================================================================ runtime (Three.js)
@@ -773,7 +768,6 @@
       terrain: new T.MeshLambertMaterial({ vertexColors: true, name: 'IRK_Terrain' }),
       water: new T.MeshLambertMaterial({ color: 0x2f6f8f, transparent: true, opacity: 0.84, depthWrite: false, name: 'IRK_Water' }),
       stone: new T.MeshLambertMaterial({ color: 0x9a9286, name: 'IRK_Stone' }),
-      palace: new T.MeshLambertMaterial({ color: 0xa69a84, name: 'IRK_Palace' }),
       dark: new T.MeshLambertMaterial({ color: 0x6d675e, name: 'IRK_DarkStone' }),
       dock: new T.MeshStandardMaterial({ color: 0xffffff, roughness: .82, metalness: 0, name: 'IRK_MooringStone' })
     };
@@ -1060,8 +1054,6 @@
       d.seats.forEach((b, k) => seats.setMatrixAt(k, mtx.makeRotationY(b.yaw).setPosition(b.cx, b.y0, b.cz)));
       seats.computeBoundingSphere();
       groups.structures.add(seats);
-      // palace
-      groups.structures.add(mesh('IRK_Ganzir', merge(L.palace.parts.map(boxGeo)), materials.palace));
       // Tile the existing stone atlas across the decks. Keep the trim on the
       // apron rather than stretching the whole sheet across the walkway.
       const decks = [];
@@ -1536,13 +1528,46 @@
     // ---------------------------------------------------------------- stage interface (stage space)
     const local = { x: 0, y: 0, z: 0 };
     function loc(x, z, y) { const [lx, lz] = toLocal(x, z); local.x = lx; local.z = lz; local.y = y - oy(); return local; }
-    // the throne hall's roof over Sîn (palace frame: w into the palace, u across; turned with the Kurnugi block)
-    const hallC = Math.cos(PLAN.landmarks.palace.yaw || 0), hallS = Math.sin(PLAN.landmarks.palace.yaw || 0);
-    function hallAt(x, z) {
-      const P = PLAN.landmarks.palace, dx = x - P.x, dz = z - P.z, w = dx * hallC - dz * hallS, u = dx * hallS + dz * hallC;
-      return w > P.hall.w0 && w < P.hall.w1 && Math.abs(u) < P.hall.u ? P.y + P.hall.height : Infinity;
-    }
     let readyState = 'idle', renderer = null, envScene = null, sky = null, shadowCtl = null, valleyLook = null, u4Look = null;
+    let retired = !!opts.sealed, outsideReleased = false, loadGanzir = null, ganzirRetry = 0;
+    const [sillX,sillY,sillZ] = PLAN.landmarks.palace.entrance;
+    const palace = Ganzir.create(T,{ x:sillX,y:sillY,z:sillZ,yaw:PLAN.landmarks.palace.yaw },{
+      parent:rootNode,developer:opts.developer,sealed:retired,retired:()=>retired,
+      onSeal() {
+        // Developer traversal must leave other test areas available.
+        if (opts.developer) return;
+        try { root.localStorage.setItem(Ganzir.SAVE,JSON.stringify({ sealed:true })); }
+        catch (error) { console.warn('[Ganzir] Unable to persist the palace checkpoint',error); }
+        retired=true;
+        releaseOutside();
+      },
+      async loadExterior() {
+        const decoder = await root.SinIrkallaAssets.decoder();
+        const path = 'assets/irkalla/u7/ganzir.glb';
+        const { scene } = await new T.GLTFLoader().setMeshoptDecoder(decoder).loadAsync(root.__sinAsset ? root.__sinAsset(path) : path);
+        return { scene };
+      },
+      releaseExterior(asset) {
+        const resources = root.SinR3SealedZone;
+        resources.release(resources.resources([asset.scene]),resources.resources([]));
+      }
+    });
+    function readyGanzir() {
+      if (!loadGanzir) loadGanzir = palace.ready().catch(error => {
+        loadGanzir = null;
+        ganzirRetry = performance.now()+4000;
+        throw error;
+      });
+      return loadGanzir;
+    }
+    function palaceNear(x,z) { return Math.hypot(x-sillX,z-sillZ)<260; }
+    function stepFloor(x,z,y) {
+      const p = palace.floorAt(x,z);
+      if (p) return { ...p,platform:true };
+      if (retired) return { y,platform:true };
+      return surfaceAt(grid,x,z,y);
+    }
+    const palaceCeiling = (x,z) => palace.ceilingAt(x,z) + oy();
     function updateDistricts(x, z) {
       for (const d of districts) d.update(x, z);
       const dusk = u4Look?.district.lightWeight(x,z) || 0;
@@ -1555,13 +1580,41 @@
         if (valleyLook) valleyLook.set(valleyLook.district.valleyLight(x,z));
       }
     }
+    let outsideLight = null;
+    const hiddenOutside = new Map();
+    function viewGanzir(x,z) {
+      const look = palace.view(x,z);
+      // The authored ziggurat is shallower than the interior. The opaque
+      // entrance, then the vestibule, separate the render sets at the sill.
+      if (look.occlude && !retired) {
+        for (const child of rootNode.children) if (child !== palace.node) {
+          if (!hiddenOutside.has(child)) hiddenOutside.set(child,child.visible);
+          child.visible = false;
+        }
+      } else if (hiddenOutside.size) {
+        for (const [child,visible] of hiddenOutside) if (child.parent===rootNode) child.visible=visible;
+        hiddenOutside.clear();
+      }
+      if (!envScene) return look;
+      if (look.inside) {
+        const lights = (rootNode.parent?.children || []).filter(l=>l.isHemisphereLight||l.isDirectionalLight);
+        if (!outsideLight) outsideLight = { env:envScene.environmentIntensity, lights:lights.map(l=>[l,l.intensity]) };
+        envScene.environmentIntensity=.08;
+        for (const l of lights) l.intensity=l.isHemisphereLight?.64:.16;
+      } else if (outsideLight) {
+        envScene.environmentIntensity=outsideLight.env;
+        for (const [light,intensity] of outsideLight.lights) light.intensity=intensity;
+        outsideLight=null;
+      }
+      return look;
+    }
     const focusV = new T.Vector3();
     const districts = [];
     const stage = {
       root: rootNode, world: WORLD, plan: PLAN, stats, boat, grid, chapter: 'irkalla',
       budget: Object.freeze({ geometryBytes: BUDGET.bytes, lod0: BUDGET.lod0, lod1: BUDGET.lod1, memoryCapMB: 650 }),
       cost: stats,
-      spawn: null,
+      spawn: null, palace, outsideReleased: () => outsideReleased,
       toStage, toLocal,
       local: (x, y, z) => { const l = loc(x, z, y); return [l.x, l.y, l.z]; },
       nearFloor(x, z, y) {
@@ -1571,13 +1624,21 @@
           if (d < 2) return { y: 0.55 + oy(), ceiling: Infinity };
         }
         if (readyState !== 'ready' && grid.rows < NZ) return { y: l.y + oy(), ceiling: Infinity };
-        const s = surfaceAt(grid, l.x, l.z, l.y);
-        return { y: s.y + oy(), ceiling: hallAt(l.x, l.z) + oy() };
+        const s = stepFloor(l.x,l.z,l.y);
+        return { y:s.y+oy(),ceiling:palaceCeiling(l.x,l.z),steps:!!s.steps };
       },
       blocks(x, z, y, px, pz, radius) {
         if (boat.sailing) return true;
         const [lx, lz] = toLocal(x, z), [qx, qz] = toLocal(px, pz);
-        const why = blocked(grid, lx, lz, qx, qz, y - oy(), radius);
+        const from = palace.floorAt(qx,qz), dest = palace.floorAt(lx,lz);
+        let why;
+        if (retired || from || dest) {
+          const floor = stepFloor(lx,lz,y-oy()).y;
+          const old = stepFloor(qx,qz,y-oy()).y;
+          why = Math.abs(floor-old)>MAX_STEP ? 'step' : palace.blocks(lx,floor,lz,radius,y-oy()) ? 'solid' : null;
+        } else {
+          why = blocked(grid,lx,lz,qx,qz,y-oy(),radius) || (palace.blocks(lx,y-oy(),lz,radius) ? 'solid' : null);
+        }
         stage.lastBlock = why;
         return !!why;
       },
@@ -1590,12 +1651,15 @@
       },
       cameraSurfaceAt(x, z) {
         const [lx, lz] = toLocal(x, z);
+        const p = palace.floorAt(lx,lz);
+        if (p || retired) return { y:(p?.y ?? sillY)+oy(),ceiling:palaceCeiling(lx,lz) };
         const dy = detail ? detailY(lx, lz) : null;
-        return { y: Math.max(sampleGrid(grid, lx, lz), dy !== null ? dy : sampleGrid(visGrid, lx, lz), grid.u4Floor?.(lx,lz) ?? -Infinity) + oy(), ceiling: hallAt(lx, lz) + oy() };   // the camera stays out of the visible rock
+        return { y: Math.max(sampleGrid(grid, lx, lz), dy !== null ? dy : sampleGrid(visGrid, lx, lz), grid.u4Floor?.(lx,lz) ?? -Infinity) + oy(), ceiling: palaceCeiling(lx,lz) };   // the camera stays out of the visible rock
       },
       cameraBoxesAt(x, z) {
         const [lx, lz] = toLocal(x, z), out = [];
-        for (const boxes of SOLID_SETS) for (const b of boxes) {
+        const sets = retired ? [] : SOLID_SETS;
+        for (const boxes of [...sets,palace.worldBoxes(lx,lz)]) for (const b of boxes) {
           if (Math.abs(b.cx - lx) > b.hx + b.hz + 30 || Math.abs(b.cz - lz) > b.hx + b.hz + 30) continue;
           // world AABB of the oriented box
           const ex = Math.abs(b.c) * b.hx + Math.abs(b.s) * b.hz, ez = Math.abs(b.s) * b.hx + Math.abs(b.c) * b.hz;
@@ -1607,8 +1671,9 @@
         return out;
       },
       update(x, y, z, dt = 1 / 60) {
-        if (readyState !== 'ready') return;
+        if (readyState !== 'ready' || retired) return;
         const [lx, lz] = toLocal(x, z);
+        if (!loadGanzir && palaceNear(lx,lz) && performance.now()>=ganzirRetry) readyGanzir().catch(console.error);
         const fx = boat.sailing ? boat.x : lx, fz = boat.sailing ? boat.z : lz;
         stream(fx, fz, dt, false);
         updateDistricts(fx, fz);
@@ -1616,6 +1681,14 @@
       // per-frame chapter tick (boat), called by the sealed-chapter loop with the game context
       tickGate(dt, ctx) {
         if (readyState !== 'ready') return;
+        const p = ctx.hero.position;
+        const [lx,lz] = toLocal(p.x-stageOrigin.x,p.z-stageOrigin.z);
+        if (retired || palaceNear(lx,lz)) {
+          palace.nextFrame(dt,lx,p.y-stageOrigin.y-oy(),lz);
+        }
+        const cam = ctx.camera.position;
+        const look = viewGanzir(...toLocal(cam.x-stageOrigin.x,cam.z-stageOrigin.z));
+        if (retired || look.occlude) return;
         for (const d of districts) d.frame(dt, ctx.camera);
         if (shadowCtl && ctx.hero && rootNode.parent) { rootNode.parent.worldToLocal(focusV.copy(ctx.hero.position)); shadowCtl.follow(focusV.x, focusV.y, focusV.z); }
         if (!boardHandle && ctx.fighter?.interact) {
@@ -1626,7 +1699,6 @@
           });
         }
         if (ctx.hero && !motionRequest && boat.docked) {
-          const [lx, lz] = toLocal(ctx.hero.position.x - stageOrigin.x, ctx.hero.position.z - stageOrigin.z);
           if (Math.hypot(lx - boat.x, lz - boat.z) < 18) preloadBoat();
         }
         water?.frame(dt, ctx.camera, ctx.hero);
@@ -1645,7 +1717,12 @@
       gateApproach: () => false,
       preview({ show,camera }) {
         show(rootNode,true);
-        if (camera) for (const d of districts) d.preview?.(camera);
+        if (camera) {
+          const p = camera.position, [x,z] = toLocal(p.x-stageOrigin.x,p.z-stageOrigin.z);
+          if (!loadGanzir && palaceNear(x,z) && performance.now()>=ganzirRetry) readyGanzir().catch(console.error);
+          viewGanzir(x,z);
+          for (const d of districts) d.preview?.(camera);
+        }
       },
       // test lighting only: the cavern sky of Irkalla, distance fog to the horizon ring
       // until the kingdom sky has loaded (ready()), a neutral dusk; the sky then replaces it
@@ -1658,6 +1735,19 @@
       async ready(r) {
         renderer = r || null;
         readyState = 'loading';
+        const sp = opts.spawnLocal || (retired ? ganzirSpawn(0,12).irk : [0,40,-4]);
+        if (retired) {
+          const spawn = ganzirSpawn(0,12);
+          stage.spawn = toStage(...spawn.irk);
+          stage.spawnFacing = spawn.yaw + yaw0;
+          await readyGanzir();
+          releaseOutside();
+          palace.view(spawn.irk[0],spawn.irk[2]);
+          readyState = 'ready';
+          return stats;
+        }
+        if (palaceNear(sp[0],sp[2])) await readyGanzir();
+        palace.view(sp[0],sp[2]);
         const t0 = performance.now();
         for (let j = 0; j < NZ; j += 25) {
           fillRows(grid, j, Math.min(NZ, j + 25));
@@ -1779,8 +1869,7 @@
         for (const s of sectors) ensure(s, 2);
         readyState = 'ready';
         // arrival: the area's own spawn (direct entry) or the threshold (the crossing keeps Sîn's own place)
-        const sp = opts.spawnLocal || [0, 40, -4];
-        stage.spawn = toStage(sp[0], surfaceAt(grid, sp[0], sp[2], sp[1] + 0.3).y, sp[2]);
+        stage.spawn = toStage(sp[0],stepFloor(sp[0],sp[2],sp[1]+.3).y,sp[2]);
         stage.spawnFacing = (opts.spawnYaw ?? Math.PI) + yaw0;
         stream(sp[0], sp[2], 0, true);
         updateDistricts(sp[0], sp[2]);
@@ -1799,45 +1888,23 @@
         }
         pendingBoard = false;
         const [wx, wy, wz] = toStage(irk[0], irk[1], irk[2]);
-        const s = surfaceAt(grid, irk[0], irk[2], irk[1] + 0.3);
+        const s = stepFloor(irk[0],irk[2],irk[1]+.3);
+        if (opts.developer && !palace.floorAt(irk[0],irk[2])) palace.resetEntrance();
         hero.position.set(stageOrigin.x + wx, stageOrigin.y + s.y + oy(), stageOrigin.z + wz);
         setFacing(yaw + yaw0);
-        stream(irk[0], irk[2], 0, true);
-        updateDistricts(irk[0], irk[2]);
+        if (!retired) {
+          stream(irk[0],irk[2],0,true);
+          updateDistricts(irk[0],irk[2]);
+        }
+        palace.view(irk[0],irk[2]);
         shadowCtl?.follow(wx, s.y + oy(), wz);
       },
       setBoat(x, z, yaw) { boat.x = x; boat.z = z; boat.yaw = yaw; boat.node.position.set(x, 0, z); boat.node.rotation.y = yaw; },
       dispose() {
-        boardHandle?.(); boardHandle = null;
-        pose?.restore(); pose = null; motion = null;
-        water?.dispose(); water = null; stage.water = null;
-        materials.terrain.userData.setWater?.(null);
-        droplets?.material.dispose();
-        droplets?.geometry.dispose();
-        valleyLook?.dispose(); valleyLook = null;
-        u4Look?.dispose(); u4Look = null;
-        for (const d of districts) d.dispose();
-        districts.length = 0; clearSolids();
-        rootNode.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
-        materials.terrain.userData.disposeOwn?.();
-        materials.dock.map?.dispose();
-        if (boatMaterial) {
-          const textures = new Set(Object.values(boatMaterial).filter(t => t?.isTexture));
-          textures.forEach(t => t.dispose());
-          boatMaterial.dispose(); boatMaterial = null;
-        }
-        for (const m of Object.values(materials)) m.dispose();
-        shadowCtl?.restore(); shadowCtl = null;
-        if (sky) {
-          if (envScene) {
-            if (envScene.background === sky.texture) { envScene.background = null; envScene.backgroundRotation.set(0, 0, 0); }
-            if (envScene.environment === sky.env.texture) { envScene.environment = null; envScene.environmentRotation.set(0, 0, 0); }
-          }
-          root.SinIrkallaAtmosphere.dispose(sky); sky = null;
-        }
-        root.SinIrkallaAtmosphere?.disposeLoader();
-        grid.h = new Float32Array(0); visGrid = grid; detail = null;
         readyState = 'disposed';
+        releaseOutside();
+        palace.dispose();
+        if (root.SinIrkalla.active === stage) root.SinIrkalla.active = null;
       },
       settled: () => Promise.all(districts.map(d => d.ready())).then(() => 'ready'),
       state: () => readyState,
@@ -1847,6 +1914,62 @@
       sky: () => sky && { meta: sky.meta, sun: sky.sun.toArray(), applied: stats.atmosphere },
       sectorsInfo: () => sectors.map(s => ({ si: s.si, sj: s.sj, show: s.show, want: s.want, built: s.mesh.map(Boolean) }))
     };
+    function releaseOutside() {
+      if (outsideReleased) return;
+      outsideReleased=true;
+      hiddenOutside.clear();
+      outsideLight=null;
+      palace.releaseShell();
+      boardHandle?.(); boardHandle = null;
+      pose?.restore(); pose = null; motion = null;
+      water?.dispose(); water = null; stage.water = null;
+      materials.terrain.userData.setWater?.(null);
+      valleyLook?.dispose(); valleyLook = null;
+      u4Look?.dispose(); u4Look = null;
+      for (const d of districts) d.dispose();
+      districts.length = 0; clearSolids();
+      const resourceOwner = root.SinR3SealedZone;
+      const discarded = resourceOwner.resources(Object.values(groups));
+      resourceOwner.release(discarded,resourceOwner.resources([palace.node]));
+      for (const g of Object.values(groups)) { g.removeFromParent(); g.clear(); }
+      for (const sector of sectors) { sector.mesh.fill(null); sector.show=-1; }
+      stats.resident={0:0,1:0,2:0};
+      stats.geometryBytes=0;
+      boat.node=boat.handle=droplets=null;
+      motionRequest=null;
+      grid.u4Floor=grid.u5LeafHit=null;
+      materials.terrain.userData.disposeOwn?.();
+      materials.dock.map=null;
+      boatMaterial=null;
+      for (const m of Object.values(materials)) m.dispose();
+      shadowCtl?.restore(); shadowCtl = null;
+      if (sky) {
+        if (envScene) {
+          if (envScene.background === sky.texture) { envScene.background = null; envScene.backgroundRotation.set(0, 0, 0); }
+          if (envScene.environment === sky.env.texture) { envScene.environment = null; envScene.environmentRotation.set(0, 0, 0); }
+        }
+        root.SinIrkallaAtmosphere.dispose(sky); sky = null;
+      }
+      root.SinIrkallaAtmosphere?.disposeLoader();
+      grid.h = new Float32Array(0); visGrid = grid; detail = null;
+
+      if (envScene && retired) {
+        envScene.background = new T.Color(0x15111a);
+        envScene.fog = null;
+        const envelope = rootNode.parent;
+        for (const light of envelope?.children || []) {
+          if (light.isHemisphereLight) {
+            light.color.setHex(0xe6cfc8); light.groundColor.setHex(0x48425b); light.intensity=1.2;
+          }
+          if (light.isDirectionalLight) {
+            light.color.setHex(0xffe1b6); light.intensity=.49; light.castShadow=false;
+          }
+        }
+        renderer?.renderLists?.dispose();
+        root.SinProcessMemory?.purgeOrphanTextures(renderer,envScene);
+        T.Cache.clear();
+      }
+    }
     root.SinIrkalla.active = stage;
     return stage;
   }
@@ -1875,7 +1998,7 @@
 
   root.SinIrkalla = { WORLD, AUTHORED, KURNUGI, ANCHOR, AUTHORED_ANCHOR, GATE, DAIS, PALACE, BOAT, MOORING_MAIN, MOORING_SUB, PATHS, ZONES,
     AUTHORED_PATHS, AUTHORED_ZONES, MASSES, BASINS, ISLANDS, TRIBS, kurnugiWeight,
-    RIVER_GUIDE, MAIN, ROUTE, TRIB_COURSES, PLAN, AREAS, areaSpawn, heightAt, landAt, waterAt, riverAt, createGrid, fillRows,
+    RIVER_GUIDE, MAIN, ROUTE, TRIB_COURSES, PLAN, AREAS, areaSpawn, ganzirSpawn, heightAt, landAt, waterAt, riverAt, createGrid, fillRows,
     sampleGrid, slopeGrid, surfaceAt, blocked, boatClear, solidHit, addSolids, clearSolids, opennessAt, measure, mount, MAX_SLOPE, MAX_STEP, WADE, active: null };
   if (typeof module === 'object' && module.exports) module.exports = root.SinIrkalla;
 })(typeof window !== 'undefined' ? window : globalThis);
