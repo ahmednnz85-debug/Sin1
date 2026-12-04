@@ -5742,7 +5742,7 @@
     ctx.place(ctx.portal.x, ctx.floorY, ctx.portal.frontZ + 0.1, 0);
     return waitState(() => state === 'DONE');
   }
-  async function enterR3Direct(ctx, { chapter = 'r3' } = {}, area = null) {
+  async function bootSealedChapter(ctx, { chapter = 'r3', developer = false, ganzirResume = false } = {}, area = null) {
     if (state !== 'IDLE') throw new Error('R3 direct start needs a fresh stage (state ' + state + ')');
     const bake = await fetch('data/palace-colliders.json?v=20261117l1', { cache: 'no-cache' }).then(r => r.json());
     const passage = r3Passage(bake.hall && bake.hall.passages);
@@ -5751,7 +5751,7 @@
     const box = new THREE.Box3().setFromObject(ctx.hero);
     H = Math.max(1.2, box.getSize(new THREE.Vector3()).y);
     r3Entry = { passage: { position: [...passage.position] },
-      hall: { wallThickness: bake.hall.wallThickness, alcoveDepth: bake.hall.alcoveDepth }, chapter };
+      hall: { wallThickness: bake.hall.wallThickness, alcoveDepth: bake.hall.alcoveDepth }, chapter, developer, ganzirResume };
     // Arrive at the chosen area's own spawn (R3 stage space -> stage root).
     const s = area && area.spawn;
     if (s && s.irk) r3Entry.irkSpawn = s;                   // Irkalla: local metres, resolved by its own stage
@@ -5775,7 +5775,8 @@
     .register({ id: 'HALL', stage: 'palace', group: 'hall', ar: 'قاعة العرش', en: 'Throne hall', spawn: { teleport: 'Palace' } }, 'palaceInterior');
 
   window.PalaceInterior = {
-    enterR3Direct: enterR3Direct,
+    enterR3Direct: (ctx, options, area) => bootSealedChapter(ctx, { ...options, developer: true }, area),
+    resumeGanzir: ctx => bootSealedChapter(ctx, { chapter: 'irkalla', ganzirResume: true }),
     // Frame of the R3 stage in world space (portal, floor, passage-L0).
     r3Frame: () => r3Entry && { portalX, front: portalFront, floorY,
       px: r3Entry.passage.position[0], pz: r3Entry.passage.position[2] },

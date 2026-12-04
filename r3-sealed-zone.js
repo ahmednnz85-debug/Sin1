@@ -929,7 +929,8 @@
     if (!window.SinIrkalla) throw new Error('Irkalla world module is unavailable');
     const spawn = entry.irkSpawn;
     return window.SinIrkalla.mount(THREE, { threshold: irkallaThreshold(passage), origin,
-      spawnLocal: spawn ? spawn.irk : null, spawnYaw: spawn ? spawn.yaw : Math.PI });
+      spawnLocal: spawn ? spawn.irk : null, spawnYaw: spawn ? spawn.yaw : Math.PI,
+      developer: entry.developer, sealed: entry.ganzirResume });
   }
 
   // Collect owned resources from live roots and detached asset caches. Use

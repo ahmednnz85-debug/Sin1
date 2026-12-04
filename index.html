@@ -146,6 +146,7 @@ body.lunar-cinematic #touch{pointer-events:none}
  #go.menu-primary,.menu-secondary,#settings-back,#quality-setting{min-height:56px;width:100%;padding:12px 18px;border:1px solid rgba(225,183,111,.62);border-radius:2px;color:#f6e9d2;background:linear-gradient(100deg,rgba(86,55,24,.95),rgba(31,24,17,.95));text-align:left;display:flex;justify-content:space-between;align-items:center;letter-spacing:.12em;transition:transform .18s,border-color .18s,filter .18s}
  #go.menu-primary{display:flex;border-color:#efce87;background:linear-gradient(100deg,#a9783e,#60421f 58%,#241b12);color:#fff2d1;box-shadow:0 0 24px rgba(199,144,69,.2)}
  #go.menu-primary small{font-size:11px;letter-spacing:0;color:rgba(255,242,209,.76)}
+ #ganzir-resume[hidden]{display:none}
  .menu-secondary{background:rgba(16,13,10,.78)}
  #go.menu-primary:hover,.menu-secondary:hover,#settings-back:hover,#quality-setting:hover{transform:translateY(-2px);filter:brightness(1.18);border-color:#f2d99f}
  .menu-foot{margin-top:26px;font-size:10px;letter-spacing:.22em;color:rgba(238,224,193,.64)}
@@ -217,6 +218,7 @@ body:not(.boat-active) #boat-action{bottom:calc(6.75rem + env(safe-area-inset-bo
       <div class="menu-column">
         <div class="brand"><strong>SIN</strong><span>THE CURSE OF BABYLON</span></div>
         <div class="menu-buttons">
+          <button id="ganzir-resume" class="menu-secondary" hidden><span>متابعة من قصر غانزير</span></button>
           <button id="go" class="menu-primary"><span>NEW GAME</span><small>ابدأ رحلة جديدة</small></button>
           <button id="settings-open" class="menu-secondary"><span>SETTINGS</span><small>الإعدادات</small></button>
         </div>
@@ -309,7 +311,8 @@ body:not(.boat-active) #boat-action{bottom:calc(6.75rem + env(safe-area-inset-bo
 <script type="text/plain" data-legacy-script data-src="irkalla-boat.js?v=u3-boat"></script>
 <script type="text/plain" data-legacy-script data-src="irkalla-water.js?v=u3-water1"></script>
 <script type="text/plain" data-legacy-script data-src="irkalla-u5.js?v=2"></script>
-<script type="text/plain" data-legacy-script data-src="irkalla-world.js?v=u5-gates2"></script>
+<script type="text/plain" data-legacy-script data-src="irkalla-u7.js"></script>
+<script type="text/plain" data-legacy-script data-src="irkalla-world.js?v=u7-ganzir"></script>
 <script type="text/plain" data-legacy-script data-src="irkalla-u4.js?v=u5-shared1"></script>
 <script type="text/plain" data-legacy-script data-src="wings.js?v=20261117-l1-stairs&archive=20261118-t3-column-torches&library=20261118-library-ready&offerings=20261118-t5-royal-offerings&sanctuary=20261118-t4-lunar-sanctuary&purification=20261118-t2-purification&entrance=20261118-t1-sacred-entrance&temple=20261119-temple-lintels&private=20261119-study-apartments&doors=20261119-library-doors&routes=20261119&clues=20261119&rooms=20261123&stream=20261125-yield2&fly=1&r3=transition1&chapter-fly=1&warm=2"></script>
 <script type="text/plain" data-legacy-script>
@@ -404,7 +407,11 @@ let skyTex=__sinPlaceholderSky();
 // exterior chapter. Normal play starts it at once. A direct start in a later
 // chapter (window.__sinDeferExterior, set by the developer entry) holds them
 // until init() runs, which for a later chapter is never.
-const exteriorStarted=()=>!window.__sinDeferExterior||!!window.__sinExteriorStarted;
+const ganzirCheckpoint=()=>{
+  try { return JSON.parse(localStorage.getItem(window.SinGanzir.SAVE))?.sealed === true; }
+  catch (_) { return false; }
+};
+const exteriorStarted=()=>(!window.__sinDeferExterior&&!ganzirCheckpoint())||!!window.__sinExteriorStarted;
 function startExterior(){if(window.__sinExteriorStarted)return;window.__sinExteriorStarted=true;dispatchEvent(new Event('sin:exterior-start'));}
 function exteriorTexture(url,onLoad,onProgress,onError){
   const loader=new THREE.TextureLoader();
@@ -1438,7 +1445,7 @@ if(window.SinAreas){SinAreas.chapter({stage:'outdoor',order:10,ar:'بابل',en:
 // developer entry: Sîn alone is loaded, then the chapter's owner takes over at
 // its point of no return with its own loader. Nothing of the exterior (sky,
 // city, gate, palace façade) or of earlier chapters is requested.
-async function bootChapter(stage,area){
+async function bootChapter(stage,area,resumeGanzir=false){
   const chapter=window.SinAreas&&SinAreas.chapterOf(stage);
   if(!chapter||!chapter.boot)throw new Error('No direct start for chapter '+stage);
   resize();setShadowRes();
@@ -1455,11 +1462,35 @@ async function bootChapter(stage,area){
   camera.position.set(ROYAL_SILL.x,ROYAL_SILL.floorY+2,ROYAL_SILL.frontZ-10);camera.lookAt(ROYAL_SILL.x,ROYAL_SILL.floorY+1.3,ROYAL_SILL.frontZ);
   requestAnimationFrame(loop);
   const setFacing=v=>{heroYaw=v;yaw=v;ctrlYaw=v;ctrlStick=null;};
-  return chapter.boot({hero:heroRoot,scene,camera,renderer,setFacing,portal:ROYAL_SILL,floorY:ROYAL_SILL.floorY,
-    place(x,y,z,f){heroRoot.position.set(x,y,z);setFacing(f||0);}},area);
+  const ctx={hero:heroRoot,scene,camera,renderer,setFacing,portal:ROYAL_SILL,floorY:ROYAL_SILL.floorY,
+    place(x,y,z,f){heroRoot.position.set(x,y,z);setFacing(f||0);}};
+  if(resumeGanzir)return PalaceInterior.resumeGanzir(ctx);
+  return chapter.boot(ctx,area);
 }
 // Developer hub (temporary): without dev-hub.js this is the original init() call.
-const startGame=()=>init().catch(e=>{$('st').textContent='حدث خطأ أثناء التحميل';showErr(e);});
+const startError=e=>{$('st').textContent='حدث خطأ أثناء التحميل';showErr(e);};
+const startGame=()=>{
+  if(!ganzirCheckpoint())return init().catch(startError);
+  const resume=$('ganzir-resume'), begin=$('go');
+  $('loading-pane').style.display='none';
+  $('main-menu').style.display='block';
+  resume.hidden=false;
+  function loadNew(event){
+    event.stopImmediatePropagation();
+    resume.hidden=true;
+    $('main-menu').style.display='none';
+    $('loading-pane').style.display='';
+    init().then(()=>begin.click()).catch(startError);
+  }
+  begin.addEventListener('click',loadNew,{capture:true,once:true});
+  resume.addEventListener('click',()=>{
+    begin.removeEventListener('click',loadNew,true);
+    resume.disabled=true;begin.disabled=true;
+    $('main-menu').style.display='none';
+    $('loading-pane').style.display='';
+    bootChapter('irkalla',null,true).catch(startError);
+  },{once:true});
+};
 if(window.SinDevHub&&SinDevHub.enabled){SinDevHub.bind({hero:()=>heroRoot,camera,scene,renderer,phase:()=>state,start:()=>$('go').click(),blocked:(x,z)=>blocked(x,z),ground:(x,z,y)=>palGround(x,z,y),setFacing:v=>{heroYaw=v;yaw=v;ctrlYaw=v;ctrlStick=null;},yaws:()=>[heroYaw,yaw,ctrlYaw],setYaws:a=>{heroYaw=a[0];yaw=a[1];ctrlYaw=a[2];},releaseInput:()=>heroInput.release(),holdPresentation:draw=>{heldPresentation=draw;if(!draw)last=performance.now()/1000;},chapter:(stage,area)=>bootChapter(stage,area)});SinDevHub.boot(startGame);}else startGame();
 window.__r3LegacyResources=()=>[babylon?.root,outdoorEnvironmentTarget];
 window.__retireRoyalDoor=()=>{

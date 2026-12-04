@@ -152,10 +152,7 @@ report.floodMs = Date.now() - T0;
 }
 report.gates = L.gates.map(g => ({ id: g.id, x: g.x, y: g.y, z: g.z, yawDeg: +(g.yaw * 180 / Math.PI).toFixed(1), terrain: +at(g.x, g.z).toFixed(2) }));
 report.dais = { centre: [L.dais.x, L.dais.y, L.dais.z], diameter: 2 * L.dais.r, height: L.dais.top - L.dais.y, seats: L.dais.seats.length, court: 100 };
-{
-  const xs = L.palace.parts.flatMap(b => [b.cx - b.hx, b.cx + b.hx]), zs = L.palace.parts.flatMap(b => [b.cz - b.hz, b.cz + b.hz]), ys = L.palace.parts.map(b => b.y1);
-  report.palace = { depthX: Math.max(...xs) - Math.min(...xs), widthZ: Math.max(...zs) - Math.min(...zs), height: Math.max(...ys) - L.palace.y, base: L.palace.y };
-}
+report.palace = { ...I.PALACE, base: L.palace.y, sill: L.palace.entrance, yaw: L.palace.yaw };
 report.areas = I.AREAS.map(([id]) => ({ id, spawn: I.areaSpawn(id) }));
 // for the map: the frame, the anchors, the route, the moorings and the islands
 {

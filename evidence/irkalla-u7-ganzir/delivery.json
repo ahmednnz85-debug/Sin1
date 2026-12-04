@@ -1,0 +1,57 @@
+{
+  "version": "20261204-ganzir-phase1",
+  "ready": true,
+  "controller": true,
+  "mesh": true,
+  "downloads": [
+    {
+      "status": 200,
+      "hash": "fa093fb1158439c17269985f5637039e11917b671dc9dfefdb7e274c5bd373aa",
+      "path": "/Sin1/build.json",
+      "size": 124
+    },
+    {
+      "status": 200,
+      "hash": "747ff2744415f490c6c0a4713954fb8c648ec5b16b0ffdc6bfc2570a84599af6",
+      "path": "/Sin1/index.html",
+      "size": 520696
+    },
+    {
+      "status": 200,
+      "hash": "5c17837a4ba89a3ed658f03867055a909d06138a15299268b3ce9b7b572b0187",
+      "path": "/Sin1/assets/irkalla/u7/ganzir.glb",
+      "size": 4480308
+    },
+    {
+      "status": 200,
+      "hash": "1b3744a0c4da3d963a4086bb068c7d7dcad8040356e6a03675fad879bb0f953e",
+      "path": "/Sin1/dev-hub.js",
+      "size": 56192
+    },
+    {
+      "status": 200,
+      "hash": "cf1521e93158d85ebb2752b59290c787bb8e7c25b72805db697cbda7a3b759f3",
+      "path": "/Sin1/irkalla-u7.js",
+      "size": 22571
+    },
+    {
+      "status": 200,
+      "hash": "a746d2d05f78263b263daffc4e2b6d41d2ab2202d955a3159f3003b99b8f41cf",
+      "path": "/Sin1/irkalla-world.js",
+      "size": 117928
+    },
+    {
+      "status": 200,
+      "hash": "77436613a3c1cffb846bf75f2baca0433c5cbf61ff9e8ce5e1eaeb9e3fd9fc33",
+      "path": "/Sin1/palaceInterior.js",
+      "size": 273665
+    },
+    {
+      "status": 200,
+      "hash": "4d3f28c855b4bc1a5ca707622037776788f9abb6d8cbeea333ba69315113ef81",
+      "path": "/Sin1/r3-sealed-zone.js",
+      "size": 54087
+    }
+  ],
+  "unchanged": []
+}
