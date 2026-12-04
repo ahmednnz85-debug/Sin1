@@ -1574,7 +1574,7 @@
       S.grip.g += (gw - S.grip.g) * damp(gw ? 30 : 18, dt); if (!gw && S.grip.g < 1e-3) S.grip.g = 0;
       // the throw's follow-through opens the fingers in the take (up to 60 deg off the grip): once the axe is back in the
       // hand, fade that follow-through out so the hand closes around the haft instead of holding it open
-      if (TH && TH.anim && TH.anim.released && W.seat === 'hand' && S.axThrow && S.axThrow.u > 1e-3) { TH.anim.gripFade = (TH.anim.gripFade ?? S.axThrow.u) * Math.exp(-dt / 0.07); S.axThrow.u = TH.anim.gripFade; }
+
     }
     // The axe lives under exactly one socket. If anything re-parented it, put it back (never a second axe).
     function maintainWeaponAttachment() {
@@ -1941,7 +1941,14 @@
         }
         if (A.released && (st.time >= THROW.end || (A.moving && st.time >= THROW.moveCancel))) TH.anim = null;
       }
-      if (st) { const want = TH.anim ? 1 : 0; st.u += (want - st.u) * damp(want ? 22 : 9, dt || 1e-3); if (st.u < 1e-3) st.u = 0; }
+      if (st) {
+        // once the axe is back in the hand after the throw, the follow-through (which opens the fingers) fades out at once,
+        // so the armed idle grip closes the hand around the haft again
+        const caught = TH.anim && TH.anim.released && weapon.seat === 'hand';
+        const want = TH.anim && !caught ? 1 : 0;
+        st.u += (want - st.u) * damp(caught ? 14 : want ? 22 : 9, dt || 1e-3); if (st.u < 1e-3) st.u = 0;
+        if (caught) TH.anim = null;
+      }
       const R = S.axRecall;
       if (R) {
         const want = TH.state === 'recalling' || TH.state === 'returning' || (TH.state === 'none' && TH.recoil < THROW.catchRecoil * 0.6) ? 1 : 0;

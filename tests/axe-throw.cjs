@@ -9,7 +9,7 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/6
 const results = []; const ok = (name, pass, info) => { results.push({ name, pass: !!pass, info }); console.log((pass ? 'PASS ' : 'FAIL ') + name, info ? JSON.stringify(info) : ''); };
 (async () => {
   const b = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const ctx = await b.newContext({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true, userAgent: UA });
+  const ctx = await b.newContext({ viewport: { width: Number(process.env.VW || 852), height: Number(process.env.VH || 393) }, isMobile: true, hasTouch: true, userAgent: UA });
   const p = await ctx.newPage(); const errs = [];
   p.on('pageerror', e => errs.push(String(e).slice(0, 300))); p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 200)); });
   await p.addInitScript(() => { window.__gt = 0; window.__fr = 0; let last = 0; const f = ts => { if (last) window.__gt += Math.min(0.05, (ts - last) / 1000); last = ts; window.__fr++; requestAnimationFrame(f); }; requestAnimationFrame(f); });
@@ -50,7 +50,7 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
         let r = hp.clone().sub(pv).setY(0); if (r.lengthSq() < 1e-4) r.set(1, 0, 0); r.normalize();   // outward from the body through the hand
         const f = new THREE.Vector3(-r.z, 0, r.x);
         a.copy(hp); const k = mode === 'hand_rf' ? r.clone().add(f).normalize() : mode === 'hand_rb' ? r.clone().sub(f).normalize() : r;
-        off = k.multiplyScalar(1.25).add(new THREE.Vector3(0, 0.15, 0)); }
+        off = k.multiplyScalar(0.8).add(new THREE.Vector3(0, 0.1, 0)); }
       if (mode === 'axe_close') { a.fromArray(d.pos); const side = new THREE.Vector3(-heroSide.z, 0, heroSide.x); off = heroSide.multiplyScalar(1.6).addScaledVector(side, 1.2); off.y += .4; }
       // pull the camera in front of any wall between it and the target
       { const want = a.clone().add(off); const dirv = want.clone().sub(a); const len = dirv.length(); dirv.normalize(); const objs = [];
@@ -59,7 +59,11 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
         if (hit && hit.distance < len) off.copy(dirv).multiplyScalar(Math.max(0.6, hit.distance - 0.25)); }
       cam.position.copy(a).add(off); cam.lookAt(a); cam.fov = 50; cam.updateProjectionMatrix();
       window.__axeHoldPrev = window.__holdSim; window.__holdSim = true; g.holdPresentation(() => g.renderer.render(g.scene, cam)); }, mode);
-    await sleep(900); const f = await shot(tag); await p.evaluate(() => { window.__holdSim = window.__axeHoldPrev; window.SinDevHub.game().holdPresentation(null); }); return f;
+    await sleep(700);
+    // the HUD and the boss bar are drawn over the canvas: hide them for the evidence frame
+    await p.evaluate(() => { if (window.__hudHidden) return; window.__hudHidden = []; document.querySelectorAll('body *').forEach(e => { if (e.tagName === 'CANVAS' || e.querySelector('canvas')) return; const cs = getComputedStyle(e); if (cs.position === 'fixed' || cs.position === 'absolute') { window.__hudHidden.push([e, e.style.visibility]); e.style.visibility = 'hidden'; } }); });
+    const f = await shot(tag);
+    await p.evaluate(() => { (window.__hudHidden || []).forEach(([e, v]) => { e.style.visibility = v; }); window.__hudHidden = null; window.__holdSim = window.__axeHoldPrev; window.SinDevHub.game().holdPresentation(null); }); return f;
   };
   // HUD: the throw button exists, sits inside the pad, does not overlap the other visible buttons
   const hud = await p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); const t = r('b-throw');
@@ -162,6 +166,10 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
   const hdir = await p.evaluate(() => { const g = window.SinDevHub.game(), h = g.hero().position, q = window.PalaceInterior.encounter().debug().guardianPosition;
     const dx = h.x - q[0], dz = h.z - q[2], L = Math.hypot(dx, dz) || 1; h.x = q[0] + dx / L * 8; h.z = q[2] + dz / L * 8; return Math.atan2(dx, dz); });
   await p.evaluate(a => window.SinDevHub.game().setFacing(a), hdir); await waitGame(.5);
+  // the combat camera keeps the Guardian in view (soft aim), which would bend the throw back onto him: release that lock for this check
+  await p.evaluate(() => window.__sinHero().fight(null));
+  await p.evaluate(a => window.SinDevHub.game().setFacing(a), hdir);
+  await waitGame(2.5);   // let the chase camera swing behind Sîn, so the camera aim points away from the Guardian too
   { const c = await btn('throw'); await touch(5, c.x, c.y, 'start'); await waitGame(.75); await shot('heavy_charge'); await touch(5, 0, 0, 'end'); }
   await until(() => window.__sinHero().axe.state() === 'embedded', null, 3); await waitGame(.1); await shot('heavy_embed');
   d = await ax(); ok('heavy (held) throw', d.stats.heavy === 1 && d.state === 'embedded' && d.surface !== 'enemy', { state: d.state, surface: d.surface, last: d.last, guardian: await p.evaluate(() => window.PalaceInterior.encounter().debug().guardianPosition) });
