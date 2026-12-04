@@ -1951,9 +1951,11 @@
       }
       const R = S.axRecall;
       if (R) {
-        const want = TH.state === 'recalling' || TH.state === 'returning' || (TH.state === 'none' && TH.recoil < THROW.catchRecoil * 0.6) ? 1 : 0;
+        // the right-arm layer also drives the right fingers: after the catch it must let go of them at once, or the open
+        // reaching hand stays open around the haft
+        const want = TH.state === 'recalling' || TH.state === 'returning' ? 1 : 0;
         if (want && TH.state !== 'none') R.time = Math.min(THROW.recall.extended, R.time + dt * THROW.recall.rate);
-        TH.recallW += (want - TH.recallW) * damp(want ? 20 : 7, dt || 1e-3); if (TH.recallW < 1e-3) TH.recallW = 0;
+        TH.recallW += (want - TH.recallW) * damp(want ? 20 : TH.state === 'none' && weapon.seat === 'hand' ? 24 : 7, dt || 1e-3); if (TH.recallW < 1e-3) TH.recallW = 0;
         R.a = TH.recallW;
       }
       if (TH.state === 'recalling') { TH.recallT += dt; if (TH.recallT >= THROW.recall.rip) beginReturn(); }

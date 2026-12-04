@@ -134,6 +134,7 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
   await waitGame(.3); await closeShot('recall_return_close', 'hero');
   const caught = await until(() => window.__sinHero().axe.state() === 'none' && window.__sinHero().weapon.seat() === 'hand', null, 3);
   await closeShot('catch_close', 'hero');
+  await waitGame(.5);   // let the hand settle back into the grip after the catch
   await closeShot('hand_after_catch_r', 'hand_r'); await closeShot('hand_after_catch_rf', 'hand_rf');
   d = await ax();
   ok('recall button -> catch -> armed', caught && d.weapon === 'Equipped' && d.parent === 'Axe_RightHand_Socket' && d.stats.catches === 1, { weapon: d.weapon, parent: d.parent, stats: d.stats });
@@ -167,7 +168,11 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
     const dx = h.x - q[0], dz = h.z - q[2], L = Math.hypot(dx, dz) || 1; h.x = q[0] + dx / L * 8; h.z = q[2] + dz / L * 8; return Math.atan2(dx, dz); });
   await p.evaluate(a => window.SinDevHub.game().setFacing(a), hdir); await waitGame(.5);
   // the combat camera keeps the Guardian in view (soft aim), which would bend the throw back onto him: release that lock for this check
-  await p.evaluate(() => window.__sinHero().fight(null));
+  await p.evaluate(() => window.__sinHero().combat.fight(null));
+  // ...and the encounter's over-the-shoulder camera frames the Guardian: move him far behind, out of every aim cone
+  const gp = await p.evaluate(a => { const h = window.SinDevHub.game().hero().position; let best = null; window.SinDevHub.game().scene.traverse(o => { if (!best && o.name === 'U1_Guardian_of_the_Covenant') best = o; });
+    if (!best) return 'no guardian node'; const w = best.getWorldPosition(new THREE.Vector3()); w.x = h.x - Math.sin(a) * 30; w.z = h.z - Math.cos(a) * 30; best.parent.worldToLocal(w); best.position.copy(w); return 'moved'; }, hdir);
+  console.log('guardian for heavy', gp);
   await p.evaluate(a => window.SinDevHub.game().setFacing(a), hdir);
   await waitGame(2.5);   // let the chase camera swing behind Sîn, so the camera aim points away from the Guardian too
   { const c = await btn('throw'); await touch(5, c.x, c.y, 'start'); await waitGame(.75); await shot('heavy_charge'); await touch(5, 0, 0, 'end'); }
