@@ -59,7 +59,16 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
       { const want = a.clone().add(off); const dirv = want.clone().sub(a); const len = dirv.length(); dirv.normalize(); const objs = [];
         g.scene.traverse(m => { if (m.isMesh && !m.isSkinnedMesh && m.visible && m.name !== 'Axe' && !(m.name && /^(Sin|Sîn)/.test(m.name))) objs.push(m); });
         const rc = new THREE.Raycaster(a.clone().addScaledVector(dirv, 0.05), dirv, 0, len); const hit = rc.intersectObjects(objs, false).find(x => x.face);
-        if (hit && hit.distance < len) off.copy(dirv).multiplyScalar(Math.max(/wall/.test(mode) ? 0.35 : 0.6, hit.distance - 0.25)); }
+        if (hit && hit.distance < len) off.copy(dirv).multiplyScalar(Math.max(/wall/.test(mode) ? 0.35 : 0.6, hit.distance - 0.25));
+        // the axe itself must be in view: try other angles around the target until one has a clear line to it
+        if (/wall/.test(mode)) {
+          const base = off.clone(), ang0 = Math.atan2(base.x, base.z), rad = base.length();
+          const clear = o => { const L = o.length(); if (L < 1e-3) return false; const dv2 = o.clone().divideScalar(L);
+            return !new THREE.Raycaster(a.clone().addScaledVector(dv2, 0.05), dv2, 0, L - 0.02).intersectObjects(objs, false).find(x => x.face); };
+          let ok = clear(base);
+          for (let k = 1; k <= 16 && !ok; k++) { const da = k * Math.PI / 9 * (k % 2 ? 1 : -1); const cand = new THREE.Vector3(Math.sin(ang0 + da) * rad, base.y, Math.cos(ang0 + da) * rad); if (clear(cand)) { off.copy(cand); ok = true; } }
+          window.__camClear = ok;
+        } }
       cam.position.copy(a).add(off); cam.lookAt(a); cam.fov = /wall/.test(mode) ? 36 : 50; cam.updateProjectionMatrix();
       // record where the evidence camera ended up, to trace bad angles
       window.__camLog = window.__camLog || []; window.__camLog.push([tag, a.toArray().map(v => +v.toFixed(2)), cam.position.toArray().map(v => +v.toFixed(2)), d.state, d.head]);
