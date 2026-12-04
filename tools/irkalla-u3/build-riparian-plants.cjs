@@ -21,6 +21,28 @@ const targets = {
 };
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder': MeshoptEncoder});
 
+// Let the original leaf colour bleed into transparent padding before the KTX
+// mip chain is filtered. Keep the authored coverage exactly in the alpha channel.
+async function resizeCutout(image,size,filename) {
+  const {data,info:{width,height}}=await sharp(image).resize({width:size,height:size,fit:'inside',withoutEnlargement:true})
+    .ensureAlpha().raw().toBuffer({resolveWithObject:true});
+  const count=width*height, known=new Uint8Array(count);
+  for(let i=0;i<count;i++) known[i]=data[i*4+3]>24?1:0;
+  for(let pass=0;pass<4;pass++){
+    const next=known.slice();
+    for(let y=1;y<height-1;y++) for(let x=1;x<width-1;x++){
+      const i=y*width+x;
+      if(known[i]) continue;
+      const neighbor=[i-1,i+1,i-width,i+width].find(n=>known[n]);
+      if(neighbor===undefined) continue;
+      data.copy(data,i*4,neighbor*4,neighbor*4+3);
+      next[i]=1;
+    }
+    known.set(next);
+  }
+  await sharp(data,{raw:{width,height,channels:4}}).png().toFile(filename);
+}
+
 async function build(temp) {
   await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready]);
   execFileSync('unzip', ['-oq', file('shrub_04_2k.gltf.zip'), '-d', temp]);
@@ -94,7 +116,11 @@ async function build(temp) {
       if (!t || processed.has(t)) continue;
       processed.add(t);
       const input=path.join(temp,'input.png'), packed=path.join(temp,`plant-${texId++}.ktx2`);
-      await sharp(t.getImage()).resize({width:size,height:size,fit:'inside',withoutEnlargement:true}).png().toFile(input);
+      if (colour && m.getAlphaMode()==='MASK' && (await sharp(t.getImage()).metadata()).hasAlpha) {
+        await resizeCutout(t.getImage(),size,input);
+      } else {
+        await sharp(t.getImage()).resize({width:size,height:size,fit:'inside',withoutEnlargement:true}).png().toFile(input);
+      }
       const flags = colour ? ['-q','240','-srgb'] : ['-linear','-uastc','-uastc_level','2','-uastc_rdo_l','1.1'];
       execFileSync(basisu, ['-ktx2','-mipmap','-mip_clamp','-output_file',packed,...flags,input]);
       t.setImage(fs.readFileSync(packed)).setMimeType('image/ktx2').setURI(path.basename(packed));

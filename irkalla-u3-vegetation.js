@@ -209,6 +209,13 @@
                       .26*sin(huburWind*2.42+dot(rootXZ,vec2(.33,-.18)));
                     transformed.xz+=vec2(.052,.030)*reach*reach*breeze;
                   #endif`);
+              // Leaves transmit the sky's fill even when the bank shadows their front faces.
+              // Use the authored colour so that the backlit silhouettes still read as foliage.
+              if (m.alphaTest>0) shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+                vec3 leafFill=diffuseColor.rgb*vec3(.63,.91,.54);
+                outgoingLight=max(outgoingLight,leafFill);
+                #include <opaque_fragment>
+              `);
             };
             if (m.alphaTest>0) m.alphaTest=Math.min(m.alphaTest,m.name==='shrub_04'?.44:.29);
             m.customProgramCacheKey=()=> 'hubur-riparian-wind-v1';
