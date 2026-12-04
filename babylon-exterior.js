@@ -61,7 +61,21 @@
 
   function createCollision() {
     const cells = new Map(), size = 7;
-    function obstacle(x0, x1, z0, z1, pad = .22) {
+    const cameraBoxes = [];
+    const cameraSolid = (minx,maxx,minz,maxz,maxy,tag,miny=0) =>
+      cameraBoxes.push({minx,maxx,minz,maxz,miny,maxy,tag});
+    let start=layout.south;
+    for(const {end,west,east,height} of perimeter){
+      cameraSolid(-west-wallWidth,-west,start,end,height,'city wall');
+      cameraSolid(east,east+wallWidth,start,end,height,'city wall');
+      start=end;
+    }
+    cameraSolid(-16.1,16.1,layout.south,layout.south+wallWidth,5.6,'city wall');
+    cameraSolid(-16.1,-layout.pass,-layout.gateHalfDepth,layout.gateHalfDepth,layout.gateHeight,'Ishtar gate');
+    cameraSolid(layout.pass,16.1,-layout.gateHalfDepth,layout.gateHalfDepth,layout.gateHeight,'Ishtar gate');
+    cameraSolid(-layout.pass,layout.pass,-layout.gateHalfDepth,layout.gateHalfDepth,layout.gateHeight,'Ishtar lintel',7);
+    function obstacle(x0, x1, z0, z1, pad = .22, height = 0) {
+      if(height) cameraSolid(x0,x1,z0,z1,height,'market architecture');
       x0-=pad; x1+=pad; z0-=pad; z1+=pad;
       for (let x = Math.floor(x0 / size); x <= Math.floor(x1 / size); x++) {
         for (let z = Math.floor(z0 / size); z <= Math.floor(z1 / size); z++) {
@@ -88,7 +102,7 @@
     const floor = (x, z) => z > layout.south && z <= layout.palaceApproach &&
       Math.abs(z - layout.gate) > layout.gateHalfDepth + 1 &&
       Math.abs(x) > widthAt(z) + .02 ? .16 : 0;
-    return { obstacle, blocked, floor, clear: () => cells.clear() };
+    return { obstacle, blocked, floor, cameraBoxes, clear() { cells.clear(); cameraBoxes.length=0; } };
   }
 
   async function create({ THREE: T, renderer, loader, loadDecoder, status }) {
@@ -388,7 +402,7 @@
           const mid=z+frontage/2;
           const yaw=side*Math.PI+[.018,-.033,.025,0][(i+side)%4];
           put(name,x,.16,mid,yaw,h);
-          collision.obstacle(Math.min(s*8.63,s*(9.05+depth)), Math.max(s*8.63,s*(9.05+depth)), z-.12,z+frontage+.12);
+          collision.obstacle(Math.min(s*8.63,s*(9.05+depth)), Math.max(s*8.63,s*(9.05+depth)), z-.12,z+frontage+.12,.22,h);
           z+=frontage-.015;
         }
         for (let i=0,j=start-2;j<end+1;i++) {
@@ -398,7 +412,7 @@
           const frontage=d.z*h/d.y, depth=d.x*h/d.y;
           const lean=[.04,-.035,.095,-.07][(i+side)%4];
           put(name,s*(12.85+depth*.49),.12,j+frontage/2,side*Math.PI+lean,h);
-          collision.obstacle(Math.min(s*12.8,s*(12.8+depth)),Math.max(s*12.8,s*(12.8+depth)),j+.08,j+frontage-.08);
+          collision.obstacle(Math.min(s*12.8,s*(12.8+depth)),Math.max(s*12.8,s*(12.8+depth)),j+.08,j+frontage-.08,.22,h);
 
           j+=frontage*.91;
         }
@@ -408,7 +422,7 @@
         const [depth,frontage]=put(houses[(i+side)%3],x,.12,z,yaw,11+(i*2+side)%5);
         const c=Math.abs(Math.cos(yaw)), sn=Math.abs(Math.sin(yaw));
         const hx=(c*depth+sn*frontage)*.43, hz=(sn*depth+c*frontage)*.43;
-        collision.obstacle(x-hx,x+hx,z-hz,z+hz);
+        collision.obstacle(x-hx,x+hx,z-hz,z+hz,.22,11+(i*2+side)%5);
       }
     }
     const marketLods=[];

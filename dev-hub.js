@@ -300,7 +300,7 @@ html.sin-dev-clean #sin-dev-tool>button{opacity:.25}
     spawnOutdoor(a);
   }
   function spawnOutdoor(a) {
-    const hero = game.hero(), blocked = game.blocked, ground = game.ground, cam = game.camera;
+    const hero = game.hero(), blocked = game.blocked, ground = game.ground;
     let { x, z } = a.spawn;
     // Nearest free spot by the hero's own collision query.
     outer: for (let r = 0; r <= 6; r += 0.5) for (let k = 0; k < Math.max(1, r * 8); k++) {
@@ -310,8 +310,7 @@ html.sin-dev-clean #sin-dev-tool>button{opacity:.25}
     const y = ground(x, z, 30);
     hero.position.set(x, y, z);
     face(a.spawn.yaw || 0);
-    cam.position.set(x - Math.sin(a.spawn.yaw || 0) * 4.4, y + 2.3, z - Math.cos(a.spawn.yaw || 0) * 4.4);
-    cam.lookAt(x, y + 1.4, z);
+    game.placeCamera(hero.position, a.spawn.yaw || 0, 4.4);
   }
   async function hallReady() {
     await waitFor(() => root.PalaceInterior && PalaceInterior.state && (PalaceInterior.state() === 'DONE' || PalaceInterior.state() === 'FAILED') && !root.__holdSim);
@@ -347,14 +346,11 @@ html.sin-dev-clean #sin-dev-tool>button{opacity:.25}
       if (!PalaceWings.capsuleBlocked(px, pz, 0.5) && !game.blocked(o0.x + px, o0.z + pz)) { x = px; z = pz; break; }
     }
     if (x == null) return;                 // keep the game's own teleport pose
-    const y = PalaceWings.floorAt(x, z) || 0, o = S.root.position, hero = game.hero(), cam = game.camera;
+    const y = PalaceWings.floorAt(x, z) || 0, o = S.root.position, hero = game.hero();
     const yaw = Math.atan2(cx - fx, cz - fz);
     hero.position.set(o.x + x, o.y + y, o.z + z);
     face(yaw);
-    cam.position.set(hero.position.x - Math.sin(yaw) * 3.6, hero.position.y + 2.0, hero.position.z - Math.cos(yaw) * 3.6);
-    cam.lookAt(hero.position.x, hero.position.y + 1.3, hero.position.z);
-    if (root.PalaceInterior && PalaceInterior.constrainCamera) PalaceInterior.constrainCamera(cam, hero);
-    if (PalaceWings.resolveCamera) PalaceWings.resolveCamera(cam);
+    game.placeCamera(hero.position, yaw, 3.6);
   }
   async function enterR3(a) {
     // The chapter boot mounted the stage and kept its curtain down until the
@@ -367,15 +363,13 @@ html.sin-dev-clean #sin-dev-tool>button{opacity:.25}
     spawnR3(a);
   }
   function spawnR3(a) {
-    const s = a.spawn, f = session.r3, hero = game.hero(), cam = game.camera;
+    const s = a.spawn, f = session.r3, hero = game.hero();
     if (s.irk) {
       // Irkalla: the stage resolves its own local frame (surface height, sector streaming)
       const stage = root.PalaceInterior.irkalla?.();
       if (!stage) throw new Error('Irkalla stage is not active');
       stage.place(hero, face, s.irk, s.yaw || 0);
-      const p = hero.position, yaw = hero.rotation.y;
-      cam.position.set(p.x - Math.sin(yaw) * 4, p.y + 2.2, p.z - Math.cos(yaw) * 4);
-      cam.lookAt(p.x, p.y + 1.3, p.z);
+      game.placeCamera(hero.position, hero.rotation.y, 4);
       return;
     }
     if (s.stageSpawn) {
@@ -387,8 +381,7 @@ html.sin-dev-clean #sin-dev-tool>button{opacity:.25}
     const x = f.portalX + f.px - s.u, z = f.front + f.pz + s.v, y = f.floorY + s.y;
     hero.position.set(x, y, z);
     face(s.yaw);
-    cam.position.set(x - Math.sin(s.yaw) * 4, y + 2.2, z - Math.cos(s.yaw) * 4);
-    cam.lookAt(x, y + 1.3, z);
+    game.placeCamera(hero.position, s.yaw, 4);
   }
   function respawn() {
     if (!session || !session.ready) return;

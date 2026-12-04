@@ -1621,6 +1621,21 @@
     }
     const focusV = new T.Vector3();
     const districts = [];
+    let districtCameraBoxes=[], cameraBoundsCount=-1, cameraBounds;
+    const cameraWorldIndex = root.SinCamera?.boxIndex(14);
+    function makeCameraBounds() {
+      // Keep the oriented shape for contact. Rotating an intermediate AABB
+      // expands a narrow oblique wall into the spaces next to it.
+      const c = cosY, s = sinY;
+      return b=>{
+        const bc = c*b.c-s*b.s, bs = s*b.c+c*b.s;
+        const [sx,sy,sz]=toStage(b.cx,b.y0,b.cz);
+        const cx=stageOrigin.x+sx, cz=stageOrigin.z+sz;
+        const wx=Math.abs(bc)*b.hx+Math.abs(bs)*b.hz, wz=Math.abs(bs)*b.hx+Math.abs(bc)*b.hz;
+        return {cameraOBB:true,cx,cz,c:bc,s:bs,hx:b.hx,hz:b.hz,tag:b.tag,
+          minx:cx-wx,maxx:cx+wx,miny:stageOrigin.y+sy,maxy:stageOrigin.y+sy+b.y1-b.y0,minz:cz-wz,maxz:cz+wz};
+      };
+    }
     const stage = {
       root: rootNode, world: WORLD, plan: PLAN, stats, boat, grid, chapter: 'irkalla',
       budget: Object.freeze({ geometryBytes: BUDGET.bytes, lod0: BUDGET.lod0, lod1: BUDGET.lod1, memoryCapMB: 650 }),
@@ -1667,17 +1682,29 @@
         const dy = detail ? detailY(lx, lz) : null;
         return { y: Math.max(sampleGrid(grid, lx, lz), dy !== null ? dy : sampleGrid(visGrid, lx, lz), grid.u4Floor?.(lx,lz) ?? -Infinity) + oy(), ceiling: palaceCeiling(lx,lz) };   // the camera stays out of the visible rock
       },
-      cameraBoxesAt(x, z) {
-        const [lx, lz] = toLocal(x, z), out = [];
-        const sets = retired ? [] : SOLID_SETS;
-        for (const boxes of [...sets,palace.worldBoxes(lx,lz)]) for (const b of boxes) {
-          if (Math.abs(b.cx - lx) > b.hx + b.hz + 30 || Math.abs(b.cz - lz) > b.hx + b.hz + 30) continue;
-          // world AABB of the oriented box
-          const ex = Math.abs(b.c) * b.hx + Math.abs(b.s) * b.hz, ez = Math.abs(b.s) * b.hx + Math.abs(b.c) * b.hz;
-          const [sx, sy, sz] = toStage(b.cx, b.y0, b.cz);
-          const wx = Math.abs(cosY) * ex + Math.abs(sinY) * ez, wz = Math.abs(sinY) * ex + Math.abs(cosY) * ez;
-          out.push({ minx: stageOrigin.x + sx - wx, maxx: stageOrigin.x + sx + wx, miny: stageOrigin.y + sy, maxy: stageOrigin.y + sy + (b.y1 - b.y0),
-            minz: stageOrigin.z + sz - wz, maxz: stageOrigin.z + sz + wz });
+      cameraBoxesAt(x, z, feet, reach = 9, out = []) {
+        if (!cameraBounds) cameraBounds = makeCameraBounds();
+        const [lx, lz] = toLocal(x, z);
+        if (!retired) {
+          const count = SOLID_SETS.reduce((n,set)=>n+set.length,DISTRICT_SOLIDS.length);
+          if (cameraBoundsCount !== count) {
+            districtCameraBoxes = SOLID_SETS.flatMap(set=>set.map(cameraBounds));
+            for (const c of DISTRICT_SOLIDS) {
+              // The ledges and shoreline rocks are solid; small debris and
+              // vegetation should never pull the lens off the player.
+              if(c.r >= .68 && c.y1-c.y0 >= .95)
+                districtCameraBoxes.push(cameraBounds(obb(c.x,c.z,c.r,c.r,0,c.y0,c.y1,'shore rock')));
+            }
+            cameraBoundsCount=count;
+          }
+          if (cameraWorldIndex) cameraWorldIndex(districtCameraBoxes,x+stageOrigin.x,z+stageOrigin.z,reach,out);
+          else out.push(...districtCameraBoxes);
+        } else if(districtCameraBoxes.length) {
+          districtCameraBoxes=[];
+          cameraBoundsCount=-1;
+        }
+        for(const b of palace.worldBoxes(lx,lz)){
+          if(Math.abs(b.cx-lx)<=b.hx+b.hz+reach && Math.abs(b.cz-lz)<=b.hx+b.hz+reach)out.push(cameraBounds(b));
         }
         return out;
       },

@@ -326,23 +326,10 @@
   }
 
   // ---------- camera ----------
-  const CAM = { shoulder: 0.36, lookUp: 0.0, outRate: 2.2, runPush: 0.06 };
-  let clipT = 1, runK = 0, curV = 0;
+  const CAM = { shoulder: 0.36 };
   function vfovFor(aspect) {
     const v = 2 * Math.atan(Math.tan(fovH * Math.PI / 360) / Math.max(0.5, aspect)) * 180 / Math.PI;
     return Math.max(34, Math.min(62, v));
-  }
-  // Collision fraction smoothing: pull in instantly (never through walls), ease back out slowly.
-  function smoothClip(t, dt) {
-    if (t < clipT) clipT = t; else clipT += (t - clipT) * (1 - Math.exp(-dt * CAM.outRate));
-    return clipT;
-  }
-  function cameraFrame(dt, interior, running) {
-    runK += ((running ? 1 : 0) - runK) * (1 - Math.exp(-dt * 2));
-    const want = interior ? ctx.interiorFov : vfovFor(camera.aspect);   // palace hall keeps its tuned framing
-    if (!curV) curV = want;
-    curV += (want - curV) * (1 - Math.exp(-dt * 4));
-    if (Math.abs(camera.fov - curV) > 0.01) { camera.fov = curV; camera.updateProjectionMatrix(); }
   }
 
   // ---------- adaptive governor ----------
@@ -570,7 +557,7 @@
     setFov(v) { fovH = Math.max(60, Math.min(90, Math.round(Number(v) || 73))); store.set('fov', fovH); },
     vfov: vfovFor,
     camera: CAM,
-    smoothClip,
+    preferredFov(aspect, interior) { return interior ? ctx.interiorFov : vfovFor(aspect); },
     setPerf(on) { perf.on = !!on; store.set('perf', on ? '1' : '0'); },
     perfOn() { return perf.on; },
     snapShadow,
@@ -635,7 +622,7 @@
     // called once per simulation step, after the camera has been placed
     look: LOOK,
     interiorEnvironment: interiorEnvironment,
-    update(dt, info) { updateAtmo(dt, info); cameraFrame(dt, ctx.interior(), info && info.running); },
+    update(dt, info) { updateAtmo(dt, info); },
     renderer() { return R; },
     scene() { return scene; },
     // MUST NOT be named camera(): that overwrote camera: CAM, so
