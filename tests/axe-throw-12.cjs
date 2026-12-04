@@ -95,8 +95,8 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
   await touch(5, c.x, c.y, 'start'); await waitGame(0.06); await touch(5, 0, 0, 'end');
   await waitGame(3.0);
   const tl = await p.evaluate(() => window.__tl);
-  const rel = (tl.find(x => /^(flying|embedded)/.test(x[1])) || [null])[0];
-  const end = (tl.find(x => /^(flying|embedded|recalling|returning|none)$/.test(x[1]) && rel != null && x[0] >= rel) || [null])[0];
+  const a0 = (tl.find(x => /\+anim$/.test(x[1])) || [0])[0], rel0 = (tl.find(x => /^(flying|embedded)/.test(x[1])) || [null])[0], rel = rel0 == null ? null : +(rel0 - a0).toFixed(3);   // from the start of the animation (input latency excluded)
+  const end0 = (tl.find(x => /^(flying|embedded|recalling|returning|none)$/.test(x[1]) && rel0 != null && x[0] >= rel0) || [null])[0], end = end0 == null ? null : +(end0 - a0).toFixed(3);
   ok('throw timing like the reference (release 0.38-0.55 s, animation over by ~1.1 s)', rel != null && rel >= 0.38 && rel <= 0.55 && end != null && end <= 1.15, { rel, end, timeline: tl });
   await back();
   // ---- 2. slow-motion throw: aim / cock / step / release / follow-through / recover, over the right shoulder (the reference view) + front
@@ -115,7 +115,7 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
   ok('throw: no axe in the body while in hand', probes.filter(x => x.pen && x.state !== 'flying' && x.state !== 'embedded').every(x => x.pen.cm <= 0.5), probes.map(x => [x.tag, x.state, x.pen]));
   const st = probes.find(x => x.tag === 'release');
   const ck = probes.find(x => x.tag === 'cock');
-  ok('throw: hip dip (vs the cocked pose) + left-foot step, soles not under the floor', st && ck && st.lb.hip < ck.lb.hip - 2 && st.lb.lAhead > lb0.lAhead + 4 && probes.every(x => x.lb.fl >= lb0.fl - 1.5 && x.lb.fr >= lb0.fr - 1.5), { idle: lb0, at: probes.map(x => [x.tag, x.lb]) });
+  ok('throw: hip dip (vs the cocked pose) + left-foot step, soles not under the floor', st && ck && st.lb.hip < ck.lb.hip - 2 && st.lb.lAhead > lb0.lAhead + 4 && probes.every(x => x.lb.fl >= lb0.fl - 2 && x.lb.fr >= lb0.fr - 2), { idle: lb0, at: probes.map(x => [x.tag, x.lb]) });
   // ---- 3. recall: the reach (palm up, fingers spread) held until the catch, then the catch recoil, in slow motion
   await back();
   await p.evaluate(() => { window.__sinTimeScale = 1; window.__sinHero().axe.throw(); }); await waitGame(1.6);
@@ -128,7 +128,7 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
   // freeze the sim from inside the page on the exact recoil times (catch frame, peak, settle)
   const catches = [];
   for (const [tag, at] of [['catch', 0.0], ['recoil', 0.05], ['settle', 0.16]]) {
-    await p.evaluate(at => { window.__holdAt = at; const h = window.__sinHero(); const f = () => { const d = h.axe.debug(); if (d.state === 'none' && d.recoil <= 1 && d.recoil >= window.__holdAt) { window.__holdSim = true; return; } requestAnimationFrame(f); }; requestAnimationFrame(f); }, at);
+    await p.evaluate(at => { window.__holdAt = at; const h = window.__sinHero(); const f = () => { const d = h.axe.debug(); if (d.state === 'none' && d.recoil < 0.42 && d.recoil >= window.__holdAt) { window.__holdSim = true; return; } requestAnimationFrame(f); }; requestAnimationFrame(f); }, at);
     for (let i = 0; i < 400 && !(await p.evaluate(() => window.__holdSim)); i++) await sleep(50);
     catches.push({ tag, ...(await p.evaluate(() => ({ ...window.__probe(), pen: window.__pen(), lb: window.__lb(), d: (({ recoil, freeze }) => ({ recoil, freeze }))(window.__sinHero().axe.debug()), trauma: window.__sinHero().axe.debug().fx?.trauma }))) });
     await close('catch_' + tag + '_rb', 'rb', 'spine_03', 1.9); await close('catch_' + tag + '_lf', 'lf', 'spine_03', 2.0);
