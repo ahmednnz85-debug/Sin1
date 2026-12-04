@@ -423,16 +423,21 @@ html.sin-dev-clean #sin-dev-tool>button{opacity:.25}
       <button data-t="mem">مراقب الذاكرة</button><button data-t="fly">الكاميرا الحرة</button>
       <button data-t="col">إظهار التصادمات</button><button data-t="clean">إخفاء الواجهة</button>
       <button data-t="copy">نسخ رابط المنطقة</button><button data-t="vfx">مختبر المؤثرات</button><button data-t="exit">الخروج من وضع المطور</button>
+      <button data-t="ganzirWall" hidden>فتح / إغلاق جدار غانزير</button>
       ${root.SinAreas.chapterOf(session.area.stage)?.id === 'u1' || root.PalaceInterior?.encounter?.() ? '<button data-t="combatLab">مختبر القتال</button>' : ''}</div><div class="msg"></div>`;
     doc.body.appendChild(tool); doc.body.appendChild(panel);
     refreshTag();
-    tool.addEventListener('click', ev => { if (ev.target.closest('button')) panel.classList.toggle('open'); });
+    tool.addEventListener('click', ev => { if (ev.target.closest('button')) { panel.classList.toggle('open'); syncButtons(); } });
     panel.addEventListener('click', ev => {
       const b = ev.target.closest('button'); if (!b) return;
       const t = b.dataset.t;
       if (t === 'areas') { panel.classList.remove('open'); openAreas(); }
       if (t === 'reload') root.location.reload();
       if (t === 'respawn') respawn();
+      if (t === 'ganzirWall') {
+        const open = root.PalaceInterior?.irkalla?.()?.palace?.toggleSecret();
+        b.setAttribute('aria-pressed',String(!!open));
+      }
       if (t === 'fps') setFps(!flags.fps);
       if (t === 'mem') setMem(!flags.mem);
       if (t === 'fly') setFly(!flags.fly);
@@ -450,7 +455,12 @@ html.sin-dev-clean #sin-dev-tool>button{opacity:.25}
     // Leave the clean frame with a tap on the faint DEV button.
     syncButtons();
   }
-  function syncButtons() { if (panel) panel.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', !!flags[b.dataset.t])); }
+  function syncButtons() {
+    if (!panel) return;
+    panel.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', !!flags[b.dataset.t]));
+    const ganzir = panel.querySelector('[data-t="ganzirWall"]');
+    if (ganzir) ganzir.hidden = !root.PalaceInterior?.irkalla?.()?.palace?.state().exteriorReady;
+  }
   function msg(t) { if (panel) panel.querySelector('.msg').textContent = t; }
   function openAreas() {
     const host = el('div', { id: 'sin-dev-gate' });

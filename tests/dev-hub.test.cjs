@@ -40,7 +40,7 @@ function load({ search = '', enabled = true } = {}) {
   // Owners register in the browser as each script loads.
   window.fetch = fetch;
   window.ClipperLib = require(path.join(ROOT, 'vendor/clipper.js'));
-  for (const f of ['wing-architecture.js', 'babylon-exterior.js', 'r3-maw-geology.js', 'r3-maw-approach.js', 'r3-maw-dressing.js', 'r3-underworld.js', 'r3-sealed-zone.js', 'irkalla-world.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx);
+  for (const f of ['wing-architecture.js', 'babylon-exterior.js', 'r3-maw-geology.js', 'r3-maw-approach.js', 'r3-maw-dressing.js', 'r3-underworld.js', 'r3-sealed-zone.js', 'irkalla-u7.js', 'irkalla-world.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx);
   vm.runInContext('(function(){const exterior=SinBabylonExterior;const {start:OUT_START,gateHalfDepth:GATE_HD,plaza:PL_Z0}=exterior.layout;const PL_FRONT=160;' + outdoorBlock + '})()', ctx);
   vm.runInContext('(function(){const bootPalace=()=>Promise.resolve();' + palaceChapter + '})()', ctx);
   vm.runInContext(hallBlock, ctx);
@@ -57,13 +57,13 @@ test('menu = core registry: every palace region of the real layout, R3 and the e
   const regions = graph.planRegions.filter(r => r.kind === 'room' || r.kind === 'corridor' || r.kind === 'gallery').map(r => r.id);
   for (const id of regions) assert.ok(ids.includes(id), 'palace region ' + id + ' registered');
   for (const id of ['HALL', 'R3-01', 'R3-02', 'R3-03', 'U1-01', 'U1-02', 'U1-03', 'OUT-START', 'OUT-GATE', 'OUT-MARKET', 'OUT-PLAZA', 'OUT-PALACE',
-    'U2_ReturnlessRoad', 'U3_HuburRiver', 'U4_Kurnugi', 'U5_SevenGates', 'U6_JudgmentDais', 'U7_Ganzir']) assert.ok(ids.includes(id), id);
+    'U2_ReturnlessRoad', 'U3_HuburRiver', 'U4_Kurnugi', 'U5_SevenGates', 'U6_JudgmentDais', 'U7_Ganzir', 'U7_Vestibule', 'U7_ThroneHall', 'U7_TransitChamber']) assert.ok(ids.includes(id), id);
   for (const a of list) {
     assert.ok(a.ar && a.en && a.group, a.id + ' labelled');
     if (a.stage === 'palace') assert.ok(a.spawn.teleport, a.id + ' teleport');
   }
   assert.equal(hub.area('R3-02').stage, 'r3');
-  assert.equal(list.length, 18 + regions.length, 'nothing else is listed');
+  assert.equal(list.length, 21 + regions.length, 'nothing else is listed');
   assert.deepEqual(JSON.parse(JSON.stringify([...new Set(list.map(a => a.group))])), ['outdoor', 'hall', 'Kings', 'Library', 'Temple', 'corridors', 'r3', 'u1', 'irkalla']);
 });
 
@@ -170,15 +170,15 @@ test('chapter starts and the exterior hold are reachable only from the developer
   // Only the hub raises the exterior hold; the game only reads it.
   for (const [f, src] of game) assert.ok(!/__sinDeferExterior\s*=[^=]/.test(src), f + ' never sets __sinDeferExterior');
   assert.match(HUB, /root\.__sinDeferExterior = true/);
-  // bootChapter is defined once and handed only to the hub's bind.
-  assert.equal((html.match(/bootChapter\(/g) || []).length, 2);
+  // Boot the chapter from the hub or the explicit Ganzir checkpoint.
+  assert.equal((html.match(/bootChapter\(/g) || []).length, 3);
   assert.match(html, /SinDevHub\.bind\(\{[^\n]*chapter:\(stage,area\)=>bootChapter\(stage,area\)/);
   // Chapter boots are called only by bootChapter; enterR3Direct only by a chapter boot.
   for (const [f, src] of game) {
     const calls = (src.match(/\.boot\(\{|chapter\.boot\(/g) || []).length;
     assert.ok(f === 'index.html' ? calls === 1 : calls === 0, f + ' calls a chapter boot');
   }
-  const direct = game.filter(([, src]) => /enterR3Direct\(/.test(src)).map(([f]) => f).sort();
+  const direct = game.filter(([, src]) => /enterR3Direct[(:]/.test(src)).map(([f]) => f).sort();
   assert.deepEqual(direct, ['irkalla-world.js', 'palaceInterior.js', 'r3-sealed-zone.js']);
 });
 
