@@ -158,3 +158,54 @@ test('an arch is lowered until both of its real piers touch the shaped bank', { 
   const drop = U3.foundationDrop(T, arch, [[{ geometry, matrix }]], matrix, x => x > 0 ? -2 : 2);
   assert.equal(drop, 3.22);
 });
+
+test('the Hubur waterline supports all five islands and both banks without altering the bed or blocking landings', async () => {
+  const plants=require('../irkalla-u3-vegetation.js');
+  const bed=Float32Array.from(vgrid.h);
+  const field=await plants.shoreline(I,vgrid);
+  const tiles=await plants.plan(I,vgrid,comp,field,{avoid:c2.photo});
+  const entries=tiles.flatMap(tile=>tile.plants);
+  const dry=plants.blockers(I,comp,c2.photo);
+  assert.deepEqual(vgrid.h,bed);
+  assert.ok(entries.length>2700 && entries.length<10500, 'planned roots ' + entries.length);
+  for(const island of I.ISLANDS) {
+    const cover=entries.filter(plant=>plant.island===island.id);
+    assert.ok(cover.some(p=>p.kind==='grass') && cover.some(p=>p.kind==='reed'), island.id);
+    assert.ok(cover.every(p=>p.y>=-.24));
+  }
+  const route=I.ROUTE;
+  const banks=new Set();
+  let reeds=0;
+  for(const p of entries) {
+    assert.equal(I.sampleGrid(vgrid,p.x,p.z),p.y);
+    assert.ok(!dry(p.x,p.z,0));
+    if(p.kind==='reed') { assert.ok(p.dist<13 && p.y<3.25); reeds++; }
+    if(p.island) continue;
+    let best=0;
+    for(let i=1;i<route.length-1;i++){
+      if((route[i].x-p.x)**2+(route[i].z-p.z)**2 < (route[best].x-p.x)**2+(route[best].z-p.z)**2) best=i;
+    }
+    const a=route[best],b=route[best+1];
+    banks.add(Math.sign((b.x-a.x)*(p.z-a.z)-(b.z-a.z)*(p.x-a.x)));
+  }
+  assert.ok(banks.has(1) && banks.has(-1));
+  assert.ok(reeds>100);
+  assert.deepEqual(plants.groundWeights(39,37,.6,false,.5),[0,0,0]);
+  const sp=await U3.splat(null,I,vgrid,comp,null,field);
+  assert.ok(sp.cover.some(value=>value>200));
+});
+
+test('the vegetation runtime pack contains rooted LODs and keeps the shared terrain within 16 samplers', () => {
+  const glb=fs.readFileSync(path.join(ROOT,'assets/irkalla/u3/hubur-plants.glb'));
+  const g=JSON.parse(glb.subarray(20,20+glb.readUInt32LE(12)));
+  assert.ok(g.extensionsRequired.includes('EXT_meshopt_compression'));
+  assert.ok(g.extensionsRequired.includes('KHR_texture_basisu'));
+  const names=g.nodes.map(n=>n.name);
+  for(const species of ['Grass','Tussock','Shrub','ReedA','ReedB','ReedC']) {
+    assert.ok(names.includes(species+'_0') && names.includes(species+'_1'));
+  }
+  assert.ok(g.materials.every(m=>m.alphaMode!=='BLEND'));
+  assert.equal(fs.readFileSync(path.join(ROOT,'assets/irkalla/u3/hubur-ground.ktx2')).readUInt32LE(32),6);
+  const shader=fs.readFileSync(path.join(ROOT,'irkalla-terrain.js'),'utf8');
+  assert.equal([...shader.matchAll(/uniform\s+(?:highp\s+)?sampler\w+\s+/g)].length+3,16);
+});

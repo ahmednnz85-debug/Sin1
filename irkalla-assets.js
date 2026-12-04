@@ -103,6 +103,25 @@
     });
   }
 
+  function huburPlants(T, renderer) {
+    return acquire('hubur-plants', async () => {
+      const [loader, ktx] = await Promise.all([gltfLoader(T, renderer), root.SinIrkallaAtmosphere.ktx2(T, renderer)]);
+      const model = await loader.loadAsync(url('assets/irkalla/u3/hubur-plants.glb'));
+      try {
+        const ground = await ktx.loadAsync(url('assets/irkalla/u3/hubur-ground.ktx2'));
+        ground.wrapS = ground.wrapT = T.RepeatWrapping;
+        ground.anisotropy = 4;
+        ground.colorSpace = T.NoColorSpace;
+        const textures = new Set([ground]);
+        model.scene.traverse(o => { if (o.material) for (const k of MAP_KEYS) if (o.material[k]) textures.add(o.material[k]); });
+        return {value:{scene:model.scene, ground, textures}, dispose() { disposeScene(model.scene); ground.dispose(); }};
+      } catch (error) {
+        disposeScene(model.scene);
+        throw error;
+      }
+    });
+  }
+
   // ---------------------------------------------------------------- terrain layers
   function terrainLayers(T, renderer) {
     return acquire('terrain-layers', async () => {
@@ -241,5 +260,5 @@
     });
   }
 
-  root.SinIrkallaAssets = { acquire, release, stats, decoder, gltfLoader, cityModel, cityReliefs, cityAtlas, terrainLayers, kit, kitMeta, props, scanPalette, collect };
+  root.SinIrkallaAssets = { acquire, release, stats, decoder, gltfLoader, cityModel, cityReliefs, cityAtlas, huburPlants, terrainLayers, kit, kitMeta, props, scanPalette, collect };
 })(typeof window !== 'undefined' ? window : globalThis);

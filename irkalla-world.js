@@ -921,6 +921,22 @@
       sectors.push({ si, sj, x0: WORLD.minX + si * WORLD.sector, z0: -sj * WORLD.sector, mesh: [null, null, null], want: 2, show: -1, lastUse: 0 });
     }
     const sectorOf = (x, z) => sectors[clamp(Math.floor(-z / WORLD.sector), 0, SZ - 1) * SX + clamp(Math.floor((x - WORLD.minX) / WORLD.sector), 0, SX - 1)];
+    // Sample the presented terrain triangle beneath each U3 root. Near plants also
+    // use this for the 4 m ground, where U2's sculpted district overlaps the landing.
+    function riverSurface(x, z, lod) {
+      const s = sectorOf(x,z), step = STEP[lod ?? (s.show < 0 ? 0 : s.show)];
+      const gx=(x-s.x0)/WORLD.cell, gz=(s.z0-z)/WORLD.cell;
+      const i=Math.min(SPC-step,Math.floor(gx/step)*step), j=Math.min(SPC-step,Math.floor(gz/step)*step);
+      const u=(gx-i)/step,v=(gz-j)/step;
+      const y=(a,b)=> {
+        const wx=s.x0+a*WORLD.cell, wz=s.z0-b*WORLD.cell;
+        return (detail ? detailY(wx,wz) : null) ?? sampleGrid(visGrid,wx,wz);
+      };
+      const a=y(i,j), b=y(i+step,j), c=y(i,j+step);
+      if (u+v<=1) return a+(b-a)*u+(c-a)*v;
+      const d=y(i+step,j+step);
+      return d+(c-d)*(1-u)+(b-d)*(1-v);
+    }
     function ensure(s, lod) {
       if (s.mesh[lod]) return false;
       const m = buildSector(s.si, s.sj, lod);
@@ -1660,7 +1676,7 @@
           const u2 = districts.find(d => d.id === 'U2');
           const keepGatesClear = SevenGates?.exclusions(root.SinIrkalla);
           districts.push(root.SinIrkallaU3.create(T, { grid: visGrid, material: () => materials.terrain, root: rootNode, renderer: () => renderer,
-            water: () => water, avoid: u2 ? u2.comp.photo : [],
+            water: () => water, surface: riverSurface, avoid: u2 ? u2.comp.photo : [],
             excludes: (x,z,pad) => U4?.exclusion(ANCHOR.U4,x,z,pad) || keepGatesClear?.(x,z,pad),
             scanRange: U4 && ((x,z) => lerp(2400,110,U4.lightWeight(ANCHOR.U4,x,z))) }));
         }

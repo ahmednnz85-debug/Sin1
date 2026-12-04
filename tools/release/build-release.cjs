@@ -60,6 +60,10 @@ const DEV_ROOT = new Set(['static-server.mjs', 'ASSET_MAPPING.csv', '.gitignore'
 const NO_LOADER = new Set(['.zip', '.fbx', '.blend', '.blend1', '.psd', '.py', '.pyc', '.cjs', '.md', '.csv', '.max', '.ma', '.mb', '.obj', '.mtl']);
 // sources whose runtime copy is a different file (named in comments only): the approved Pages build leaves them out
 const SOURCE_KNOWN = {
+  'assets/grass.glb': 'Hubur vegetation source, packed into assets/irkalla/u3/hubur-plants.glb',
+  'assets/reed_plants_pack.glb': 'Hubur reed source, packed into assets/irkalla/u3/hubur-plants.glb',
+  'assets/shrub_04_2k.gltf.zip': 'Hubur shrub source, packed into assets/irkalla/u3/hubur-plants.glb',
+  'assets/F611C9E6-3538-4EBA-A2B5-3B9F0C301BC1.PNG': 'Hubur flat swatches, packed into assets/irkalla/u3/hubur-ground.ktx2',
   'assets/Sin_Final_Enhanced.zip': 'hero source archive: tools/prepare-hero.py extracts the hero model and animation data into the release',
   'assets/Sin_combat_FINAL3_axe.glb': 'hero source: the game loads its trimmed runtime copy assets/Sin_hero_runtime.glb (tools/trim-hero-clips.py)'
 };
