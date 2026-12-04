@@ -190,6 +190,9 @@ test('the Hubur waterline supports all five islands and both banks without alter
   }
   assert.ok(banks.has(1) && banks.has(-1));
   assert.ok(reeds>100);
+  const flowers=entries.filter(p=>p.name==='Lupine');
+  assert.ok(flowers.length>=12 && flowers.length<=35, 'lupines ' + flowers.length);
+  for(const island of I.ISLANDS) assert.ok(flowers.some(p=>p.island===island.id), island.id);
   assert.deepEqual(plants.groundWeights(39,37,.6,false,.5),[0,0,0]);
   const sp=await U3.splat(null,I,vgrid,comp,null,field);
   assert.ok(sp.cover.some(value=>value>200));
@@ -201,9 +204,11 @@ test('the vegetation runtime pack contains rooted LODs and keeps the shared terr
   assert.ok(g.extensionsRequired.includes('EXT_meshopt_compression'));
   assert.ok(g.extensionsRequired.includes('KHR_texture_basisu'));
   const names=g.nodes.map(n=>n.name);
-  for(const species of ['Grass','Tussock','Shrub','ReedA','ReedB','ReedC']) {
+  for(const species of ['Grass','Tussock','Shrub','ReedA','ReedB','ReedC','Lupine']) {
     assert.ok(names.includes(species+'_0') && names.includes(species+'_1'));
   }
+  assert.equal(g.meshes[g.nodes.find(n=>n.name==='Lupine_0').mesh].primitives.length,1);
+  assert.ok(g.asset.extras.sources.some(source=>source.title?.includes('Yellow bush lupine')));
   assert.ok(g.materials.every(m=>m.alphaMode!=='BLEND'));
   assert.equal(fs.readFileSync(path.join(ROOT,'assets/irkalla/u3/hubur-ground.ktx2')).readUInt32LE(32),6);
   const shader=fs.readFileSync(path.join(ROOT,'irkalla-terrain.js'),'utf8');

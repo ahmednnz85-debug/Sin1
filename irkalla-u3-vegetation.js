@@ -185,21 +185,46 @@
         if (settings.yieldFrame && j%45===44) await settings.yieldFrame();
       }
     }
+    // Low golden clusters on the island shoulders. Keep them separated from the
+    // tall shrub groves and plant each root on an individually checked terrace.
+    for (const [index,island] of I.ISLANDS.entries()) {
+      const groups=island.islet?2:3;
+      for(let group=0;group<groups;group++){
+        const heading=.83+index*1.47+group*2.39;
+        const x=island.c[0]+Math.cos(heading)*island.r[0]*.60;
+        const z=island.c[1]+Math.sin(heading)*island.r[1]*.58;
+        let placed=0;
+        for(let attempt=0;attempt<19 && placed<(island.islet?2:3);attempt++){
+          const angle=heading+attempt*2.399, offset=attempt*.37;
+          const px=x+Math.cos(angle)*offset,pz=z+Math.sin(angle)*offset;
+          const py=H(px,pz), dx=(H(px+.55,pz)-H(px-.55,pz))/1.1,dz=(H(px,pz+.55)-H(px,pz-.55))/1.1;
+          if(islandAt(I,px,pz)!==island || py<.52 || Math.hypot(dx,dz)>.59 ||
+             forbidden(px,pz,1.35) || settings.excludes?.(px,pz,1)) continue;
+          const tint=.94+.10*random(index,group,attempt+81);
+          add({name:'Lupine',kind:'flower',x:px,y:py,z:pz,dx,dz,scale:.80+.47*random(index,attempt,group+89),
+            rise:1.07,lean:.18,yaw:angle,tint,island:island.id,dist:field.at(px,pz)});
+          placed++;
+        }
+      }
+    }
     return [...chunks.values()];
   }
 
-  const RANGE={Grass:120,Tussock:158,ReedA:194,ReedB:194,ReedC:194,Shrub:215};
-  const NEAR={Grass:31,Tussock:43,ReedA:44,ReedB:44,ReedC:44,Shrub:59};
+  const RANGE={Grass:120,Tussock:158,ReedA:194,ReedB:194,ReedC:194,Shrub:215,Lupine:175};
+  const NEAR={Grass:31,Tussock:43,ReedA:44,ReedB:44,ReedC:44,Shrub:59,Lupine:47};
   const UPLOAD=480, MAIN_TRIANGLES=186000, REFLECTION_TRIANGLES=31000;
   function create(T, group, scene, chunks, options) {
     const wind={value:0}, batches=new Map(), mats=new Set(), created=[];
     const variant=new Map();
     const colour=new T.Color(), matrix=new T.Matrix4(), tilt=new T.Quaternion(), yaw=new T.Quaternion();
     const up=new T.Vector3(0,1,0), normal=new T.Vector3(), pos=new T.Vector3(), scale=new T.Vector3(), ball=new T.Sphere();
-    const counts={planned:chunks.reduce((acc,t)=>acc+t.plants.length,0),tiles:chunks.length, islands:{}, main:0, mirror:0, triangles:0, reflectionTriangles:0, calls:0};
-    for (const c of chunks) for (const p of c.plants) if(p.island) counts.islands[p.island]=(counts.islands[p.island]||0)+1;
+    const counts={planned:chunks.reduce((acc,t)=>acc+t.plants.length,0),tiles:chunks.length, islands:{}, lupines:0, main:0, mirror:0, triangles:0, reflectionTriangles:0, calls:0};
+    for (const c of chunks) for (const p of c.plants) {
+      if(p.island) counts.islands[p.island]=(counts.islands[p.island]||0)+1;
+      if(p.name==='Lupine') counts.lupines++;
+    }
     for (const node of scene.children) {
-      const match=/^(Grass|Tussock|Reed[A-C]|Shrub)_([01])$/.exec(node.name);
+      const match=/^(Grass|Tussock|Reed[A-C]|Shrub|Lupine)_([01])$/.exec(node.name);
       if (!match) continue;
       const [,name,lod]=match, meshes=[];
       node.traverse(o=>{if(o.isMesh) meshes.push(o);});
@@ -207,6 +232,7 @@
     }
     for (const v of variant.values()) {
       const add = reflect=>{
+        const capacity=v.name==='Lupine'?64:UPLOAD;
         const list=v.meshes.map((part,i)=>{
           const m=part.material;
           if (!mats.has(m)) {
@@ -226,16 +252,16 @@
               // Leaves transmit the sky's fill even when the bank shadows their front faces.
               // Use the authored colour so that the backlit silhouettes still read as foliage.
               if (m.alphaTest>0) shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-                vec3 leafFill=diffuseColor.rgb*vec3(.63,.91,.54);
+                vec3 leafFill=diffuseColor.rgb*${m.name==='Hubur_Yellow_Lupine'?'vec3(.84,.87,.61)':'vec3(.63,.91,.54)'};
                 outgoingLight=max(outgoingLight,leafFill);
                 #include <opaque_fragment>
               `);
             };
-            if (m.alphaTest>0) m.alphaTest=Math.min(m.alphaTest,m.name==='shrub_04'?.44:.29);
+            if (m.alphaTest>0) m.alphaTest=Math.min(m.alphaTest,(m.name==='shrub_04'||m.name==='Hubur_Yellow_Lupine')?.40:.29);
             m.customProgramCacheKey=()=> 'hubur-riparian-wind-v1';
             mats.add(m);
           }
-          const mesh=new T.InstancedMesh(part.geometry,m, UPLOAD);
+          const mesh=new T.InstancedMesh(part.geometry,m,capacity);
           mesh.name='U3_Riparian_'+v.name+'_'+v.lod+(reflect?'_mirror_':'_')+i;
           mesh.userData.noReflect=true;
           mesh.count=0; mesh.frustumCulled=false;
@@ -246,13 +272,13 @@
           group.add(mesh); created.push(mesh);
           return mesh;
         });
-        batches.set(v.name+'_'+v.lod+(reflect?'R':''),{list, n:0,tris:v.triangles});
+        batches.set(v.name+'_'+v.lod+(reflect?'R':''),{list, n:0,tris:v.triangles,capacity});
       };
       add(false);
-      if (v.lod===1 && (v.name.startsWith('Reed') || v.name==='Shrub')) add(true);
+      if (v.lod===1 && (v.name.startsWith('Reed') || v.name==='Shrub' || v.name==='Lupine')) add(true);
     }
     function write(p,b,y) {
-      if (!b || b.n>=UPLOAD) return false;
+      if (!b || b.n>=b.capacity) return false;
       normal.set(-p.dx*p.lean,1,-p.dz*p.lean).normalize();
       tilt.setFromUnitVectors(up,normal).multiply(yaw.setFromAxisAngle(up,p.yaw));
       matrix.compose(pos.set(p.x,y-(p.kind==='grass'?.06:.045),p.z),tilt,scale.set(p.scale,p.scale*p.rise,p.scale));

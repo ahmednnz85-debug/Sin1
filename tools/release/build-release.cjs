@@ -60,6 +60,7 @@ const DEV_ROOT = new Set(['static-server.mjs', 'ASSET_MAPPING.csv', '.gitignore'
 const NO_LOADER = new Set(['.zip', '.fbx', '.blend', '.blend1', '.psd', '.py', '.pyc', '.cjs', '.md', '.csv', '.max', '.ma', '.mb', '.obj', '.mtl']);
 // sources whose runtime copy is a different file (named in comments only): the approved Pages build leaves them out
 const SOURCE_KNOWN = {
+  'assets/realistic_hd_yellow_bush_lupine_125.glb': 'Hubur lupine source, atlased and packed into assets/irkalla/u3/hubur-plants.glb',
   'assets/grass.glb': 'Hubur vegetation source, packed into assets/irkalla/u3/hubur-plants.glb',
   'assets/reed_plants_pack.glb': 'Hubur reed source, packed into assets/irkalla/u3/hubur-plants.glb',
   'assets/shrub_04_2k.gltf.zip': 'Hubur shrub source, packed into assets/irkalla/u3/hubur-plants.glb',
