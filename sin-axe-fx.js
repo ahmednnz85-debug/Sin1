@@ -113,6 +113,16 @@
         hookShake(s);
       }
     }
+    // axe-1.1: compile every FX program up front (they are all hidden until the first impact, so without this the first
+    // hit compiles 5 shader programs mid-flight: a visible hitch on iPhone). Pools stay hidden afterwards.
+    function warm(renderer, camera) {
+      if (!scene || !renderer || !camera) return false;
+      const objs = [dust, deb, drops, sparks, decals[0] && decals[0].mesh].filter(Boolean), vis = objs.map(o => o.visible);
+      for (const o of objs) o.visible = true;
+      try { renderer.compile(scene, camera); } catch (e) { console.warn('[axe fx] warm', e); }
+      objs.forEach((o, i) => { o.visible = vis[i]; });
+      return true;
+    }
     function take(kind) { const pool = P[kind]; for (let k = 0; k < pool.length; k++) { const i = (cursor[kind] + k) % pool.length; if (!pool[i].on) { cursor[kind] = i + 1; return pool[i]; } } const i = cursor[kind]++ % pool.length; return pool[i]; }
     // random direction in the hemisphere around n, cone half-angle ~ spread (rad)
     function cone(out, n, spread) {
@@ -184,8 +194,23 @@
     }
 
     // ---------------------------------------------------------------- per frame
+    // axe-1.1: a level teardown that disposes everything in the scene (deleteAttribute / array = null) can take the
+    // pools with it; rebuild them instead of throwing in the rAF loop every frame.
+    function lost() {
+      const a = dustGeo && dustGeo.attributes;
+      return !a || !a.position || !a.position.array || !a.aSize || !a.aAlpha || !a.aColor || !deb.instanceMatrix || !deb.instanceMatrix.array ||
+        !drops.instanceMatrix || !drops.instanceMatrix.array || !sparks.instanceMatrix || !sparks.instanceMatrix.array ||
+        (decalGeo && (!decalGeo.attributes.position || !decalGeo.attributes.position.array));
+    }
+    function rebuild() {
+      const s = scene;
+      for (const o of [dust, deb, drops, sparks, ...decals.map(d => d.mesh)]) if (o && o.parent) o.parent.remove(o);
+      decals = []; built = false; scene = null; metrics.rebuilds = (metrics.rebuilds || 0) + 1;
+      if (s) attach(s); else build();
+    }
     function update(dt) {
       if (!built) return;
+      if (lost()) { try { rebuild(); } catch (e) { built = false; return; } if (lost()) return; }
       const pos = dustGeo.attributes.position.array, sz = dustGeo.attributes.aSize.array, al = dustGeo.attributes.aAlpha.array, cc = dustGeo.attributes.aColor.array;
       let any = false;
       for (let i = 0; i < N.dust; i++) {
@@ -200,7 +225,8 @@
         al[i] = d.a * Math.min(1, d.age / 0.06) * (1 - u) * (1 - u);
         cc[i * 3] = d.c[0]; cc[i * 3 + 1] = d.c[1]; cc[i * 3 + 2] = d.c[2];
       }
-      dustGeo.attributes.position.needsUpdate = dustGeo.attributes.aSize.needsUpdate = dustGeo.attributes.aAlpha.needsUpdate = dustGeo.attributes.aColor.needsUpdate = true;
+      // axe-1.1: upload only while something is (or just was) alive, not every frame
+      if (any || dust.visible) dustGeo.attributes.position.needsUpdate = dustGeo.attributes.aSize.needsUpdate = dustGeo.attributes.aAlpha.needsUpdate = dustGeo.attributes.aColor.needsUpdate = true;
       dust.visible = any;
       any = false;
       for (let i = 0; i < N.debris; i++) {
@@ -213,7 +239,7 @@
         const f = b.size * Math.min(1, (b.life - b.age) * 3);
         deb.setMatrixAt(i, m1.compose(b.p, b.q, s1.set(f * b.sx, f * b.sy, f)));
       }
-      deb.instanceMatrix.needsUpdate = true; deb.visible = any;
+      if (any || deb.visible) deb.instanceMatrix.needsUpdate = true; deb.visible = any;
       any = false;
       for (let i = 0; i < N.drops; i++) {
         const r = P.drops[i]; if (!r.on) continue;
@@ -224,7 +250,7 @@
         const f = r.r * Math.min(1, (r.life - r.age) * 6);
         drops.setMatrixAt(i, m1.compose(r.p, q1, s1.set(f, f, f * (1 + sp * 0.35))));
       }
-      drops.instanceMatrix.needsUpdate = true; drops.visible = any;
+      if (any || drops.visible) drops.instanceMatrix.needsUpdate = true; drops.visible = any;
       any = false;
       for (let i = 0; i < N.sparks; i++) {
         const s = P.sparks[i]; if (!s.on) continue;
@@ -235,7 +261,7 @@
         sparks.setMatrixAt(i, m1.compose(s.p, q1, s1.set(0.0045, 0.0045, Math.min(0.09, 0.012 + sp * 0.009))));
         const heat = 1 - u; sparks.setColorAt(i, col.setRGB(1.0 * heat + 0.25 * (1 - heat), 0.55 * heat * heat + 0.04, 0.22 * heat * heat * heat).multiplyScalar(0.9 * heat + 0.1));
       }
-      sparks.instanceMatrix.needsUpdate = true; if (sparks.instanceColor) sparks.instanceColor.needsUpdate = true; sparks.visible = any;
+      if (any || sparks.visible) { sparks.instanceMatrix.needsUpdate = true; if (sparks.instanceColor) sparks.instanceColor.needsUpdate = true; } sparks.visible = any;
       for (const d of decals) {
         if (!d.on) continue;
         d.age += dt;
@@ -307,7 +333,7 @@
         src.connect(f).connect(g).connect(master); src.start(t); src.stop(t + 0.55); }
     }
     function stats() { return Object.assign({ trauma: +shk.trauma.toFixed(3), live: { dust: P.dust.filter(d => d.on).length, debris: P.debris.filter(d => d.on).length, drops: P.drops.filter(d => d.on).length, sparks: P.sparks.filter(d => d.on).length, decals: decals.filter(d => d.on).length } }, metrics); }
-    return { attach, impact, update, impulse: shake, sound, stats };
+    return { attach, warm, impact, update, impulse: shake, sound, stats };
   }
   window.SinAxeFX = { create };
 })();

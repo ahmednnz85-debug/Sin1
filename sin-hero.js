@@ -277,13 +277,19 @@
   //               whip 0.53-0.77 (axe-head peak 16.8 m/s at 0.733), RELEASE 0.683, follow-through / recovery to 1.63
   //   axRecall <- Mixamo "Reaching Out", source frames 30-92: the right arm rises from the side to straight out, palm open
   //               (fully out at 1.85); played on the right-arm layer, so Sîn keeps walking / running while he calls the axe
-  const AXE_THROW_CLIPS = { axThrow: 'axw_throw', axRecall: 'axw_recall' };
+  // axe-1.1: axw_throw2 (assets/Sin_AxeThrow2_Anims.glb, baked by tools/axe-throw/author.html from axw_throw, upper body
+  // only, on the armed-idle pelvis): a direct Kratos wind-up from the armed idle up to the cocked axe over the right shoulder
+  // (0-0.30, no low back-swing past the thigh), then the take's whip / release / follow-through from its cocked frame
+  // (axw_throw 0.44 -> 0.30). The chest turn is capped (<= 24 deg vs the pelvis) and spread evenly over spine_01..03
+  // (<= 10 deg per bone, no candy-wrap at the belt); the head stays on the aim through neck + head. No extra twist layer.
+  const AXE_THROW_CLIPS = { axThrow: 'axw_throw2', axRecall: 'axw_recall' };
+  const AXE_THROW_FALLBACK = { axThrow: 'axw_throw' };
   const THROW = {
     start: 0.0,
-    windTop: 0.52, release: 0.683, end: 1.6, moveCancel: 0.98,
-    tempo: [[0, 1.3], [0.5, 1.0], [0.8, 1.3]],        // brisk wind-up, the whip as captured, brisk recovery (Kratos' snap)
-    chargeAt: 0.5, chargeFull: 0.6,                    // hold the button: the cocked arm waits at chargeAt, heavy from 30 %
-    twist: { load: -0.34, snap: 0.2 },                 // extra chest turn (rad): loaded right through the wind-up, unwound through the release
+    windTop: 0.30, release: 0.543, end: 0.96, moveCancel: 0.74,
+    tempo: [[0, 1.6], [0.30, 1.5], [0.58, 1.8]],      // light throw: wind-up 0.19 s, release at 0.35 s, follow-through, ~0.57 s total
+    chargeAt: 0.30, chargeFull: 0.6,                   // hold the button: the cocked pose waits at chargeAt (breathing), heavy from 30 %
+    breath: { amp: 0.018, hz: 0.32 },                  // chest / collar-bone rise while the charge is held (rad, Hz)
     speed: [27, 36], gravity: 4.2, pitch: 0.035, spin: [17, 23], range: 34, aimCone: 0.5, aimRange: 28,
     dmg: [16, 30], ripDmg: 5, returnDmg: 10,
     recall: { rate: 1.55, extended: 1.85, rip: 0.16, speed: 34, minT: 0.26, maxT: 1.0 },
@@ -418,6 +424,7 @@
     for (const [key, name] of Object.entries({ ...HIT_REACTIONS, ...JUMP_CLIPS, ...GUARD_CLIPS, ...AXE_ATTACK_CLIPS, ...RELAX_CLIPS, ...RAGE_CLIPS, ...AXE_THROW_CLIPS })) {
       if (byName.has(name)) selected[key] = name;
       else if (RAGE_FALLBACK[key] && byName.has(RAGE_FALLBACK[key])) selected[key] = RAGE_FALLBACK[key];
+      else if (AXE_THROW_FALLBACK[key] && byName.has(AXE_THROW_FALLBACK[key])) selected[key] = AXE_THROW_FALLBACK[key];
       else if (HIT_REACTIONS[key] === name && byName.has('Hit_' + key.replace(/^(Light|Heavy)/, '$1_'))) selected[key] = 'Hit_' + key.replace(/^(Light|Heavy)/, '$1_');   // no Mixamo pack: the authored reaction
     }
     const model = gltf.scene;
@@ -1602,7 +1609,7 @@
       surface: null, normal: new T.Vector3(), hitP: new T.Vector3(), inDir: new T.Vector3(), haft: new T.Vector3(), lastP: new T.Vector3(), edgeW: new T.Vector3(), embedQ: new T.Quaternion(), wobAxis: new T.Vector3(), wob: 9, wobAmp: 0,
       node: null, target: null, region: null, offset: new T.Matrix4(),
       from: new T.Vector3(), side: new T.Vector3(), dur: 0, u: 0, hits: new Set(), recallT: 0, auto: false, recallW: 0, recoil: 9, recoilDir: new T.Vector3(),
-      ms: 0, stats: { throws: 0, heavy: 0, embeds: 0, wall: 0, ground: 0, enemy: 0, deflects: 0, recalls: 0, auto: 0, rips: 0, returnHits: 0, catches: 0, damage: 0, rays: 0 }, last: null };
+      ms: 0, stats: { throws: 0, heavy: 0, embeds: 0, wall: 0, ground: 0, enemy: 0, deflects: 0, recalls: 0, auto: 0, rips: 0, returnHits: 0, catches: 0, damage: 0, rays: 0, meshTests: 0, tris: 0 }, last: null };
     const TH_UP = new T.Vector3(0, 1, 0);
     const thA = new T.Vector3(), thB = new T.Vector3(), thC = new T.Vector3(), thD = new T.Vector3(), thE = new T.Vector3(), thN = new T.Vector3();
     const thX = new T.Vector3(), thY = new T.Vector3(), thZ = new T.Vector3(), thS = new T.Vector3(), thP = new T.Vector3();
@@ -1611,7 +1618,7 @@
     const thCM = new T.Vector3(0, 0.27, 0.04), thEdge = edge[1].local.clone();
     if (axe.geometry) { axe.geometry.computeBoundingBox(); const bb = axe.geometry.boundingBox; thCM.set((bb.min.x + bb.max.x) / 2, bb.min.y + (bb.max.y - bb.min.y) * 0.72, (bb.min.z + bb.max.z) / 2 + (bb.max.z - bb.min.z) * 0.1); }
     const thBones = { spine: [['spine_01', .3], ['spine_02', .35], ['spine_03', .35], ['neck_01', -.55]].map(([n, f]) => [model.getObjectByName(n), f]).filter(([b]) => b && b.parent),
-      up: model.getObjectByName('upperarm_r'), low: model.getObjectByName('lowerarm_r'), hand: model.getObjectByName('hand_r'), chest: model.getObjectByName('spine_03') };
+      up: model.getObjectByName('upperarm_r'), low: model.getObjectByName('lowerarm_r'), hand: model.getObjectByName('hand_r'), chest: model.getObjectByName('spine_03'), neck: model.getObjectByName('neck_01') };
     let thCtx = null;
     const topScene = () => { let o = root; while (o.parent) o = o.parent; return o.isScene ? o : null; };
     const thInScene = o => { while (o && o.parent) o = o.parent; return !!o && o === TH.scene; };
@@ -1675,6 +1682,7 @@
     function releaseAxe() {
       const sc = topScene(); if (!sc) { TH.anim = null; return; }
       TH.scene = sc; if (fx) fx.attach(sc);
+      if (COL.scene !== sc || tNow - COL.at > 1) gatherColliders(sc);   // what the axe can bite this throw
       axe.updateWorldMatrix(true, false); axe.matrixWorld.decompose(thP, TH.q0, thS); TH.scale = thS.x;
       sc.attach(axe);
       weapon.seat = 'thrown'; weapon.state = 'Holstered'; weapon.queued = null;
@@ -1688,13 +1696,12 @@
       TH.anim.released = true;
       TH.stats.throws++; if (TH.heavy) TH.stats.heavy++;
       TH.last = { heavy: TH.heavy, aimed: !!tg, speed: +TH.v.length().toFixed(2), from: TH.p.toArray().map(v => +v.toFixed(2)) };
-      if (fx) fx.sound('whoosh', TH.heavy ? 1.1 : 0.8);
       events.emit('axe:throw', { heavy: TH.heavy, aimed: !!tg });
     }
     // ---- impacts
     function impactFeel(kind, heavy, point, normal) {
       TH.freeze = heavy ? THROW.hitstop.heavy : THROW.hitstop.light;
-      if (fx) { fx.impulse(heavy ? 0.42 : 0.26); fx.sound(kind, heavy ? 1.15 : 0.85); }
+      if (fx) fx.impulse(heavy ? 0.42 : 0.26);
       vib(heavy ? 28 : 16);
     }
     // axe local geometry (measured on the Axe node): haft along +Y from the grip (y -0.11) to the head top (y 0.42),
@@ -1786,28 +1793,119 @@
     // The 2-D colliders are padded by the hero's radius and have no height: when the axe crosses one, one ray against the
     // real meshes ahead (bounding-sphere culled, skinned meshes and the hero skipped) finds the surface it will bite; no
     // surface within reach (a low parapet it sails over, a collider with no mesh) and it flies on.
+    // axe-1.1 (iPhone frame drops during the throw): the old ray walked the WHOLE scene graph 3x per frame and ran three's
+    // brute-force Mesh.raycast (every triangle) on each big mesh whose bounding sphere the ray touched (floors, walls, the
+    // hall: tens of thousands of triangles). Now: a collider list gathered once per throw (visible, non-skinned meshes),
+    // a segment-vs-world-sphere cull, and for big meshes a per-geometry uniform grid of triangles (built in the background
+    // in small slices while the axe is in hand, shared by every mesh using that geometry), so a sub-step tests only the
+    // triangles in the cells its short segment crosses. No allocation per query.
     const thRay = new T.Raycaster(), thHits = [], thSph = new T.Sphere(), thNn = new T.Vector3(), thIM = new T.Matrix4(), thRayHit = { point: new T.Vector3(), normal: new T.Vector3(), dist: 0 };
-    function surfaceRay(from, dir, far) {
-      thRay.set(from, dir); thRay.far = far; thHits.length = 0;
+    const COL = { list: [], scene: null, at: -1, bigTris: 48, cells: 24, budgetMs: 1.2, flightMs: 0.4, queue: [], grids: new WeakMap() };   // every mesh over 48 triangles gets a grid (brute force only for tiny props)
+    const thInv = new T.Matrix4(), thLa = new T.Vector3(), thLb = new T.Vector3(), thLd = new T.Vector3(), thTa = new T.Vector3(), thTb = new T.Vector3(), thTc = new T.Vector3(),
+      thTp = new T.Vector3(), thLray = new T.Ray(), thNm = new T.Matrix3();
+    const colSkip = o => !o.visible || o === model || o === root || o === axe || o.name === 'Axe' || o.isPoints || o.isLine || o.isSprite || (o.name && o.name.startsWith('SinAxeFX'));
+    function gatherColliders(sc) {
+      COL.list.length = 0; COL.scene = sc; COL.at = tNow;
       const visit = o => {
-        if (!o.visible || o === model || o === root || o === axe || o.name === 'Axe' || o.isPoints || o.isLine || o.isSprite || (o.name && o.name.startsWith('SinAxeFX'))) return;
+        if (colSkip(o)) return;
         if (o.isMesh && !o.isSkinnedMesh && o.geometry && o.geometry.attributes && o.geometry.attributes.position) {
-          let bs = null;
-          if (o.isInstancedMesh) { if (!o.boundingSphere) o.computeBoundingSphere(); bs = o.boundingSphere; }
-          else { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); bs = o.geometry.boundingSphere; }
-          if (bs && thRay.ray.intersectsSphere(thSph.copy(bs).applyMatrix4(o.matrixWorld))) { try { o.raycast(thRay, thHits); } catch (_) {} }
+          const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (o.isInstancedMesh && !o.boundingSphere) o.computeBoundingSphere();
+          const tris = (g.index ? g.index.count : g.attributes.position.count) / 3;
+          const big = !o.isInstancedMesh && tris > COL.bigTris && tris < 400000 && !g.morphAttributes?.position;
+          COL.list.push({ o, big });
+          if (big && !COL.grids.has(g)) { COL.grids.set(g, null); COL.queue.push(g); }
         }
         const ch = o.children; for (let i = 0; i < ch.length; i++) visit(ch[i]);
       };
-      visit(TH.scene);
-      let best = null; for (const h of thHits) if (h.face && h.distance > 0.02 && (!best || h.distance < best.distance)) best = h;
-      if (!best) return null;
-      const nrm = thNn.copy(best.face.normal).transformDirection(best.object.matrixWorld);
-      if (best.object.isInstancedMesh && best.instanceId !== undefined && best.instanceId !== null) {   // court columns: the instance's own rotation
-        best.object.getMatrixAt(best.instanceId, thIM); thIM.premultiply(best.object.matrixWorld); nrm.transformDirection(thIM); }
+      visit(sc);
+    }
+    // a uniform grid over the geometry's local box: cell -> triangle indices (built in slices: { next } = resume point)
+    function gridStep(g, deadline) {
+      let G = COL.grids.get(g);
+      const pos = g.attributes && g.attributes.position, idx = g.index;
+      if (!pos || !pos.array || (idx && !idx.array)) { COL.grids.set(g, false); return true; }   // CPU copy released after upload: brute force / skip
+      const n = (idx ? idx.count : pos.count) / 3;
+      if (!G) {
+        if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox, sz = bb.getSize(new T.Vector3());
+        const c = Math.max(sz.x, sz.y, sz.z) / COL.cells || 1, dims = [Math.max(1, Math.ceil(sz.x / c)), Math.max(1, Math.ceil(sz.y / c)), Math.max(1, Math.ceil(sz.z / c))];
+        G = { min: bb.min.clone(), c, dims, cells: new Map(), next: 0, done: false, n, mark: new Uint32Array(n), stamp: 0 };
+        COL.grids.set(g, G);
+      }
+      const vi = k => idx ? idx.getX(k) : k;
+      while (G.next < n) {
+        const t = G.next++;
+        thTa.fromBufferAttribute(pos, vi(3 * t)); thTb.fromBufferAttribute(pos, vi(3 * t + 1)); thTc.fromBufferAttribute(pos, vi(3 * t + 2));
+        const x0 = Math.floor((Math.min(thTa.x, thTb.x, thTc.x) - G.min.x) / G.c), x1 = Math.floor((Math.max(thTa.x, thTb.x, thTc.x) - G.min.x) / G.c);
+        const y0 = Math.floor((Math.min(thTa.y, thTb.y, thTc.y) - G.min.y) / G.c), y1 = Math.floor((Math.max(thTa.y, thTb.y, thTc.y) - G.min.y) / G.c);
+        const z0 = Math.floor((Math.min(thTa.z, thTb.z, thTc.z) - G.min.z) / G.c), z1 = Math.floor((Math.max(thTa.z, thTb.z, thTc.z) - G.min.z) / G.c);
+        for (let x = Math.max(0, x0); x <= Math.min(G.dims[0] - 1, x1); x++) for (let y = Math.max(0, y0); y <= Math.min(G.dims[1] - 1, y1); y++) for (let z = Math.max(0, z0); z <= Math.min(G.dims[2] - 1, z1); z++) {
+          const key = (x * G.dims[1] + y) * G.dims[2] + z; let a = G.cells.get(key); if (!a) G.cells.set(key, a = []); a.push(t); }
+        if ((t & 255) === 0 && performance.now() > deadline) return false;
+      }
+      G.done = true; return true;
+    }
+    // background slices: while the axe is in the hand (never during the flight itself)
+    function colWarm(ms) {
+      if (!COL.queue.length) return;
+      const deadline = performance.now() + (ms || COL.budgetMs);
+      try { while (COL.queue.length && performance.now() < deadline) { if (gridStep(COL.queue[0], deadline)) COL.queue.shift(); } }
+      catch (e) { const g = COL.queue.shift(); if (g) COL.grids.set(g, false); console.warn('[axe] collider grid', e); }
+    }
+    // the nearest front-facing triangle of a big mesh on the segment from -> from + dir * far (world), via its grid
+    function gridRay(o, G, from, dir, far, best) {
+      const g = o.geometry, pos = g.attributes.position, idx = g.index;
+      thInv.copy(o.matrixWorld).invert();
+      thLa.copy(from).applyMatrix4(thInv); thLb.copy(dir).multiplyScalar(far).add(from).applyMatrix4(thInv);
+      thLd.subVectors(thLb, thLa); const llen = thLd.length(); if (llen < 1e-9) return best; thLd.divideScalar(llen);
+      thLray.origin.copy(thLa); thLray.direction.copy(thLd);
+      const mat = Array.isArray(o.material) ? o.material[0] : o.material, cull = !mat || mat.side === T.FrontSide;
+      const cx0 = Math.max(0, Math.floor((Math.min(thLa.x, thLb.x) - G.min.x) / G.c)), cx1 = Math.min(G.dims[0] - 1, Math.floor((Math.max(thLa.x, thLb.x) - G.min.x) / G.c));
+      const cy0 = Math.max(0, Math.floor((Math.min(thLa.y, thLb.y) - G.min.y) / G.c)), cy1 = Math.min(G.dims[1] - 1, Math.floor((Math.max(thLa.y, thLb.y) - G.min.y) / G.c));
+      const cz0 = Math.max(0, Math.floor((Math.min(thLa.z, thLb.z) - G.min.z) / G.c)), cz1 = Math.min(G.dims[2] - 1, Math.floor((Math.max(thLa.z, thLb.z) - G.min.z) / G.c));
+      if (cx0 > cx1 || cy0 > cy1 || cz0 > cz1) return best;
+      const stamp = ++G.stamp; const vi = k => idx ? idx.getX(k) : k;
+      for (let x = cx0; x <= cx1; x++) for (let y = cy0; y <= cy1; y++) for (let z = cz0; z <= cz1; z++) {
+        const a = G.cells.get((x * G.dims[1] + y) * G.dims[2] + z); if (!a) continue;
+        for (let i = 0; i < a.length; i++) {
+          const t = a[i]; if (G.mark[t] === stamp) continue; G.mark[t] = stamp; TH.stats.tris++;
+          thTa.fromBufferAttribute(pos, vi(3 * t)); thTb.fromBufferAttribute(pos, vi(3 * t + 1)); thTc.fromBufferAttribute(pos, vi(3 * t + 2));
+          if (!thLray.intersectTriangle(thTa, thTb, thTc, cull, thTp)) continue;
+          thTp.applyMatrix4(o.matrixWorld); const d = thTp.distanceTo(from);
+          if (d <= 0.02 || d > far || (best.o && d >= best.d)) continue;
+          best.o = o; best.d = d; best.p.copy(thTp);
+          thNn.subVectors(thTc, thTb).cross(thTa.sub(thTb)).normalize(); best.n.copy(thNn).applyMatrix3(thNm.getNormalMatrix(o.matrixWorld)).normalize(); best.inst = undefined;
+        }
+      }
+      return best;
+    }
+    const thBest = { o: null, d: 0, p: new T.Vector3(), n: new T.Vector3(), inst: undefined };
+    function surfaceRay(from, dir, far) {
+      if (COL.scene !== TH.scene || !COL.list.length) gatherColliders(TH.scene);
+      thRay.set(from, dir); thRay.far = far; thHits.length = 0;
+      const best = thBest; best.o = null; best.d = Infinity;
+      for (let i = 0; i < COL.list.length; i++) {
+        const e = COL.list[i], o = e.o; if (!o.visible || !o.parent || !o.geometry || !o.geometry.attributes.position || !o.geometry.attributes.position.array) continue;
+        const bs = o.isInstancedMesh ? o.boundingSphere : o.geometry.boundingSphere; if (!bs) continue;
+        thSph.copy(bs).applyMatrix4(o.matrixWorld);
+        // segment vs sphere: the closest point of the segment to the centre within the radius
+        const tc = Math.max(0, Math.min(far, thTp.subVectors(thSph.center, from).dot(dir)));
+        if (thTp.copy(dir).multiplyScalar(tc).add(from).distanceToSquared(thSph.center) > thSph.radius * thSph.radius) continue;
+        TH.stats.meshTests++;
+        const G = e.big ? COL.grids.get(o.geometry) : null;
+        if (G && G.done) { gridRay(o, G, from, dir, far, best); continue; }
+        try { o.raycast(thRay, thHits); } catch (_) {}
+      }
+      for (const h of thHits) if (h.face && h.distance > 0.02 && h.distance < best.d) {
+        best.o = h.object; best.d = h.distance; best.p.copy(h.point); best.n.copy(h.face.normal).transformDirection(h.object.matrixWorld); best.inst = h.instanceId;
+        if (h.object.isInstancedMesh && h.instanceId !== undefined && h.instanceId !== null) {   // court columns: the instance's own rotation
+          h.object.getMatrixAt(h.instanceId, thIM); thIM.premultiply(h.object.matrixWorld); best.n.copy(h.face.normal).transformDirection(thIM); }
+      }
+      thHits.length = 0;
+      if (!best.o) return null;
+      const nrm = thNn.copy(best.n);
       if (nrm.dot(thRay.ray.direction) > 0) nrm.negate();   // face the thrower
       if (nrm.dot(dir) > 0) nrm.negate();
-      thRayHit.point.copy(best.point); thRayHit.normal.copy(nrm); thRayHit.dist = best.distance; TH.hitObj = best.object.name + (best.instanceId !== undefined ? '#' + best.instanceId : '');
+      thRayHit.point.copy(best.p); thRayHit.normal.copy(nrm); thRayHit.dist = best.d; TH.hitObj = best.o.name + (best.inst !== undefined && best.inst !== null ? '#' + best.inst : '');
       return thRayHit;
     }
     function nearTarget(x, z) { let near = false; targets.forEach(tg => { if (near || (tg.alive && !tg.alive())) return; const q = tg.position(); if (Math.hypot(q.x - x, q.z - z) < (tg.radius || 1) + 0.9) near = true; }); return near; }
@@ -1876,7 +1974,6 @@
       thY.set(0, 1, 0).applyQuaternion(TH.q0); TH.ang = Math.atan2(thY.dot(TH.fwd), thY.y);
       TH.spin = -THROW.spin[0] * 1.1;
       TH.node = null; TH.target = null; TH.u = 0; TH.state = 'returning';
-      if (fx) fx.sound('whoosh', 0.7);
     }
     function returnStep(dt) {
       thA.copy(TH.u ? TH.lastP : TH.from);
@@ -1895,7 +1992,7 @@
         thD.subVectors(thB, thA); thD.y = 0; thD.normalize();
         const info = { attack: 'axeRecall', damage: THROW.returnDmg, heavy: false, point: thHit.clone(), dir: thD.clone(), push: .4, time: tNow, region: vol.name, weaponVelocity: thD.clone().multiplyScalar(30), ranged: true, charge: 0 };
         let res = null; try { res = tg.onHit?.(info); } catch (e) { console.warn(e); }
-        if (res) { events.emit('combat:hit', info); TH.stats.damage += res.damage || 0; TH.stats.returnHits++; if (fx) { fx.impact('flesh', thHit, thD, thD, { strength: 0.7, floor: root.position.y, decal: false }); fx.sound('flesh', 0.7); } }
+        if (res) { events.emit('combat:hit', info); TH.stats.damage += res.damage || 0; TH.stats.returnHits++; if (fx) { fx.impact('flesh', thHit, thD, thD, { strength: 0.7, floor: root.position.y, decal: false }); } }
       });
       spinQ(TH.ang, thQ);
       const k = sstep((TH.u - 0.72) / 0.28);                                       // last stretch: settle into the grip
@@ -1916,7 +2013,7 @@
       TH.state = 'none'; TH.recoil = 0; TH.freeze = THROW.hitstop.catch;
       TH.recoilDir.copy(TH.fwd);
       TH.stats.catches++;
-      if (fx) { fx.impulse(0.3); fx.sound('catch', 1); }
+      if (fx) fx.impulse(0.3);
       vib(22);
       events.emit('axe:catch', {});
     }
@@ -1946,7 +2043,7 @@
         // so the armed idle grip closes the hand around the haft again
         const caught = TH.anim && TH.anim.released && weapon.seat === 'hand';
         const want = TH.anim && !caught ? 1 : 0;
-        st.u += (want - st.u) * damp(caught ? 14 : want ? 22 : 9, dt || 1e-3); if (st.u < 1e-3) st.u = 0;
+        st.u += (want - st.u) * damp(caught ? 14 : want ? 22 : 11, dt || 1e-3); if (st.u < 1e-3) st.u = 0;
         if (caught) TH.anim = null;
       }
       const R = S.axRecall;
@@ -1960,14 +2057,18 @@
       }
       if (TH.state === 'recalling') { TH.recallT += dt; if (TH.recallT >= THROW.recall.rip) beginReturn(); }
     }
-    // post-pose (after the mixer and the hip / flinch layers): extra chest turn of the throw, the catch recoil
+    // post-pose (after the mixer and the hip / flinch layers): breathing while the charge is held, the catch recoil
+    // (axe-1.1: no extra chest turn any more, the clip carries the whole, capped, turn)
     function throwBones(dt) {
       const st = S.axThrow;
-      if (st && st.u > 1e-3) {
-        const t = st.time, L = THROW.twist.load, P = THROW.twist.snap, r = THROW.release;
-        const k = t < THROW.windTop ? L * sstep(t / THROW.windTop) : t < r + 0.06 ? L + (P - L) * sstep((t - THROW.windTop) / (r + 0.06 - THROW.windTop)) : P * (1 - sstep((t - r - 0.06) / 0.5));
-        const ch = TH.anim && TH.anim.charging ? 1 + 0.25 * TH.anim.charge : 1;
-        for (const [b, f] of thBones.spine) bonePush(b, TH_UP, k * ch * f * st.u);
+      const A = TH.anim;
+      if (A && A.charging) A.breath = (A.breath || 0) + dt; else if (A) A.breath = 0;
+      if (st && st.u > 1e-3 && A && A.charging) {
+        const fxw = Math.sin(facing), fzw = Math.cos(facing);
+        thX.set(fzw, 0, -fxw).negate();                 // body right: a slow chest rise (pitch back) and the collar bones lifting
+        const b = Math.sin(A.breath * 2 * Math.PI * THROW.breath.hz) * THROW.breath.amp * Math.min(1, A.breath / 0.4) * st.u;
+        bonePush(thBones.chest, thX, -b);
+        if (thBones.neck) bonePush(thBones.neck, thX, b * 0.8);
       }
       if (TH.recoil < THROW.catchRecoil) {
         if (TH.freeze <= 0) TH.recoil += dt;
@@ -1990,10 +2091,16 @@
     }
     function throwPostInner(dt) {
       if (TH.anim && !TH.anim.released && S.axThrow.time >= THROW.release) releaseAxe();
-      if (TH.state === 'none') return;
+      if (TH.state === 'none') {
+        // axe in hand: keep the collider list current (every 5 s) and build the big meshes' triangle grids in small slices
+        if (!TH.anim) { const sc = topScene(); if (sc && COL.scene !== sc && fx && COL.gl) { fx.attach(sc); fx.warm(COL.gl[0], COL.gl[1]); }   // a new scene: its own light setup, compile again
+          if (sc && (COL.scene !== sc || tNow - COL.at > 8)) gatherColliders(sc); colWarm(); }
+        return;
+      }
       const sc = topScene();
       if (!sc || sc !== TH.scene) { snapHome(); return; }
       const fdt = TH.freeze > 0 ? 0 : dt;
+      if (TH.queueWarm !== false && COL.queue.length) colWarm(COL.flightMs);   // geometry that appeared since the last idle pass: a small slice per frame
       if (TH.state === 'flying') flightStep(fdt);
       else if (TH.state === 'embedded') {
         if (TH.node) {
@@ -2944,11 +3051,18 @@
       root, model, mixer: anim.mixer, events, lib, rig, motion, vitals,
       update,
       attachShield,
+      // axe-1.1: called once the hero is in the scene: compile the impact FX programs now (not on the first hit) and
+      // start gathering the throw colliders
+      warmFx(renderer, scene, camera) { COL.gl = [renderer, camera]; if (!scene) return; if (fx) { fx.attach(scene); fx.warm(renderer, camera); } gatherColliders(scene); },
       speeds: () => ({ walk: V.walk, run: V.run }),
       weapon: { state: () => weapon.state, equip: requestEquip, unequip: requestUnequip, seat: () => weapon.seat, canThrow: () => weapon.state === 'Equipped' && canThrow() },
       // round 6: thrown axe (tests and the HUD)
       axe: { state: () => TH.anim && TH.state === 'none' ? (TH.anim.released ? 'none' : TH.anim.charging ? 'charging' : 'windup') : TH.state,
         throw: yaw => startThrow(yaw), recall: () => startRecall(false), snapHome,
+        // dev / tests: one throw-collision query (the flight's sub-step ray) from -> dir * far in the current scene; grids: built / queued
+        ray: (from, dir, far) => { const sc = topScene(); if (!sc) return null; const keep = TH.scene; TH.scene = sc; const h = surfaceRay(from, dir, far); TH.scene = keep; return h ? { dist: h.dist, obj: TH.hitObj } : null; },
+        buildColliders: () => { const t0 = performance.now(); const sc = topScene(); if (sc) gatherColliders(sc); colWarm(1e6); return +(performance.now() - t0).toFixed(1); },   // dev: finish the background grids now (tests)
+        colliders: () => ({ list: COL.list.length, big: COL.list.filter(e => e.big).length, queued: COL.queue.length, built: COL.list.filter(e => e.big && COL.grids.get(e.o.geometry)?.done).length }),
         debug: () => ({ state: TH.state, anim: TH.anim ? { t: +S.axThrow.time.toFixed(3), released: TH.anim.released, charging: TH.anim.charging, charge: +TH.anim.charge.toFixed(2) } : null,
           heavy: TH.heavy, seat: weapon.seat, weapon: weapon.state, parent: axe.parent && (axe.parent.isScene ? 'scene' : axe.parent.name), region: TH.region, surface: TH.surface,
           pos: axe.getWorldPosition(new T.Vector3()).toArray().map(v => +v.toFixed(2)),
