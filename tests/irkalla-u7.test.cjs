@@ -69,6 +69,56 @@ test('the walkable shell fits the hall, stairs, throne and developer-only wall',
   assert.equal(parent.children.length,0);
 });
 
+test('the measured stair, the open aperture and the sprint-through checkpoint share a frame', async () => {
+  const T = await import('../vendor/three/build/three.module.js');
+  const parent = new T.Group();
+  const scene = new T.Group();
+  for (const name of ['U7_AuthoredShell','U7_Entrance_Door_Left','U7_Entrance_Door_Right']) {
+    const o = new T.Group();
+    o.name=name;
+    scene.add(o);
+  }
+  let seals=0, retired=false, clipped=false;
+  const p = create(T,{x:4,y:17,z:25,yaw:1.2},{
+    parent,retired:()=>retired,onSeal(){seals++;retired=true;},
+    loadExterior:async()=>({scene}),releaseExterior(){},
+    enablePortalClipping(){clipped=true;}
+  });
+  await p.ready();
+  const floor = (x,z)=>{ const [u,,v] = p.toWorld(x,0,z); return p.floorAt(u,v)?.y-17; };
+  for(const [z,y] of [[-22,-12.76],[-17,-9.47],[-16,-8.21],[-9,-2.92],[-6,-.71],[-4,.56],[-1,.54],[0,L.SILL_Y]]) {
+    assert.ok(Math.abs(floor(0,z)-y)<.001,'support at '+z);
+  }
+  assert.ok(Math.abs(floor(4.9,-18)-floor(0,-18))<1e-6,'off-axis approach is supported');
+  const [edgeX,edgeY,edgeZ]=p.toWorld(6.79,floor(0,-18),-18);
+  assert.equal(p.blocks(edgeX,edgeY,edgeZ,.32),true,'side of stairs physically stops the capsule');
+  const [sillX,sillY,sillZ]=p.toWorld(0,L.SILL_Y,-.12);
+  assert.equal(p.blocks(sillX,sillY,sillZ,.32),true,'the shut leaves stop the player');
+  const step = (u,v,y,dt)=>{
+    const [x,h,z]=p.toWorld(u,y,v);
+    p.nextFrame(dt,x,h,z);
+  };
+  const lookThrough = () => {
+    const camera = new T.Vector3(...p.toWorld(0,2,-3));
+    p.view(camera.x,camera.z,camera);
+    return p.node.getObjectByName('U7_ThroneHall');
+  };
+  assert.equal(lookThrough().visible,false,'outside with the door shut');
+  for(let i=0;i<180;i++)step(0,-3,.55,1/60);
+  assert.equal(p.state().open,1);
+  assert.equal(lookThrough().visible,true,'the hall can be seen while standing outside');
+  assert.equal(clipped,true);
+  assert.equal(scene.getObjectByName('U7_AuthoredShell').visible,true,'the facade stays in view');
+  assert.equal(p.blocks(sillX,sillY,sillZ,.32),false);
+  assert.equal(retired,false);
+  step(0,4.6,0,1/60);
+  for(let i=0;i<150;i++)step(0,22,0,1/60);
+  assert.equal(p.state().sealed,true,'the closure still finishes far beyond the vestibule');
+  assert.equal(seals,1);
+  assert.equal(p.blocks(sillX,sillY,sillZ,.32),true,'the sealed sill blocks return');
+  p.dispose();
+});
+
 test('the GLB keeps the authored maps and separate hinge nodes', () => {
   const glb = readFileSync(new URL('../assets/irkalla/u7/ganzir.glb','file://' + __filename));
   assert.equal(glb.toString('ascii',0,4),'glTF');

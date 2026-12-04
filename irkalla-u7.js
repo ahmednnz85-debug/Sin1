@@ -1,24 +1,25 @@
 /* Ganzir stage architecture. Local +Z points from the original sill into the palace. */
 (function (root) {
   'use strict';
-  const SILL = 0, ENTRY_W = 7, ENTRY_H = 12, VEST = 8, HALL = 48, HALL_W = 32, HALL_H = 22;
+  const SILL = 0, SILL_Y = .55, ENTRY_W = 7, ENTRY_H = 12, VEST = 8, HALL = 48, HALL_W = 32, HALL_H = 22;
   const PARTITION = VEST + HALL, TRANSIT_W = 16, TRANSIT_D = 14, TRANSIT_H = 14;
   const DAIS_W = 16, DAIS_D = 14, DAIS_H = 2.4, DAIS_FRONT = PARTITION - DAIS_D;
   const STEPS = 12, TREAD = .4, RISE = DAIS_H / STEPS, STAIR_W = 8, STAIR_FRONT = DAIS_FRONT - STEPS * TREAD;
   const THRONE_D = 2.2, THRONE_Z = PARTITION - .26 - 4 - THRONE_D / 2;
   const MACHINE_Z = PARTITION + 10.4;
-  // Measured centre line of the authored exterior stair, transformed at 1.5×.
-  // The collision surface connects tread tops, so it remains safe at low FPS.
-  const APPROACH = [[-22.15,-12.76],[-20.6,-12.76],[-19.6,-12.45],[-18.7,-11.63],
-    [-17.8,-10.62],[-16.9,-9.38],[-16.0,-8.71],[-15.1,-7.76],[-14.4,-6.3],
-    [-13.25,-6.3],[-12.0,-6.3],[-11.4,-6.0],[-10.6,-5.25],[-9.7,-4.42],
-    [-8.8,-3.7],[-7.9,-2.7],[-7.4,-2.13],[-6.1,-2.13],[-5.6,-1.79],
-    [-4.5,-.73],[-3.7,-.02],[0,0]];
-  const RAISE = -APPROACH[0][1];
+  // Half-metre vertical probes of the shipped shell, in the same frame as
+  // the hinge pivots. The toe and the top landing stay walkable between samples.
+  const STAIR_TOE = -22.15, STAIR_SAMPLE_START = -22, STAIR_SAMPLE_SPACING = .5;
+  const TREAD_Y = [-12.76,-12.76,-12.76,-12.76,-12.31,-12.31,-11.61,-11.16,
+    -10.69,-9.93,-9.47,-9.03,-8.21,-7.75,-7.28,-6.30,-6.30,-6.30,-6.30,
+    -6.30,-6.00,-5.33,-4.91,-4.49,-4.08,-3.33,-2.92,-2.52,-2.14,-2.13,
+    -1.78,-1.40,-.71,-.08,.26,.58,.56,.55,.55,.55,.54,.55,.54,.54,SILL_Y];
+  const RAISE = -TREAD_Y[0];
+  const VESTIBULE_RAMP = 2.4, CROSSING_DEPTH = 4.45;
   const SAVE = 'sin:ganzir-sealed:v1';
   const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
   const ease = t => t * t * (3 - 2 * t);
-  const layout = Object.freeze({ SILL, ENTRY_W, ENTRY_H, VEST, HALL, HALL_W, HALL_H, PARTITION,
+  const layout = Object.freeze({ SILL, SILL_Y, ENTRY_W, ENTRY_H, VEST, HALL, HALL_W, HALL_H, PARTITION,
     TRANSIT_W, TRANSIT_D, TRANSIT_H, DAIS_W, DAIS_D, DAIS_H, DAIS_FRONT, STEPS, TREAD, RISE, STAIR_W,
     STAIR_FRONT, THRONE_Z, MACHINE_Z });
 
@@ -30,22 +31,37 @@
       get crossed() { return crossed; },
       update(dt, x, z, canSweep) {
         if (sealed) return;
-        if (z >= 4.45 && z < VEST && Math.abs(x) < 4.5) crossed = true;
+        if (z >= CROSSING_DEPTH && Math.abs(x) < 4.5 && progress > 0) crossed = true;
         if (z < -.65) crossed = false;
         // Inward swing. Keep the full swept volume clear while a player
         // reverses across the sill, including during a partially closed pose.
         const inSweep = z > -.70 && z < 4.25 && Math.abs(x) < 4.2;
-        const approach = z < 1 && z > -14 && Math.abs(x) < 7;
+        const approach = z < 1 && z > -14 && Math.abs(x) < 6.25;
         const target = inSweep || (approach && !crossed) ? 1 : 0;
         const next = progress + clamp(target - progress, -dt / 2.1, dt / 2.7);
         if (next !== progress && canSweep(ease(next))) progress = next;
-        if (crossed && z >= 4.25 && progress === 0) { sealed = true; seal(); }
+        if (crossed && z >= CROSSING_DEPTH && progress === 0) { sealed = true; seal(); }
       },
       reset() { sealed = crossed = false; progress = 0; }
     };
   }
 
+  function stairProfile(z) {
+    if (z < STAIR_TOE || z >= SILL) return null;
+    const index = clamp((z - STAIR_SAMPLE_START) / STAIR_SAMPLE_SPACING,0,TREAD_Y.length-1);
+    const i = Math.min(TREAD_Y.length-2,Math.floor(index));
+    const y = TREAD_Y[i] + (TREAD_Y[i+1]-TREAD_Y[i])*(index-i);
+    const upper = clamp((z+10)/5,0,1);
+    const throat = clamp((z+4.5)/3.5,0,1);
+    return { y,halfWidth:7.0 - 2.6*upper - .9*throat };
+  }
+
   function localFloor(x, z) {
+    const stair = stairProfile(z);
+    if (stair && Math.abs(x) <= stair.halfWidth) return { y:stair.y,steps:true };
+    if (z >= SILL && z < VESTIBULE_RAMP && Math.abs(x) <= 5) {
+      return { y: SILL_Y*(1-z/VESTIBULE_RAMP), steps:true };
+    }
     if (z >= PARTITION && z <= PARTITION + TRANSIT_D && Math.abs(x) <= TRANSIT_W / 2) {
       return { y:DAIS_H + (Math.abs(x)<=5 && Math.abs(z-MACHINE_Z)<=2.5 ? .4 : 0) };
     }
@@ -154,6 +170,10 @@
 
     // Opaque vestibule and hall. The upper blue recesses are only placeholders for clerestory lighting.
     block(vestibule,'floor',0,-.42,VEST/2,10,.42,VEST);
+    const sillRamp = new T.PlaneGeometry(10,Math.hypot(VESTIBULE_RAMP,SILL_Y));
+    sillRamp.rotateX(-Math.PI/2+Math.atan2(SILL_Y,VESTIBULE_RAMP));
+    geom.add(sillRamp);
+    piece(vestibule,'floor',0,SILL_Y/2,VESTIBULE_RAMP/2,1,1,1,sillRamp);
     block(hall,'floor',0,-.42,(PARTITION+VEST)/2,HALL_W,.42,HALL);
     block(hall,'blue',0,-.045,(STAIR_FRONT+VEST)/2,8,.05,STAIR_FRONT-VEST);
     for (let v = VEST + 1; v < STAIR_FRONT; v += 2.4) {
@@ -166,7 +186,6 @@
       wall(walls,'stone',sign*16.35,0,(VEST+PARTITION)/2,.7,HALL_H,HALL);
       for (const y of [.35,5.3,14.8,20.15]) piece(walls,y===14.8?'blue':'bronze',sign*15.96,y,32,.2,.23,HALL);
       wall(vestibule,'pier',sign*(ENTRY_W/2+.7),0,.32,1.4,ENTRY_H,.64);
-      solid.push(shape(sign*3.96,-12.05,.24,9.95,-13,1.15));
       solid.push(shape(sign*14.25,-.22,10.75,.38,-4,16));
       for (let i=0;i<6;i++) {
         const v = 12.2 + i*5.12;
@@ -185,7 +204,7 @@
     }
     wall(vestibule,'stone',0,16,VEST/2,10.5,.5,VEST);
     wall(walls,'stone',0,HALL_H,(VEST+PARTITION)/2,HALL_W+.7,.55,HALL);
-    wall(vestibule,'recess',0,ENTRY_H,.68,10,4.35,.64);
+    wall(vestibule,'recess',0,SILL_Y+ENTRY_H,.68,10,4.35,.64);
     for (const v of [13,24,35,45]) {
       block(columns,'stone',0,20.6,v,26,1.3,1.5);
       piece(columns,'blue',0,21.15,v-.76,24.6,.67,.045);
@@ -233,7 +252,7 @@
     wall(walls,'stone',0,DAIS_H+12,PARTITION,10.2,HALL_H-DAIS_H-12,.82);
     piece(walls,'gold',0,DAIS_H+12.19,PARTITION-.47,10.7,.32,.10);
     const secretLeaves = [-1,1].map(sign => {
-      const leaf = group(node, sign<0?'SecretWall_Left':'SecretWall_Right',sign*2.5,DAIS_H,PARTITION);
+      const leaf = group(hall, sign<0?'SecretWall_Left':'SecretWall_Right',sign*2.5,DAIS_H,PARTITION);
       block(leaf,'blue',0,0,0,5.01,12,.52);
       piece(leaf,'pier',0,5.96,-.27,4.76,11.58,.11);
       const flank = new T.Shape();
@@ -321,13 +340,45 @@
       }
     }
 
+    // Only the doorway cone renders the hall from outside. The facade and
+    // moving leaves stay in the main depth buffer and occlude the view naturally.
+    const portalPlanes = Array.from({length:4},()=>new T.Plane());
+    const portalCorners = Array.from({length:4},()=> new T.Vector3());
+    const apertureCorners = [[-ENTRY_W/2,SILL_Y,SILL],[ENTRY_W/2,SILL_Y,SILL],
+      [ENTRY_W/2,SILL_Y+ENTRY_H,SILL],[-ENTRY_W/2,SILL_Y+ENTRY_H,SILL]];
+    const portalInterior = new T.Vector3();
+    const hallMaterials = new Map();
+    hall.traverse(o => {
+      if (!o.isMesh) return;
+      const original = o.material;
+      if (!hallMaterials.has(original)) hallMaterials.set(original,original.clone());
+      o.material = hallMaterials.get(original);
+    });
+    let portalClipped = false;
+    function clipHall(camera) {
+      if (camera) {
+        options.enablePortalClipping?.();
+        node.updateWorldMatrix(true,false);
+        apertureCorners.forEach(([x,y,z],i)=>portalCorners[i].set(x,y,z).applyMatrix4(node.matrixWorld));
+        portalInterior.set(0,SILL_Y+ENTRY_H/2,.05).applyMatrix4(node.matrixWorld);
+        portalPlanes.forEach((plane,i)=>{
+          plane.setFromCoplanarPoints(camera,portalCorners[i],portalCorners[(i+1)%4]);
+          if (plane.distanceToPoint(portalInterior)<0) plane.negate();
+        });
+      }
+      const clipped = !!camera;
+      if (clipped===portalClipped) return;
+      portalClipped = clipped;
+      hallMaterials.forEach(mat=>{mat.clippingPlanes=clipped ? portalPlanes : null;});
+    }
+
     let exteriorAsset = null, shell = null, doorLeaves = [], pending = null, disposed = false;
     let secretProgress = 0, secretTarget = false;
     const main = entranceController(options.sealed,options.onSeal);
     function doorBoxes(progress = ease(main.progress)) {
       const a = progress * Math.PI / 2;
       return [-1,1].map(sign => shape(sign*(ENTRY_W/2 - Math.cos(a)*ENTRY_W/4),
-        SILL + Math.sin(a)*ENTRY_W/4,ENTRY_W/4,.14,0,ENTRY_H,sign*a));
+        SILL + Math.sin(a)*ENTRY_W/4,ENTRY_W/4,.22,SILL_Y-.06,SILL_Y+ENTRY_H,sign*a));
     }
     function secretBoxes(progress = ease(secretProgress)) {
       return [-1,1].map(sign => shape(sign*(2.5 + progress*5.1),PARTITION,2.505,.27,DAIS_H,DAIS_H+12));
@@ -371,38 +422,36 @@
 
     function nextFrame(dt,x,y,z, radius = .38) {
       const [u,v] = toLocal(x,z), h = y-frame.y;
-      if (exteriorAsset && v > -24 && v < VEST+4) {
+      if (exteriorAsset && (main.crossed || (v >= STAIR_TOE && v < CROSSING_DEPTH+1))) {
         main.update(dt,u,v,p => !doorBoxes(p).some(b=>hit(b,u,h,v,radius)));
       }
       const next = secretProgress + clamp(Number(secretTarget)-secretProgress,-dt/2.4,dt/2.4);
       if (next !== secretProgress && !secretBoxes(ease(next)).some(b=>hit(b,u,h,v,radius))) secretProgress = next;
       poseDoors();
       // Cull rooms at doorway turns, while doors/roof remain opaque in free camera.
-      violet.visible = v > 6 && v < PARTITION+3;
-      amber.visible = v > -1 && v < 40;
+      const entranceOpen = main.progress > 0;
+      violet.visible = (entranceOpen || v > 6) && v < PARTITION+3;
+      amber.visible = (entranceOpen || v > -1) && v < 40;
       transitLight.visible = secretProgress > .05 || v > PARTITION;
     }
     function floorAt(x,z) {
       const [u,v] = toLocal(x,z);
-      if (Math.abs(u) <= 3.96 && v >= APPROACH[0][0] && v < 0) {
-        const i = APPROACH.findIndex(([at])=>at>v);
-        const [a,lo] = APPROACH[i-1], [b,hi] = APPROACH[i];
-        return { y: frame.y+lo+(hi-lo)*(v-a)/(b-a),steps:true };
-      }
       const floor = localFloor(u,v);
       return floor && { ...floor,y:floor.y+frame.y };
     }
-    function view(x,z) {
+    function view(x,z,camera) {
       const [u,v] = toLocal(x,z);
-      const inside = v > .20 && v < PARTITION+TRANSIT_D+.7 && Math.abs(u)<HALL_W/2+.8;
+      const inside = v >= SILL && v < PARTITION+TRANSIT_D+.7 && Math.abs(u)<HALL_W/2+.8;
       if (shell) shell.visible = !inside && !options.retired();
-      hall.visible = inside;
+      const throughDoor = !!camera && !inside && v < SILL && v > -25 && Math.abs(u)<10 && main.progress>0;
+      clipHall(throughDoor ? camera : null);
+      hall.visible = inside || throughDoor;
       chamber.visible = inside && (secretProgress > .03 || v >= PARTITION);
       return { inside, occlude:inside && (v>VEST || main.sealed) };
     }
     function ceilingAt(x,z) {
       const [u,v] = toLocal(x,z);
-      if (!localFloor(u,v)) return Infinity;
+      if (v < SILL || !localFloor(u,v)) return Infinity;
       return frame.y + (v >= PARTITION ? DAIS_H+TRANSIT_H : v<VEST ? 16 : HALL_H);
     }
     function boxes(x,z) {
@@ -421,6 +470,11 @@
       const [u,v] = toLocal(x,z);
       // Do not enter through the buried base or a side of the authored shell.
       if (!options.retired() && previousY < frame.y-.65 && v>=-.2 && v<30.4 && Math.abs(u)<29.6) return true;
+      const stair = stairProfile(v);
+      // The swept capsule meets the edge of the staircase at tread height.
+      // A player below its flanks still collides with the full side of the rise.
+      if (stair && Math.abs(u) >= stair.halfWidth-radius &&
+          Math.abs(u) <= stair.halfWidth+radius+.42 && y-frame.y < stair.y+.95) return true;
       return (options.retired() && (v < .45 || !localFloor(u,v))) || boxes(x,z).some(b=>hit(b,u,y-frame.y,v,radius));
     }
     function releaseShell() {
@@ -438,6 +492,7 @@
       if (exteriorAsset) options.releaseExterior(exteriorAsset);
       exteriorAsset = null;
       for (const b of Object.values(materials)) b.dispose();
+      hallMaterials.forEach(mat=>mat.dispose());
       geom.forEach(g=>g.dispose());
       node.traverse(o=>{ if(o.isInstancedMesh) o.dispose(); });
       node.removeFromParent();
