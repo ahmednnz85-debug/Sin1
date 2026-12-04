@@ -24,6 +24,8 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/6
   for (let i = 0; i < 60 && (await H()).w !== 'Equipped'; i++) await sleep(250);
   console.log('weapon', await H());
   await sleep(4000);   // let the background collider grids build (new code)
+  const gridMs = await p.evaluate(() => { const a = window.__sinHero().axe; return a.buildColliders ? a.buildColliders() : null; });   // on a phone they build in 1.2 ms slices over ~1-2 s of idle; SwiftShader runs ~2 fps, so finish them here (unthrottled)
+  console.log('grids', gridMs, await p.evaluate(() => window.__sinHero().axe.colliders ? window.__sinHero().axe.colliders() : null));
   const cdp = await ctx.newCDPSession(p);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: +(process.env.THROTTLE || 4) });
   const stats = a => { const s = [...a].sort((x, y) => x - y); const q = k => s[Math.min(s.length - 1, Math.floor(k * s.length))]; return { n: s.length, mean: +(s.reduce((x, y) => x + y, 0) / (s.length || 1)).toFixed(1), p50: +(q(.5) || 0).toFixed(1), p95: +(q(.95) || 0).toFixed(1), max: +(s[s.length - 1] || 0).toFixed(1) }; };

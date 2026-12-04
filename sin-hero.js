@@ -1800,7 +1800,7 @@
     // in small slices while the axe is in hand, shared by every mesh using that geometry), so a sub-step tests only the
     // triangles in the cells its short segment crosses. No allocation per query.
     const thRay = new T.Raycaster(), thHits = [], thSph = new T.Sphere(), thNn = new T.Vector3(), thIM = new T.Matrix4(), thRayHit = { point: new T.Vector3(), normal: new T.Vector3(), dist: 0 };
-    const COL = { list: [], scene: null, at: -1, bigTris: 1500, cells: 24, budgetMs: 1.2, queue: [], grids: new WeakMap() };
+    const COL = { list: [], scene: null, at: -1, bigTris: 48, cells: 24, budgetMs: 1.2, flightMs: 0.4, queue: [], grids: new WeakMap() };   // every mesh over 48 triangles gets a grid (brute force only for tiny props)
     const thInv = new T.Matrix4(), thLa = new T.Vector3(), thLb = new T.Vector3(), thLd = new T.Vector3(), thTa = new T.Vector3(), thTb = new T.Vector3(), thTc = new T.Vector3(),
       thTp = new T.Vector3(), thLray = new T.Ray(), thNm = new T.Matrix3();
     const colSkip = o => !o.visible || o === model || o === root || o === axe || o.name === 'Axe' || o.isPoints || o.isLine || o.isSprite || (o.name && o.name.startsWith('SinAxeFX'));
@@ -1845,9 +1845,9 @@
       G.done = true; return true;
     }
     // background slices: while the axe is in the hand (never during the flight itself)
-    function colWarm() {
+    function colWarm(ms) {
       if (!COL.queue.length) return;
-      const deadline = performance.now() + COL.budgetMs;
+      const deadline = performance.now() + (ms || COL.budgetMs);
       try { while (COL.queue.length && performance.now() < deadline) { if (gridStep(COL.queue[0], deadline)) COL.queue.shift(); } }
       catch (e) { const g = COL.queue.shift(); if (g) COL.grids.set(g, false); console.warn('[axe] collider grid', e); }
     }
@@ -2100,6 +2100,7 @@
       const sc = topScene();
       if (!sc || sc !== TH.scene) { snapHome(); return; }
       const fdt = TH.freeze > 0 ? 0 : dt;
+      if (TH.queueWarm !== false && COL.queue.length) colWarm(COL.flightMs);   // geometry that appeared since the last idle pass: a small slice per frame
       if (TH.state === 'flying') flightStep(fdt);
       else if (TH.state === 'embedded') {
         if (TH.node) {
@@ -3060,6 +3061,7 @@
         throw: yaw => startThrow(yaw), recall: () => startRecall(false), snapHome,
         // dev / tests: one throw-collision query (the flight's sub-step ray) from -> dir * far in the current scene; grids: built / queued
         ray: (from, dir, far) => { const sc = topScene(); if (!sc) return null; const keep = TH.scene; TH.scene = sc; const h = surfaceRay(from, dir, far); TH.scene = keep; return h ? { dist: h.dist, obj: TH.hitObj } : null; },
+        buildColliders: () => { const t0 = performance.now(); const sc = topScene(); if (sc) gatherColliders(sc); colWarm(1e6); return +(performance.now() - t0).toFixed(1); },   // dev: finish the background grids now (tests)
         colliders: () => ({ list: COL.list.length, big: COL.list.filter(e => e.big).length, queued: COL.queue.length, built: COL.list.filter(e => e.big && COL.grids.get(e.o.geometry)?.done).length }),
         debug: () => ({ state: TH.state, anim: TH.anim ? { t: +S.axThrow.time.toFixed(3), released: TH.anim.released, charging: TH.anim.charging, charge: +TH.anim.charge.toFixed(2) } : null,
           heavy: TH.heavy, seat: weapon.seat, weapon: weapon.state, parent: axe.parent && (axe.parent.isScene ? 'scene' : axe.parent.name), region: TH.region, surface: TH.surface,
