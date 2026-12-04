@@ -9,7 +9,7 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/6
 const results = []; const ok = (name, pass, info) => { results.push({ name, pass: !!pass, info }); console.log((pass ? 'PASS ' : 'FAIL ') + name, info ? JSON.stringify(info) : ''); };
 (async () => {
   const b = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const ctx = await b.newContext({ viewport: { width: 1196, height: 720 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA });
+  const ctx = await b.newContext({ viewport: { width: +(process.env.VW || 852), height: +(process.env.VH || 393) }, deviceScaleFactor: +(process.env.DPR || 1), isMobile: true, hasTouch: true, userAgent: UA });
   const p = await ctx.newPage(); const errs = [];
   p.on('pageerror', e => errs.push(String(e).slice(0, 300))); p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 200)); });
   await p.addInitScript(() => { window.__gt = 0; let last = 0; const f = ts => { if (last) window.__gt += Math.min(0.05, (ts - last) / 1000) * (window.__sinTimeScale || 1); last = ts; requestAnimationFrame(f); }; requestAnimationFrame(f); });
@@ -20,6 +20,7 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
   await p.waitForFunction(() => !!window.PalaceInterior?.encounter?.(), null, { timeout: 400000, polling: 500 });
   await p.evaluate(() => { window.PalaceInterior.encounter().lab.fresh(); if (window.SinGfx) window.SinGfx.setMode('high'); });
   const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const waitGame = async sec => { const a = await p.evaluate(() => window.__gt); while ((await p.evaluate(() => window.__gt)) - a < sec) await sleep(30); };
   const cdp = await ctx.newCDPSession(p); const touches = new Map();
   const send = type => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...touches.values()].map(t => ({ x: t.x, y: t.y, id: t.id, radiusX: 4, radiusY: 4, force: 1 })) });
   async function touch(id, x, y, ph) { if (ph === 'end') { touches.delete(id); if (touches.size) await send('touchMove'); else await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); return; } touches.set(id, { id, x, y }); await send(ph === 'start' ? 'touchStart' : 'touchMove'); }
@@ -83,8 +84,8 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
   // ---- 1. light throw timing (real tap), game time from the press
   const c = await btn('throw');
   const t0 = await p.evaluate(() => { window.__tl = []; const h = window.__sinHero(); const s0 = window.__gt; const f = () => { const s = h.axe.state(); const L = window.__tl; if (!L.length || L[L.length - 1][1] !== s) L.push([+(window.__gt - s0).toFixed(3), s]); if (window.__gt - s0 < 3) requestAnimationFrame(f); }; requestAnimationFrame(f); return s0; });
-  await touch(5, c.x, c.y, 'start'); await sleep(60); await touch(5, 0, 0, 'end');
-  await sleep(3500);
+  await touch(5, c.x, c.y, 'start'); await waitGame(0.06); await touch(5, 0, 0, 'end');
+  await waitGame(3.2);
   const tl = await p.evaluate(() => window.__tl);
   const rel = (tl.find(x => x[1] === 'flying' || x[1] === 'embedded') || [null])[0];
   ok('light throw: release <= 0.45 s after the press', rel != null && rel <= 0.45, { timeline: tl });
@@ -110,12 +111,12 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
   const hold = [];
   await touch(5, c.x, c.y, 'start');
   const tA = await p.evaluate(() => window.__gt);
-  for (let i = 0; i < 12; i++) { await sleep(180); const s = await p.evaluate(() => ({ gt: window.__gt, st: window.__sinHero().axe.state(), ...window.__probe() })); hold.push(s); }
+  for (let i = 0; i < 12; i++) { await waitGame(0.18); const s = await p.evaluate(() => ({ gt: window.__gt, st: window.__sinHero().axe.state(), ...window.__probe() })); hold.push(s); }
   await p.evaluate(() => { window.__holdSim = true; });
   const hp = await p.evaluate(() => ({ ...window.__probe(), pen: window.__pen(), d: window.__sinHero().axe.debug().anim }));
   await close('charge_hold_lf', 'lf'); await close('charge_hold_rf', 'rf'); await close('charge_hold_rb', 'rb'); await close('charge_hold_back', 'b');
   await release();
-  await touch(5, 0, 0, 'end'); await sleep(2500);
+  await touch(5, 0, 0, 'end'); await waitGame(2.5);
   const d3 = await ax();
   const charging = hold.filter(x => x.st === 'charging');
   const tw = charging.map(x => Math.abs(x.twist)), per = charging.flatMap(x => x.perBone.slice(0, 3).map(Math.abs));

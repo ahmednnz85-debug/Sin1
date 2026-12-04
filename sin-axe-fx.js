@@ -194,8 +194,23 @@
     }
 
     // ---------------------------------------------------------------- per frame
+    // axe-1.1: a level teardown that disposes everything in the scene (deleteAttribute / array = null) can take the
+    // pools with it; rebuild them instead of throwing in the rAF loop every frame.
+    function lost() {
+      const a = dustGeo && dustGeo.attributes;
+      return !a || !a.position || !a.position.array || !a.aSize || !a.aAlpha || !a.aColor || !deb.instanceMatrix || !deb.instanceMatrix.array ||
+        !drops.instanceMatrix || !drops.instanceMatrix.array || !sparks.instanceMatrix || !sparks.instanceMatrix.array ||
+        (decalGeo && (!decalGeo.attributes.position || !decalGeo.attributes.position.array));
+    }
+    function rebuild() {
+      const s = scene;
+      for (const o of [dust, deb, drops, sparks, ...decals.map(d => d.mesh)]) if (o && o.parent) o.parent.remove(o);
+      decals = []; built = false; scene = null; metrics.rebuilds = (metrics.rebuilds || 0) + 1;
+      if (s) attach(s); else build();
+    }
     function update(dt) {
       if (!built) return;
+      if (lost()) { try { rebuild(); } catch (e) { built = false; return; } if (lost()) return; }
       const pos = dustGeo.attributes.position.array, sz = dustGeo.attributes.aSize.array, al = dustGeo.attributes.aAlpha.array, cc = dustGeo.attributes.aColor.array;
       let any = false;
       for (let i = 0; i < N.dust; i++) {
