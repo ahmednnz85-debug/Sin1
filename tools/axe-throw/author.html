@@ -1,0 +1,230 @@
+<!doctype html><html><head><meta charset="utf-8"><title>axe-1.1 throw author (Sin)</title>
+<style>html,body{margin:0;background:#2a2622}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head><body><canvas id="c"></canvas>
+<script type="module">
+// axe-1.1 throw authoring (dev only, run headless by tools/axe-throw/run.cjs). The game plays axThrow on the upper layer
+// (everything but LOWER) over the armed idle's legs/pelvis: this page composes exactly that, measures the chest twist
+// against the pelvis (total and per spine bone), the right shoulder / elbow / wrist and axe-in-body penetration, and
+// bakes the reworked throw (axw_throw2) from the Mixamo take: retimed, twist redistributed and capped.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+const qs = new URLSearchParams(location.search);
+const W = +(qs.get('w') || 640), H = +(qs.get('h') || 640);
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.5;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x3a332c);
+const camera = new THREE.PerspectiveCamera(40, W / H, .02, 100);
+scene.add(new THREE.HemisphereLight(0xfff4e6, 0x6a5a4a, 2.4));
+const sun = new THREE.DirectionalLight(0xffffff, 3.4); sun.position.set(3, 6, 4); scene.add(sun);
+const fill = new THREE.DirectionalLight(0xdfe8ff, 1.6); fill.position.set(-4, 3, -3); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffffff, 1.4); rim.position.set(0, 4, -5); scene.add(rim);
+scene.add(new THREE.GridHelper(10, 20, 0x8a7a60, 0x5a4e40));
+const L = new GLTFLoader();
+const hero = await L.loadAsync('/assets/Sin_hero_runtime.glb');
+const src = await L.loadAsync('/assets/Sin_AxeThrow_Anims.glb');
+const model = hero.scene; scene.add(model);
+model.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+const meta = hero.scenes[0].userData || {};
+const ATT = meta.axeHolster ? meta.axeHolster.attach : {
+  back: { translation: [0.0026894831, -0.2646781504, -0.0490150489], rotation: [0.0772297904, 0.8029142022, 0.1443045437, 0.5731846690] },
+  hand: { translation: [0.0159736704, 0.0025291829, 0.0006476183], rotation: [0.1958154589, 0.7226944566, -0.0331940479, 0.6620175243] } };
+const clips = Object.fromEntries([...hero.animations, ...src.animations].map(c => [c.name, c]));
+const B = n => model.getObjectByName(n);
+const bones = []; model.traverse(o => { if (o.isBone) bones.push(o); });
+const axe = B('Axe'), backSock = B('Axe_Back_Socket'), handSock = B('Axe_RightHand_Socket');
+const handR = B('hand_r'), lowR = B('lowerarm_r'), upR = B('upperarm_r'), clavR = B('clavicle_r'), upL = B('upperarm_l');
+const twL = B('lowerarm_twist_01_r'), twU = B('upperarm_twist_01_r');
+const FING = /^(thumb|index|middle|ring|pinky)_0[123]_r$/;
+const LOWER = /^(root|pelvis|thigh_[lr]|thigh_twist_01_[lr]|calf_[lr]|calf_twist_01_[lr]|foot_[lr]|ball_[lr]|fauld_[a-z]+)$/;
+const mixer = new THREE.AnimationMixer(model);
+const rest = new Map(bones.map(b => [b.name, { q: b.quaternion.clone(), p: b.position.clone() }]));
+function resetRest() { for (const b of bones) { const r = rest.get(b.name); b.quaternion.copy(r.q); b.position.copy(r.p); } }
+function sample(name, t) {
+  resetRest(); mixer.stopAllAction(); const a = mixer.clipAction(clips[name]); a.reset().play(); mixer.setTime(t);
+  const P = new Map(bones.map(b => [b.name, { q: b.quaternion.clone(), p: b.position.clone() }])); a.stop(); return P;
+}
+function apply(P, filter) { for (const b of bones) { if (filter && !filter(b.name)) continue; const v = P.get(b.name); if (v) { b.quaternion.copy(v.q); b.position.copy(v.p); } } model.updateMatrixWorld(true); }
+function seatAxe(where) { const p = where === 'hand' ? handSock : backSock, a = ATT[where]; p.add(axe); axe.position.fromArray(a.translation); axe.quaternion.fromArray(a.rotation); axe.scale.set(1, 1, 1); axe.updateMatrixWorld(true); }
+const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), q4 = () => new THREE.Quaternion();
+const wp = o => o.getWorldPosition(v3()), wq = o => o.getWorldQuaternion(q4());
+const CIDLE = clips['Axe_CombatIdle'] ? 'Axe_CombatIdle' : null;
+const PI0 = sample(CIDLE, 0);
+apply(PI0); seatAxe('hand');
+const restRel = rest.get('hand_r').q.clone(); const axisLow = handR.position.clone().normalize();
+const RIGHT = wp(upR).sub(wp(upL)).setY(0).normalize(), UP = new THREE.Vector3(0, 1, 0), FWD = v3().crossVectors(UP, RIGHT).normalize();
+const pelvis = B('pelvis'), SP = ['spine_01', 'spine_02', 'spine_03', 'neck_01', 'head'].map(B);
+// twist of each spine bone about the trunk axis, against the armed idle (deg), and total chest (spine_03) vs pelvis
+const idleLocal = SP.map(b => b.quaternion.clone());
+const idleRel = wq(pelvis).invert().multiply(wq(SP[2])), idleHead = wq(pelvis).invert().multiply(wq(SP[4]));
+const trunkAxisP = wp(SP[3]).sub(wp(SP[0])).applyQuaternion(wq(pelvis).invert()).normalize();   // in pelvis space
+function twistOf(q, axis) { const p = v3(q.x, q.y, q.z).projectOnVector(axis); const t = q4().set(p.x, p.y, p.z, q.w).normalize(); let a = 2 * Math.acos(Math.min(1, Math.abs(t.w))) * 180 / Math.PI; if (v3(t.x, t.y, t.z).dot(axis) * Math.sign(t.w || 1) < 0) a = -a; return a; }
+function trunk() {
+  const rel = wq(pelvis).invert().multiply(wq(SP[2])); const d = rel.clone().multiply(idleRel.clone().invert());
+  const total = twistOf(d, trunkAxisP);
+  const per = SP.slice(0, 4).map((b, i) => { const ax = (b.children.find(c => c.isBone) || b).position.clone().normalize(); const dq = b.quaternion.clone().multiply(idleLocal[i].clone().invert()); return +twistOf(dq, ax.applyQuaternion(idleLocal[i])).toFixed(1); });
+  // bend (swing) of the chest vs the pelvis
+  const swing = +(d.angleTo(q4()) * 180 / Math.PI).toFixed(1);
+  return { tw: +total.toFixed(1), per, swing };
+}
+// ---- joint measures (degrees)
+const deg = r => r * 180 / Math.PI;
+function joints() {
+  const A = wp(upR), Bp = wp(lowR), C = wp(handR), Ls = wp(upL);
+  const right = v3().subVectors(A, Ls).normalize();
+  const neck = wp(B('neck_01')), sp = wp(B('spine_01'));
+  const up = v3().subVectors(neck, sp); up.addScaledVector(right, -up.dot(right)).normalize();
+  const fwd = v3().crossVectors(up, right).normalize();
+  const u = v3().subVectors(Bp, A).normalize(), f = v3().subVectors(C, Bp).normalize();
+  const ext = deg(Math.atan2(-u.dot(fwd), -u.dot(up)));                       // + = upper arm behind the trunk
+  const abd = deg(Math.atan2(u.dot(right), -u.dot(up)));                      // + = out to the side
+  const elbow = 180 - deg(Math.acos(Math.max(-1, Math.min(1, v3().subVectors(A, Bp).normalize().dot(v3().subVectors(C, Bp).normalize())))));
+  const rp = fwd.clone().addScaledVector(u, -fwd.dot(u)).normalize(), fp = f.clone().addScaledVector(u, -f.dot(u));
+  const ir = fp.lengthSq() > 1e-6 && elbow > 20 ? deg(Math.atan2(-fp.normalize().dot(v3().crossVectors(u, rp)), fp.dot(rp))) : 0;
+  const mid = wp(B('middle_01_r')); const hd = v3().subVectors(mid, C).normalize();
+  const wrist = deg(Math.acos(Math.max(-1, Math.min(1, hd.dot(f)))));
+  // forearm roll vs rest (pronation / supination), from the hand's local rotation about the forearm axis
+  const rel = handR.quaternion.clone().multiply(restRel.clone().invert()); const p = v3(rel.x, rel.y, rel.z).projectOnVector(axisLow);
+  const tw = q4().set(p.x, p.y, p.z, rel.w).normalize(); let roll = deg(2 * Math.acos(Math.min(1, Math.abs(tw.w))));
+  // the twist bone takes half, so the visible skin twist at the wrist is half of the roll
+  return { ext: +ext.toFixed(1), abd: +abd.toFixed(1), ir: +ir.toFixed(1), elbow: +elbow.toFixed(1), wrist: +wrist.toFixed(1), roll: +roll.toFixed(1) };
+}
+// ---- penetration of the body (not the right hand / fingers) into the axe
+const isDesc = (o, a) => { while (o) { if (o === a) return true; o = o.parent; } return false; };
+const axeMeshes = []; axe.traverse(o => { if (o.isMesh) axeMeshes.push(o); });
+const skins = []; model.traverse(o => { if (o.isSkinnedMesh) skins.push(o); });
+const bodyV = [];
+for (const m of skins) { const g = m.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight; const J = m.skeleton.bones; const inHand = J.map(b => isDesc(b, handR));
+  for (let i = 0; i < g.attributes.position.count; i += 3) { let wh = 0; for (let k = 0; k < 4; k++) if (inHand[si.getComponent(i, k)]) wh += sw.getComponent(i, k); bodyV.push([m, i, wh]); } }
+const ray = new THREE.Raycaster(); const DIRS = [new THREE.Vector3(1, 0.013, 0.007).normalize(), new THREE.Vector3(-0.011, 1, 0.017).normalize(), new THREE.Vector3(0.019, 0.007, -1).normalize()];
+function insideAxe(q) { let c = 0; for (const d of DIRS) { ray.set(q, d); ray.far = 3; let n = 0; for (const m of axeMeshes) n += ray.intersectObject(m, false).length; if (n % 2) c++; } return c >= 2; }
+const axeBox = new THREE.Box3(), tmp = v3();
+const axeSamples = []; for (const m of axeMeshes) { const pa = m.geometry.attributes.position; for (let i = 0; i < pa.count; i += 7) axeSamples.push([m, i]); }
+function pen(includeHand) {
+  axeBox.makeEmpty(); for (const m of axeMeshes) axeBox.expandByObject(m); axeBox.expandByScalar(0.01);
+  const pts = axeSamples.map(([m, i]) => m.localToWorld(v3().fromBufferAttribute(m.geometry.attributes.position, i)));
+  let worst = 0, n = 0, where = null, wpt = null, wmesh = null;
+  for (const [m, i, wh] of bodyV) {
+    if (!includeHand && wh > 0.5) continue;
+    m.getVertexPosition(i, tmp); m.applyBoneTransform(i, tmp); tmp.applyMatrix4(m.matrixWorld);
+    if (!axeBox.containsPoint(tmp)) continue;
+    if (!insideAxe(tmp)) continue;
+    let dmin = 1e9; for (const p of pts) dmin = Math.min(dmin, p.distanceToSquared(tmp)); const dd = Math.sqrt(dmin);
+    n++; if (dd > worst) { worst = dd; where = m.skeleton.bones[m.geometry.attributes.skinIndex.getComponent(i, 0)].name; wpt = tmp.clone(); wmesh = m.name; }
+  }
+  const loc = wpt ? axe.worldToLocal(wpt.clone()).toArray().map(x => +x.toFixed(3)) : null; const dh = wpt ? +(wpt.distanceTo(wp(handR)) * 100).toFixed(1) : null;
+  return { cm: +(worst * 100).toFixed(2), n, where, loc, dh, mesh: wmesh };
+}
+
+function frameCam(view, focus, dist) {
+  model.updateMatrixWorld(true); const p = focus ? wp(B(focus)) : wp(B('pelvis')).add(v3(0, 0.25, 0));
+  const dir = { r: RIGHT, l: RIGHT.clone().negate(), f: FWD, b: FWD.clone().negate(), rb: RIGHT.clone().sub(FWD).normalize(), rf: RIGHT.clone().add(FWD).normalize(), lb: RIGHT.clone().negate().sub(FWD).normalize() }[view] || RIGHT;
+  camera.position.copy(p).addScaledVector(dir, dist).addScaledVector(UP, 0.12); camera.lookAt(p); renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.9);
+}
+
+// ---- the game's composition: armed-idle legs + throw upper body + (old) extra chest twist
+const SPINE_PUSH = [['spine_01', .3], ['spine_02', .35], ['spine_03', .35], ['neck_01', -.55]].map(([n, f]) => [B(n), f]);
+function pushW(bone, axis, ang) { if (!ang) return; const pq = wq(bone.parent).invert(); const a = axis.clone().applyQuaternion(pq).normalize(); bone.quaternion.premultiply(q4().setFromAxisAngle(a, ang)); bone.updateMatrixWorld(true); }
+const OLD = { windTop: 0.52, release: 0.683, load: -0.34, snap: 0.2 };
+function oldTwist(t, charge) { const Lr = OLD.load, P = OLD.snap, r = OLD.release; const k = t < OLD.windTop ? Lr * sm(t / OLD.windTop) : t < r + 0.06 ? Lr + (P - Lr) * sm((t - OLD.windTop) / (r + 0.06 - OLD.windTop)) : P * (1 - sm((t - r - 0.06) / 0.5)); return k * (charge != null ? 1 + 0.25 * charge : 1); }
+const sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+let lastSrc = null;
+function poseGame(clip, t, opts = {}) {
+  apply(PI0); const P = sample(clip, t); apply(PI0); apply(P, n => !LOWER.test(n)); lastSrc = P;
+  if (opts.old) { const k = oldTwist(t, opts.charge); for (const [b, f] of SPINE_PUSH) pushW(b, UP, k * f); }
+  seatAxe('hand'); model.updateMatrixWorld(true);
+}
+function rowAt(clip, t, opts = {}) { poseGame(clip, t, opts); return { t: +t.toFixed(3), ...trunk(), ...joints(), pen: opts.pen ? pen(false) : undefined, fing: opts.pen ? pen(true).cm : undefined }; }
+window.__at = {
+  scan(clip = 'axw_throw', step = 1 / 15, opts = {}) { const out = []; const d = clips[clip].duration; for (let t = 0; t <= d + 1e-6; t += step) out.push(rowAt(clip, t, opts)); return out; },
+  row: (clip, t, opts) => rowAt(clip, t, opts || {}),
+  shot(clip, t, view, focus, dist, opts) { poseGame(clip, t, opts || {}); return frameCam(view, focus, dist); },
+  dbg(t) { poseGame('axw_throw', t); const rel = wq(pelvis).invert().multiply(wq(SP[2])); const d = rel.clone().multiply(idleRel.clone().invert()); return { tr: trunk(), tw: twistOf(d, trunkAxisP), ax: trunkAxisP.toArray(), d: d.toArray(), sp: SP.map(b => b && b.name), pel: pelvis && pelvis.name }; },
+  clips: () => Object.fromEntries(Object.entries(clips).map(([k, c]) => [k, +c.duration.toFixed(3)])),
+};
+// ---- axw_throw2: the Mixamo take on the armed-idle pelvis, the chest motion capped and spread evenly over the three
+// spine bones (no single bone carries the turn: no candy-wrap at the belt), the head kept on its target through the
+// neck AND head (half each), and the arm held clear of the right thigh through the early wind-up.
+const CAP = { tw: +(qs.get('captw') || 30), swing: +(qs.get('capsw') || 26) };   // deg, chest vs pelvis (beyond the idle's own)
+const ARMOUT = { a: +(qs.get('aa') || 0.0), b: +(qs.get('ab') || 0.42), deg: +(qs.get('armout') || 12), flex: +(qs.get('flex') || 0), wr: +(qs.get('wr') || 0) };
+const FR = [0.3, 0.36, 0.34];
+function axisAngle(q) { q = q.clone(); if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); const a = 2 * Math.acos(Math.min(1, q.w)); const s = Math.sqrt(1 - q.w * q.w); return [s > 1e-6 ? v3(q.x / s, q.y / s, q.z / s) : v3(0, 1, 0), a]; }
+function swingTwist(q, axis) { const p = v3(q.x, q.y, q.z).projectOnVector(axis); const tw = q4().set(p.x, p.y, p.z, q.w); if (tw.lengthSq() < 1e-12) tw.set(0, 0, 0, 1); tw.normalize(); const sw = q.clone().multiply(tw.clone().invert()); return [sw, tw]; }
+function capQ(q, maxDeg) { const [ax, a] = axisAngle(q); const m = maxDeg * Math.PI / 180; return a <= m ? q.clone() : q4().setFromAxisAngle(ax, m); }
+function editPose(t) {
+  poseGame('axw_throw', t);
+  const pq = wq(pelvis);
+  const headSrc = idleHead.clone();                                               // the head stays on the aim (the armed idle's look)
+  const rel = pq.clone().invert().multiply(wq(SP[2])); const D = rel.clone().multiply(idleRel.clone().invert());   // chest delta, pelvis frame
+  let [sw, tw] = swingTwist(D, trunkAxisP); sw = capQ(sw, CAP.swing); tw = capQ(tw, CAP.tw);
+  const Dc = sw.multiply(tw);
+  // keep everything above spine_03 (arms, neck) as the take has it relative to the chest
+  const keep = new Map(); for (const b of bones) if (!LOWER.test(b.name)) keep.set(b, b.quaternion.clone());
+  for (let i = 0; i < 3; i++) SP[i].quaternion.copy(idleLocal[i]); model.updateMatrixWorld(true);
+  const [ax, ang] = axisAngle(Dc); const axW = ax.clone().applyQuaternion(pq);
+  for (let i = 0; i < 3; i++) pushW(SP[i], axW, ang * FR[i]);
+  // the head where the take had it (vs pelvis), half by the neck, half by the head
+  const headNow = wq(pelvis).invert().multiply(wq(SP[4])); const N = headSrc.clone().slerp(headNow, 0.3).multiply(headNow.clone().invert());   // 30 % of the chest turn reaches the head
+  const [nax, nang] = axisAngle(N); const nW = nax.clone().applyQuaternion(pq);
+  pushW(SP[3], nW, nang * 0.55); pushW(SP[4], nW, nang * 0.45);
+  // the early wind-up swings the low axe past the right thigh: the arm goes a little wider (abduction about the forward axis)
+  const k = Math.sin(Math.PI * Math.min(1, Math.max(0, (t - ARMOUT.a) / (ARMOUT.b - ARMOUT.a))));
+  if (k > 0) { pushW(upR, FWD, -k * ARMOUT.deg * Math.PI / 180 * abdSign); pushW(upR, RIGHT, k * ARMOUT.flex * Math.PI / 180); if (ARMOUT.wr) pushW(handR, FWD, -k * ARMOUT.wr * Math.PI / 180 * abdSign); }
+  seatAxe('hand'); model.updateMatrixWorld(true);
+}
+let abdSign = 1;
+{ poseGame('axw_throw', 0); const x0 = wp(handR).dot(RIGHT); pushW(upR, FWD, -0.1); abdSign = wp(handR).dot(RIGHT) > x0 ? 1 : -1; }
+// new timeline: a direct Kratos wind-up (armed-idle -> the cocked pose of the take, no low back-swing past the thigh),
+// then the take from the cocked frame on (whip, release, follow-through)
+const COCK = +(qs.get('cock') || 0.44), WIND = +(qs.get('wind') || 0.30);
+const NEWDUR = WIND + clips['axw_throw'].duration - COCK;
+const capture = () => new Map(bones.filter(b => !LOWER.test(b.name)).map(b => [b, b.quaternion.clone()]));
+let cockPose = null;
+function newPose(tau) {
+  if (tau >= WIND) { editPose(COCK + tau - WIND); return; }
+  if (!cockPose) { editPose(COCK); cockPose = capture(); }
+  apply(PI0); const u = tau / WIND;
+  // ease: the arm leaves slowly, rises fast, settles into the cock (a slight overshoot-free smootherstep)
+  const e = u * u * u * (u * (u * 6 - 15) + 10);
+  for (const [b, q] of cockPose) b.quaternion.slerp(q, e);
+  model.updateMatrixWorld(true); seatAxe('hand'); model.updateMatrixWorld(true);
+}
+function row3(t, opts = {}) { newPose(t); return { t: +t.toFixed(3), ...trunk(), ...joints(), ...(opts.pen ? { pen: pen(false).cm, n: pen(false).n, fing: pen(true).cm } : {}) }; }
+function row2(t, opts = {}) { editPose(t); return { t: +t.toFixed(3), ...trunk(), ...joints(), ...(opts.pen ? { pen: pen(false), fing: pen(true).cm } : {}) }; }
+function bakeThrow2() {
+  const fps = 30, d = NEWDUR, N = Math.round(d * fps), times = [], up = bones.filter(b => !LOWER.test(b.name) && !/^Axe/.test(b.name)), Q = new Map(up.map(b => [b.name, []]));
+  for (let i = 0; i <= N; i++) { const t = Math.min(d, i / fps); times.push(t); newPose(t); for (const b of up) Q.get(b.name).push(...b.quaternion.toArray()); }
+  return new THREE.AnimationClip('axw_throw2', d, up.map(b => new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', times, Q.get(b.name))));
+}
+Object.assign(window.__at, {
+  scan2(step = 1 / 15, opts = {}) { const out = []; const d = clips['axw_throw'].duration; for (let t = 0; t <= d + 1e-6; t += step) out.push(row2(t, opts)); return out; },
+  row2: (t, o) => row2(t, o || {}),
+  scan3(step = 1 / 15, opts = {}) { const out = []; for (let t = 0; t <= NEWDUR + 1e-6; t += step) out.push(row3(t, opts)); return out; },
+  shot3(t, view, focus, dist) { newPose(t); return frameCam(view, focus, dist); },
+  timeline: () => ({ COCK, WIND, NEWDUR, release: WIND + 0.683 - COCK, end: WIND + 1.2 - COCK }),
+  shot2(t, view, focus, dist) { editPose(t); return frameCam(view, focus, dist); },
+  penShot(t, view, dist) { editPose(t); const r = pen(false); if (!r.loc) return null; const P = axe.localToWorld(v3(...r.loc)); const dir = { r: RIGHT, f: FWD, b: FWD.clone().negate(), rb: RIGHT.clone().sub(FWD).normalize(), rf: RIGHT.clone().add(FWD).normalize() }[view];
+    const mk = new THREE.Mesh(new THREE.SphereGeometry(0.004), new THREE.MeshBasicMaterial({ color: 0xff00ff, depthTest: false })); mk.position.copy(P); scene.add(mk);
+    camera.position.copy(P).addScaledVector(dir, dist).addScaledVector(UP, 0.05); camera.lookAt(P); renderer.render(scene, camera); scene.remove(mk); return renderer.domElement.toDataURL('image/jpeg', 0.9); },
+  height() { apply(PI0); return wp(B('head')).y - wp(B('foot_l')).y; },
+  async exportGlb() {
+    const clip = bakeThrow2();
+    const root = new THREE.Object3D(); root.name = 'Sin_AxeThrow2_Anims';
+    const copy = o => { const c = new THREE.Object3D(); c.name = o.name; c.position.copy(o.position); c.quaternion.copy(o.quaternion); for (const k of o.children) if (k.isBone) c.add(copy(k)); return c; };
+    root.add(copy(B('root') || pelvis));
+    const buf = await new GLTFExporter().parseAsync(root, { binary: true, animations: [clip] });
+    let s = ''; const u8 = new Uint8Array(buf); for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return { b64: btoa(s), clips: [[clip.name, +clip.duration.toFixed(3), clip.tracks.length]] };
+  }
+});
+
+function resampleTrack(tr, fps) {
+  const t0 = tr.times[0], t1 = tr.times[tr.times.length - 1]; const n = Math.max(2, Math.round((t1 - t0) * fps) + 1);
+  const it = tr.createInterpolant(); const times = [], vals = [];
+  for (let i = 0; i < n; i++) { const t = t0 + (t1 - t0) * i / (n - 1); times.push(t); vals.push(...it.evaluate(t)); }
+  return new tr.constructor(tr.name, times, vals);
+}
+
+window.__adReady = true;
+</script></body></html>
