@@ -128,6 +128,11 @@
       });
       return [island,points];
     }));
+    function add(plant) {
+      const a=Math.floor(plant.x/TILE), b=Math.floor(plant.z/TILE), key=a+8192*b;
+      if (!chunks.has(key)) chunks.set(key,{x:(a+.5)*TILE,z:(b+.5)*TILE,plants:[]});
+      chunks.get(key).plants.push(plant);
+    }
     function put(i,j,step,kind,seed) {
       const x=(i+.13+.74*random(i,j,seed))*step, z=-(j+.13+.74*random(i,j,seed+1))*step;
       const dist=field.at(x,z);
@@ -159,11 +164,20 @@
       const radius=(kind==='reed'?.40:name==='Shrub'?1.12:name==='Tussock'?.81:1.8)*scale;
       if (forbidden(x,z,radius)) return;
       if (kind!=='reed' && Math.min(H(x+radius,z),H(x-radius,z),H(x,z+radius),H(x,z-radius)) < -.04) return;
-      const a=Math.floor(x/TILE), b=Math.floor(z/TILE), key=a+8192*b;
-      if (!chunks.has(key)) chunks.set(key,{x:(a+.5)*TILE,z:(b+.5)*TILE,plants:[]});
-      const tint = .84+.24*random(i,j,seed+6);
-      chunks.get(key).plants.push({name,kind,x,y,z,dx,dz,scale,yaw:6.283*random(i,j,seed+5),
-        tint,rise,lean: kind==='grass' ? .88 : .23, island:island?.id || null, dist});
+      const tint = .84+.24*random(i,j,seed+6), yaw=6.283*random(i,j,seed+5);
+      const plant={name,kind,x,y,z,dx,dz,scale,yaw,tint,rise,lean:kind==='grass'?.88:.23,island:island?.id||null,dist};
+      add(plant);
+      // Tillers make uneven clumps from actual shoreline roots. Each new stem
+      // takes its own height and clears the same structures as the parent stalk.
+      if (kind==='reed' && (island || patch>.42)) {
+        const count=patch>.52 ? 3 : 2;
+        for(let n=0;n<count;n++){
+          const angle=yaw+n*2.39, r=.31+.29*n;
+          const px=x+Math.cos(angle)*r,pz=z+Math.sin(angle)*r,py=H(px,pz);
+          if(py<-.24 || py>3.25 || Math.abs(py-y)>.38 || forbidden(px,pz,.40*scale) || settings.excludes?.(px,pz,1)) continue;
+          add({...plant,x:px,y:py,z:pz,scale:scale*(.77+.075*n),yaw:angle,tint:tint*(.95+.025*n),dist:field.at(px,pz)});
+        }
+      }
     }
     for (const [kind,step,seed] of [['grass',2.42,30],['reed',1.52,51],['shrub',4.2,73]]) {
       for (let j=0;j<Math.ceil(I.WORLD.depth/step);j++) {
