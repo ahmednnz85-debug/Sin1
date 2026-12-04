@@ -271,6 +271,24 @@
   const SHIELD_GRIP = { pos: [-0.00858, -0.06252, 0.02597], quat: [0.0014231, -0.0212491, 0.6674871, 0.7443167], scale: 0.37838 };
   const SHIELD_KEYS = ['shieldIn', 'shieldLoop', 'shieldHit', 'shieldHitHeavy'];   // fistGuard is re-cut from mx_boxing (AXE_SYNTH); a blow on it = the guard recoil, fists stay up
   const AXE_GUARD_KEYS = ['guardEnter', 'guardLoop', 'guardHit', 'guardParry'];
+  // round 6, the Leviathan-style throw / recall (assets/Sin_AxeThrow_Anims.glb: Mixamo X Bot clips retargeted with
+  // tools/mixamo/retarget.py, open right hand; measured on Sîn's rig at 30 Hz):
+  //   axThrow  <- Mixamo "Throw" (overhand), source frames 5-56: wind-up 0-0.52 (axe cocked over the right shoulder),
+  //               whip 0.53-0.77 (axe-head peak 16.8 m/s at 0.733), RELEASE 0.683, follow-through / recovery to 1.63
+  //   axRecall <- Mixamo "Reaching Out", source frames 30-92: the right arm rises from the side to straight out, palm open
+  //               (fully out at 1.85); played on the right-arm layer, so Sîn keeps walking / running while he calls the axe
+  const AXE_THROW_CLIPS = { axThrow: 'axw_throw', axRecall: 'axw_recall' };
+  const THROW = {
+    start: 0.0,
+    windTop: 0.52, release: 0.683, end: 1.6, moveCancel: 0.98,
+    tempo: [[0, 1.3], [0.5, 1.0], [0.8, 1.3]],        // brisk wind-up, the whip as captured, brisk recovery (Kratos' snap)
+    chargeAt: 0.5, chargeFull: 0.6,                    // hold the button: the cocked arm waits at chargeAt, heavy from 30 %
+    twist: { load: -0.34, snap: 0.2 },                 // extra chest turn (rad): loaded right through the wind-up, unwound through the release
+    speed: [27, 36], gravity: 4.2, pitch: 0.035, spin: [17, 23], range: 34, aimCone: 0.5, aimRange: 28,
+    dmg: [16, 30], ripDmg: 5, returnDmg: 10,
+    recall: { rate: 1.55, extended: 1.85, rip: 0.16, speed: 34, minT: 0.26, maxT: 1.0 },
+    autoRecall: 25, catchRecoil: 0.32, hitstop: { light: 0.055, heavy: 0.075, catch: 0.06 }
+  };
   const GUARD_T = 0.02;                           // guard pose: km_dodge_back frame 0 (axe raised across the head)
   const STAGGER = { to: 0.72 };                  // medium hit: first stumble of `fall`
   // Light hit: no clip. A directional, additive flinch of the spine chain and head on top of whatever the body
@@ -397,7 +415,7 @@
     if (missing.length) throw new Error('SinHero: حركات ناقصة ' + missing.join(', '));
     const lib = {};
     const selected = { ...CLIPS };
-    for (const [key, name] of Object.entries({ ...HIT_REACTIONS, ...JUMP_CLIPS, ...GUARD_CLIPS, ...AXE_ATTACK_CLIPS, ...RELAX_CLIPS, ...RAGE_CLIPS })) {
+    for (const [key, name] of Object.entries({ ...HIT_REACTIONS, ...JUMP_CLIPS, ...GUARD_CLIPS, ...AXE_ATTACK_CLIPS, ...RELAX_CLIPS, ...RAGE_CLIPS, ...AXE_THROW_CLIPS })) {
       if (byName.has(name)) selected[key] = name;
       else if (RAGE_FALLBACK[key] && byName.has(RAGE_FALLBACK[key])) selected[key] = RAGE_FALLBACK[key];
       else if (HIT_REACTIONS[key] === name && byName.has('Hit_' + key.replace(/^(Light|Heavy)/, '$1_'))) selected[key] = 'Hit_' + key.replace(/^(Light|Heavy)/, '$1_');   // no Mixamo pack: the authored reaction
@@ -828,7 +846,7 @@
     for (const k of ['atkR', 'atkD', 'finH', 'finJ']) addState(k, lib[k], false);
     addState('dodge', lib.dodge, false); addState('dodgeM', lib.dodgeM, false);
     const extras = [...Object.keys(ENHANCED_DODGE), ...Object.keys(ENHANCED_REACTIONS),
-      ...Object.keys(HIT_REACTIONS), ...Object.keys(JUMP_CLIPS), ...Object.keys(GUARD_CLIPS), ...Object.keys(AXE_ATTACK_CLIPS), ...Object.keys(RELAX_CLIPS), ...Object.keys(UNARMED), ...Object.keys(RAGE_CLIPS), ...Object.keys(AXE_SYNTH).filter(k => !(k in GUARD_CLIPS))];
+      ...Object.keys(HIT_REACTIONS), ...Object.keys(JUMP_CLIPS), ...Object.keys(GUARD_CLIPS), ...Object.keys(AXE_ATTACK_CLIPS), ...Object.keys(RELAX_CLIPS), ...Object.keys(UNARMED), ...Object.keys(RAGE_CLIPS), ...Object.keys(AXE_THROW_CLIPS), ...Object.keys(AXE_SYNTH).filter(k => !(k in GUARD_CLIPS))];
     const loops = new Set(['jumpAir', 'guardLoop', 'relaxLoop', 'fistGuard', 'shieldLoop']);
     for (const key of extras) if (lib[key]) addState(key, lib[key], loops.has(key), { lazy: true });
     addState('guard', lib.dodge, false, { time: GUARD_T });
@@ -1061,7 +1079,7 @@
       ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => b.addEventListener(n, up));
       b.addEventListener('contextmenu', e => e.preventDefault());
     }
-    const KEYMAP = { KeyJ: 'light', KeyK: 'heavy', Space: 'dodge', KeyC: 'jump', KeyR: 'axe', KeyU: 'block', KeyF: 'interact', KeyG: 'rage' };
+    const KEYMAP = { KeyJ: 'light', KeyK: 'heavy', Space: 'dodge', KeyC: 'jump', KeyR: 'axe', KeyU: 'block', KeyF: 'interact', KeyG: 'rage', KeyQ: 'throw', KeyE: 'recall' };
     addEventListener('keydown', e => {
       st.keys[e.code] = true; const a = KEYMAP[e.code];
       if (a && !e.repeat && playing()) { st.held[a] = true; st.presses.push({ name: a, t: performance.now() / 1000 }); if (e.code === 'Space') e.preventDefault(); }
@@ -1112,9 +1130,11 @@
     run: '<svg viewBox="0 0 64 64"><circle cx="42" cy="12" r="5"/><path d="m12 29 15-5 10 5 10 3 8-7M36 28l-8 13 11 7-5 11M28 41l-11 8H6"/></svg>',
     jump: '<svg viewBox="0 0 64 64"><path d="M32 47V12m-13 13 13-13 13 13M16 53h32"/></svg>',
     lock: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="14"/><path d="M32 6v12M32 46v12M6 32h12M46 32h12"/></svg>',
+    throw: '<svg viewBox="0 0 64 64"><path d="M12 52 30 30"/><path class="f" d="M27 22c6-5 14-5 19 0-5 1-8 5-9 9l-6-2c1-3-1-5-4-7z"/><path d="M38 40c6 2 12 1 17-3M44 48c5 1 9 0 13-3" class="arc"/></svg>',
+    recall: '<svg viewBox="0 0 64 64"><path class="f2" d="M14 38c0-6 4-9 8-9h10l-2-9c0-3 4-4 5-1l4 12 8-6c3-2 6 1 4 4l-9 11c-3 4-7 6-12 6H22c-5 0-8-3-8-8z"/><path d="M48 14c-6-4-14-4-19 1M52 22c-3-3-7-4-11-3" class="arc"/></svg>',
     rage: '<svg viewBox="0 0 64 64"><path class="f" d="M32 6c4 9 13 12 13 25 0 5-2 9-5 12 1-6-2-10-6-12 1 6-3 9-6 12-2-3-2-7 0-11-6 3-9 8-8 14-4-3-6-8-6-13 0-12 12-16 18-27z"/><path d="M14 50c6 5 30 5 36 0M20 57h24"/></svg>'
   };
-  const LABEL = { light: 'هجوم خفيف', heavy: 'هجوم ثقيل', dodge: 'مراوغة', jump: 'قفز', run: 'ركض', axe: 'الفأس', block: 'صد', interact: 'تفاعل', lock: 'تثبيت', rage: 'الغضب' };
+  const LABEL = { light: 'هجوم خفيف', heavy: 'هجوم ثقيل', dodge: 'مراوغة', jump: 'قفز', run: 'ركض', axe: 'الفأس', block: 'صد', interact: 'تفاعل', lock: 'تثبيت', rage: 'الغضب', throw: 'رمي', recall: 'استدعاء' };
   function buildHUD(doc) {
     doc = doc || document;
     let stick = doc.getElementById('stick');
@@ -1125,7 +1145,7 @@
     if (!pad) { pad = doc.createElement('div'); pad.id = 'combat-pad'; doc.body.appendChild(pad); }
     pad.innerHTML = '';
     const buttons = {};
-    for (const k of ['light', 'heavy', 'dodge', 'jump', 'run', 'axe', 'block', 'interact', 'lock', 'rage']) {
+    for (const k of ['light', 'heavy', 'dodge', 'jump', 'run', 'axe', 'block', 'interact', 'lock', 'throw', 'rage']) {
       const b = doc.createElement('button'); b.type = 'button'; b.className = 'sin-btn b-' + k; b.id = 'b-' + k;
       b.setAttribute('aria-label', LABEL[k]); b.innerHTML = ICON[k] + '<span>' + LABEL[k] + '</span>';
       pad.appendChild(b); buttons[k] = b;
@@ -1155,6 +1175,14 @@
     set(B.axe, 'on', inHand); set(B.axe, 'busy', ws === 'Equipping' || ws === 'Unequipping');
     set(B.block, 'disabled', !canAct); set(B.light, 'disabled', !canAct); set(B.heavy, 'disabled', !canAct); set(B.dodge, 'disabled', !canAct); set(B.axe, 'disabled', !canAct);
     set(B.run, 'disabled', !canAct);
+    if (B.throw && hero.axe) {   // one button: throw while the axe is in hand, recall while it is out
+      const out = /^(flying|embedded|recalling|returning)$/.test(hero.axe.state());
+      if (B.throw.dataset.mode !== (out ? 'recall' : 'throw')) {
+        B.throw.dataset.mode = out ? 'recall' : 'throw'; B.throw.innerHTML = ICON[out ? 'recall' : 'throw'] + '<span>' + LABEL[out ? 'recall' : 'throw'] + '</span>';
+        B.throw.setAttribute('aria-label', LABEL[out ? 'recall' : 'throw']);
+      }
+      set(B.throw, 'on', out); set(B.throw, 'disabled', !canAct);
+    }
     set(B.run, 'on', hero.running());
     set(B.jump, 'disabled', !canAct);
     set(B.interact, 'hidden', !(canAct && hero.interact.available()));
@@ -1507,11 +1535,13 @@
 
     // ================================================================== WeaponController
     function requestEquip() {
+      if (weapon.seat === 'thrown') { startRecall(false); return false; }   // the axe is out: calling for it is the recall
       if (weapon.state === 'Holstered') { weapon.state = 'Equipping'; weapon.t = 0; S.equip.time = 0; S.equip.prev = 0; events.emit('weapon:equip-start'); return true; }
       if (weapon.state === 'Unequipping') { weapon.queued = 'equip'; return true; }
       return weapon.state === 'Equipped' || weapon.state === 'Equipping';
     }
     function requestUnequip() {
+      if (weapon.seat === 'thrown') return true;
       if (weapon.state === 'Equipped' && !combat.act && !combat.dodge) { weapon.state = 'Unequipping'; weapon.t = 0; S.unequip.time = 0; S.unequip.prev = 0; events.emit('weapon:unequip-start'); return true; }
       if (weapon.state === 'Equipping') { weapon.queued = 'unequip'; return true; }
       return weapon.state === 'Holstered';
@@ -1533,18 +1563,451 @@
       } else { S.equip.a = 0; S.unequip.a = 0; }
       // the locomotion clips have an open right hand: while the axe is held (and no attack drives the fingers)
       // the fingers take the Axe_CombatIdle grip, so the handle never floats in an open palm
-      const gw = W.seat === 'hand' && !combat.act && !combat.react ? 1 : 0;
+      // round 6: the throw keeps the authored axe grip until the release frame (then the hand opens); on the recall the open
+      // reaching hand closes into the grip over the last stretch of the return, closed exactly when the haft arrives
+      let tw = 0;
+      if (TH) {
+        if (TH.anim && !TH.anim.released) tw = 1;
+        if (TH.state === 'returning') tw = Math.max(tw, sstep((TH.u - 0.55) / 0.43));
+      }
+      const gw = (W.seat === 'hand' || tw > 0) && !combat.act && !combat.react ? Math.max(W.seat === 'hand' ? 1 : 0, tw) : 0;
       S.grip.g += (gw - S.grip.g) * damp(gw ? 30 : 18, dt); if (!gw && S.grip.g < 1e-3) S.grip.g = 0;
+      // the throw's follow-through opens the fingers in the take (up to 60 deg off the grip): once the axe is back in the
+      // hand, fade that follow-through out so the hand closes around the haft instead of holding it open
+
     }
     // The axe lives under exactly one socket. If anything re-parented it, put it back (never a second axe).
     function maintainWeaponAttachment() {
+      if (weapon.seat === 'thrown') return;                       // in flight / embedded: the ThrowController owns it
       const p = weapon.seat === 'hand' ? handSock : backSock;
       if (axe.parent !== p) seat(weapon.seat);
     }
     function forceHolster() { // cinematic push: put the axe away with the real clip
+      snapHome();
       if (weapon.state === 'Equipped') requestUnequip();
       else if (weapon.state === 'Equipping') { weapon.queued = null; weapon.state = 'Unequipping'; weapon.t = Math.max(0, SW.unequip - 0.12); S.unequip.time = weapon.t; }
     }
+
+    // ================================================================== ThrowController (round 6: Leviathan-style throw / recall)
+    // The axe leaves the hand on the release frame of axThrow and lives in the scene: it flies spinning end over end on a
+    // shallow arc (swept against the targets' hit volumes, the 2-D world colliders and the floor every sub-step), bites
+    // where it lands at the impact angle with a short damped wobble, or rides the hit bone of an enemy. While it is out
+    // Sîn is bare-handed (Holstered rules: unarmed idle / strikes, fist or shield guard). Recall (button, or walking
+    // TH_RECALL_FAR m away) raises the open right hand (axRecall on the arm layer), rips the axe out and flies it back on a
+    // curved path to the hand, cutting through anyone in the way; the catch snaps it into the authored grip with a
+    // procedural recoil of the arm, a short hitstop and a restrained shake.
+    const fx = window.SinAxeFX ? window.SinAxeFX.create(T) : null;
+    const TH = { state: 'none', anim: null, heavy: false, pending: null, t: 0, freeze: 0, scale: 1, scene: null,
+      p: new T.Vector3(), v: new T.Vector3(), ang: 0, spin: 0, fwd: new T.Vector3(0, 0, 1), q0: new T.Quaternion(), deflected: false,
+      surface: null, normal: new T.Vector3(), hitP: new T.Vector3(), inDir: new T.Vector3(), haft: new T.Vector3(), lastP: new T.Vector3(), edgeW: new T.Vector3(), embedQ: new T.Quaternion(), wobAxis: new T.Vector3(), wob: 9, wobAmp: 0,
+      node: null, target: null, region: null, offset: new T.Matrix4(),
+      from: new T.Vector3(), side: new T.Vector3(), dur: 0, u: 0, hits: new Set(), recallT: 0, auto: false, recallW: 0, recoil: 9, recoilDir: new T.Vector3(),
+      ms: 0, stats: { throws: 0, heavy: 0, embeds: 0, wall: 0, ground: 0, enemy: 0, deflects: 0, recalls: 0, auto: 0, rips: 0, returnHits: 0, catches: 0, damage: 0, rays: 0 }, last: null };
+    const TH_UP = new T.Vector3(0, 1, 0);
+    const thA = new T.Vector3(), thB = new T.Vector3(), thC = new T.Vector3(), thD = new T.Vector3(), thE = new T.Vector3(), thN = new T.Vector3();
+    const thX = new T.Vector3(), thY = new T.Vector3(), thZ = new T.Vector3(), thS = new T.Vector3(), thP = new T.Vector3();
+    const thQ = new T.Quaternion(), thQ2 = new T.Quaternion(), thM = new T.Matrix4(), thM2 = new T.Matrix4(), thHit = new T.Vector3();
+    // axe geometry: spin pivot near the head's centre of mass, bite point mid-edge (local units of the Axe node)
+    const thCM = new T.Vector3(0, 0.27, 0.04), thEdge = edge[1].local.clone();
+    if (axe.geometry) { axe.geometry.computeBoundingBox(); const bb = axe.geometry.boundingBox; thCM.set((bb.min.x + bb.max.x) / 2, bb.min.y + (bb.max.y - bb.min.y) * 0.72, (bb.min.z + bb.max.z) / 2 + (bb.max.z - bb.min.z) * 0.1); }
+    const thBones = { spine: [['spine_01', .3], ['spine_02', .35], ['spine_03', .35], ['neck_01', -.55]].map(([n, f]) => [model.getObjectByName(n), f]).filter(([b]) => b && b.parent),
+      up: model.getObjectByName('upperarm_r'), low: model.getObjectByName('lowerarm_r'), hand: model.getObjectByName('hand_r'), chest: model.getObjectByName('spine_03') };
+    let thCtx = null;
+    const topScene = () => { let o = root; while (o.parent) o = o.parent; return o.isScene ? o : null; };
+    const thInScene = o => { while (o && o.parent) o = o.parent; return !!o && o === TH.scene; };
+    const vib = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {} };
+    function bonePush(bone, axisWorld, ang) {   // rotate a bone about a world axis (through its own pivot)
+      if (!bone || !bone.parent || Math.abs(ang) < 1e-5) return;
+      bone.parent.getWorldQuaternion(thQ).invert(); thA.copy(axisWorld).applyQuaternion(thQ).normalize();
+      bone.quaternion.premultiply(thQ2.setFromAxisAngle(thA, ang)); bone.updateMatrixWorld(true);
+    }
+    // the axe's world pose when held (hand socket x the authored attach transform)
+    function handPose(outP, outQ) {
+      handSock.updateWorldMatrix(true, false);
+      thM.compose(thP.fromArray(ATT.hand.translation), thQ2.fromArray(ATT.hand.rotation), thS.set(1, 1, 1));
+      thM2.multiplyMatrices(handSock.matrixWorld, thM).decompose(outP, outQ, thS);
+      return thS.x;
+    }
+    function placeAxe(centre, q) {   // centre = spin pivot (world)
+      axe.quaternion.copy(q); axe.scale.setScalar(TH.scale);
+      axe.position.copy(centre).sub(thA.copy(thCM).multiplyScalar(TH.scale).applyQuaternion(q));
+      axe.updateMatrixWorld(true);
+    }
+    function spinQ(ang, out) {   // haft (+Y) turns in the vertical plane of flight; the edge (+Z) leads the turn
+      const c = Math.cos(ang), s = Math.sin(ang);
+      thY.copy(TH_UP).multiplyScalar(c).addScaledVector(TH.fwd, s);
+      thZ.copy(TH_UP).multiplyScalar(-s).addScaledVector(TH.fwd, c);
+      thX.crossVectors(thY, thZ);
+      return out.setFromRotationMatrix(thM.makeBasis(thX, thY, thZ));
+    }
+    function canThrow() { return TH.state === 'none' && !TH.anim && !!S.axThrow && !dead; }
+    // aim: the camera heading, bent toward the nearest live target inside the cone (its torso), gravity compensated
+    function aimAt(from, yaw, out) {
+      let best = null, bestD = THROW.aimRange, bestP = thD;
+      const fx0 = Math.sin(yaw), fz0 = Math.cos(yaw);
+      targets.forEach(tg => {
+        if (tg.alive && !tg.alive()) return;
+        let pt = null;
+        if (tg.volumes) { const vs = tg.volumes(); for (const v of vs) if (/^torso$|^seal$/.test(v.name)) { pt = thE.copy(v.a).add(v.b).multiplyScalar(0.5); break; } }
+        if (!pt) { pt = thE.copy(tg.position()); pt.y += (tg.height || 1.8) * 0.6; }
+        const dx = pt.x - from.x, dz = pt.z - from.z, d = Math.hypot(dx, dz);
+        if (d < 0.6 || d > bestD) return;
+        const cos = (dx * fx0 + dz * fz0) / d;
+        if (cos < Math.cos(THROW.aimCone)) return;
+        best = tg; bestD = d; bestP.copy(pt);
+      });
+      const speed = TH.heavy ? THROW.speed[1] : THROW.speed[0];
+      if (best) {
+        out.subVectors(bestP, from); const d = Math.hypot(out.x, out.z), t = d / speed;
+        out.y += 0.5 * THROW.gravity * t * t; out.normalize().multiplyScalar(speed);
+      } else out.set(fx0 * Math.cos(THROW.pitch), Math.sin(THROW.pitch), fz0 * Math.cos(THROW.pitch)).multiplyScalar(speed);
+      return best;
+    }
+    function startThrow(yaw) {
+      if (!canThrow()) return false;
+      S.axThrow.time = THROW.start;
+      TH.anim = { released: false, charging: false, charge: 0, checked: false, yaw: Number.isFinite(yaw) ? yaw : facing, t: 0 };
+      TH.heavy = false; TH.pending = null;
+      relax = null;
+      events.emit('axe:windup', {});
+      return true;
+    }
+    function releaseAxe() {
+      const sc = topScene(); if (!sc) { TH.anim = null; return; }
+      TH.scene = sc; if (fx) fx.attach(sc);
+      axe.updateWorldMatrix(true, false); axe.matrixWorld.decompose(thP, TH.q0, thS); TH.scale = thS.x;
+      sc.attach(axe);
+      weapon.seat = 'thrown'; weapon.state = 'Holstered'; weapon.queued = null;
+      TH.p.copy(thCM).multiplyScalar(TH.scale).applyQuaternion(TH.q0).add(thP);
+      const tg = aimAt(TH.p, TH.anim.yaw, TH.v);
+      TH.fwd.set(TH.v.x, 0, TH.v.z).normalize();
+      thY.set(0, 1, 0).applyQuaternion(TH.q0);
+      TH.ang = Math.atan2(thY.dot(TH.fwd), thY.y);
+      TH.spin = TH.heavy ? THROW.spin[1] : THROW.spin[0];
+      TH.state = 'flying'; TH.t = 0; TH.deflected = false; TH.node = TH.target = null; TH.hits.clear();
+      TH.anim.released = true;
+      TH.stats.throws++; if (TH.heavy) TH.stats.heavy++;
+      TH.last = { heavy: TH.heavy, aimed: !!tg, speed: +TH.v.length().toFixed(2), from: TH.p.toArray().map(v => +v.toFixed(2)) };
+      if (fx) fx.sound('whoosh', TH.heavy ? 1.1 : 0.8);
+      events.emit('axe:throw', { heavy: TH.heavy, aimed: !!tg });
+    }
+    // ---- impacts
+    function impactFeel(kind, heavy, point, normal) {
+      TH.freeze = heavy ? THROW.hitstop.heavy : THROW.hitstop.light;
+      if (fx) { fx.impulse(heavy ? 0.42 : 0.26); fx.sound(kind, heavy ? 1.15 : 0.85); }
+      vib(heavy ? 28 : 16);
+    }
+    // axe local geometry (measured on the Axe node): haft along +Y from the grip (y -0.11) to the head top (y 0.42),
+    // cutting edge at +Z (z 0.149 at y 0.30), poll at -Z. World units = local * TH.scale.
+    function embedPose(normal, inDir, kind) {
+      if (kind === 'ground' || normal.y > 0.7) {
+        // blade edge driven down into the floor along the flight, the haft standing up and leaning back toward the thrower
+        thZ.copy(inDir); thZ.y = Math.min(thZ.y, -0.9); thZ.normalize();
+        thY.copy(TH_UP).multiplyScalar(Math.cos(0.42)).addScaledVector(thB.set(inDir.x, 0, inDir.z).normalize(), -Math.sin(0.42));
+        thY.addScaledVector(thZ, -thY.dot(thZ)).normalize();
+      } else {
+        // edge driven into the wall along the flight, haft up and leaning out of the wall
+        thZ.copy(inDir).addScaledVector(normal, -inDir.dot(normal) * 0.5).normalize();
+        thY.copy(TH_UP).addScaledVector(normal, 0.55); thY.addScaledVector(thZ, -thY.dot(thZ));
+        if (thY.lengthSq() < 0.04) thY.copy(normal);
+        thY.normalize();
+      }
+      thX.crossVectors(thY, thZ).normalize(); thZ.crossVectors(thX, thY).normalize();
+      return TH.embedQ.setFromRotationMatrix(thM.makeBasis(thX, thY, thZ));
+    }
+    function embedAt(point, normal, kind) {
+      const P = TH.hitP.copy(point), Nn = TH.normal.copy(normal), inDir = TH.inDir.copy(TH.v).normalize();
+      embedPose(Nn, inDir, kind);
+      TH.edgeW.copy(P).addScaledVector(Nn, -0.06);                                  // the bite: edge ~6 cm under the surface
+      TH.surface = kind;
+      TH.wobAxis.set(1, 0, 0).applyQuaternion(TH.embedQ); TH.wob = 0; TH.wobAmp = TH.heavy ? 0.11 : 0.075;
+      poseEmbedded(0);
+      TH.state = 'embedded'; TH.stats.embeds++; TH.stats[kind === 'wall' ? 'wall' : 'ground']++;
+      const floor = thCtx && thCtx.ground ? thCtx.ground(P.x, P.z, P.y + 0.3) : P.y - 1;
+      const surf = kind === 'ground' && !(window.PalaceInterior && PalaceInterior.ownsGround && PalaceInterior.ownsGround()) ? 'dirt' : 'stone';
+      if (fx) fx.impact(surf, P, Nn, inDir, { strength: TH.heavy ? 1.3 : 0.9, floor: Number.isFinite(floor) ? Math.min(floor, P.y) : P.y - 1, blade: thY.set(0, 1, 0).applyQuaternion(TH.embedQ), heavy: TH.heavy });
+      impactFeel(surf, TH.heavy, P, Nn);
+      TH.last.embed = { kind, surf, point: P.toArray().map(v => +v.toFixed(2)), normal: Nn.toArray().map(v => +v.toFixed(2)), obj: TH.hitObj || null };
+      events.emit('axe:embed', { kind, surface: surf });
+    }
+    function poseEmbedded(dt) {
+      TH.wob += dt;
+      const w = TH.wobAmp * Math.exp(-TH.wob / 0.13) * Math.sin(TH.wob * 2 * Math.PI * 15);
+      thQ.setFromAxisAngle(TH.wobAxis, w).multiply(TH.embedQ);
+      axe.quaternion.copy(thQ); axe.scale.setScalar(TH.scale);
+      axe.position.copy(TH.edgeW).sub(thA.copy(thEdge).multiplyScalar(TH.scale).applyQuaternion(thQ));
+      axe.updateMatrixWorld(true);
+    }
+    function hitEnemy(c0, c1) {
+      if (!window.SinCombat) return false;
+      let done = false;
+      targets.forEach(tg => {
+        if (done || !tg.volumes || (tg.alive && !tg.alive())) return;
+        const vol = window.SinCombat.sweep(c0, c0, c1, c1, 0.16, tg.volumes(), thHit);
+        if (!vol) return;
+        done = true;
+        const heavy = TH.heavy, dmg = heavy ? THROW.dmg[1] : THROW.dmg[0];
+        const info = { attack: heavy ? 'axeThrowH' : 'axeThrow', damage: dmg, heavy, point: thHit.clone(), dir: TH.fwd.clone(), push: heavy ? .74 : .48,
+          time: tNow, region: vol.name, weaponVelocity: TH.v.clone(), ranged: true, charge: 0, rage: rage.active };
+        let res = null; try { res = tg.onHit?.(info); } catch (e) { console.warn(e); }
+        if (res) { events.emit('combat:hit', info); TH.stats.damage += res.damage || 0; }
+        const node = res && res.kind !== 'block' && res.kind !== 'parry' && tg.node ? tg.node(vol.name) : null;
+        if (node) {
+          // ride the bone: the normal from the volume's axis to the contact, offset solved once in the bone's space
+          const ab = thB.subVectors(vol.b, vol.a), l2 = ab.lengthSq(), s = l2 > 1e-6 ? clamp(thC.subVectors(thHit, vol.a).dot(ab) / l2, 0, 1) : 0;
+          thN.copy(vol.a).addScaledVector(ab, s); thN.subVectors(thHit, thN); thN.y *= 0.3;
+          if (thN.lengthSq() < 1e-6) thN.copy(TH.fwd).negate(); thN.normalize();
+          const surf = thHit.clone();
+          // contact on the volume's surface along that normal
+          thC.copy(TH.v).normalize(); thE.set(0, 1, 0).applyQuaternion(spinQ(TH.ang, thQ));
+          embedPose(thN, thC, 'wall');   // stuck in the body: edge in along the flight, haft up
+          TH.edgeW.copy(surf).addScaledVector(thN, -0.06);
+          TH.wobAmp = 0; poseEmbedded(0);
+          node.updateWorldMatrix(true, false);
+          TH.offset.copy(node.matrixWorld).invert().multiply(axe.matrixWorld);
+          TH.node = node; TH.target = tg; TH.region = vol.name; TH.state = 'embedded'; TH.surface = 'enemy';
+          TH.stats.embeds++; TH.stats.enemy++;
+          if (fx) fx.impact(/torso|head|Arm|seal/.test(vol.name) ? 'armor' : 'flesh', surf, thN, thC, { strength: heavy ? 1.2 : 0.9, floor: root.position.y, decal: false });
+          impactFeel('flesh', heavy, surf, thN);
+          TH.last.embed = { kind: 'enemy', region: vol.name, damage: res ? +(res.damage || 0).toFixed(2) : 0, result: res ? res.kind : null, point: surf.toArray().map(v => +v.toFixed(2)) };
+          events.emit('axe:embed', { kind: 'enemy', region: vol.name });
+        } else {
+          // turned aside (guard, parry, invulnerable): glance off and fall
+          TH.deflected = true; TH.stats.deflects++;
+          TH.v.multiplyScalar(-0.22); TH.v.y = 3.2; TH.spin *= -0.6; TH.fwd.set(TH.v.x, 0, TH.v.z); if (TH.fwd.lengthSq() < 1e-6) TH.fwd.set(0, 0, 1); TH.fwd.normalize();
+          TH.p.copy(c0);
+          if (fx) { fx.impact('metal', thHit, thC.copy(TH.fwd), thD.copy(TH.fwd).negate(), { strength: 0.8, floor: root.position.y, decal: false }); }
+          impactFeel('metal', false, thHit, TH.fwd);
+          TH.last.deflect = res ? res.kind : 'null';
+        }
+      });
+      return done;
+    }
+    // The 2-D colliders are padded by the hero's radius and have no height: when the axe crosses one, one ray against the
+    // real meshes ahead (bounding-sphere culled, skinned meshes and the hero skipped) finds the surface it will bite; no
+    // surface within reach (a low parapet it sails over, a collider with no mesh) and it flies on.
+    const thRay = new T.Raycaster(), thHits = [], thSph = new T.Sphere(), thNn = new T.Vector3(), thIM = new T.Matrix4(), thRayHit = { point: new T.Vector3(), normal: new T.Vector3(), dist: 0 };
+    function surfaceRay(from, dir, far) {
+      thRay.set(from, dir); thRay.far = far; thHits.length = 0;
+      const visit = o => {
+        if (!o.visible || o === model || o === root || o === axe || o.name === 'Axe' || o.isPoints || o.isLine || o.isSprite || (o.name && o.name.startsWith('SinAxeFX'))) return;
+        if (o.isMesh && !o.isSkinnedMesh && o.geometry && o.geometry.attributes && o.geometry.attributes.position) {
+          let bs = null;
+          if (o.isInstancedMesh) { if (!o.boundingSphere) o.computeBoundingSphere(); bs = o.boundingSphere; }
+          else { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); bs = o.geometry.boundingSphere; }
+          if (bs && thRay.ray.intersectsSphere(thSph.copy(bs).applyMatrix4(o.matrixWorld))) { try { o.raycast(thRay, thHits); } catch (_) {} }
+        }
+        const ch = o.children; for (let i = 0; i < ch.length; i++) visit(ch[i]);
+      };
+      visit(TH.scene);
+      let best = null; for (const h of thHits) if (h.face && h.distance > 0.02 && (!best || h.distance < best.distance)) best = h;
+      if (!best) return null;
+      const nrm = thNn.copy(best.face.normal).transformDirection(best.object.matrixWorld);
+      if (best.object.isInstancedMesh && best.instanceId !== undefined && best.instanceId !== null) {   // court columns: the instance's own rotation
+        best.object.getMatrixAt(best.instanceId, thIM); thIM.premultiply(best.object.matrixWorld); nrm.transformDirection(thIM); }
+      if (nrm.dot(thRay.ray.direction) > 0) nrm.negate();   // face the thrower
+      if (nrm.dot(dir) > 0) nrm.negate();
+      thRayHit.point.copy(best.point); thRayHit.normal.copy(nrm); thRayHit.dist = best.distance; TH.hitObj = best.object.name + (best.instanceId !== undefined ? '#' + best.instanceId : '');
+      return thRayHit;
+    }
+    function nearTarget(x, z) { let near = false; targets.forEach(tg => { if (near || (tg.alive && !tg.alive())) return; const q = tg.position(); if (Math.hypot(q.x - x, q.z - z) < (tg.radius || 1) + 0.9) near = true; }); return near; }
+    function wallNormal(x, z, out) {
+      let sx = 0, sz = 0;
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, px = x + Math.sin(a) * 0.3, pz = z + Math.cos(a) * 0.3; if (!thCtx.collide(px, pz)) { sx += Math.sin(a); sz += Math.cos(a); } }
+      const l = Math.hypot(sx, sz);
+      return l > 1e-3 ? out.set(sx / l, 0, sz / l) : out.set(-TH.fwd.x, 0, -TH.fwd.z);
+    }
+    function flightStep(dt) {
+      TH.t += dt;
+      const steps = Math.max(1, Math.ceil(TH.v.length() * dt / 0.2)), h = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        thA.copy(TH.p);
+        TH.v.y -= (TH.deflected ? 16 : THROW.gravity) * h; TH.p.addScaledVector(TH.v, h); TH.ang += TH.spin * h;
+        if (!TH.deflected && hitEnemy(thA, TH.p)) return;
+        // the floor: the ground query, believed only where it does not just echo its own reference height (the interior
+        // returns the reference when no support is found) and where the axe is really moving down through it
+        if (thCtx && thCtx.ground && TH.v.y < 0) {
+          const ref = thA.y + 0.4, gy = thCtx.ground(TH.p.x, TH.p.z, ref);
+          if (Number.isFinite(gy) && Math.abs(gy - ref) > 0.02 && TH.p.y <= gy + 0.03 && thA.y >= gy - 0.03) { thB.set(TH.p.x, gy, TH.p.z); embedAt(thB, thN.set(0, 1, 0), 'ground'); return; }
+        }
+        // every visible mesh on the segment (walls, rails, rocks, props, floors without a query): one ray per sub-step
+        if (TH.scene) {
+          const seg = thB.subVectors(TH.p, thA).length();
+          if (seg > 1e-4) {
+            const hit = surfaceRay(thA, thC.copy(thB).divideScalar(seg), seg + 0.02); TH.stats.rays++;
+            if (hit && hit.dist <= seg + 0.02) { embedAt(hit.point, hit.normal, Math.abs(hit.normal.y) > 0.7 ? 'ground' : 'wall'); return; }
+          }
+        }
+      }
+      if (TH.t < 0.06) { spinQ(TH.ang, thQ); thQ2.copy(TH.q0).slerp(thQ, TH.t / 0.06); placeAxe(TH.p, thQ2); }
+      else placeAxe(TH.p, spinQ(TH.ang, thQ));
+      if (TH.t > 2.6 || TH.p.distanceTo(root.position) > THROW.range + 6) startRecall(true);   // lost in the void: come home
+    }
+    function startRecall(auto) {
+      if (TH.state !== 'flying' && TH.state !== 'embedded') return false;
+      TH.prev = TH.state; TH.state = 'recalling'; TH.recallT = 0; TH.auto = !!auto;
+      if (S.axRecall) S.axRecall.time = 0;
+      TH.stats.recalls++; if (auto) TH.stats.auto++;
+      events.emit('axe:recall', { auto: !!auto });
+      return true;
+    }
+    function beginReturn() {
+      const tg = TH.target, node = TH.node;
+      thE.copy(axe.position).add(thA.copy(thCM).multiplyScalar(TH.scale).applyQuaternion(axe.quaternion));   // pivot now
+      if (TH.prev === 'embedded' && node && tg) {
+        // the rip: a small cut and shove where it sat
+        thD.subVectors(root.position, thE); thD.y = 0; thD.normalize();
+        const info = { attack: 'axeRip', damage: THROW.ripDmg, heavy: false, point: thE.clone(), dir: thD.clone(), push: .3, time: tNow, region: TH.region, weaponVelocity: thD.clone().multiplyScalar(8), ranged: true, charge: 0 };
+        let res = null; try { if (!tg.alive || tg.alive()) res = tg.onHit?.(info); } catch (e) { console.warn(e); }
+        if (res) { events.emit('combat:hit', info); TH.stats.damage += res.damage || 0; }
+        TH.stats.rips++; TH.hits.add(tg);
+        if (fx) fx.impact('flesh', thE, thD, thD, { strength: 0.5, floor: root.position.y, decal: false });
+      } else if (TH.prev === 'embedded' && fx) {
+        fx.impact(TH.surface === 'ground' && !(window.PalaceInterior && PalaceInterior.ownsGround && PalaceInterior.ownsGround()) ? 'dirt' : 'stone', TH.edgeW, TH.normal, thD.copy(TH.normal), { strength: 0.35, floor: TH.edgeW.y - 0.5, decal: false });
+      }
+      TH.from.copy(thE); TH.q0.copy(axe.quaternion);
+      handPose(thP, thQ); thP.add(thA.copy(thCM).multiplyScalar(TH.scale).applyQuaternion(thQ));
+      const d = TH.from.distanceTo(thP);
+      TH.dur = clamp(d / THROW.recall.speed, THROW.recall.minT, THROW.recall.maxT);
+      // the curve bows out to Sîn's right (the catching side) and a little up
+      thD.subVectors(thP, TH.from); thD.y = 0; if (thD.lengthSq() < 1e-6) thD.set(0, 0, 1); thD.normalize();
+      TH.side.set(-thD.z, 0, thD.x).multiplyScalar(-0.24 * d); TH.side.y = 0.1 * d;
+      TH.fwd.copy(thD).negate();
+      thY.set(0, 1, 0).applyQuaternion(TH.q0); TH.ang = Math.atan2(thY.dot(TH.fwd), thY.y);
+      TH.spin = -THROW.spin[0] * 1.1;
+      TH.node = null; TH.target = null; TH.u = 0; TH.state = 'returning';
+      if (fx) fx.sound('whoosh', 0.7);
+    }
+    function returnStep(dt) {
+      thA.copy(TH.u ? TH.lastP : TH.from);
+      TH.u = Math.min(1, TH.u + dt / TH.dur);
+      const s = Math.pow(TH.u, 1.35), r = 1 - s;
+      const hs = handPose(thP, thQ2); thP.add(thC.copy(thCM).multiplyScalar(TH.scale).applyQuaternion(thQ2));
+      thE.copy(TH.from).add(thP).multiplyScalar(0.5).add(TH.side);                 // control point
+      thB.copy(TH.from).multiplyScalar(r * r).addScaledVector(thE, 2 * r * s).addScaledVector(thP, s * s);
+      TH.ang += TH.spin * dt;
+      // cut through whoever is in the way (once each)
+      if (window.SinCombat && TH.u > 0) targets.forEach(tg => {
+        if (TH.hits.has(tg) || !tg.volumes || (tg.alive && !tg.alive())) return;
+        const vol = window.SinCombat.sweep(thA, thA, thB, thB, 0.16, tg.volumes(), thHit);
+        if (!vol) return;
+        TH.hits.add(tg);
+        thD.subVectors(thB, thA); thD.y = 0; thD.normalize();
+        const info = { attack: 'axeRecall', damage: THROW.returnDmg, heavy: false, point: thHit.clone(), dir: thD.clone(), push: .4, time: tNow, region: vol.name, weaponVelocity: thD.clone().multiplyScalar(30), ranged: true, charge: 0 };
+        let res = null; try { res = tg.onHit?.(info); } catch (e) { console.warn(e); }
+        if (res) { events.emit('combat:hit', info); TH.stats.damage += res.damage || 0; TH.stats.returnHits++; if (fx) { fx.impact('flesh', thHit, thD, thD, { strength: 0.7, floor: root.position.y, decal: false }); fx.sound('flesh', 0.7); } }
+      });
+      spinQ(TH.ang, thQ);
+      const k = sstep((TH.u - 0.72) / 0.28);                                       // last stretch: settle into the grip
+      thQ.slerp(thQ2, k);
+      TH.scale = TH.scale + (hs - TH.scale) * k;
+      if (sstep((TH.u - 0.55) / 0.43) > 0) {   // settling into the grip: the axe node goes to the hand-socket attach transform (no jump at the catch)
+        handSock.updateWorldMatrix(true, false);
+        thM.compose(thE.fromArray(ATT.hand.translation), thQ2.fromArray(ATT.hand.rotation), thS.set(1, 1, 1));
+        thM2.multiplyMatrices(handSock.matrixWorld, thM).decompose(thE, thQ2, thS);
+        thE.add(thA.copy(thCM).multiplyScalar(TH.scale).applyQuaternion(thQ2));   // the grip's spin pivot
+        thB.lerp(thE, k); thQ.slerp(thQ2, k);
+      }
+      placeAxe(thB, thQ); TH.lastP.copy(thB);
+      if (TH.u >= 1) catchAxe();
+    }
+    function catchAxe() {
+      seat('hand'); weapon.state = 'Equipped'; weapon.queued = null;
+      TH.state = 'none'; TH.recoil = 0; TH.freeze = THROW.hitstop.catch;
+      TH.recoilDir.copy(TH.fwd);
+      TH.stats.catches++;
+      if (fx) { fx.impulse(0.3); fx.sound('catch', 1); }
+      vib(22);
+      events.emit('axe:catch', {});
+    }
+    function snapHome() {   // zone change / reset: the axe is simply back in the hand
+      if (TH.state === 'none' && !TH.anim) return;
+      TH.anim = null; TH.state = 'none'; TH.node = TH.target = null; TH.recallW = 0; if (S.axRecall) S.axRecall.a = 0; if (S.axThrow) S.axThrow.u = 0;
+      if (weapon.seat === 'thrown') { seat('hand'); weapon.state = 'Equipped'; }
+    }
+    // pre-pose: throw clip time (charge hold), recall clip time, layer weights
+    function throwPre(dt, held) {
+      if (TH.freeze > 0) { TH.freeze = Math.max(0, TH.freeze - dt); dt = 0; }
+      const A = TH.anim, st = S.axThrow;
+      if (A && (combat.react || combat.dodge || dead || jump || combat.act) && !A.released) TH.anim = null;   // interrupted before the release: the axe stays in hand
+      if (TH.anim) {
+        A.t += dt;
+        if (A.charging) {
+          A.charge = Math.min(1, A.charge + dt / THROW.chargeFull);
+          if (!held) { A.charging = false; TH.heavy = A.charge >= 0.3; }
+        } else {
+          if (!A.checked && st.time >= THROW.chargeAt) { A.checked = true; if (held) { A.charging = true; st.time = THROW.chargeAt; } }
+          if (!A.charging) st.time += dt * rateAt(THROW, st.time);
+        }
+        if (A.released && (st.time >= THROW.end || (A.moving && st.time >= THROW.moveCancel))) TH.anim = null;
+      }
+      if (st) {
+        // once the axe is back in the hand after the throw, the follow-through (which opens the fingers) fades out at once,
+        // so the armed idle grip closes the hand around the haft again
+        const caught = TH.anim && TH.anim.released && weapon.seat === 'hand';
+        const want = TH.anim && !caught ? 1 : 0;
+        st.u += (want - st.u) * damp(caught ? 14 : want ? 22 : 9, dt || 1e-3); if (st.u < 1e-3) st.u = 0;
+        if (caught) TH.anim = null;
+      }
+      const R = S.axRecall;
+      if (R) {
+        // the right-arm layer also drives the right fingers: after the catch it must let go of them at once, or the open
+        // reaching hand stays open around the haft
+        const want = TH.state === 'recalling' || TH.state === 'returning' ? 1 : 0;
+        if (want && TH.state !== 'none') R.time = Math.min(THROW.recall.extended, R.time + dt * THROW.recall.rate);
+        TH.recallW += (want - TH.recallW) * damp(want ? 20 : TH.state === 'none' && weapon.seat === 'hand' ? 24 : 7, dt || 1e-3); if (TH.recallW < 1e-3) TH.recallW = 0;
+        R.a = TH.recallW;
+      }
+      if (TH.state === 'recalling') { TH.recallT += dt; if (TH.recallT >= THROW.recall.rip) beginReturn(); }
+    }
+    // post-pose (after the mixer and the hip / flinch layers): extra chest turn of the throw, the catch recoil
+    function throwBones(dt) {
+      const st = S.axThrow;
+      if (st && st.u > 1e-3) {
+        const t = st.time, L = THROW.twist.load, P = THROW.twist.snap, r = THROW.release;
+        const k = t < THROW.windTop ? L * sstep(t / THROW.windTop) : t < r + 0.06 ? L + (P - L) * sstep((t - THROW.windTop) / (r + 0.06 - THROW.windTop)) : P * (1 - sstep((t - r - 0.06) / 0.5));
+        const ch = TH.anim && TH.anim.charging ? 1 + 0.25 * TH.anim.charge : 1;
+        for (const [b, f] of thBones.spine) bonePush(b, TH_UP, k * ch * f * st.u);
+      }
+      if (TH.recoil < THROW.catchRecoil) {
+        if (TH.freeze <= 0) TH.recoil += dt;
+        const t = TH.recoil, k = Math.sin(Math.min(1, t / 0.04) * Math.PI / 2) * Math.exp(-t / 0.1);
+        const fxw = Math.sin(facing), fzw = Math.cos(facing);
+        thX.set(fzw, 0, -fxw).negate();    // body right
+        bonePush(thBones.up, TH_UP, -0.32 * k);
+        bonePush(thBones.low, thX, 0.38 * k);
+        bonePush(thBones.hand, thX, 0.55 * k);
+        bonePush(thBones.chest, TH_UP, -0.09 * k);
+      }
+    }
+    // post-IK: the thrown axe's pose (needs the final hand for the return)
+    function throwPost(dt, ctx) {
+      thCtx = ctx;
+      const t0 = performance.now();
+      throwPostInner(dt);
+      if (fx) fx.update(dt);
+      TH.ms += (performance.now() - t0 - TH.ms) * 0.05;
+    }
+    function throwPostInner(dt) {
+      if (TH.anim && !TH.anim.released && S.axThrow.time >= THROW.release) releaseAxe();
+      if (TH.state === 'none') return;
+      const sc = topScene();
+      if (!sc || sc !== TH.scene) { snapHome(); return; }
+      const fdt = TH.freeze > 0 ? 0 : dt;
+      if (TH.state === 'flying') flightStep(fdt);
+      else if (TH.state === 'embedded') {
+        if (TH.node) {
+          if (!thInScene(TH.node)) { startRecall(true); }
+          else { TH.node.updateWorldMatrix(true, false); thM.multiplyMatrices(TH.node.matrixWorld, TH.offset).decompose(axe.position, axe.quaternion, axe.scale); axe.updateMatrixWorld(true); }
+        } else poseEmbedded(fdt);
+        if (TH.state === 'embedded') {
+          thE.copy(axe.position); const far = Math.hypot(thE.x - root.position.x, thE.z - root.position.z);
+          TH.dist = far;
+          if (far > THROW.autoRecall) startRecall(true);
+        }
+      } else if (TH.state === 'returning') returnStep(dt);
+    }
+    if (fx) { const sc0 = topScene(); if (sc0) fx.attach(sc0); }
 
     // ================================================================== action layer
     function beginAction(obj, inDur) {
@@ -1893,6 +2356,7 @@
       action.cur = null;
       action.fading.length = 0;
       hasLast = false;
+      snapHome();
     }
     function die(direction) {
       if (dead) return;
@@ -2075,15 +2539,26 @@
           } else used = false;
         } else if (jump) {
           used = false;
+        } else if (n === 'throw' || n === 'recall') {
+          // throw (hold = charged heavy) while the axe is in hand; with the axe out either button recalls it
+          if (TH.state === 'flying' || TH.state === 'embedded') startRecall(false);
+          else if (n === 'recall' || TH.state !== 'none' || TH.anim) { /* nothing out to call back / already busy: consumed */ }
+          else if (act || combat.dodge || combat.react || jump) used = !!(combat.react || jump) ? true : false;
+          else if (weapon.state === 'Equipped') startThrow(Number.isFinite(ctx.viewYaw) ? ctx.viewYaw : facing);
+          else if (weapon.state === 'Holstered' || weapon.state === 'Unequipping' || weapon.state === 'Equipping') { requestEquip(); TH.pending = { t: tNow, yaw: Number.isFinite(ctx.viewYaw) ? ctx.viewYaw : facing }; }
         } else if (n === 'axe') {
-          if (!act && !combat.dodge && !combat.react) (weapon.state === 'Holstered' || weapon.state === 'Unequipping') ? requestEquip() : requestUnequip();
+          if (weapon.seat === 'thrown') { if (TH.state === 'flying' || TH.state === 'embedded') startRecall(false); }
+          else if (!act && !combat.dodge && !combat.react) (weapon.state === 'Holstered' || weapon.state === 'Unequipping') ? requestEquip() : requestUnequip();
         } else if (n === 'dodge') {
           const canD = !combat.react && !combat.dodge && (!act || (A.full ? act.st.time >= A.cancel : act.st.time < A.act[0] || act.st.time >= A.impact));   // a full move plays through
           const D0 = combat.dodge, chain = !combat.react && D0 && (D0.key === 'sideL' || D0.key === 'sideR') && D0.st.time >= D0.spec.iframes[0];
           if (canD) startDodge(hasDir ? inDir : null, wantsRun);
           else if (chain) { combat.dodge = null; combat.iframes = false; startDodge(hasDir ? inDir : rollDirOf(D0), wantsRun, true); }   // double tap: roll on
           else used = false;
+        } else if ((n === 'light' || n === 'heavy') && ((TH.anim && !TH.anim.released) || TH.state === 'recalling' || TH.state === 'returning')) {
+          used = false;                                                    // held until the axe has left / is back in the hand
         } else if (n === 'light' || n === 'heavy') {
+          if (TH.anim) TH.anim = null;                                     // a strike cuts the throw's follow-through
           const bare = weapon.state === 'Holstered' && !!S[UNARMED_OPEN[n]];
           if (weapon.state !== 'Equipped' && !bare) { if (!combat.react && !combat.dodge) { requestEquip(); combat.pending = { name: n, t: tNow }; } }   // draw, then swing
           else if (n === 'light' && combat.dodge && !combat.react && combat.dodge.st.time >= (combat.dodge.spec.rate ? combat.dodge.spec.cancel : COUNTER.after)) {
@@ -2126,6 +2601,12 @@
       // ---------- 2. weapon
       if (!dead) weaponStep(dt);
       else { S.equip.a = 0; S.unequip.a = 0; }
+      if (TH.pending) {
+        if (tNow - TH.pending.t > 1.2 || combat.react || combat.dodge || !allowAct) TH.pending = null;
+        else if (weapon.state === 'Equipped' && !combat.act) startThrow(TH.pending.yaw);
+      }
+      if (TH.anim) TH.anim.moving = hasDir;
+      throwPre(dt0, !!(IN && IN.st.held.throw));
       if (combat.pending) {
         const P = combat.pending;
         if (tNow - P.t > 1.0 || combat.react || combat.dodge || !allowAct) combat.pending = null;
@@ -2250,7 +2731,7 @@
       // ---------- 4. locomotion state + facing
       const shielded = !!shieldMesh && SHIELD_KEYS.slice(0, 3).every(k => S[k]) && (weapon.state === 'Equipped' || weapon.state === 'Holstered');
       const bare = !shielded && weapon.state === 'Holstered' && !!S.fistGuard;
-      const blocking = blockHeld && (weapon.state === 'Equipped' || bare || shielded) && !owned;
+      const blocking = blockHeld && (weapon.state === 'Equipped' || bare || shielded) && !owned && !TH.anim && TH.state !== 'recalling' && TH.state !== 'returning';
       if (blockHeld && !guardHeld) guardSince = tNow;
       guardHeld = blockHeld;
       if (blockHeld && weapon.state === 'Holstered' && !owned && !bare && !shielded) requestEquip();   // no bare-hand guard clip: draw the axe
@@ -2313,6 +2794,7 @@
         const limit = T.MathUtils.lerp(TURN_MAX[0], TURN_MAX[1], loco.w.run) * dt;
         facing += clamp(error * damp(TURN_K, dt), -limit, limit);
       }
+      if (TH.anim && !TH.anim.released) facing += wrapA(TH.anim.yaw - facing) * damp(16, dt);   // square up to the aim through the wind-up
       facing = wrapA(facing);
       if (DW) {
         // travel direction in body space (0 = forward, + = left); the run and external movers use the forward clip
@@ -2428,6 +2910,7 @@
       root.rotation.y = facing; root.updateMatrixWorld(true);
       applyHipTwist();
       applyFlinch();
+      throwBones(dt0);
       const idleNow = loco.target === 'idle' || loco.target === 'cidle';
       const stanceSwap = idleNow && loco.target !== lastIdleKey; lastIdleKey = idleNow ? loco.target : lastIdleKey;
       const footMode = owned || !idleNow || ctx.paced || stanceSwap || loco.w.idle * loco.w.cidle > 0 ? 'move' : (!wasIdle ? 'stop-begin' : 'hold');
@@ -2444,6 +2927,7 @@
       offHandGrip(dt0);
       if (combat.act && dt > 0) { updateAxeSamples(false); sweepHits(combat.act); }
       else updateAxeSamples(true);
+      throwPost(dt0, ctx);
 
       const moving = hasDir && !owned;
       result.vertical = jump?.phase === 'air';
@@ -2461,7 +2945,15 @@
       update,
       attachShield,
       speeds: () => ({ walk: V.walk, run: V.run }),
-      weapon: { state: () => weapon.state, equip: requestEquip, unequip: requestUnequip, seat: () => weapon.seat, canThrow: () => false },
+      weapon: { state: () => weapon.state, equip: requestEquip, unequip: requestUnequip, seat: () => weapon.seat, canThrow: () => weapon.state === 'Equipped' && canThrow() },
+      // round 6: thrown axe (tests and the HUD)
+      axe: { state: () => TH.anim && TH.state === 'none' ? (TH.anim.released ? 'none' : TH.anim.charging ? 'charging' : 'windup') : TH.state,
+        throw: yaw => startThrow(yaw), recall: () => startRecall(false), snapHome,
+        debug: () => ({ state: TH.state, anim: TH.anim ? { t: +S.axThrow.time.toFixed(3), released: TH.anim.released, charging: TH.anim.charging, charge: +TH.anim.charge.toFixed(2) } : null,
+          heavy: TH.heavy, seat: weapon.seat, weapon: weapon.state, parent: axe.parent && (axe.parent.isScene ? 'scene' : axe.parent.name), region: TH.region, surface: TH.surface,
+          pos: axe.getWorldPosition(new T.Vector3()).toArray().map(v => +v.toFixed(2)),
+          head: axe.localToWorld(thCM.clone()).toArray().map(v => +v.toFixed(2)), dist: TH.dist != null ? +TH.dist.toFixed(2) : null, layers: { throw: +(S.axThrow?.u || 0).toFixed(2), recall: +(S.axRecall?.a || 0).toFixed(2) }, ms: +TH.ms.toFixed(3),
+          stats: { ...TH.stats }, last: TH.last, fx: fx ? fx.stats() : null }) },
       combat: {
         state: () => dead ? 'death' : combat.act ? combat.act.key : combat.dodge ? 'dodge' : combat.react ? (combat.react.rage ? 'rage' : combat.react.heavy ? 'knockdown' : 'stagger') : tNow < combat.stun ? 'flinch' : combat.blocking ? 'block' : 'none',
         registerTarget(t) { targets.add(t); return () => targets.delete(t); }, targets: () => targets.size,

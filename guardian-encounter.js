@@ -4,7 +4,7 @@
   'use strict';
 
   const VITALS = { health: 1500, posture: 100, recovery: 18 };
-  const HERO_DAMAGE = { atkR: [48, 14], atkD: [58, 19], finH: [106, 38], finJ: [122, 45], spin: [64, 24], m360h:[80,30], m360l:[62,26], mBack:[44,16], mDown:[96,36], mHoriz:[70,24], mKick:[30,40], mLunge:[56,18], mRunJump:[130,50] };   // spin: per cut, it cuts twice
+  const HERO_DAMAGE = { atkR: [48, 14], atkD: [58, 19], finH: [106, 38], finJ: [122, 45], spin: [64, 24], m360h:[80,30], m360l:[62,26], mBack:[44,16], mDown:[96,36], mHoriz:[70,24], mKick:[30,40], mLunge:[56,18], mRunJump:[130,50] , axeThrow: [55, 18], axeThrowH: [92, 34], axeRip: [18, 8], axeRecall: [40, 14] };   // spin: per cut, it cuts twice
   const TUNING = { scale: .87, radius: .98, phaseAt: .5, activate: 10.1, pause: .32, enragedPause: .18,
     arenaRadius: 16.5, hearingRadius: 17, staggerGrace: 3.25, standOffset: -4.5, save: 'sin:irkalla-covenant:v1' };
   // m/s. authored = planted-foot speed of each loop at TUNING.scale (Run_Forward 1.98, Walk_Forward .66,
@@ -512,7 +512,9 @@
         alive: () => phase === 'active' && !!vitals.state.health,
         volumes: () => refresh(bossVolumes, nodes),
         validate: canContact,
-        onHit: playerHit
+        onHit: playerHit,
+        // round 6: the bone a thrown axe rides when it bites into this volume (the volume's own start node)
+        node: region => { const v = bossVolumes.find(x => x.name === region); return (v && nodes.get(v.start)) || actor; }
       });
       // round 2: Sîn's full moves and rage drive their own VFX (whirlwind ring, leap take-off, rage burst + aura)
       fighter.events.on('combat:finisher', e => { if (phase === 'active') { fx.heroMove?.(e.kind, e.phase, fighter.root.getWorldPosition(vector())); if (e.phase === 'impact' && e.kind === 'spin') cinematicBeat('spin'); } });
@@ -640,12 +642,12 @@
       const surface = result.kind === 'block' ? 'metal' : info.region === 'seal' ? 'spirit' :
         /torso|head|Arm/.test(info.region) ? 'armor' : 'flesh';
       localDirection(localVelocity, info.weaponVelocity || info.dir);
-      fx.impact(space.worldToLocal(contactLocal.copy(info.point)), {
+      if (!info.ranged) fx.impact(space.worldToLocal(contactLocal.copy(info.point)), {   // the thrown axe brings its own grounded impact (sin-axe-fx)
         surface, velocity: localVelocity, normal: localDirection(normal, info.dir),
         strength: (info.attack === 'finJ' ? 1.52 : info.heavy ? 1.28 : .85) * (1 + .4 * charge), moon: !info.foot, floor: stand.y,
         kind: critical ? 'critical' : charge > .6 ? 'charged' : info.counter ? 'counter' : undefined
       });
-      const knockdownHit = critical || (info.heavy && (charge >= .6 || /^(finH|finJ|mDown|mRunJump)$/.test(info.attack)));
+      const knockdownHit = critical || (info.heavy && (charge >= .6 || /^(finH|finJ|mDown|mRunJump|axeThrowH)$/.test(info.attack)));
       if (critical) {
         // the critical blow ends the break: the Guardian recovers from it, the window is spent
         emit('critical', result, info.attack);
