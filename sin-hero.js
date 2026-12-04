@@ -1093,7 +1093,7 @@
       ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => b.addEventListener(n, up));
       b.addEventListener('contextmenu', e => e.preventDefault());
     }
-    const KEYMAP = { KeyJ: 'light', KeyK: 'heavy', Space: 'dodge', KeyC: 'jump', KeyR: 'axe', KeyU: 'block', KeyF: 'interact', KeyG: 'rage', KeyQ: 'throw', KeyE: 'recall' };
+    const KEYMAP = { KeyJ: 'light', KeyK: 'heavy', Space: 'dodge', KeyC: 'jump', KeyR: 'axe', KeyU: 'block', KeyF: 'interact', KeyG: 'rage', KeyT: 'throw', KeyV: 'recall' };
     addEventListener('keydown', e => {
       st.keys[e.code] = true; const a = KEYMAP[e.code];
       if (a && !e.repeat && playing()) { st.held[a] = true; st.presses.push({ name: a, t: performance.now() / 1000 }); if (e.code === 'Space') e.preventDefault(); }
