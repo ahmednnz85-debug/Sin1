@@ -24,5 +24,6 @@
 /assets/مباني واكشاك.glb
 /assets/البنايات البعيدة.glb
 /assets/اثاث طريق اللاعودة.glb
+/assets/البوابات السبعة.glb
 /assets/خامات ارضية 22.PNG
 /assets/خامات الجبال 11.PNG

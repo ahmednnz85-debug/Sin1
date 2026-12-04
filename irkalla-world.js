@@ -32,6 +32,7 @@
    Classic script; reads window.THREE only inside mount(). */
 (function (root) {
   'use strict';
+  const SevenGates = root.SinIrkallaU5 || (typeof module === 'object' ? require('./irkalla-u5.js') : null);
 
   // ============================================================================ plan
   const WORLD = Object.freeze({ name: 'Irkalla_World', minX: -1200, maxX: 600, minZ: -2000, maxZ: 0,
@@ -529,7 +530,9 @@
     const gates = ['G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7'].map((id, k) => {
       const [x, y, z] = AUTHORED_ANCHOR[id];
       const yaw = pathDirection(GATE_ROUTE, [x, y, z]);         // passage axis (gate local +Z along the route)
-      const W = GATE.width / 2, D = GATE.depth / 2, side = (W - GATE.openW / 2) / 2, off = GATE.openW / 2 + side;
+      const W = GATE.width / 2, D = SevenGates ? 3.9 : GATE.depth / 2;
+      const opening = SevenGates ? SevenGates.dimensions(k+1).opening-.20 : GATE.openW/2;
+      const side = (W-opening)/2, off = opening+side;
       for (const sgn of [-1, 1]) {
         const [ox, oz] = rot(yaw, sgn * off, 0);
         block.solids.push(obb(x + ox, z + oz, side, D, yaw, y - 2, y + GATE.height, id + '-pylon'));
@@ -651,9 +654,9 @@
   }
   // District colliders (simplified, independent of the detailed meshes): vertical cylinders { x, z, r, y0, y1 }.
   // Registered as data when a district is created, so collision exists before (and without) its visuals.
-  const DISTRICT_SOLIDS = [], U4_BOXES = [], SOLID_SETS = [PLAN.solids,U4_BOXES];
+  const DISTRICT_SOLIDS = [], U4_BOXES = [], U5_BOXES = [], SOLID_SETS = [PLAN.solids,U4_BOXES,U5_BOXES];
   function addSolids(list) { for (const c of list) DISTRICT_SOLIDS.push(c); }
-  function clearSolids() { DISTRICT_SOLIDS.length = 0; U4_BOXES.length = 0; }
+  function clearSolids() { DISTRICT_SOLIDS.length = 0; U4_BOXES.length = 0; U5_BOXES.length = 0; }
   function solidHit(x, z, feet, radius) {
     for (const c of DISTRICT_SOLIDS) {
       if (c.y0 >= feet + 1.9 || c.y1 <= feet + 0.08) continue;
@@ -682,7 +685,7 @@
       const s = slopeGrid(grid, x, z);
       if (s > MAX_SLOPE && !(slopeGrid(grid, px, pz) > MAX_SLOPE && s <= slopeGrid(grid, px, pz))) return 'slope';
     }
-    if (solidHit(x, z, to.y, radius)) return 'solid';
+    if (solidHit(x, z, to.y, radius) || grid.u5LeafHit?.(x,z,to.y,radius)) return 'solid';
     return null;
   }
   // Allow an alongside berth while retaining the wider bank probes for clearance in shallow water.
@@ -719,12 +722,14 @@
   // through the sealed-chapter loader (PalaceInterior.enterR3Direct), the same loader as the gate crossing.
   // The Kurnugi block's spawns are authored (phase 01 frame) and moved with it.
   const inKurnugi = ([x, y, z], yaw) => { const [X, Z] = KURNUGI.toKingdom(x, z); return [[X, y, Z], yaw + KURNUGI.yaw]; };
+  const gateApproachSpawn = [700,21,-1003], firstGate = AUTHORED_ANCHOR.G1;
   const AREAS = [
     ['U2_ReturnlessRoad', 'طريق اللاعودة', 'Road of No Return', [0, 40, -14], Math.PI],
     ['U3_HuburRiver', 'نهر هوبور', 'Hubur River', null, 0],
     ['U4_Kurnugi', 'أرض اللاعودة (كورنوغي)', 'Kurnugi, Land of No Return',
       ...inKurnugi([AUTHORED_ANCHOR.U4[0] - 26.6, AUTHORED_ANCHOR.U4[1], AUTHORED_ANCHOR.U4[2] - 36.3], Math.atan2(44, 60))],
-    ['U5_SevenGates', 'البوابات السبع', 'The Seven Gates', ...inKurnugi([700, 21, -1003], -2.1)],
+    ['U5_SevenGates', 'البوابات السبع', 'The Seven Gates', ...inKurnugi(gateApproachSpawn,
+      Math.atan2(firstGate[0]-gateApproachSpawn[0],firstGate[2]-gateApproachSpawn[2]))],
     ['U6_JudgmentDais', 'منصة القضاء', 'Judgment Dais', ...inKurnugi([860, 52, -262], 0)],
     ['U7_Ganzir', 'قصر غانزير', 'Ganzir Palace', ...inKurnugi([990, 58, -160], Math.PI / 2)]
   ];
@@ -1014,20 +1019,7 @@
     function mesh(name, geo, mat) { const m = new T.Mesh(geo, mat); m.name = name; return m; }
     function buildStructures() {
       const L = PLAN.landmarks;
-      // gates: one shared core geometry (two pylons + lintel), instanced seven times; side walls merged
-      const W = GATE.width / 2, D = GATE.depth / 2, side = (W - GATE.openW / 2) / 2, off = GATE.openW / 2 + side;
-      const core = merge([
-        boxGeo(obb(-off, 0, side, D, 0, -2, GATE.height)), boxGeo(obb(off, 0, side, D, 0, -2, GATE.height)),
-        boxGeo(obb(0, 0, GATE.openW / 2, D * 0.9, 0, GATE.openH, GATE.height - 1)),
-        boxGeo(obb(0, 0, W + 1, D + 1, 0, GATE.height - 1, GATE.height + 1.5))
-      ]);
-      const gates = new T.InstancedMesh(core, materials.stone, L.gates.length);
-      gates.name = 'IRK_SevenGates';
       const mtx = new T.Matrix4();
-      L.gates.forEach((g, k) => gates.setMatrixAt(k, mtx.makeRotationY(g.yaw).setPosition(g.x, g.y, g.z)));
-      gates.computeBoundingSphere();
-      groups.structures.add(gates);
-      groups.structures.add(mesh('IRK_GateWalls', merge(L.gates.flatMap(g => g.walls.map(boxGeo))), materials.dark));
       // dais, ramps, seats
       const d = L.dais;
       const disc = new T.CylinderGeometry(d.r, d.r + 0.6, d.top - d.y + 1, 40, 1);
@@ -1635,7 +1627,10 @@
       restoreBoatPose: () => pose?.restore(),
       gateActive: () => boat.sailing,                     // Sîn's own movement is locked while sailing
       gateApproach: () => false,
-      preview({ show }) { show(rootNode, true); },
+      preview({ show,camera }) {
+        show(rootNode,true);
+        if (camera) for (const d of districts) d.preview?.(camera);
+      },
       // test lighting only: the cavern sky of Irkalla, distance fog to the horizon ring
       // until the kingdom sky has loaded (ready()), a neutral dusk; the sky then replaces it
       applyEnvironment(scene) {
@@ -1694,6 +1689,12 @@
           U4_BOXES.push(...u4.boxes);
           grid.u4Floor = u4.floorAt;
           districts.push(u4);
+        }
+        const u5 = SevenGates?.create(T,{grid,material:()=>materials.terrain,root:rootNode,renderer:()=>renderer});
+        if (u5) {
+          U5_BOXES.push(...u5.boxes);
+          grid.u5LeafHit = u5.hits;
+          districts.push(u5);
         }
         // the kingdom sky (shared by every Irkalla area) and the light it implies
         const Atmos = root.SinIrkallaAtmosphere;
@@ -1767,6 +1768,7 @@
         stream(sp[0], sp[2], 0, true);
         updateDistricts(sp[0], sp[2]);
         if (u4 && U4.within(ANCHOR.U4,sp[0],sp[2])) await u4.ready();
+        if (u5 && u5.distance(sp[0],sp[2]) < 130) await u5.ready();
         shadowCtl?.follow(...stage.spawn);                // stage space = the envelope's local space
         rootNode.updateMatrixWorld(true);
         return stats;

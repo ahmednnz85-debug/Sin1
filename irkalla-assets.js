@@ -64,6 +64,45 @@
     textures.forEach(t => t.dispose());
   }
 
+  // Kurnugi and the Seven Gates use the same immutable source meshes and texture atlas.
+  const CITY_MODELS = { walls:'assets/اسوار ارض اللاعوده.glb', furniture:'assets/اثاث ارض اللاعودة.glb' };
+  function cityModel(T, renderer, name) {
+    return acquire('city-'+name, async () => {
+      const loader = await gltfLoader(T,renderer);
+      const value = await loader.loadAsync(url(CITY_MODELS[name]));
+      value.scene.updateMatrixWorld(true);
+      return { value, dispose:()=>disposeScene(value.scene) };
+    });
+  }
+  function cityReliefs(T) {
+    return acquire('city-reliefs',async()=>{
+      const value = await new T.TextureLoader().loadAsync(url('assets/نقوش ارض اللاعودة.JPG'));
+      value.colorSpace = T.SRGBColorSpace;
+      value.anisotropy = 4;
+      return { value,dispose:()=>value.dispose() };
+    });
+  }
+  function cityAtlas(T) {
+    return acquire('city-atlas',async()=>{
+      const loader = new T.ImageLoader();
+      const [a,b] = await Promise.all(['assets/خامات ارضية اللاعودة.JPG','assets/خامات ارضية اللاعوده 2.JPG']
+        .map(asset=>loader.loadAsync(url(asset))));
+      const w = Math.max(a.width,b.width), h = a.height+b.height;
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(a,0,0);
+      ctx.drawImage(b,0,a.height);
+      const texture = new T.CanvasTexture(canvas);
+      texture.name = 'U4_U5_GroundAtlas';
+      texture.colorSpace = T.SRGBColorSpace;
+      texture.anisotropy = 8;
+      texture.minFilter = T.LinearMipmapLinearFilter;
+      const value = { texture, soil:[a.width/w,a.height/h,0,b.height/h], paving:[b.width/w,b.height/h,0,0] };
+      return { value,dispose:()=>texture.dispose() };
+    });
+  }
+
   // ---------------------------------------------------------------- terrain layers
   function terrainLayers(T, renderer) {
     return acquire('terrain-layers', async () => {
@@ -202,5 +241,5 @@
     });
   }
 
-  root.SinIrkallaAssets = { acquire, release, stats, decoder, gltfLoader, terrainLayers, kit, kitMeta, props, scanPalette, collect };
+  root.SinIrkallaAssets = { acquire, release, stats, decoder, gltfLoader, cityModel, cityReliefs, cityAtlas, terrainLayers, kit, kitMeta, props, scanPalette, collect };
 })(typeof window !== 'undefined' ? window : globalThis);

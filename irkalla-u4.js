@@ -15,11 +15,6 @@
    the temple stair, the road from mooring E arrives from -v. */
 (function (root) {
   'use strict';
-  const MODEL = 'assets/اثاث ارض اللاعودة.glb';
-  const WALLS = 'assets/اسوار ارض اللاعوده.glb';
-  const GROUND = 'assets/خامات ارضية اللاعودة.JPG';
-  const PAVING = 'assets/خامات ارضية اللاعوده 2.JPG';
-  const RELIEFS = 'assets/نقوش ارض اللاعودة.JPG';
   // The city's axis: authored (phase 01) at atan2(44, 60), turned with the Kurnugi block, which irkalla-world.js moves
   // as one unit (its region root transform); the world loads first.
   const World = root.SinIrkalla || (typeof module === 'object' && module.exports ? require('./irkalla-world.js') : null);
@@ -712,36 +707,6 @@
     m.customProgramCacheKey = () => 'u4-reliefs-v1';
   }
 
-  function disposeImported(scene) {
-    const materials = new Set(), geometry = new Set(), textures = new Set();
-    scene.traverse(o => {
-      if (o.geometry) geometry.add(o.geometry);
-      if (o.material) for (const m of [o.material].flat()) materials.add(m);
-    });
-    for (const m of materials) {
-      for (const v of Object.values(m)) if (v?.isTexture) textures.add(v);
-      m.dispose();
-    }
-    for (const g of geometry) g.dispose();
-    for (const t of textures) t.dispose();
-  }
-
-  // Two photographs stacked in one texture (the first over the second), each one's place in it as UV scale and
-  // offset (flipY, as the images were): [sx, sy, ox, oy]
-  function stackImages(T, top, bottom) {
-    const a = top.image, b = bottom.image, W = Math.max(a.width, b.width), H = a.height + b.height;
-    const canvas = document.createElement('canvas');
-    canvas.width = W; canvas.height = H;
-    const g = canvas.getContext('2d');
-    g.drawImage(a, 0, 0);
-    g.drawImage(b, 0, a.height);
-    const texture = new T.CanvasTexture(canvas);
-    texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = 8;
-    texture.minFilter = T.LinearMipmapLinearFilter; texture.generateMipmaps = true;
-    texture.name = 'U4_GroundAtlas';
-    return { texture, soil: [a.width / W, a.height / H, 0, b.height / H], paving: [b.width / W, b.height / H, 0, 0] };
-  }
-
   function create(T, ctx) {
     const I = root.SinIrkalla, a = I.ANCHOR.U4, group = new T.Group();
     group.name = 'U4_Kurnugi_City';
@@ -751,7 +716,6 @@
     const assets = root.SinIrkallaAssets;
     const state = { phase: 'idle', placements: city.pieces.length, houses: city.houses, rocks: rocks.length, triangles: 0, draws: 0,
       batches: 0, shown: 0, casting: 0, rockLOD: [], error: null };
-    const url = src => root.__sinAsset ? root.__sinAsset(src) : src;
     const lightDirection = [S, C];
     const samples = [], rockBatches = [], sets = [], held = [];
     const scanNames = [...new Set(rocks.map(([name]) => name))];
@@ -775,7 +739,6 @@
       group.removeFromParent();
       for (const o of group.children) if (o.isInstancedMesh) o.dispose();
       group.clear();
-      for (const m of models) disposeImported(m);
       for (const t of textures) t.dispose();
       for (const key of held.splice(0)) assets.release(key);
       rockBatches.length = 0;
@@ -785,24 +748,22 @@
     async function load() {
       state.phase = 'loading';
       state.error = null;
-      const renderer = ctx.renderer(), loader = await assets.gltfLoader(T, renderer);
+      const renderer = ctx.renderer();
       if (disposed) return;
-      const image = new T.TextureLoader();
       const hold = (key, promise) => { held.push(key); return promise; };
       const results = await Promise.allSettled([
-        loader.loadAsync(url(MODEL)), loader.loadAsync(url(WALLS)),
-        image.loadAsync(url(GROUND)), image.loadAsync(url(PAVING)), image.loadAsync(url(RELIEFS)),
+        hold('city-furniture', assets.cityModel(T, renderer, 'furniture')),
+        hold('city-walls', assets.cityModel(T, renderer, 'walls')),
+        hold('city-atlas', assets.cityAtlas(T)),
+        hold('city-reliefs', assets.cityReliefs(T)),
         hold('terrain-layers', assets.terrainLayers(T, renderer)),
         ...scanNames.map(name => hold('kit:' + name, assets.kit(T, renderer, name)))
       ]);
-      const [model, walls, ground, paving, reliefs, layers, ...kits] = results;
+      const [model, walls, atlas, reliefs, layers, ...kits] = results;
       models = [model.value?.scene, walls.value?.scene].filter(Boolean);
-      textures = [ground.value, paving.value, reliefs.value].filter(Boolean);
       if (disposed || !active) { clear(); if (!disposed) state.phase = 'idle'; return; }
       const failure = results.find(r => r.status === 'rejected');
       if (failure) throw failure.reason;
-      for (const t of textures) { t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; }
-      for (const m of models) m.updateMatrixWorld(true);
       const find = name => { for (const m of models) { const o = m.getObjectByName(name); if (o) return o; } return null; };
       const matrix = new T.Matrix4(), rotation = new T.Quaternion(), tilt = new T.Quaternion(), position = new T.Vector3(), sizing = new T.Vector3(), euler = new T.Euler();
       // one instanced batch per template mesh: every placement of a piece in one draw, culled per placement
@@ -896,10 +857,7 @@
       planMap.wrapS = planMap.wrapT = T.ClampToEdgeWrapping; planMap.colorSpace = T.NoColorSpace; planMap.needsUpdate = true;
       planMap.name = 'U4_GroundPlan';
       textures.push(planMap);
-      // the soils and the pavements in one texture (the terrain's program keeps within a phone's 16 samplers)
-      const stack = stackImages(T, ground.value, paving.value);
-      textures.push(stack.texture);
-      for (const t of [ground.value, paving.value]) { t.dispose(); textures.splice(textures.indexOf(t), 1); }
+      const stack = atlas.value;
       ctx.material().userData.setU4Ground?.({ atlas: stack.texture, soil: stack.soil, paving: stack.paving, plan: planMap, planRect: mask.rect,
         medallions: city.ground.medallions, courts: city.ground.courts, origin: a, direction: lightDirection, layers: layers.value });
       group.updateMatrixWorld(true);
