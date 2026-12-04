@@ -2951,7 +2951,8 @@
         throw: yaw => startThrow(yaw), recall: () => startRecall(false), snapHome,
         debug: () => ({ state: TH.state, anim: TH.anim ? { t: +S.axThrow.time.toFixed(3), released: TH.anim.released, charging: TH.anim.charging, charge: +TH.anim.charge.toFixed(2) } : null,
           heavy: TH.heavy, seat: weapon.seat, weapon: weapon.state, parent: axe.parent && (axe.parent.isScene ? 'scene' : axe.parent.name), region: TH.region, surface: TH.surface,
-          pos: axe.getWorldPosition(new T.Vector3()).toArray().map(v => +v.toFixed(2)), dist: TH.dist != null ? +TH.dist.toFixed(2) : null, layers: { throw: +(S.axThrow?.u || 0).toFixed(2), recall: +(S.axRecall?.a || 0).toFixed(2) }, ms: +TH.ms.toFixed(3),
+          pos: axe.getWorldPosition(new T.Vector3()).toArray().map(v => +v.toFixed(2)),
+          head: axe.localToWorld(thCM.clone()).toArray().map(v => +v.toFixed(2)), dist: TH.dist != null ? +TH.dist.toFixed(2) : null, layers: { throw: +(S.axThrow?.u || 0).toFixed(2), recall: +(S.axRecall?.a || 0).toFixed(2) }, ms: +TH.ms.toFixed(3),
           stats: { ...TH.stats }, last: TH.last, fx: fx ? fx.stats() : null }) },
       combat: {
         state: () => dead ? 'death' : combat.act ? combat.act.key : combat.dodge ? 'dodge' : combat.react ? (combat.react.rage ? 'rage' : combat.react.heavy ? 'knockdown' : 'stagger') : tNow < combat.stun ? 'flinch' : combat.blocking ? 'block' : 'none',

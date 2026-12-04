@@ -36,12 +36,15 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
   let n = 0; const shot = async tag => { const f = `${OUT}/${String(n++).padStart(2, '0')}_${tag}.jpg`; await p.screenshot({ path: f, type: 'jpeg', quality: 86, timeout: 120000 }).catch(() => null); return f; };
   // close-up evidence: freeze the sim, render the scene from a lens placed at the axe, screenshot, release
   const closeShot = async (tag, mode) => {
-    await p.evaluate(mode => { const g = window.SinDevHub.game(), d = window.__sinHero().axe.debug(), cam = g.camera.clone();
-      const a = new THREE.Vector3().fromArray(d.last && d.last.embed && d.last.embed.point && mode !== 'hero' ? d.last.embed.point : d.pos), h = g.hero().position;
+    await p.evaluate(({ mode, tag }) => { const g = window.SinDevHub.game(), d = window.__sinHero().axe.debug(), cam = g.camera.clone();
+      const h = g.hero().position;
+      // aim at the embedded axe head when it is stuck in something, else at Sîn
+      const stuck = (d.state === 'embedded' || d.state === 'recalling') && d.head;
+      const a = new THREE.Vector3().fromArray(stuck ? d.head : h.toArray());
       let off;
       const heroSide = new THREE.Vector3(h.x - a.x, 0, h.z - a.z).normalize();
       if (mode === 'wall' && d.last && d.last.embed && d.last.embed.normal && Math.abs(d.last.embed.normal[1]) < .7) { const n = new THREE.Vector3().fromArray(d.last.embed.normal); if (n.dot(heroSide) < 0) n.negate();   // the side the axe came from
-        const side = new THREE.Vector3(-n.z, 0, n.x); if (side.dot(heroSide) < 0) side.negate(); off = n.multiplyScalar(2.0).addScaledVector(side, 1.6); off.y += .35; off.y += .35; }
+        const side = new THREE.Vector3(-n.z, 0, n.x); if (side.dot(heroSide) < 0) side.negate(); off = n.multiplyScalar(1.3).addScaledVector(side, 1.1); off.y += .3; }
       else if (mode === 'hero') { const f = new THREE.Vector3(Math.sin(window.SinDevHub.game().yaws()[0]), 0, Math.cos(window.SinDevHub.game().yaws()[0])); a.set(h.x, h.y + 1.35, h.z); off = f.multiplyScalar(2.3).add(new THREE.Vector3(f.z * 1.2, .25, -f.x * 1.2)); }
       else { const side = new THREE.Vector3(-heroSide.z, 0, heroSide.x); off = heroSide.multiplyScalar(1.3).addScaledVector(side, 1.3); off.y += .3; }
       if (/^hand/.test(mode)) {   // close-up of Sîn's right hand: from his right side, front-right, or back-right
@@ -56,9 +59,11 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
       { const want = a.clone().add(off); const dirv = want.clone().sub(a); const len = dirv.length(); dirv.normalize(); const objs = [];
         g.scene.traverse(m => { if (m.isMesh && !m.isSkinnedMesh && m.visible && m.name !== 'Axe' && !(m.name && /^(Sin|Sîn)/.test(m.name))) objs.push(m); });
         const rc = new THREE.Raycaster(a.clone().addScaledVector(dirv, 0.05), dirv, 0, len); const hit = rc.intersectObjects(objs, false).find(x => x.face);
-        if (hit && hit.distance < len) off.copy(dirv).multiplyScalar(Math.max(0.6, hit.distance - 0.25)); }
-      cam.position.copy(a).add(off); cam.lookAt(a); cam.fov = 50; cam.updateProjectionMatrix();
-      window.__axeHoldPrev = window.__holdSim; window.__holdSim = true; g.holdPresentation(() => g.renderer.render(g.scene, cam)); }, mode);
+        if (hit && hit.distance < len) off.copy(dirv).multiplyScalar(Math.max(/wall/.test(mode) ? 0.35 : 0.6, hit.distance - 0.25)); }
+      cam.position.copy(a).add(off); cam.lookAt(a); cam.fov = /wall/.test(mode) ? 36 : 50; cam.updateProjectionMatrix();
+      // record where the evidence camera ended up, to trace bad angles
+      window.__camLog = window.__camLog || []; window.__camLog.push([tag, a.toArray().map(v => +v.toFixed(2)), cam.position.toArray().map(v => +v.toFixed(2)), d.state, d.head]);
+      window.__axeHoldPrev = window.__holdSim; window.__holdSim = true; g.holdPresentation(() => g.renderer.render(g.scene, cam)); }, { mode, tag });
     await sleep(700);
     // the HUD and the boss bar are drawn over the canvas: hide them for the evidence frame
     await p.evaluate(() => { if (window.__hudHidden) return; window.__hudHidden = []; document.querySelectorAll('body *').forEach(e => { if (e.tagName === 'CANVAS' || e.querySelector('canvas')) return; const cs = getComputedStyle(e); if (cs.position === 'fixed' || cs.position === 'absolute') { window.__hudHidden.push([e, e.style.visibility]); e.style.visibility = 'hidden'; } }); });
@@ -84,7 +89,7 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
   await p.evaluate(() => window.PalaceInterior.encounter().lab.pause(true));   // the Guardian waits while the wall throw is checked
 
   // ---- 1. wall: nearest collider face at 4-14 m, away from the Guardian
-  const wall = await p.evaluate(() => { const g = window.SinDevHub.game(), h = g.hero().position, e = window.PalaceInterior.encounter(); const q = e.debug().guardianPosition;
+  let wall = await p.evaluate(() => { const g = window.SinDevHub.game(), h = g.hero().position, hp = [h.x, h.z], e = window.PalaceInterior.encounter(); const q = e.debug().guardianPosition;
     const gy = Math.atan2(q[0] - h.x, q[2] - h.z); let best = null;
     // a real wall: a visible, roughly vertical mesh face in front of the chest (and 0.6 m lower, for the arc)
     const rc = new THREE.Raycaster(), o = new THREE.Vector3(), dv = new THREE.Vector3(), objs = [];
@@ -92,7 +97,7 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
     const hit = (a, y) => { o.set(h.x, h.y + y, h.z); dv.set(Math.sin(a), 0, Math.cos(a)); rc.set(o, dv); rc.far = 22; const r = rc.intersectObjects(objs, false).find(x => x.face && x.object.name !== 'Axe' && x.object.name !== 'Sin'); if (!r) return null;
       const n = x => x.face.normal.clone().transformDirection(x.object.matrixWorld); const nn = n(r); return Math.abs(nn.y) < .5 ? r.distance : null; };
     for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; let off = Math.abs(Math.atan2(Math.sin(a - gy), Math.cos(a - gy))); if (off < 1.4) continue;
-      const d1 = hit(a, 1.6), d2 = d1 && hit(a, 2.2); if (d1 && d2 && d1 > 5 && d1 < 20 && Math.abs(d1 - d2) < .8 && (!best || d1 < best.d)) best = { a, d: +d1.toFixed(2) }; }
+      const d1 = hit(a, 1.6), d2 = d1 && hit(a, 2.2); if (d1 && d2 && d1 > 5 && d1 < 20 && Math.abs(d1 - d2) < .8 && (!best || d1 < best.d)) best = { a, d: +d1.toFixed(2), h: hp }; }
     return best; });
   // the Guardian walks the line to the column (and the aim's slight auto-aim picks him): put him well off it, on the side away from the wall
   const placed = await p.evaluate(a => { const g = window.SinDevHub.game(), h = g.hero().position, gp = window.PalaceInterior.encounter().debug().guardianPosition;
@@ -163,20 +168,20 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
   d = await ax();
   ok('distance auto-recall -> catch -> armed', autoR && caught2 && d.weapon === 'Equipped' && d.parent === 'Axe_RightHand_Socket', { ranDist: ran.dist, stats: d.stats, rip: d.stats.rips });
   // ---- 5. heavy throw (held), at the ground in front
-  // after the auto-recall run Sîn may stand 25 m from the Guardian: put him back 8 m from him, facing away from him
-  const hdir = await p.evaluate(() => { const g = window.SinDevHub.game(), h = g.hero().position, q = window.PalaceInterior.encounter().debug().guardianPosition;
-    const dx = h.x - q[0], dz = h.z - q[2], L = Math.hypot(dx, dz) || 1; h.x = q[0] + dx / L * 8; h.z = q[2] + dz / L * 8; return Math.atan2(dx, dz); });
-  await p.evaluate(a => window.SinDevHub.game().setFacing(a), hdir); await waitGame(.5);
-  // the combat camera keeps the Guardian in view (soft aim), which would bend the throw back onto him: release that lock for this check
-  await p.evaluate(() => window.__sinHero().combat.fight(null));
-  // ...and the encounter's over-the-shoulder camera frames the Guardian: move him far behind, out of every aim cone
-  const gp = await p.evaluate(a => { const h = window.SinDevHub.game().hero().position; let best = null; window.SinDevHub.game().scene.traverse(o => { if (!best && o.name === 'U1_Guardian_of_the_Covenant') best = o; });
-    if (!best) return 'no guardian node'; const w = best.getWorldPosition(new THREE.Vector3()); w.x = h.x - Math.sin(a) * 30; w.z = h.z - Math.cos(a) * 30; best.parent.worldToLocal(w); best.position.copy(w); return 'moved'; }, hdir);
-  console.log('guardian for heavy', gp);
-  await p.evaluate(a => window.SinDevHub.game().setFacing(a), hdir);
-  await waitGame(2.5);   // let the chase camera swing behind Sîn, so the camera aim points away from the Guardian too
-  { const c = await btn('throw'); await touch(5, c.x, c.y, 'start'); await waitGame(.75); await shot('heavy_charge'); await touch(5, 0, 0, 'end'); }
-  await until(() => window.__sinHero().axe.state() === 'embedded', null, 3); await waitGame(.1); await shot('heavy_embed');
+  // heavy throw at the same wall used by the first wall throw (the encounter camera frames the Guardian, so a throw "away
+  // from the Guardian" in open court was bent back toward him): go back to that spot, face the wall, let the camera settle
+  await p.evaluate(w => { const h = window.SinDevHub.game().hero().position; h.x = w.h[0]; h.z = w.h[1]; }, wall);
+  await p.evaluate(a => window.SinDevHub.game().setFacing(a), wall.a);
+  await waitGame(2.5);
+  // the encounter's over-the-shoulder camera keeps the Guardian framed (the player's view heading), so a button throw here
+  // goes at him: release the heavy throw with the wall heading through the same startThrow the button uses
+  await p.evaluate(a => window.__sinHero().axe.throw(a), wall.a);
+  // hold the throw button (outside its centre, the throw is already under way and the press is ignored) to charge it
+  { const c = await btn('throw'); await touch(5, c.x, c.y, 'start'); }
+  await waitGame(.75); await shot('heavy_charge'); await touch(5, 0, 0, 'end');
+  const hlog = []; for (let i = 0; i < 40; i++) { hlog.push(await p.evaluate(() => { const a = window.__sinHero().axe; return [a.state(), a.seat ? a.seat() : '']; })); await sleep(40); }
+  console.log('heavy states', JSON.stringify(hlog.map(x => x[0])));
+  await waitGame(.1); await shot('heavy_embed');
   d = await ax(); ok('heavy (held) throw', d.stats.heavy === 1 && d.state === 'embedded' && d.surface !== 'enemy', { state: d.state, surface: d.surface, last: d.last, guardian: await p.evaluate(() => window.PalaceInterior.encounter().debug().guardianPosition) });
   await tap('throw'); await until(() => window.__sinHero().axe.state() === 'none', null, 3);
   // ---- 6. frame-time sanity: game frames per wall second over the whole run vs a quiet stretch
@@ -189,5 +194,6 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
   ok('no console errors', errs.length === 0, errs.slice(0, 4));
   fs.writeFileSync(OUT + '/results.json', JSON.stringify({ results, stats: d.stats, fx: d.fx, errs }, null, 1));
   console.log(results.filter(r => r.pass).length + '/' + results.length + ' passed');
+  console.log('cam log', JSON.stringify(await p.evaluate(() => window.__camLog || [])));
   await b.close(); process.exit(results.every(r => r.pass) ? 0 : 1);
 })().catch(e => { console.error('ERR', e); process.exit(2); });
