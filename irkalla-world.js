@@ -1658,9 +1658,10 @@
         // U3 Hubur River: the corridor's ground layers, rock rows, ruins and mist, on the shown surface
         if (root.SinIrkallaU3 && Terrain) {
           const u2 = districts.find(d => d.id === 'U2');
+          const keepGatesClear = SevenGates?.exclusions(root.SinIrkalla);
           districts.push(root.SinIrkallaU3.create(T, { grid: visGrid, material: () => materials.terrain, root: rootNode, renderer: () => renderer,
             water: () => water, avoid: u2 ? u2.comp.photo : [],
-            excludes: U4 && ((x,z,pad) => U4.exclusion(ANCHOR.U4,x,z,pad)),
+            excludes: (x,z,pad) => U4?.exclusion(ANCHOR.U4,x,z,pad) || keepGatesClear?.(x,z,pad),
             scanRange: U4 && ((x,z) => lerp(2400,110,U4.lightWeight(ANCHOR.U4,x,z))) }));
         }
         if (U4 && visGrid.h !== grid.h) for (let j=0;j<NZ;j++) for (let i=0;i<NX;i++) {

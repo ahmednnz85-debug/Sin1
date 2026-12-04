@@ -36,3 +36,9 @@ test('U5 streams one gate per pack, retaining all authored hinge tracks and shar
     assert.deepEqual([g.x,g.y,g.z],I.ANCHOR[g.id]);
   }
 });
+
+test('U5 excludes imported river rock footprints from the gates without claiming the Hubur moorings', () => {
+  const exclude=U5.exclusions(I);
+  for (const g of I.PLAN.landmarks.gates) assert.equal(exclude(g.x,g.z),true,g.id);
+  for (const m of I.PLAN.landmarks.moorings) assert.equal(exclude(...m.shore),false,m.id);
+});

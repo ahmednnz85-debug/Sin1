@@ -23,6 +23,25 @@
     const sx = 36/w, sy = HEIGHT[index-1]/h, sz = 7.7/d;
     return { sx,sy,sz, opening:hinge*sx, sill, hinge };
   }
+  function exclusions(I) {
+    const gates=I.PLAN.landmarks.gates.map(g=>({...g,c:Math.cos(g.yaw),s:Math.sin(g.yaw)}));
+    const spine=I.PATHS.filter(p=>p.id.startsWith('U5-')).flatMap((p,i)=>i ? p.pts.slice(1) : p.pts.slice(2));
+    const segments=spine.slice(1).map(([x,z],i)=>{
+      const [ax,az]=spine[i], dx=x-ax,dz=z-az;
+      return {ax,az,dx,dz,len2:dx*dx+dz*dz};
+    });
+    return (x,z,pad=0)=>{
+      for (const g of gates) {
+        const dx=x-g.x,dz=z-g.z, u=dx*g.c-dz*g.s,v=dx*g.s+dz*g.c;
+        if (Math.hypot(Math.max(Math.abs(u)-19,0),Math.max(Math.abs(v)-24,0)) < pad+2) return true;
+      }
+      for (const {ax,az,dx,dz,len2} of segments) {
+        const sx=x-ax,sz=z-az,t=clamp((sx*dx+sz*dz)/len2,0,1);
+        if (Math.hypot(sx-t*dx,sz-t*dz)<11+pad) return true;
+      }
+      return false;
+    };
+  }
   function roadPlan(I,T) {
     const path = I.PATHS.filter(p=>p.id.startsWith('U5-')).flatMap((p,i)=>i ? p.pts.slice(1) : p.pts);
     const [x0,z0] = path.at(-1);
@@ -409,6 +428,6 @@
       dispose() { disposed=true; active=false; retire(); state.phase='disposed'; }
     };
   }
-  root.SinIrkallaU5={create,dimensions,roadPlan};
+  root.SinIrkallaU5={create,dimensions,exclusions,roadPlan};
   if (typeof module==='object') module.exports=root.SinIrkallaU5;
 })(typeof window!=='undefined'?window:globalThis);
