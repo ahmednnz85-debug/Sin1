@@ -1822,7 +1822,9 @@
     // a uniform grid over the geometry's local box: cell -> triangle indices (built in slices: { next } = resume point)
     function gridStep(g, deadline) {
       let G = COL.grids.get(g);
-      const pos = g.attributes.position, idx = g.index, n = (idx ? idx.count : pos.count) / 3;
+      const pos = g.attributes && g.attributes.position, idx = g.index;
+      if (!pos || !pos.array || (idx && !idx.array)) { COL.grids.set(g, false); return true; }   // CPU copy released after upload: brute force / skip
+      const n = (idx ? idx.count : pos.count) / 3;
       if (!G) {
         if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox, sz = bb.getSize(new T.Vector3());
         const c = Math.max(sz.x, sz.y, sz.z) / COL.cells || 1, dims = [Math.max(1, Math.ceil(sz.x / c)), Math.max(1, Math.ceil(sz.y / c)), Math.max(1, Math.ceil(sz.z / c))];
@@ -1846,7 +1848,8 @@
     function colWarm() {
       if (!COL.queue.length) return;
       const deadline = performance.now() + COL.budgetMs;
-      while (COL.queue.length && performance.now() < deadline) { if (gridStep(COL.queue[0], deadline)) COL.queue.shift(); }
+      try { while (COL.queue.length && performance.now() < deadline) { if (gridStep(COL.queue[0], deadline)) COL.queue.shift(); } }
+      catch (e) { const g = COL.queue.shift(); if (g) COL.grids.set(g, false); console.warn('[axe] collider grid', e); }
     }
     // the nearest front-facing triangle of a big mesh on the segment from -> from + dir * far (world), via its grid
     function gridRay(o, G, from, dir, far, best) {
@@ -1881,7 +1884,7 @@
       thRay.set(from, dir); thRay.far = far; thHits.length = 0;
       const best = thBest; best.o = null; best.d = Infinity;
       for (let i = 0; i < COL.list.length; i++) {
-        const e = COL.list[i], o = e.o; if (!o.visible || !o.parent) continue;
+        const e = COL.list[i], o = e.o; if (!o.visible || !o.parent || !o.geometry || !o.geometry.attributes.position || !o.geometry.attributes.position.array) continue;
         const bs = o.isInstancedMesh ? o.boundingSphere : o.geometry.boundingSphere; if (!bs) continue;
         thSph.copy(bs).applyMatrix4(o.matrixWorld);
         // segment vs sphere: the closest point of the segment to the centre within the radius
