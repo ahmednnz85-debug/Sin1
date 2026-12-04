@@ -115,6 +115,14 @@ test('structures: seven gates 36 × 26 × 10 (opening 14 × 19), dais Ø30 × 2 
   assert.equal(P.parts,undefined,'procedural exterior no longer part of the plan');
 });
 
+test('Ganzir terrain meets the raised wing foundations and preserves the lower arrival', () => {
+  const U7 = I.AUTHORED_ANCHOR.U7;
+  const field = (u,v)=>I.heightAt(...I.KURNUGI.toKingdom(U7[0]+I.PALACE.entranceOffset+v,U7[2]+u));
+  assert.ok(Math.abs(field(0,-22.15)-58)<.2,'lower stair landing');
+  assert.ok(field(20,8)>64,'terrain under the model wings');
+  assert.ok(Math.abs(field(70,8)-58)<.2,'outside U7 footing');
+});
+
 // The full 4 m grid (the game's own collision field) is built once for the remaining checks.
 const grid = I.createGrid();
 I.fillRows(grid, 0, grid.nz);

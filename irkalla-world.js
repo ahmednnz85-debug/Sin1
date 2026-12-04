@@ -425,10 +425,20 @@
   })();
   // how much of the Kurnugi block's own land a kingdom point takes (1 inside its footprint, 0 away from it)
   function kurnugiWeight(x, z) { const [ax, az] = KURNUGI.toAuthored(x, z); return 1 - sstep(FOOT.inner, FOOT.outer, FOOT.at(ax, az)); }
+  // The source's wings stand higher than its lowest stair. Grade only the
+  // soil at the U7 footprint so the side walls have a footing and the sill
+  // stays aligned with the unmodified U6 trail.
+  function ganzirFooting(x,z) {
+    const [ax,,az] = AUTHORED_ANCHOR.U7;
+    const v = x - ax - PALACE.entranceOffset, u = Math.abs(z-az);
+    if (v < -14 || v > 36 || u > 36) return 0;
+    const front = lerp(2,-8,sstep(5,14,u));
+    return 6.45 * sstep(front-5,front+3,v) * (1-sstep(28,36,v)) * (1-sstep(28,36,u));
+  }
   function landAt(x, z) {
     const [ax, az] = KURNUGI.toAuthored(x, z), w = 1 - sstep(FOOT.inner, FOOT.outer, FOOT.at(ax, az));
     if (w <= 0) return landKingdom(x, z);
-    if (w >= 1) return landAuthored(ax, az);
+    if (w >= 1) return landAuthored(ax, az) + ganzirFooting(ax,az);
     const a = landAuthored(ax, az), open = landOpen, k = landKingdom(x, z);
     landOpen += (open - landOpen) * w;
     return k + (a - k) * w;
