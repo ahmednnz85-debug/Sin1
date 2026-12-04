@@ -143,11 +143,11 @@ test('the weapon has an explicit persistence and frustum-culling regression guar
   assert.match(source, /computeBoundingSphere/);
 });
 
-test('main and lab cameras retain the pre-PR63 framing and have no combat camera effects', () => {
+test('main gameplay uses the central director and the lab keeps its independent framing', () => {
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const lab = fs.readFileSync(path.join(root, 'tests/hero-lab.html'), 'utf8');
   assert.match(index, /CAM_VFOV=42,CAM_LOOK=1\.18,CAM_DIST=3\.45,CAM_PITCH=0\.22/);
-  assert.match(index, /want\.set\(hx-Math\.sin\(yaw\)\*cp\*dist,hy\+Math\.sin\(pitch\)\*dist/);
+  assert.match(index, /cameraDirector\.follow\(rigOptions\)/);
   assert.doesNotMatch(index, /dEff=dist|camShake|hero\.camera\.shake|hero\.camera\.out|hero\.camera\.roll/);
   assert.doesNotMatch(lab, /hero\.camera\.combat|hero\.camera\.out|hero\.camera\.roll/);
   assert.match(fs.readFileSync(path.join(root, 'sin-hero.js'), 'utf8'), /innerWidth \* 0\.48/);
@@ -169,9 +169,10 @@ test('directional walk: the body keeps the camera heading, the clip and the root
   assert.match(src, /sx = loco\.vx \* dt \+ rmX;/);
   // the game passes the live camera yaw; auto-follow only while running, never while strafing, so the input frame is stable
   assert.match(html, /viewYaw:yaw/);
-  // round 3 smart follow: running inside the stick's forward cone only; idle recentring after a pause, never the long way
-  assert.match(html, /if\(!camManual&&!liveBasis&&run&&fwdCone>0\)/);
-  assert.match(html, /else if\(!camManual&&!liveBasis&&!moving&&stickIdleT>\.8&&Math\.abs\(d\)<1\.75&&!hr\.strafe\)/);
+  // The camera can ease ahead, but the stick basis changes only when the
+  // player re-aims it or uses the camera input. Its orbit never writes the motor direction.
+  assert.match(html, /forwardIntent=mag>=SinHero.CONFIG.STICK.dead\?Math.max\(0,1-Math.abs\(stickAng\)/);
+  assert.match(html, /if \(manualYawChanged \|\| ctrlStick === null \|\| Math.abs\(da\) > .35\)/);
   // debug HUD is opt-in (?debugLoco=1) and never runs otherwise
   const dbg = fs.readFileSync(path.join(root, 'loco-debug.js'), 'utf8');
   assert.match(dbg, /debugLoco/);

@@ -1363,6 +1363,16 @@
     function locked() {
       return LOCKED.has(phase);
     }
+    const framedGuardian = new T.Vector3(), framedEncounter = {target:framedGuardian,locked:false};
+    function cameraFrame(hero) {
+      if (phase !== 'active' && phase !== 'phase') return null;
+      actor.getWorldPosition(framedGuardian);
+      const range = Math.hypot(hero.x-framedGuardian.x,hero.z-framedGuardian.z);
+      if (range >= TUNING.hearingRadius) return null;
+      framedGuardian.y += 1.95 + Math.max(0,1-range/7)*.8;
+      framedEncounter.locked = lockOn;
+      return framedEncounter;
+    }
     function frameCamera(camera, hero, dt, manual, follow, clipCamera) {
       fx.camera?.(camera);
       if (!fighter || phase === 'lost') return false;
@@ -1489,7 +1499,7 @@
         const view = phase === 'active' && distance > TUNING.hearingRadius ? 'dormant' : phase;
         hud.update(dt, view, fighter.vitals, vitals, selected, objective, lockOn);
       },
-      locked, skip, frameCamera, cameraYaw: () => ots.w > .5 && ots.yaw !== null ? ots.yaw : null,
+      locked, skip, frameCamera, cameraFrame, cameraYaw: () => ots.w > .5 && ots.yaw !== null ? ots.yaw : null,
       cameraBox(x, z) {
         if (BODILESS.has(phase)) return null;
         const p = actor.getWorldPosition(bossWorld);

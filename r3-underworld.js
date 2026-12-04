@@ -793,8 +793,8 @@
         new T.Vector3(Math.min(0, -side * 1.306), 0, -.205),
         new T.Vector3(Math.max(0, -side * 1.306), 3.86, .171)
       ));
-      const cameraBounds = new T.Box3();
-      const cameraBoxes = hinges.map(() => ({ _wing: true }));
+      const cameraBounds = new T.Box3(), lensBoxCenter = new T.Vector3();
+      const cameraBoxes = hinges.map(() => ({ _wing: true, tag: 'Irkalla gate leaf' }));
       let needsCameraBoxes = true;
       const facing = Math.PI / 2;
       let hands, elapsed = 0;
@@ -905,8 +905,16 @@
         if (needsCameraBoxes) {
           model.updateWorldMatrix(true, true);
           hinges.forEach((hinge, i) => {
-            const { min, max } = cameraBounds.copy(slabs[i]).applyMatrix4(hinge.matrixWorld);
-            Object.assign(cameraBoxes[i], { minx: min.x, miny: min.y, minz: min.z, maxx: max.x, maxy: max.y, maxz: max.z });
+            const matrix=hinge.matrixWorld, m=matrix.elements, slab=slabs[i];
+            const { min, max } = cameraBounds.copy(slab).applyMatrix4(matrix);
+            slab.getCenter(lensBoxCenter).applyMatrix4(matrix);
+            const sx=Math.hypot(m[0],m[2]), sz=Math.hypot(m[8],m[10]);
+            Object.assign(cameraBoxes[i], {
+              cameraOBB:sx>0 && sz>0 && Math.abs(m[1])+Math.abs(m[9])<.001,
+              c:m[0]/sx,s:-m[2]/sx,cx:lensBoxCenter.x,cz:lensBoxCenter.z,
+              hx:(slab.max.x-slab.min.x)*sx*.5,hz:(slab.max.z-slab.min.z)*sz*.5,
+              minx:min.x,miny:min.y,minz:min.z,maxx:max.x,maxy:max.y,maxz:max.z
+            });
           });
           needsCameraBoxes = false;
         }

@@ -70,3 +70,23 @@ test('CPU drain runs every frame while the palace or a wing is streaming', () =>
   assert.match(src, /const interval = \(busy \|\| R\.__sinCpuRelFrames < 180\) \? 0 : 2000/);
   assert.match(src, /ImageBitmaps arrive faster than the drain/);
 });
+
+test('cinematic settings boot and provide a field-of-view preference without writing the lens', async () => {
+  const THREE = await import('../vendor/three/build/three.module.js');
+  const window = { THREE };
+  const prefs = new Map();
+  vm.runInNewContext(src, {
+    window, THREE, URLSearchParams, location: { search: '' },
+    navigator: { userAgent: '', hardwareConcurrency: 8 },
+    localStorage: {
+      getItem: key => prefs.get(key),
+      setItem: (key, value) => prefs.set(key, value)
+    }
+  });
+  const gfx = window.SinGfx;
+  const first = gfx.preferredFov(16/9, false);
+  assert.equal(first, gfx.vfov(16/9));
+  gfx.setFov(86);
+  assert.ok(gfx.preferredFov(16/9, false) > first);
+  assert.equal(gfx.preferredFov(16/9, true), 42);
+});

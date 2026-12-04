@@ -4703,6 +4703,7 @@
     ctx.setFacing(facing);
     stage.update(...arrival);
     followCamera(ctx.camera, ctx.hero, facing, FOLLOW_PITCH, FOLLOW_DIST, 0.016, true, true);
+    ctx.commitCamera?.(ctx.camera);
     const warmup = window.SinZoneStreamer?.prepareRender;
     if (warmup) memory.prewarm = await warmup(THREE, ctx.renderer, ctx.scene, ctx.camera, {
       roots: [envelope, ctx.hero, ...(stage.encounter?.()?.prepare || [])],
@@ -4765,10 +4766,11 @@
 
   // The black frame is the lift's one-way chapter boundary. Keep the
   // same position relative to the cabin and the same player instance.
-  let r3LiftVeil = null;
+  let r3LiftVeil = null, r3Riding = false;
   function tickR3Lift(dt, ctx) {
     const p = ctx.hero.position;
     const ride = r3Stage.lift?.(p.x - portalX, p.y - floorY, p.z - portalFront, dt);
+    r3Riding = !!ride;
     if (!ride) return false;
     if (ride.fade > 0 && !r3LiftVeil) {
       r3LiftVeil = document.createElement('div');
@@ -4815,7 +4817,6 @@
   }
 
   function tick(dt, ctx) {
-    rig.idle++; // frames since the camera rig last ran (a re-entry snaps instead of swinging)
     try {
       if (inR3()) { lastContext = ctx; lastDt = dt; tickR3(dt, ctx); return; }
       if (state === 'DONE') {
@@ -5336,17 +5337,12 @@
   // jambs, columns, lions, plants) is a full obstacle.
   const CAM_RADIUS = 0.3;      // clearance kept around the lens (m)
   const CAM_PIVOT = 1.18;      // look height; matches index.html CAM_LOOK so the body stays framed
-  const CAM_MIN = 0.35;        // closest the lens may get to the pivot (m)
-  const CAM_OUT = 2.4;         // ease-out rate after an obstruction clears (1/s)
-  const CAM_ZOOM = 4;          // ease rate for requested distance changes (1/s)
-  const CAM_TURN = 10;         // yaw/pitch smoothing (1/s) — light, keeps touch drag responsive
   const FOLLOW_DIST = 3.45, FOLLOW_PITCH = 0.22;                // = index.html CAM_DIST / CAM_PITCH
   const ENTRY_DIST = 3.85, ENTRY_PITCH = 0.24, ENTRY_LOOK = 1.12; // entrance: doorway shot, same cinematic scale
   let entryCam = null, entryCut = false;
-  const rig = { d: -1, ds: FOLLOW_DIST, yaw: 0, pitch: FOLLOW_PITCH, idle: 0, fresh: false, escapeYaw: 0, escapePitch: 0, escapeTargetYaw: 0, escapeTargetPitch: 0, escapeCheckAt: 0 };
+  const rig = { fresh: false };
   const camBox = { minx: 0, maxx: 0, miny: 0, maxy: 0, minz: 0, maxz: 0 };
   const noCameraColliders = [];
-  function wrapAngle(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 
   function insideBox(x, y, z, b) { return x >= b.minx && x <= b.maxx && y >= b.miny && y <= b.maxy && z >= b.minz && z <= b.maxz; }
 
@@ -5444,221 +5440,56 @@
     return Math.max(0, best - 0.03);
   }
 
-  const sealedRig = { yaw: 0, pitch: FOLLOW_PITCH, goalYaw: 0, goalPitch: FOLLOW_PITCH, distance: 0, hold: 0 };
-  const SEALED_HEAD = 2.62;
-  const SEALED_RADIUS = CAM_RADIUS + 0.012;
-  const SEALED_BODY = 0.91;
-  const sealedOrbits = [0, 0.62, -0.62, 1.22, -1.22, 1.90, -1.90, 2.57, -2.57, Math.PI];
-  const sealedElevations = [0.63, 0.94, 1.21, -0.28];
-  const sealedView = { x: 0, y: 0, z: 0, length: 0, clearBody: false };
-  const stageAim = { x: 0, y: 0, z: 0 };
-  const pivotNeighbors = [];
-  function pointBoxDistance(x, y, z, b) {
-    return Math.hypot(Math.max(0, b.minx - x, x - b.maxx),
-      Math.max(0, b.miny - y, y - b.maxy), Math.max(0, b.minz - z, z - b.maxz));
-  }
-
-  // Sweep a lens sphere against the rounded faces, edges and corners of an
-  // obstacle. Distance to the box is a lower bound on safe forward travel.
-  function sweepLens(x, y, z, ux, uy, uz, length, b) {
-    const first = rayHit(x, y, z, ux * length, uy * length, uz * length, padBox(b, SEALED_RADIUS));
-    if (first === null) return length;
-    let travel = first * length;
-    for (let i = 0; i < 10; i++) {
-      const gap = pointBoxDistance(x + ux * travel, y + uy * travel, z + uz * travel, b) - SEALED_RADIUS;
-      if (gap < 0.004) return travel;
-      travel += gap;
-      if (travel > length) return length;
-    }
-    return travel;
-  }
-
-  function testSealedView(p, yaw, pitch, distance, boxes, view) {
-    const cp = Math.cos(pitch);
-    const ux = -Math.sin(yaw) * cp, uy = Math.sin(pitch), uz = -Math.cos(yaw) * cp;
-    const x = p.x, y = p.y + CAM_PIVOT, z = p.z;
-    const ex = x + ux * distance, ey = y + uy * distance, ez = z + uz * distance;
-    const pad = CAM_RADIUS + 0.02;
-    let clear = distance;
-    pivotNeighbors.length = 0;
-    for (const b of boxes) {
-      if (b.minx > Math.max(x, ex) + pad || b.maxx < Math.min(x, ex) - pad ||
-          b.miny > Math.max(y, ey) + pad || b.maxy < Math.min(y, ey) - pad ||
-          b.minz > Math.max(z, ez) + pad || b.maxz < Math.min(z, ez) - pad) continue;
-      const bx = x - Math.max(b.minx, Math.min(x, b.maxx));
-      const by = y - Math.max(b.miny, Math.min(y, b.maxy));
-      const bz = z - Math.max(b.minz, Math.min(z, b.maxz));
-      if (bx * bx + by * by + bz * bz < SEALED_RADIUS * SEALED_RADIUS) {
-        // A legal player position can put the shoulder pivot just inside an
-        // inflated collider. Allow an outward cast, but still test its lens.
-        if (bx * ux + by * uy + bz * uz <= 0) { clear = 0; break; }
-        pivotNeighbors.push(b);
-      } else clear = sweepLens(x, y, z, ux, uy, uz, clear, b);
-      if (clear < 0.01) break;
-    }
-    // Traversal surfaces are sampled along the cast so short landings, stair
-    // treads and the curved seal-hall vault work between collider boxes too.
-    const dx = x - portalX, dz = z - portalFront, feet = p.y - floorY;
-    for (let ahead = Math.min(0.36, clear); ahead > 0; ahead = Math.min(ahead + 0.36, clear)) {
-      const surface = r3Stage.cameraSurfaceAt(dx + ux * ahead, dz + uz * ahead, feet);
-      const probeY = feet + CAM_PIVOT + uy * ahead;
-      if (surface && (probeY < surface.y + pad || probeY > surface.ceiling - pad)) {
-        clear = Math.max(0, ahead - 0.36);
-        break;
-      }
-      if (ahead >= clear) break;
-    }
-    for (const b of pivotNeighbors) {
-      if (pointBoxDistance(x + ux * clear, y + uy * clear, z + uz * clear, b) < SEALED_RADIUS) {
-        clear = 0;
-        break;
-      }
-    }
-    view.x = ux;
-    view.y = uy;
-    view.z = uz;
-    view.length = clear;
-    view.clearBody = cp * clear >= SEALED_BODY || CAM_PIVOT + uy * clear >= SEALED_HEAD;
-    return view;
-  }
-
-  function followSealedCamera(cam, p, dt, snap) {
-    const s = sealedRig;
-    const boxes = r3Stage.cameraBoxesAt(p.x - portalX, p.z - portalFront, p.y - floorY) || noCameraColliders;
-    // Off-centre lens and target preserve the shoulder framing. The orbit
-    // itself is the sphere-cast path; no untested lateral motion follows it.
-    const baseYaw = rig.yaw - 0.12;
-    const basePitch = Math.max(-0.20, Math.min(1.16, rig.pitch));
-    const distance = rig.ds;
-    const direct = testSealedView(p, baseYaw, basePitch, distance, boxes, sealedView);
-    s.hold = snap ? 0 : Math.max(0, s.hold - dt);
-    if (direct.clearBody && direct.length >= Math.min(1.18, distance - 0.14)) {
-      s.goalYaw = baseYaw;
-      s.goalPitch = basePitch;
-      s.hold = 0;
-    } else {
-      const retained = testSealedView(p, s.goalYaw, s.goalPitch, distance, boxes, sealedView);
-      if (s.hold === 0 || !retained.clearBody) {
-        let bestScore = -Infinity;
-        const priorYaw = s.goalYaw, elevations = [basePitch, ...sealedElevations];
-        for (const offset of sealedOrbits) {
-          for (const elevation of elevations) {
-            const y = baseYaw + offset;
-            const v = testSealedView(p, y, elevation, distance, boxes, sealedView);
-            // Bias toward the input, with a small preference for the previous
-            // side so nearly identical candidates do not alternate.
-            const score = (v.clearBody ? 4 : 0) + v.length - 0.86 * Math.abs(offset)
-              - 0.60 * Math.abs(elevation - basePitch) - 0.20 * Math.abs(wrapAngle(y - priorYaw));
-            if (score > bestScore) {
-              bestScore = score;
-              s.goalYaw = y;
-              s.goalPitch = elevation;
-            }
+  const indexCameraBoxes = SinCamera.boxIndex();
+  const roomCameraKeys = ['library', 'archive', 'observatory', 'sacredHall', 'royalOfferings',
+    'lunarSanctuary', 'purificationHall', 'sacredEntrance', 'study', 'k5Dress'];
+  const doorCameraKeys = ['templeDoors', 'libraryDoors'];
+  const cameraCollision = {
+    collect(x, y, z, reach, out) {
+      const wings = wingRuntime && window.PalaceWings?.state;
+      if (!r3Stage) {
+        indexCameraBoxes(colliders, x, z, reach, out);
+        if (wings) {
+          for (const name of roomCameraKeys) {
+            const boxes = wings[name]?.cameraColliders;
+            if (boxes) indexCameraBoxes(boxes, x, z, reach, out);
+          }
+          for (const name of doorCameraKeys) {
+            for (const box of wings[name]?.cameraBoxes || noCameraColliders) out.push(box);
           }
         }
-        s.hold = 0.26;
       }
-    }
-    const factor = 1 - Math.exp(-dt * 8), maxTurn = 3.9 * dt;
-    const dy = wrapAngle(s.goalYaw - s.yaw);
-    const yawStep = snap ? dy : Math.max(-maxTurn, Math.min(maxTurn, dy * factor));
-    const dp = s.goalPitch - s.pitch;
-    const pitchStep = snap ? dp : Math.max(-maxTurn * 0.7, Math.min(maxTurn * 0.7, dp * factor));
-    const retract = Math.max(0, s.distance - 7.5 * dt);
-    let angle = s.yaw + yawStep, elevation = s.pitch + pitchStep;
-    let chosen = testSealedView(p, angle, elevation, distance, boxes, sealedView);
-    let tucked = false;
-    if (!snap && (!chosen.clearBody || chosen.length < retract)) {
-      // Swing through a shorter arc first. When the shoulder cannot turn
-      // yet, retract on the safe heading before attempting the corner again.
-      for (let step = 0.5; step >= 0.125; step /= 2) {
-        angle = s.yaw + yawStep * step;
-        elevation = s.pitch + pitchStep * step;
-        chosen = testSealedView(p, angle, elevation, distance, boxes, sealedView);
-        if (chosen.clearBody && chosen.length >= retract) break;
+      const stage = r3Stage || r3Entrance;
+      const boxes = stage?.cameraBoxesAt(x - portalX, z - portalFront, y - floorY, reach, out);
+      if (boxes && boxes !== out) for (const box of boxes) out.push(box);
+    },
+    surface(x, z, y, out) {
+      if (r3Stage) {
+        const floor = r3Stage.cameraSurfaceAt?.(x - portalX, z - portalFront, y - floorY);
+        out.y = floor ? floorY + floor.y : -Infinity;
+        out.ceiling = floor ? floorY + (floor.ceiling ?? Infinity) : Infinity;
+      } else {
+        out.y = floorAt(x, z, y);
+        out.ceiling = ceilingAt(x, z, y);
       }
-      if (!chosen.clearBody || chosen.length < retract) {
-        angle = s.yaw;
-        elevation = s.pitch;
-        chosen = testSealedView(p, angle, elevation, distance, boxes, sealedView);
-        tucked = true;
-      }
+    },
+    doorFraction(a, b, radius) {
+      if (!r3Door) return 1;
+      return r3Door.cameraFraction(a.x, a.y, a.z, b.x-a.x, b.y-a.y, b.z-a.z, radius, rayHit);
     }
-    if (!chosen.clearBody) {
-      angle = s.goalYaw;
-      elevation = s.goalPitch;
-      chosen = testSealedView(p, angle, elevation, distance, boxes, sealedView);
-    }
-    s.yaw = angle;
-    s.pitch = elevation;
-    const horizontal = Math.hypot(chosen.x, chosen.z);
-    const safeBody = Math.min(SEALED_BODY / horizontal, chosen.y > 0 ? (SEALED_HEAD - CAM_PIVOT) / chosen.y : Infinity);
-    const eased = s.distance + (chosen.length - s.distance) * (1 - Math.exp(-dt * CAM_OUT));
-    s.distance = Math.min(chosen.length, snap ? chosen.length : Math.max(safeBody, tucked ? retract : eased));
-    cam.position.set(p.x + chosen.x * s.distance, p.y + CAM_PIVOT + chosen.y * s.distance, p.z + chosen.z * s.distance);
-    const shoulder = Math.min(0.27, Math.max(0, s.distance - 0.75) * 0.17);
-    stageAim.x = p.x - Math.cos(s.yaw) * shoulder;
-    stageAim.y = p.y + CAM_PIVOT;
-    stageAim.z = p.z + Math.sin(s.yaw) * shoulder;
-    cam.lookAt(stageAim.x, stageAim.y, stageAim.z);
-    rig.d = s.distance;
-    rig.fresh = true;
-    return true;
-  }
+  };
 
-  // Positions + aims the camera. Returns false when the rig is not in charge.
+  // The door and chapter introductions can stage a lens before the first
+  // gameplay frame. These drafts use the same collision and framing as play.
+  const previewDirectors = new WeakMap();
   function followCamera(cam, hero, yaw, pitch, dist, dt, snap, cinematic) {
     if (!cam || !hero || (!r3Stage && (!hallBuilt || colliders.length === 0))) return false;
     if (!cinematic && !((state === 'DONE' && occupant) || state === 'R3')) return false;
-    const p = hero.isObject3D ? hero.position : hero;
-    if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) return false;
-    if (![yaw, pitch, dist].every(Number.isFinite)) return false;
-    dt = Math.min(0.1, Math.max(0.001, dt || lastDt));
-    if (snap || rig.d < 0 || rig.idle > 3) { snap = true; rig.yaw = yaw; rig.pitch = pitch; rig.ds = dist; }
-    rig.idle = 0;
-    const turn = 1 - Math.exp(-dt * CAM_TURN);
-    rig.yaw += wrapAngle(yaw - rig.yaw) * turn;
-    rig.pitch += (pitch - rig.pitch) * turn;
-    rig.ds += (dist - rig.ds) * (1 - Math.exp(-dt * CAM_ZOOM));
-    if (r3Stage) return followSealedCamera(cam, p, dt, snap);
-    const px = p.x, py = p.y + CAM_PIVOT, pz = p.z;
-    const now = performance.now();
-    const basePitch = Math.max(-0.1, Math.min(1.2, rig.pitch));
-    if (now >= rig.escapeCheckAt) {
-      const baseCp = Math.cos(basePitch);
-      const baseSafe = castCamera(px, py, pz, -Math.sin(rig.yaw) * baseCp, Math.sin(basePitch), -Math.cos(rig.yaw) * baseCp, rig.ds, p.y, false);
-      if (baseSafe < 1.35) {
-        // Tested clear directions for tight palace/doorway framing. This short
-        // candidate scan runs only while the direct camera path is obstructed.
-        const candidates = [[-1.1, 0.55], [1.1, 0.55]];
-        let bestSafe = baseSafe, bestYaw = 0, bestPitch = 0;
-        for (let i = 0; i < candidates.length; i++) {
-          const cy = rig.yaw + candidates[i][0];
-          const cpitch = Math.max(-0.1, Math.min(1.2, basePitch + candidates[i][1]));
-          const ccos = Math.cos(cpitch);
-          const candidateSafe = castCamera(px, py, pz, -Math.sin(cy) * ccos, Math.sin(cpitch), -Math.cos(cy) * ccos, rig.ds, p.y, false);
-          if (candidateSafe > bestSafe) { bestSafe = candidateSafe; bestYaw = candidates[i][0]; bestPitch = candidates[i][1]; }
-        }
-        if (bestSafe > Math.max(1.35, baseSafe + 0.45)) {
-          rig.escapeTargetYaw = bestYaw; rig.escapeTargetPitch = bestPitch;
-        } else { rig.escapeTargetYaw = 0; rig.escapeTargetPitch = 0; }
-      } else if (baseSafe > 1.8) { rig.escapeTargetYaw = 0; rig.escapeTargetPitch = 0; }
-      rig.escapeCheckAt = now + 500;
-    }
-    rig.escapeYaw += wrapAngle(rig.escapeTargetYaw - rig.escapeYaw) * turn;
-    rig.escapePitch += (rig.escapeTargetPitch - rig.escapePitch) * turn;
-    const camYaw = rig.yaw + rig.escapeYaw;
-    const pt = Math.max(-0.1, Math.min(1.2, rig.pitch + rig.escapePitch)), cp = Math.cos(pt);
-    const ux = -Math.sin(camYaw) * cp, uy = Math.sin(pt), uz = -Math.cos(camYaw) * cp;
-    const safe = castCamera(px, py, pz, ux, uy, uz, rig.ds, p.y, false);
-    const want = Math.max(Math.min(CAM_MIN, safe), Math.min(rig.ds, safe));
-    if (snap || want < rig.d) rig.d = want;
-    else rig.d += (want - rig.d) * (1 - Math.exp(-dt * CAM_OUT));
-    if (rig.d > 0.05) rig.d = Math.max(Math.min(CAM_MIN, rig.d), Math.min(rig.d, castCamera(px, py, pz, ux, uy, uz, rig.d, p.y, true)));
-    cam.position.set(px + ux * rig.d, py + uy * rig.d, pz + uz * rig.d);
-    cam.lookAt(px, py, pz);
+    let director = previewDirectors.get(cam);
+    if (!director) { director = SinCamera.create(THREE, cam); previewDirectors.set(cam, director); }
+    const root = hero.isObject3D ? hero.position : hero;
     rig.fresh = true;
-    return true;
+    return director.follow({ root, yaw, pitch, distance: dist, dt, snap, world: cameraCollision });
   }
 
   function constrainCamera(cam, hero) {
@@ -5786,6 +5617,7 @@
     locksControl: function () { return r3Locked() || r3Stage?.gateActive?.() || state === 'FADING_OUT' || state === 'LOADING' || state === 'SETUP' || state === 'REVEAL' || state === 'FADING_IN' || state === 'ENTRANCE' || state === 'SETTLE' || state === 'FAILED'; },
     ownsCamera: function () { return r3Locked() || state === 'FADING_OUT' || state === 'LOADING' || state === 'SETUP' || state === 'REVEAL' || state === 'FADING_IN' || state === 'ENTRANCE' || state === 'SETTLE' || state === 'FAILED'; },
     inR3,
+    onLift: () => r3Riding && r3Entry?.chapter === 'r3',
     onR3Steps(p) {
       const x = p.x - portalX, z = p.z - portalFront;
       return !!(r3Stage?.nearFloor(x, z, p.y - floorY) || r3Entrance?.floorAt(x, z))?.steps;
@@ -5800,26 +5632,12 @@
     r3Settled: () => (r3Stage?.settled ? r3Stage.settled() : Promise.resolve('none')),
     wantsWalk: function () { return state === 'ENTRANCE' || !!r3Stage?.gateApproach?.(); },
     restoreGatePose: () => r3Stage?.restoreGatePose?.(),
-    gateCamera: (cam, hero, yaw, pitch, dist, dt) =>
-      r3Stage?.gateCamera?.(cam, () => followCamera(cam, hero, yaw, pitch, dist, dt, false, false)),
+    cameraWorld: () => cameraCollision,
+    gateCamera: (cam, safeFollow) => r3Stage?.gateCamera?.(cam, safeFollow),
     encounter: () => r3Stage?.encounter?.(),
     combatYaw: () => r3Stage?.encounter?.()?.cameraYaw?.() ?? null,
-    combatCamera(cam, hero, yaw, pitch, dist, dt, manual) {
-      return r3Stage?.encounter?.()?.frameCamera(cam, hero, dt, manual,
-        wider => followCamera(cam, hero, yaw, pitch, dist + wider, dt, false, false),
-        (lens, feet) => {
-          const dx = lens.position.x - feet.x, dy = lens.position.y - feet.y - CAM_PIVOT;
-          const dz = lens.position.z - feet.z, length = Math.hypot(dx, dy, dz);
-          if (length < .01) return;
-          const angle = Math.atan2(-dx, -dz), elevation = Math.asin(dy / length);
-          const boxes = r3Stage.cameraBoxesAt(feet.x - portalX, feet.z - portalFront, feet.y - floorY) || noCameraColliders;
-          const hit = testSealedView(feet, angle, elevation, length, boxes, sealedView);
-          if (!hit.clearBody) followCamera(lens, feet, yaw, pitch, dist, dt, false, false);
-          else if (hit.length < length) lens.position.set(feet.x + hit.x * hit.length,
-            feet.y + CAM_PIVOT + hit.y * hit.length, feet.z + hit.z * hit.length);
-          rig.fresh = true;
-        });
-    },
+    combatCamera: (cam, hero, dt, manual, follow, clip) =>
+      r3Stage?.encounter?.()?.frameCamera(cam, hero, dt, manual, follow, clip),
     clampFollowTarget: clampFollowTarget,
     ownsGround: function () { return inR3() || state === 'FADING_OUT' || state === 'LOADING' || state === 'SETUP' || state === 'REVEAL' || state === 'FADING_IN' || state === 'FAILED' || (state === 'DONE' && occupant); },
     blocks: blocks,
