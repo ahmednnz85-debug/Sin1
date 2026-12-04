@@ -88,7 +88,7 @@
     // Kurnugi (irkalla-u4.js): the soils of "خامات ارضية اللاعودة" (a 4 x 3 atlas) and the pavements of
     // "خامات ارضية اللاعوده 2" laid from the city's ground plan (R processional way, G plazas and streets,
     // B floors, A the city's ground). Explicit gradients: no mip seams at the tile borders.
-    // Both photographs share one texture (irkalla-u4.js stacks them): this program stays within the 16 samplers
+    // Both photographs share one texture (irkalla-assets.js stacks them): this program stays within the 16 samplers
     // of a phone's GPU (iPhone), with the three of the standard material (envMap, dfgLUT, the sun's shadow).
     uniform sampler2D irkU4Atlas;
     uniform vec4 irkU4SoilXf;            // the soils' place in the shared texture: scale xy, offset zw
@@ -96,6 +96,8 @@
     uniform sampler2D irkU4Plan;
     uniform vec4 irkU4Frame;             // origin x, z; the axis direction
     uniform vec4 irkU4PlanRect;          // u0, v0, width, depth
+    uniform vec4 irkU5PlanRect;          // kingdom x, z, width, depth
+    uniform float irkU5On, irkCityPlanWidth;
     uniform vec4 irkU4Med[3];            // inlaid medallions: u, v, half size, kind (0 sun, 1 rosette, 2 star)
     uniform vec4 irkU4Courts[2];         // walled courts: u, v, half width, half depth (patterned floors)
     uniform float irkU4On;
@@ -371,9 +373,26 @@
       // the greybox outside the district keeps the exposure it had under the test lights (the kingdom sky's key
       // and image-based fill are brighter): its colour is scaled, the district's PBR layers are not
       diffuseColor.rgb = mix(irkAlbedo * irkGreybox, irkAlbedo, irkMask) * irkAO;
+      if (irkU5On > .5 && inGrid) {
+        vec2 pu = (vIrkLocal.xz-irkU5PlanRect.xy)/irkU5PlanRect.zw;
+        if (all(greaterThan(pu,vec2(0.))) && all(lessThan(pu,vec2(1.)))) {
+          float start = irkU4On * irkCityPlanWidth;
+          vec4 road = texture2D(irkU4Plan,vec2(start+pu.x*(1.-start),pu.y));
+          if (road.a > .003) {
+            vec2 tile = vIrkLocal.xz / vec2(4.7,4.25);
+            vec2 dx = dFdx(tile), dy = dFdy(tile);
+            vec3 flags = irkU4Pave(tile,U4_SLABS,dx,dy,1.);
+            if (road.g > .015) {
+              flags = mix(flags,irkU4Pave(tile,U4_WAY,dx,dy,0.) * .81,road.g);
+            }
+            diffuseColor.rgb = mix(diffuseColor.rgb,flags * vec3(.91,.86,.80),road.a);
+            irkRough = mix(irkRough,.87,road.a);
+          }
+        }
+      }
       if (irkU4On > 0.5 && inGrid) {                                      // the city and its causeway to the landing
         vec2 pu = (p4 - irkU4PlanRect.xy) / irkU4PlanRect.zw;
-        vec4 plan = texture2D(irkU4Plan, clamp(pu, 0., 1.));
+        vec4 plan = texture2D(irkU4Plan,clamp(pu,0.,1.)*vec2(irkCityPlanWidth,1.));
         float city = plan.a * step(0., pu.x) * step(pu.x, 1.) * step(0., pu.y) * step(pu.y, 1.);
         if (city > .003) {
           vec3 c = irkU4City(p4, plan, dFdx(p4), dFdy(p4));
@@ -411,6 +430,7 @@
     const uniforms = {
       irkU4Atlas: { value: blank }, irkU4Frame: { value: new T.Vector4() }, irkU4On: { value: 0 }, irkU4View: { value: 0 },
       irkU4SoilXf: { value: new T.Vector4(1, 1, 0, 0) }, irkU4PaveXf: { value: new T.Vector4(1, 1, 0, 0) }, irkU4Plan: { value: blank }, irkU4PlanRect: { value: new T.Vector4(0, 0, 1, 1) },
+      irkU5PlanRect: { value:new T.Vector4(0,0,1,1) }, irkU5On:{ value:0 }, irkCityPlanWidth:{ value:1 },
       irkU4Med: { value: [0, 1, 2].map(() => new T.Vector4()) }, irkU4Courts: { value: [0, 1].map(() => new T.Vector4()) },
       irkNormals: { value: normals }, irkNormalRect: { value: new T.Vector4(...normals.userData.rect) },
       irkRootRot: { value: new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationY(rootRotation)) },
@@ -455,12 +475,39 @@
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
           if (irkN.y > -1.5) { normal = normalize((viewMatrix * vec4(irkRootRot * irkN, 0.0)).xyz); nonPerturbedNormal = normal; }`);
     };
-    m.customProgramCacheKey = () => 'irk-terrain-33';
+    m.customProgramCacheKey = () => 'irk-terrain-34';
+    let city = null, gates = null, packed = null;
+    function applyGroundPlans() {
+      packed?.dispose();
+      packed = null;
+      if (city && gates) {
+        const a = city.plan.image, b = gates.plan.image, w = a.width+b.width, h = a.height;
+        const data = new Uint8Array(w*h*4);
+        for (let i=0; i<h; i++) {
+          data.set(a.data.subarray(i*a.width*4,(i+1)*a.width*4),i*w*4);
+          data.set(b.data.subarray(i*b.width*4,(i+1)*b.width*4),(i*w+a.width)*4);
+        }
+        packed = new T.DataTexture(data,w,h);
+        packed.magFilter = T.LinearFilter;
+        packed.minFilter = T.LinearMipmapLinearFilter;
+        packed.generateMipmaps = true;
+        packed.needsUpdate = true;
+      }
+      const faces = city || gates;
+      uniforms.irkU4Atlas.value = faces?.atlas || blank;
+      uniforms.irkU4PaveXf.value.fromArray(faces?.paving || [1,1,0,0]);
+      uniforms.irkU4Plan.value = packed || faces?.plan || blank;
+      uniforms.irkCityPlanWidth.value = packed ? city.plan.image.width / packed.image.width : 1;
+    }
+    m.userData.setU5Ground = data => {
+      gates = data;
+      uniforms.irkU5On.value = data ? 1 : 0;
+      if (data) uniforms.irkU5PlanRect.value.fromArray(data.planRect);
+      applyGroundPlans();
+    };
     m.userData.setU4Ground = data => {
-      uniforms.irkU4Atlas.value = data?.atlas || blank;
+      city = data;
       uniforms.irkU4SoilXf.value.fromArray(data?.soil || [1, 1, 0, 0]);
-      uniforms.irkU4PaveXf.value.fromArray(data?.paving || [1, 1, 0, 0]);
-      uniforms.irkU4Plan.value = data?.plan || blank;
       uniforms.irkU4On.value = data ? 1 : 0;
       if (data) uniforms.irkU4Frame.value.set(data.origin[0],data.origin[2],...data.direction);
       if (data?.planRect) uniforms.irkU4PlanRect.value.fromArray(data.planRect);
@@ -468,6 +515,7 @@
       uniforms.irkU4Courts.value.forEach((m, i) => m.fromArray(data?.courts?.[i] || [0, 0, 0, 0]));
       u4Layers = data?.layers || null;
       applyLayers();
+      applyGroundPlans();
     };
     m.userData.uniforms = uniforms;
     m.userData.blank = [blank, blankArray];
