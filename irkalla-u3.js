@@ -625,7 +625,7 @@
 
     const counts = {};
     for (const p of pieces) counts[p.kind] = (counts[p.kind] || 0) + 1;
-    return { pieces, ruins, relics, blocks, emergent, colliders, mist, counts, route: F, H, relief: grid.u3Relief };
+    return { pieces, ruins, relics, blocks, emergent, colliders, mist, counts, route: F, H, excludes, relief: grid.u3Relief };
   }
 
   // Read the actual feet from each rendered level after the cliff carve. An arch's
@@ -658,9 +658,12 @@
   }
 
   // ---------------------------------------------------------------- splat (CPU, sliced over frames)
-  async function splat(T, I, grid, comp, yieldFn) {
+  async function splat(T, I, grid, comp, yieldFn, bank) {
     const nx = Math.round((SPLAT.x1 - SPLAT.x0) / SPLAT.cell) + 1, nz = Math.round((SPLAT.z0 - SPLAT.z1) / SPLAT.cell) + 1;
-    const A = new Uint8Array(nx * nz * 4), B = new Uint8Array(nx * nz * 4), AO = new Float32Array(nx * nz).fill(1);
+    const area = nx * nz * 4, layers = new Uint8Array(area * 3);
+    const A = layers.subarray(0,area), B = layers.subarray(area,area*2), cover = layers.subarray(area*2);
+    const AO = new Float32Array(nx * nz).fill(1);
+    const plants = root.SinHuburPlants;
     const H = (x, z) => I.sampleGrid(grid, x, z), S = (x, z) => I.slopeGrid(grid, x, z);
     // contact shading under the rock and the ruins, stamped (not searched per texel)
     const stamp = (x, z, r, k) => {
@@ -715,14 +718,22 @@
         const hollow8 = (H(x + 8, z) + H(x - 8, z) + H(x, z + 8) + H(x, z - 8)) / 4 - h;
         const ao = AO[j * nx + i] - clamp(hollow8 * 0.045, 0, 0.34) - clamp(hollow * 0.012, 0, 0.1);
         B[o + 3] = Math.round(clamp(ao, 0.38, 1) * 255);
+        if (bank && h > -2.1 && h < 23 && bank.D[j*nx+i] < 38 && !comp.excludes?.(x,z,0)) {
+          const island = plants.islandAt(I,x,z);
+          const [grass,moss,mud] = plants.groundWeights(bank.D[j*nx+i],h,sl,island,n2*.40+n3*.60);
+          // U3 joins the original landings and Kurnugi road. The paving surfaces retain their own material.
+          cover[o] = q(grass); cover[o+1] = q(moss); cover[o+2] = q(mud);
+          cover[o+3] = q(island ? 1 : 0);
+        }
       }
       if (yieldFn && now() - slice > 7) { await yieldFn(); slice = now(); }   // ≤ ~7 ms of work per frame
     }
-    if (!T) return { A, B, nx, nz };
-    const mk = data => { const t = new T.DataTexture(data, nx, nz, T.RGBAFormat, T.UnsignedByteType);
-      t.magFilter = t.minFilter = T.LinearFilter; t.generateMipmaps = false; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.needsUpdate = true; return t; };
-    const a = mk(A), b = mk(B); a.name = 'U3_SplatA'; b.name = 'U3_SplatB';
-    return { splatA: a, splatB: b, rect: [SPLAT.x0, SPLAT.z0, SPLAT.x1 - SPLAT.x0, SPLAT.z0 - SPLAT.z1], texels: nx * nz };
+    if (!T) return { A, B, cover, nx, nz };
+    const splat = new T.DataArrayTexture(layers,nx,nz,3);
+    splat.format=T.RGBAFormat; splat.type=T.UnsignedByteType;
+    splat.magFilter=splat.minFilter=T.LinearFilter; splat.generateMipmaps=false;
+    splat.name='U3_GroundWeights'; splat.needsUpdate=true;
+    return { splat, rect:[SPLAT.x0,SPLAT.z0,SPLAT.x1-SPLAT.x0,SPLAT.z0-SPLAT.z1], texels:nx*nz };
   }
 
   // ---------------------------------------------------------------- river mist (GPU sheets)
@@ -777,6 +788,28 @@
     return { mesh, uniforms, count: N };
   }
 
+  // The scan's own joints control the extent of moss at the waterline. The shared
+  // photo-kit material stays pristine for the other districts.
+  function mossyScan(source, ground) {
+    const material=source.clone();
+    material.onBeforeCompile=shader=>{
+      source.onBeforeCompile(shader);
+      shader.uniforms.huburStone={value:ground};
+      shader.fragmentShader='uniform highp sampler2DArray huburStone;\n'+shader.fragmentShader.replace('diffuseColor.rgb = rock;',`
+        float moss=step(-.13,wy)*(1.-smoothstep(.40+wn*.60,1.94+wn*.51,wy));
+        moss*=smoothstep(.34,.68,wn+.20*(1.-smoothstep(.08,.26,lightness)));
+        if (moss>.015) {
+          vec3 algae=texture(huburStone,vec3(scanUv*.46,1.)).rgb;
+          algae=pow(max(algae,vec3(0.)),vec3(2.05));
+          rock=mix(rock, algae*(.72+lightness*.9),moss*.72);
+        }
+        diffuseColor.rgb=rock;
+      `);
+    };
+    material.customProgramCacheKey=()=>source.customProgramCacheKey()+'-hubur-moss';
+    return material;
+  }
+
   // ---------------------------------------------------------------- runtime
   function create(T, ctx) {
     const I = root.SinIrkalla, grid = ctx.grid;
@@ -788,35 +821,52 @@
     const hold = (key, promise) => { held.push(key); return promise; };
     const releaseHeld = () => { while (held.length) Assets.release(held.pop()); };
     const frame = () => new Promise(r => (root.requestAnimationFrame || setTimeout)(() => r()));
-    let res = null, pending = null, mist = null;
+    let res = null, pending = null, mist = null, generation = 0;
+    const Plants = root.SinHuburPlants;
     const m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), sc = new T.Vector3(), col = new T.Color();
 
-    async function load() {
+    async function load(ticket) {
       const t0 = performance.now(), renderer = ctx.renderer();
       state.phase = 'loading';
+      const current = () => ticket === generation && state.phase === 'loading';
+      const slice = async () => { await frame(); if (!current()) throw new Error('U3 left the streaming radius'); };
+      const vegetation = Plants ? hold('hubur-plants', Assets.huburPlants(T,renderer)).catch(error => {
+        state.vegetationError = String(error);
+        console.warn('[U3 vegetation]', error);
+        return null;
+      }) : Promise.resolve(null);
       const layers = await hold('terrain-layers', Assets.terrainLayers(T, renderer));
-      if (state.phase !== 'loading') return;
-      const sp = await splat(T, I, grid, comp, frame);
+      if (!current()) return;
+      const flora = await vegetation;
+      const banks = flora && await Plants.shoreline(I,grid,slice);
+      if (!current()) return;
+      const sp = await splat(T, I, grid, comp, slice, banks);
       state.ms.splat = Math.round(performance.now() - t0);
-      if (state.phase !== 'loading') { sp.splatA.dispose(); sp.splatB.dispose(); return; }
+      if (!current()) { sp.splat.dispose(); return; }
       ctx.material().userData.setLayers2?.({ groundAlbedo: layers.groundAlbedo, groundNrh: layers.groundNrh, rockAlbedo: layers.rockAlbedo, rockNrh: layers.rockNrh,
-        splatA: sp.splatA, splatB: sp.splatB, rect: sp.rect, groundTile: GROUND_TILE, rockTile: ROCK_TILE, groundMean: layers.groundMean, rockMean: layers.rockMean,
+        splat: sp.splat, riparian: flora?.ground, rect: sp.rect, groundTile: GROUND_TILE, rockTile: ROCK_TILE, groundMean: layers.groundMean, rockMean: layers.rockMean,
         // graded: the river corridor and everything beyond it (east, west, south) to the horizon; U2's road north of
         // the corridor keeps its own look
         grade: GRADE, gradeRect: [-5000, BOX.z0 + 120, 5000, -6000], farRock: true });
-      res = { splatA: sp.splatA, splatB: sp.splatB, meshes: [], upload: [layers.groundAlbedo, layers.groundNrh, layers.rockAlbedo, layers.rockNrh] };
+      res = { splat: sp.splat, meshes: [], upload: [layers.groundAlbedo, layers.groundNrh, layers.rockAlbedo, layers.rockNrh] };
       // the scans: one bucket per (asset, LOD) for the main pass, coarse buckets for the mirror
       const names = [...new Set(comp.pieces.map(p => p.asset))];
       const kits = await Promise.all(names.map(n => hold('kit:' + n, Assets.kit(T, renderer, n))));
-      if (state.phase !== 'loading') return;
+      if (!current()) return;
       const water = ctx.water?.();
       const reflLayer = water?.layer ?? 29;
       res.assets = {};
+      res.mossMaterials = new Map();
       names.forEach((n, ni) => {
         const levels = kits[ni].levels, list = comp.pieces.filter(p => p.asset === n);
         res.upload.push(...kits[ni].textures);
         const bucket = (L, k, mirror) => {
-          const m = new T.InstancedMesh(L.geometry, L.material, list.length);
+          let material=L.material;
+          if (flora) {
+            if(!res.mossMaterials.has(material)) res.mossMaterials.set(material,mossyScan(material,flora.ground));
+            material=res.mossMaterials.get(material);
+          }
+          const m = new T.InstancedMesh(L.geometry, material, list.length);
           m.name = 'U3_' + n + (mirror ? '_M' : '_L') + k; m.count = 0; m.frustumCulled = false;
           m.userData.local = L.matrix; m.userData.noReflect = true;          // the water's tagging leaves these alone
           m.setColorAt(0, col.setRGB(1, 1, 1));
@@ -831,7 +881,7 @@
       state.counts.assets = names;
       // ruins, relics, rubble and emergent rocks from the packs
       const P = await hold('props', Assets.props(T, renderer));
-      if (state.phase !== 'loading') return;
+      if (!current()) return;
       res.upload.push(...P.textures);
       const parts = P.parts, box = new T.Box3(), tb = new T.Box3();
       const lodOf = (name, k) => { const g = parts[name + '_' + k]; if (!g) throw new Error('U3 packs: missing ' + name + ' LOD' + k); return g; };
@@ -902,9 +952,16 @@
         const list = comp.emergent.filter(b => b.kind === kind);
         if (list.length) res.sets.push({ list, edges: [30, 240], levels: inst(kind, list, P.relicMaterial, null, [1, 2]) });
       }
+      if (flora) {
+        const chunks = await Plants.plan(I,grid,comp,banks,{surface:ctx.surface, avoid:ctx.avoid, excludes:ctx.excludes, yieldFrame:slice});
+        if (!current()) return;
+        res.vegetation = Plants.create(T,group,flora.scene,chunks,{reflectionLayer:reflLayer,surface:ctx.surface});
+        state.counts.vegetation = res.vegetation.counts;
+        res.upload.push(...flora.textures);
+      }
       mist = mistSheets(T, comp); group.add(mist.mesh);
       ctx.root.add(group);
-      for (const t of new Set(res.upload)) { renderer.initTexture?.(t); await frame(); if (state.phase !== 'loading') return; }
+      for (const t of new Set(res.upload)) { renderer.initTexture?.(t); await frame(); if (!current()) return; }
       state.ms.total = Math.round(performance.now() - t0);
       state.counts = { ...state.counts, ruins: comp.ruins.length, relics: comp.relics.length, blocks: comp.blocks.length, emergent: comp.emergent.length,
         colliders: comp.colliders.length, mist: mist.count, splatTexels: sp.texels };
@@ -912,11 +969,15 @@
       last = null;
     }
     function release() {
+      generation++;
       ctx.material().userData.setLayers2?.(null);
       if (res) {
         group.removeFromParent();
+        res.vegetation?.dispose();
         group.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
-        res.splatA.dispose(); res.splatB.dispose();
+        res.splat.dispose();
+        for(const material of res.mossMaterials?.values()||[]) material.dispose();
+        delete state.counts.vegetation;
         if (mist) { mist.mesh.geometry.dispose(); mist.mesh.material.dispose(); }
         group.clear();
       }
@@ -967,6 +1028,7 @@
         A.main.forEach((m, k) => flush(m, cntM[k]));
         A.mirror.forEach((m, k) => m && flush(m, cntR[k]));
       }
+      res.vegetation?.cull(camL, frM, mcam ? frR : null);
       state.counts.photoLod = counts.slice();
       state.counts.mirror = mirrorN;
     }
@@ -998,6 +1060,17 @@
       set.levels.forEach((ms, k) => ms.forEach(m => { m.count = c[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; if (c[k]) m.computeBoundingSphere(); }));
     }
 
+    function view(camera) {
+      ctx.root.worldToLocal(camL.copy(camera.position));
+      camera.getWorldDirection(dir);
+      sinceUpdate++;
+      const moved = !last || Math.hypot(camL.x-last.x,camL.y-last.y,camL.z-last.z)>1.5 || dir.dot(lastDir)<0.9986 || sinceUpdate>30;
+      if (!moved) return;
+      sinceUpdate=0;
+      last=camL.clone();lastDir.copy(dir);
+      cull(camera);
+      for (const s of res.sets) bucket(s);
+    }
     // distance from the route (streaming)
     const routeDist = (x, z) => comp.route.dist(x, z);
     // what stands in the water (rock, ruins, emergent stones): its contact ring on the surface (irkalla-water.js)
@@ -1009,22 +1082,19 @@
       id: 'U3', state, comp, group, waterContacts: () => contacts,
       update(x, z) {
         const d = routeDist(x, z);
-        if (d < LOAD && state.phase === 'idle') pending = load().catch(fail);
+        if (d < LOAD && state.phase === 'idle') {
+          const ticket=++generation;
+          pending=load(ticket).catch(error=>{if(ticket===generation) fail(error);});
+        }
         else if (d > UNLOAD && (state.phase === 'ready' || state.phase === 'loading')) { state.phase = 'idle'; release(); state.unloads++; }
       },
       frame(dt, camera) {
         if (state.phase !== 'ready' || !camera) return;
         mist.uniforms.uTime.value += dt;
-        ctx.root.worldToLocal(camL.copy(camera.position));
-        camera.getWorldDirection(dir);
-        sinceUpdate++;
-        const moved = !last || Math.hypot(camL.x - last.x, camL.y - last.y, camL.z - last.z) > 1.5 || dir.dot(lastDir) < 0.9986 || sinceUpdate > 30;
-        if (!moved) return;
-        sinceUpdate = 0;
-        last = camL.clone(); lastDir.copy(dir);
-        cull(camera);
-        for (const s of res.sets) bucket(s);
+        res.vegetation?.tick(dt);
+        view(camera);
       },
+      preview(camera) { if(state.phase==='ready' && camera) view(camera); },
       ready: () => pending || Promise.resolve(),
       dispose() { state.phase = 'disposed'; release(); }
     };

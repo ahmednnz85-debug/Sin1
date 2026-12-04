@@ -39,3 +39,9 @@
 /assets/3F580150-FF2A-4AD4-A87E-599574FB4ABA.png
 /assets/غبار.glb
 /assets/جزيئات.glb
+
+# Hubur source uploads. The runtime uses the Meshopt/KTX2 district pack.
+/assets/grass.glb
+/assets/reed_plants_pack.glb
+/assets/F611C9E6-3538-4EBA-A2B5-3B9F0C301BC1.PNG
+/assets/realistic_hd_yellow_bush_lupine_125.glb

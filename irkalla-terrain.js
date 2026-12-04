@@ -70,8 +70,9 @@
     uniform float irkGTile[6]; uniform float irkRTile[6];                         // metres per repeat
     uniform vec3 irkGMean[6]; uniform vec3 irkRMean[6];                           // mean colours (linear): distance
     uniform float irkGreybox;            // exposure of the untextured greybox (vertex colours) under the sky light
-    uniform sampler2D irkSplatA2;        // a second district's splat pair (same layer set), e.g. U3 Hubur River
-    uniform sampler2D irkSplatB2;
+    uniform highp sampler2DArray irkSplat2;  // U3's A, B and plant cover masks
+    uniform highp sampler2DArray irkHuburPBR; // flat grass/moss/mud followed by their normal/roughness/height
+    uniform float irkHuburOn;
     uniform vec4 irkSplatRect2;
     uniform float irkLayers2On;
     uniform float irkWaterOn;            // the Hubur's surface is shown (irkalla-water.js): wet band, under water
@@ -182,17 +183,17 @@
     // Stochastic sampling (measured cheapest that removes the repetition): the tile plane is cut into warped cells
     // about 1.6 tiles wide; each cell reads the tile at its own random offset; within 14 % of a cell border the
     // neighbour cell is height-blended in (2 reads there, 1 elsewhere). Explicit gradients: continuous mips.
-    void irkStoch(highp sampler2DArray A, highp sampler2DArray N, vec2 uv, float L, out vec4 alb, out vec4 nrh) {
+    void irkStoch(highp sampler2DArray A, highp sampler2DArray N, vec2 uv, float L, float normalLayer, out vec4 alb, out vec4 nrh) {
       vec2 gx = dFdx(uv), gy = dFdy(uv);
       vec2 cu = uv / 1.6 + (vec2(irkNoise(uv * 0.37 + L), irkNoise(uv * 0.37 + 9.1 - L)) - 0.5) * 0.7;
       vec2 id = floor(cu), f = fract(cu), e = min(f, 1.0 - f);
       vec2 nid = id + (e.x < e.y ? vec2(f.x < 0.5 ? -1.0 : 1.0, 0.0) : vec2(0.0, f.y < 0.5 ? -1.0 : 1.0));
       float tb = 1.0 - smoothstep(0.0, 0.14, min(e.x, e.y));
       vec2 o1 = vec2(irkHash(id + L * 7.0), irkHash(id + 3.7 + L * 7.0));
-      alb = textureGrad(A, vec3(uv + o1, L), gx, gy); nrh = textureGrad(N, vec3(uv + o1, L), gx, gy);
+      alb = textureGrad(A, vec3(uv + o1, L), gx, gy); nrh = textureGrad(N, vec3(uv + o1, normalLayer), gx, gy);
       if (tb > 0.01) {
         vec2 o2 = vec2(irkHash(nid + L * 7.0), irkHash(nid + 3.7 + L * 7.0));
-        vec4 a2 = textureGrad(A, vec3(uv + o2, L), gx, gy), n2 = textureGrad(N, vec3(uv + o2, L), gx, gy);
+        vec4 a2 = textureGrad(A, vec3(uv + o2, L), gx, gy), n2 = textureGrad(N, vec3(uv + o2, normalLayer), gx, gy);
         float hb = clamp(0.5 * tb + (n2.a - nrh.a) * 0.8 * tb, 0.0, 1.0);
         alb = mix(alb, a2, hb); nrh = mix(nrh, n2, hb);
       }
@@ -231,7 +232,7 @@
       vec2 suv2 = vec2((vIrkLocal.x - irkSplatRect2.x) / irkSplatRect2.z, (irkSplatRect2.y - vIrkLocal.z) / irkSplatRect2.w);
       float irkW2 = 0.0;                 // the second district's share (its grade)
       if (sb.b < 0.996 && inGrid && irkLayers2On > 0.5 && suv2.x > 0.0 && suv2.x < 1.0 && suv2.y > 0.0 && suv2.y < 1.0) {
-        vec4 a2 = texture2D(irkSplatA2, suv2), b2 = texture2D(irkSplatB2, suv2);
+        vec4 a2 = texture(irkSplat2, vec3(suv2,0.)), b2 = texture(irkSplat2, vec3(suv2,1.));
         float m2 = b2.b * (1.0 - sb.b), mm = sb.b + m2;
         if (mm > 0.0) { float w2 = m2 / mm; sa = mix(sa, a2, w2); sb = mix(sb, b2, w2); sb.b = mm; irkW2 = w2; }
       }
@@ -301,14 +302,14 @@
             if (wv[k] < 0.02) continue;
             float L = float(lay[k]);
             if (far < 0.99) {
-              if (k < 2) irkStoch(irkGAlb, irkGNrh, irkP.xz / irkGTile[lay[k]], L, alb[k], nrh[k]);
+              if (k < 2) irkStoch(irkGAlb, irkGNrh, irkP.xz / irkGTile[lay[k]], L, L, alb[k], nrh[k]);
               else {
                 float s = 1.0 / irkRTile[lay[k]];
                 vec4 ax = vec4(0.0), nx = vec4(0.0), ay = vec4(0.0), ny = vec4(0.0), az = vec4(0.0), nz = vec4(0.0);
                 float ux = tri.x >= pl.y ? tri.x : 0.0, uy = tri.y >= pl.y ? tri.y : 0.0, uz = tri.z >= pl.y ? tri.z : 0.0, us = ux + uy + uz;
-                if (ux > 0.0) irkStoch(irkRAlb, irkRNrh, irkP.zy * s, L, ax, nx);
-                if (uy > 0.0) irkStoch(irkRAlb, irkRNrh, irkP.xz * s, L, ay, ny);
-                if (uz > 0.0) irkStoch(irkRAlb, irkRNrh, irkP.xy * s, L, az, nz);
+                if (ux > 0.0) irkStoch(irkRAlb, irkRNrh, irkP.zy * s, L, L, ax, nx);
+                if (uy > 0.0) irkStoch(irkRAlb, irkRNrh, irkP.xz * s, L, L, ay, ny);
+                if (uz > 0.0) irkStoch(irkRAlb, irkRNrh, irkP.xy * s, L, L, az, nz);
                 alb[k] = (ax * ux + ay * uy + az * uz) / us; nrh[k] = (nx * ux + ny * uy + nz * uz) / us;
                 // the tangent normals per plane, carried into the local frame
                 vec2 dx = nx.rg * 2.0 - 1.0, dy = ny.rg * 2.0 - 1.0, dz = nz.rg * 2.0 - 1.0;
@@ -400,6 +401,42 @@
           irkRough = mix(irkRough, .93, city);
         }
       }
+      if (irkHuburOn > .5 && inGrid && land4 < .05 && vIrkLocal.y > -1.8 && vIrkLocal.y < 23. &&
+          all(greaterThan(suv2,vec2(0.))) && all(lessThan(suv2,vec2(1.)))) {
+        vec4 cover=texture(irkSplat2,vec3(suv2,2.));
+        float y=vIrkLocal.y;
+        float groundShape=smoothstep(.34,.73,irkN.y);
+        float variegate=irkNoise(irkP.xz/4.2);
+        // A thin height-controlled wet fringe keeps the transition soft between mask texels.
+        float verge=smoothstep(-1.1,.01,y)*(1.-smoothstep(.28,1.32+variegate*.43,y));
+        float green=smoothstep(.08,.92,y);
+        float moss=cover.g*green*(.68+.32*variegate);
+        float grass=cover.r*green*groundShape;
+        float mud=cover.b*verge;
+        float mossMix=1.-smoothstep(-.19,.19,grass-moss*(.75+.86*variegate));
+        float mudMix=smoothstep(-.13,.14,mud-max(grass,moss))*smoothstep(.02,.29,mud);
+        float weight=max(mud,max(grass,moss*.86));
+        if (weight>.025) {
+          int layer=mudMix>.65?2:mossMix>.5?1:0;
+          vec2 uv=irkP.xz/(layer==0?2.15:layer==1?2.72:2.38);
+          vec4 a,n;
+          irkStoch(irkHuburPBR,irkHuburPBR,uv,float(layer),float(layer)+3.,a,n);
+          if (mudMix>.10 && mudMix<.90) {
+            float blendLayer=layer==2?(mossMix>.5?1.:0.):2.;
+            vec2 other=irkP.xz/(blendLayer==2.?2.38:2.55);
+            a=mix(a,texture(irkHuburPBR,vec3(other,blendLayer)),layer==2?1.-mudMix:mudMix);
+          } else if (layer!=2 && mossMix>.17 && mossMix<.83) {
+            a=mix(a,texture(irkHuburPBR,vec3(irkP.xz/2.55,1.-float(layer))),layer==1?1.-mossMix:mossMix);
+          }
+          // The array is linear so the packed NRH shares a sampler with colour. Decode the colour only.
+          vec3 albedo=mix(a.rgb/12.92,pow((a.rgb+.055)/1.055,vec3(2.4)),step(vec3(.04045),a.rgb));
+          float grain=.72*irkNoise(irkP.xz/17.1)+.28*irkNoise(irkP.xz/5.3);
+          albedo*=mix(.72,1.34,grain);
+          diffuseColor.rgb=mix(diffuseColor.rgb, albedo*(.80+.20*irkAO), clamp(weight,0.,1.));
+          irkRough=mix(irkRough,n.b,weight);
+          irkN=normalize(irkN+vec3(n.r*2.-1.,0.,n.g*2.-1.)*(weight*.32));
+        }
+      }
       if (irkWaterOn > 0.5) {
         // the wet band over the waterline (wavy, a little higher where the swell reaches) and the bed under it:
         // darker, a little glossier, the river's silt; caustics play on the bed near the eye
@@ -441,7 +478,7 @@
       irkRMean: { value: Array.from({ length: 6 }, () => new T.Vector3(0.2, 0.15, 0.1)) },
       irkGreybox: { value: 1 },
       irkDetailNormals: { value: null }, irkDetailRect: { value: new T.Vector4(0, 0, 0, 0) },
-      irkSplatA2: { value: blank }, irkSplatB2: { value: blank }, irkSplatRect2: { value: new T.Vector4(0, 0, 1, 1) }, irkLayers2On: { value: 0 },
+      irkSplat2: { value: blankArray }, irkHuburPBR: { value: blankArray }, irkHuburOn: {value:0}, irkSplatRect2: { value: new T.Vector4(0, 0, 1, 1) }, irkLayers2On: { value: 0 },
       irkWaterOn: { value: 0 }, irkTime: { value: 0 }, irkWaterMap: { value: blank }, irkWetColor: { value: new T.Vector3(0.13, 0.09, 0.06) },
       irkGrade2: { value: new T.Vector4(1, 1, 1, 0) }, irkGradeRect: { value: new T.Vector4(0, 0, 0, 0) }, irkFarRock: { value: 0 }
     };
@@ -540,7 +577,9 @@
       uniforms.irkSplatA.value = a ? a.splatA : blank; uniforms.irkSplatB.value = a ? a.splatB : blank;
       if (a) uniforms.irkSplatRect.value.fromArray(a.rect);
       uniforms.irkLayersOn.value = a ? 1 : 0;
-      uniforms.irkSplatA2.value = b ? b.splatA : blank; uniforms.irkSplatB2.value = b ? b.splatB : blank;
+      uniforms.irkSplat2.value = b?.splat || blankArray;
+      uniforms.irkHuburPBR.value = b?.riparian || blankArray;
+      uniforms.irkHuburOn.value = b?.riparian ? 1 : 0;
       if (b) uniforms.irkSplatRect2.value.fromArray(b.rect);
       uniforms.irkLayers2On.value = b ? 1 : 0;
       // the second district's grade (and the horizon's distant rock while it is on)
