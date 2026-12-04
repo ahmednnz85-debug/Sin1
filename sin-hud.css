@@ -54,6 +54,10 @@ body.playing #combat-pad{display:block}
 .b-interact{right:calc(var(--hud-l)*1.48);bottom:calc(var(--hud-l)*.86);width:calc(var(--hud-l)*.52);height:calc(var(--hud-l)*.52)}
 .b-lock{right:calc(var(--hud-l)*.72);bottom:calc(var(--hud-l)*1.62);width:calc(var(--hud-l)*.42);height:calc(var(--hud-l)*.42)}
 .b-lock span,.b-interact span{font-size:clamp(7.5px,1.6vmin,10px)}
+/* round 6: throw / recall (one button: the icon and label turn to the recall while the axe is out) */
+.b-throw{right:calc(var(--hud-l)*.02);bottom:calc(var(--hud-l)*1.80);width:calc(var(--hud-l)*.52);height:calc(var(--hud-l)*.52)}
+.b-throw span{font-size:clamp(7.5px,1.6vmin,10px)}
+.b-throw.on{border-color:#cfe3f2;box-shadow:inset 0 0 0 3px rgba(12,9,6,.5),inset 0 0 0 4.5px rgba(200,225,242,.45),0 0 14px rgba(150,195,230,.35)}
 body.lunar-cinematic #combat-pad,body.hero-cinematic #combat-pad,body.hero-cinematic #stick.sin-stick{visibility:hidden;pointer-events:none}
 body.lunar-cinematic #combat-pad .sin-btn{pointer-events:none}
 @media (max-height:420px){:root{--hud-l:clamp(72px,21vmin,96px)}}
