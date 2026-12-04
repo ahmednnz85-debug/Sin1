@@ -126,7 +126,7 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
   await release();
   for (let i = 0; i < 600 && (await p.evaluate(() => window.__sinHero().axe.state())) !== 'none'; i++) await sleep(10);
   const catches = [];
-  for (const [tag, dt] of [['catch', 0.0], ['recoil', 0.012], ['settle', 0.04]]) {
+  for (const [tag, dt] of [['catch', 0.075], ['recoil', 0.03], ['settle', 0.06]]) {
     if (dt) await waitGame(dt);
     await p.evaluate(() => { window.__holdSim = true; });
     catches.push({ tag, ...(await p.evaluate(() => ({ ...window.__probe(), pen: window.__pen(), lb: window.__lb(), trauma: window.__sinHero().axe.debug().fx?.trauma }))) });
@@ -135,7 +135,7 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
   }
   await p.evaluate(() => { window.__sinTimeScale = 1; }); await waitGame(1.0);
   console.log('recall', JSON.stringify(rp), JSON.stringify(catches));
-  ok('catch: knee dip and no axe in the body', catches.some(x => x.lb.hip < lb0.hip - 1) && catches.every(x => !x.pen || x.pen.cm <= 0.5), catches.map(x => [x.tag, x.lb.hip, x.pen, x.elbow]));
+  ok('catch: knee dip and no axe in the body', catches.some(x => x.lb.hip < rp.lb.hip - 1) && catches.every(x => !x.pen || x.pen.cm <= 0.5), catches.map(x => [x.tag, x.lb.hip, x.pen, x.elbow]));
   const d3 = await ax();
   ok('no axe sounds', d3.fx && d3.fx.sounds === 0, d3.fx && d3.fx.sounds);
   ok('no console errors', errs.length === 0, errs.slice(0, 4));

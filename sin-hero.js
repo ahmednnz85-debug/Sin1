@@ -2129,7 +2129,6 @@
         const kd = Math.min(1, t / 0.05) * Math.exp(-Math.max(0, t - 0.05) / 0.12);
         lbWant.drop += THROW.catchDip * kd;
       }
-      lowerBody();
     }
     // post-IK: the thrown axe's pose (needs the final hand for the return)
     function throwPost(dt, ctx) {
@@ -3081,6 +3080,7 @@
       const riseLock = combat.react && S.rise && combat.react.st === S.rise && combat.react.st.time > 0.35 ? RISE_LIFT : 0;
       const blendFloor = action.fading.length && (combat.act || combat.dodge || !owned) && (!action.cur || action.cur.w < 1) ? BLEND_FLOOR : 0;   // attack / dodge cross-fades and their fade back to idle
       if (ctx.ik !== false) ik.apply(root, ctx.ground, dt0, !owned || !!combat.react, footMode, dirLift || riseLock || blendFloor); else ik.apply(root, null, dt0, false, 'move');
+      lowerBody();   // axe-1.2: after the floor IK, so its pelvis / foot pass does not undo the dip and the step
       offHandGrip(dt0);
       if (combat.act && dt > 0) { updateAxeSamples(false); sweepHits(combat.act); }
       else updateAxeSamples(true);
