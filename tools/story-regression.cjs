@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Original-play regression, with the Developer Hub REMOVED from the page.
    node static-server.mjs &
-   NODE_PATH=… THREE_DIR=… node tools/story-regression.cjs --out dir [--url index] [--scenario normal,palace,story] [--hub keep]
+   NODE_PATH=… THREE_DIR=… node tools/story-regression.cjs --out dir [--url index] [--scenario normal,palace,story] [--hub keep] [--profile <installed-profile>]
 
    The page is served without the dev-hub.js <script> tag and dev-hub.js
    answers 404, exactly as after the hub's removal (DEVELOPER_GUIDE.md).
@@ -24,12 +24,20 @@ const OUT = opt('out') || 'story-regression';
 const BASE = opt('url') || 'http://127.0.0.1:8080/index.html';
 const SCEN = (opt('scenario') || 'normal,story').split(',');
 const KEEP_HUB = opt('hub') === 'keep';
+const PROFILE = opt('profile');
+const SCOPE = new URL('.', BASE);
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+const DEVICE = {viewport: {width: 852, height: 393}, deviceScaleFactor: 1, isMobile: true, hasTouch: true, userAgent: UA};
 const report = { base: BASE, hub: KEEP_HUB ? 'present' : 'removed', results: {} };
+const localPath = href => {
+  const url = new URL(href);
+  return url.origin === SCOPE.origin && url.pathname.startsWith(SCOPE.pathname) ?
+    decodeURIComponent(url.pathname.slice(SCOPE.pathname.length)) : null;
+};
 const save = () => fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(report, null, 1));
 
 async function open(browser) {
-  const ctx = await browser.newContext({ viewport: { width: 852, height: 393 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, userAgent: UA });
+  const ctx = PROFILE ? browser : await browser.newContext(DEVICE);
   const page = await ctx.newPage();
   const log = { errors: [], warnings: [], assets: [] };
   page.on('pageerror', e => log.errors.push(String(e).slice(0, 300)));
@@ -37,16 +45,16 @@ async function open(browser) {
     if (m.type() === 'error' && !m.text().startsWith('Failed to load resource:')) log.errors.push('console: ' + m.text().slice(0, 300));
   });
   page.on('response', response => {
-    const file = new URL(response.url()).pathname;
-    if (response.status() < 400 || /\/favicon\.ico$/.test(file) || (!KEEP_HUB && /\/dev-hub\.js$/.test(file))) return;
-    const message = 'HTTP ' + response.status() + ' ' + decodeURIComponent(file);
+    const file = localPath(response.url());
+    if (response.status() < 400 || !file || file === 'favicon.ico' || (!KEEP_HUB && file === 'dev-hub.js')) return;
+    const message = 'HTTP ' + response.status() + ' ' + file;
     // The original exterior already uses its base sky when this optional map is absent.
-    if (response.status() === 404 && file === '/assets/sky_babylon_blood.jpeg') log.warnings.push(message);
+    if (response.status() === 404 && file === 'assets/sky_babylon_blood.jpeg') log.warnings.push(message);
     else log.errors.push(message);
   });
   page.on('request', r => {
-    const u = decodeURIComponent(r.url()).replace(/^https?:\/\/[^/]+\//, '').split('?')[0];
-    if (/^(assets|data)\//.test(u)) log.assets.push(u);
+    const u = localPath(r.url());
+    if (u && /^(assets|data)\//.test(u)) log.assets.push(u);
   });
   await page.addInitScript(() => {
     // The story test observes the real simulation and loader. On software GL,
@@ -117,7 +125,7 @@ async function normal(browser) {
       chapters: window.SinAreas && SinAreas.chapters ? SinAreas.chapters().map(c => c.stage) : null,
       preloads: [...document.querySelectorAll('link[rel=preload]')].map(l => l.getAttribute('href')) };
   });
-  await ctx.close();
+  await (PROFILE ? page.close() : ctx.close());
   return { menuSeconds, ...state, assetsAtMenu: atMenu.sort(), assetCount: atMenu.length, errors: log.errors, warnings: log.warnings };
 }
 
@@ -151,7 +159,7 @@ async function story(browser, palaceOnly = false) {
       palace.isolated && palace.backToCityBlocked && palaceAssets.length === 0 && palace.memory.before.geometries > palace.memory.released.geometries };
     out.errors = log.errors;
     out.warnings = log.warnings;
-    await ctx.close();
+    await (PROFILE ? page.close() : ctx.close());
     return out;
   }
   // 2. The sealed R3 door opens; Sîn walks through passage-L0 (one way).
@@ -225,13 +233,16 @@ async function story(browser, palaceOnly = false) {
   };
   out.errors = log.errors;
   out.warnings = log.warnings;
-  await ctx.close();
+  await (PROFILE ? page.close() : ctx.close());
   return out;
 }
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  if (PROFILE && !KEEP_HUB) throw new Error('Use --hub keep to preserve the installed application and its resource hashes');
+  const launch = {executablePath: process.env.CHROMIUM_PATH,
+    args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']};
+  const browser = PROFILE ? await chromium.launchPersistentContext(PROFILE, {...launch, ...DEVICE}) : await chromium.launch(launch);
   if (SCEN.includes('normal')) { report.results.normal = await normal(browser); save(); console.log('normal', JSON.stringify(report.results.normal).slice(0, 600)); }
   if (SCEN.includes('palace')) { report.results.palace = await story(browser, true); save(); }
   if (SCEN.includes('story')) { report.results.story = await story(browser); save(); }

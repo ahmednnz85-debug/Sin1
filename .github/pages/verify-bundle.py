@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fail the Pages build if a file the game loads at start is missing from the bundle."""
-import json, os, re, sys, pathlib
+import json, re, sys, pathlib, subprocess
 site = pathlib.Path(sys.argv[1])
 html = (site / 'index.html').read_text(encoding='utf-8')
 need = {'index.html', 'build.json', 'three-compat.js', 'sin-hero.js', 'sin-hud.css', 'assets/Sin_hero_runtime.glb', 'assets/Sin_Final_Animation_Data.json'}
@@ -18,3 +18,5 @@ print('checked:', ', '.join(sorted(need)))
 if size > 950e6: missing.append('bundle larger than the 1 GB Pages limit')
 if missing:
     print('MISSING:', *missing, sep='\n  '); sys.exit(1)
+
+subprocess.run([sys.executable, str(pathlib.Path(__file__).resolve().parents[2] / 'tools/release/asset-manifest.py'), str(site), '--verify'], check=True)
