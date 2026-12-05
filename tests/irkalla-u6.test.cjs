@@ -41,7 +41,12 @@ test('U6 route: Seven Gates → walkway → dais → Ganzir, walked step by step
   const d = I.PLAN.landmarks.dais, [inR, outR] = d.ramps;
   const G7 = I.ANCHOR.G7, road = I.PATHS.find(p => p.id === 'U7-road').pts;
   const out = (a, r) => [d.x + Math.sin(a) * r, d.z + Math.cos(a) * r];
-  const legs = [[G7[0], G7[2]], out(inR.a, 60), out(inR.a, 33), out(inR.a, 4), [d.x, d.z], out(outR.a, 4), out(outR.a, 33), ...road.map(p => [p[0], p[1]])];
+  const way = d.way.map(([x, z]) => I.KURNUGI.toKingdom(x, z));
+  const legs = [[G7[0], G7[2]], out(inR.a, 60), out(inR.a, 33), out(inR.a, 4), [d.x, d.z], out(outR.a, 4), out(outR.a, 33), ...road.map(p => [p[0], p[1]]), way[way.length - 1]];
+  // and the paved way itself, along both of its edges (4 m either side of its line), back and forth
+  const side = o => way.map(([x, z], k) => { const [ax, az] = way[Math.max(0, k - 1)], [bx, bz] = way[Math.min(way.length - 1, k + 1)], L = Math.hypot(bx - ax, bz - az);
+    return [x - (bz - az) / L * o, z + (bx - ax) / L * o]; });
+  legs.push(...side(4).reverse(), ...side(-4));
   let [x, z] = legs[0], y = I.sampleGrid(grid, x, z), steps = 0;
   for (const [tx, tz] of legs.slice(1)) {
     for (let n = Math.ceil(Math.hypot(tx - x, tz - z) / .25), k = 1; k <= n; k++) {
@@ -51,7 +56,11 @@ test('U6 route: Seven Gates → walkway → dais → Ganzir, walked step by step
       y = I.surfaceAt(grid, nx, nz, y).y; x = nx; z = nz; steps++;
     }
   }
-  assert.ok(steps > 1000);
+  assert.ok(steps > 2000, 'steps ' + steps);
+  // the ruins beside the way to Ganzir stand off its paved line (≥ 7 m), none in the forecourt's approach to the stair
+  const toWay = (px, pz) => Math.min(...way.slice(1).map(([bx, bz], k) => { const [ax, az] = way[k], dx = bx - ax, dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(px - ax - dx * t, pz - az - dz * t); }));
+  for (const p of d.props.filter(p => Math.hypot(p.x - d.x, p.z - d.z) > 60)) assert.ok(toWay(p.x, p.z) >= 7, p.name + ' off the way ' + toWay(p.x, p.z).toFixed(1));
   // the pieces themselves are solid: walking from the dais centre into the throne, and into the column
   const into = (b, x0, z0, feet) => { let px = x0, pz = z0;
     for (let k = 1; k <= 200; k++) { const nx = x0 + (b.cx - x0) * k / 200, nz = z0 + (b.cz - z0) * k / 200;

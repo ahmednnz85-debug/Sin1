@@ -572,20 +572,21 @@
       for (const p of ramps) block.platforms.push(p);
       // seats: opposite both entrances, a half circle facing the dais
       const far = Math.atan2(-(Math.sin(entry) + Math.sin(exit)), -(Math.cos(entry) + Math.cos(exit)));
-      let seats = [], props = [];
+      let seats = [], props = [], way = null, apron = null;
       if (Judgment) {
         // U6: the throne (middle seat) and six chairs on the dais's back curve, its ruins, one box per piece
-        const u6 = Judgment.layout({ x, y, z, r, top, entry, exit });
+        const u6 = Judgment.layout({ x, y, z, r, top, entry, exit, road: AUTHORED_PATHS.find(p => p.id === 'U7-road').pts,
+          palace: { x: U7[0], y: U7[1], z: U7[2], sill: U7[0] + PALACE.entranceOffset }, heightAt: (ax, az) => heightAt(...KURNUGI.toKingdom(ax, az)) });
         const boxes = u6.solids.map(b => obb(b.cx, b.cz, b.hx, b.hz, b.yaw, b.y0, b.y1, b.tag));
         block.solids.push(...boxes);
         seats = u6.seats.map(s => boxes[u6.solids.indexOf(s)]);
-        props = u6.props;
+        props = u6.props; way = u6.way; apron = u6.apron;
       } else for (let k = 0; k < DAIS.seats; k++) {
         const a = far + (k - 3) * 0.44, sx = x + Math.sin(a) * 40, sz = z + Math.cos(a) * 40;
         const b = obb(sx, sz, 4, 5, a, y, y + 13, 'seat');
         block.solids.push(b); seats.push(b);
       }
-      landmarks.dais = { x, y, z, r, top, ramps, seats, props };
+      landmarks.dais = { x, y, z, r, top, ramps, seats, props, way, apron };   // way, apron: authored frame
     }
     // Original sill and route heading, raised by the authored stair's climb.
     {
@@ -658,9 +659,9 @@
   }
   // District colliders (simplified, independent of the detailed meshes): vertical cylinders { x, z, r, y0, y1 }.
   // Registered as data when a district is created, so collision exists before (and without) its visuals.
-  const DISTRICT_SOLIDS = [], U4_BOXES = [], U5_BOXES = [], SOLID_SETS = [PLAN.solids,U4_BOXES,U5_BOXES];
+  const DISTRICT_SOLIDS = [], U4_BOXES = [], U5_BOXES = [], U6_BOXES = [], SOLID_SETS = [PLAN.solids,U4_BOXES,U5_BOXES,U6_BOXES];
   function addSolids(list) { for (const c of list) DISTRICT_SOLIDS.push(c); }
-  function clearSolids() { DISTRICT_SOLIDS.length = 0; U4_BOXES.length = 0; U5_BOXES.length = 0; }
+  function clearSolids() { DISTRICT_SOLIDS.length = 0; U4_BOXES.length = 0; U5_BOXES.length = 0; U6_BOXES.length = 0; }
   function solidHit(x, z, feet, radius) {
     for (const c of DISTRICT_SOLIDS) {
       if (c.y0 >= feet + 1.9 || c.y1 <= feet + 0.08) continue;
@@ -1066,9 +1067,8 @@
         return g.applyMatrix4(new T.Matrix4().makeRotationY(r.b.yaw).setPosition(r.b.cx, 0, r.b.cz));
       });
       if (Judgment) {
-        // U6 dresses the dais, its entry ramp and the seats (irkalla-u6.js); the ramp toward Ganzir stays as built
-        disc.dispose(); ramps[0].dispose();
-        groups.structures.add(mesh('IRK_GanzirRamp', merge([ramps[1]]), materials.stone));
+        // U6 dresses the dais, both ramps (the same wedges, the plan keeps their collision) and the seats (irkalla-u6.js)
+        disc.dispose(); for (const g of ramps) g.dispose();
       } else {
         groups.structures.add(mesh('IRK_JudgmentDais', merge([disc, ...ramps]), materials.stone));
         const seatGeo = new T.BoxGeometry(8, 13, 10);
@@ -1864,8 +1864,8 @@
           districts.push(u5);
         }
         // U6 Judgment Dais: its colliders are in the plan; the dressing streams by distance
-        const u6 = Judgment?.create(T,{grid,visual:()=>visGrid,root:rootNode,renderer:()=>renderer});
-        if (u6) districts.push(u6);
+        const u6 = Judgment?.create(T,{grid,visual:()=>visGrid,root:rootNode,renderer:()=>renderer,material:()=>materials.terrain});
+        if (u6) { U6_BOXES.push(...u6.boxes); districts.push(u6); }
         // the kingdom sky (shared by every Irkalla area) and the light it implies
         const Atmos = root.SinIrkallaAtmosphere;
         if (Atmos && renderer && envScene) {
