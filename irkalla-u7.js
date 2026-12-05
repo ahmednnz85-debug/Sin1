@@ -1,6 +1,7 @@
 /* Ganzir stage architecture. Local +Z points from the original sill into the palace. */
 (function (root) {
   'use strict';
+  const Transit = root.SinGanzirTransit || (typeof module==='object' ? require('./irkalla-u7-transit.js') : null);
   const SILL = 0, SILL_Y = .55, ENTRY_W = 7, ENTRY_H = 12, VEST = 8, HALL = 48, HALL_W = 32, HALL_H = 22;
   const PARTITION = VEST + HALL, TRANSIT_W = 16, TRANSIT_D = 14, TRANSIT_H = 14;
   const DAIS_W = 16, DAIS_D = 14, DAIS_H = 2.4, DAIS_FRONT = PARTITION - DAIS_D;
@@ -63,7 +64,8 @@
       return { y: SILL_Y*(1-z/VESTIBULE_RAMP), steps:true };
     }
     if (z >= PARTITION && z <= PARTITION + TRANSIT_D && Math.abs(x) <= TRANSIT_W / 2) {
-      return { y:DAIS_H + (Math.abs(x)<=5 && Math.abs(z-MACHINE_Z)<=2.5 ? .4 : 0) };
+      const step=Transit.localSupport(x,z-PARTITION);
+      return step ? {y:DAIS_H+step,steps:true} : {y:DAIS_H};
     }
     if (Math.abs(x) <= DAIS_W / 2 && z >= DAIS_FRONT && z < PARTITION) return { y: DAIS_H };
     if (Math.abs(x) <= STAIR_W / 2 && z >= STAIR_FRONT && z < DAIS_FRONT) {
@@ -111,10 +113,21 @@
     const platform = group(hall, 'ThronePlatform', 0, 0, DAIS_FRONT);
     const throne = group(platform, 'Throne', 0, DAIS_H, THRONE_Z - DAIS_FRONT);
     const chamber = group(node, 'TransitChamber', 0, DAIS_H, PARTITION);
-    const base = group(chamber, 'CosmicGate_Base', 0, 0, MACHINE_Z - PARTITION);
-    const rings = group(chamber, 'CosmicGate_Frame', 0, 4.4, MACHINE_Z - PARTITION);
-    const obelisks = group(chamber, 'EnergyObelisks');
-    const altar = group(chamber, 'ActivationAltar', -4.65, 0, 4.4);
+    chamber.visible = false;
+    let transit = null, transitPending = null, transitRetry = 0;
+    function readyTransit() {
+      if (!options.loadTransit || disposed) return Promise.resolve();
+      if (!transitPending) transitPending = options.loadTransit().then(asset=>{
+        if (disposed) { asset.dispose(); return; }
+        try { transit = Transit.mount(T,chamber,asset); }
+        catch (error) { asset.dispose(); throw error; }
+      }).catch(error=>{
+        transitPending = null;
+        transitRetry = performance.now()+4000;
+        throw error;
+      });
+      return transitPending;
+    }
     const palette = {
       stone: [0x413534, .86, .02], pier: [0x584544, .79, .03], floor: [0x554849, .58, .03],
       gold: [0xb38349, .44, .49], blue: [0x23364a, .62, .15], bronze: [0x916648, .5, .42],
@@ -273,53 +286,13 @@
       return leaf;
     });
 
-    block(chamber,'floor',0,-.4,TRANSIT_D/2,TRANSIT_W,.4,TRANSIT_D);
+    // The separate room keeps its original walkable envelope and shares
+    // the authored support and camera/hero obstacle volumes with its dress.
     for (const sign of [-1,1]) {
-      wall(chamber,'stone',sign*(TRANSIT_W/2+.26),0,7,.52,TRANSIT_H,14,DAIS_H,PARTITION);
+      solid.push(shape(sign*(TRANSIT_W/2+.26),PARTITION+TRANSIT_D/2,.26,TRANSIT_D/2,DAIS_H,DAIS_H+TRANSIT_H));
     }
-    // Columns built relative to the chamber's raised floor.
-    for (const x of [-6.55,6.55]) for (const z of [2.15,11.95]) {
-      block(chamber,'pier',x,0,z,1.08,.45,1.08);
-      piece(chamber,'pier',x,6.65,z,.88,12.8,.88,shaft);
-      piece(chamber,'gold',x,13.18,z,1.24,.68,1.24,capital);
-      solid.push(shape(x,z+PARTITION,.53,.53,DAIS_H,DAIS_H+13.52));
-    }
-    wall(chamber,'stone',0,0,14.28,16.5,TRANSIT_H,.56,DAIS_H,PARTITION);
-    block(chamber,'stone',0,TRANSIT_H,7,16.5,.45,14.56);
-    piece(chamber,'blue',0,.012,5.8,4.9,.01,11.6);
-    for (const x of [-5.9,5.9]) for (const z of [4.9,9.3]) {
-      block(obelisks,'stone',x,0,z,.84,.55,.84);
-      block(obelisks,'blue',x,.55,z,.59,2.9,.59);
-      piece(obelisks,'lilac',x,3.77,z,.87,.65,.87,pinnacle,Math.PI/4);
-      solid.push(shape(x,z+PARTITION,.42,.42,DAIS_H,DAIS_H+4.1));
-    }
-    block(altar,'pier',0,0,0,1.65,1.1,.91);
-    block(altar,'gold',0,1.1,0,1.85,.16,1.15);
-    solid.push(shape(-4.65,PARTITION+4.4,.925,.575,DAIS_H,DAIS_H+1.26));
-    block(base,'pier',0,0,0,10,.4,5);
-    for (const sign of [-1,1]) {
-      block(base,'bronze',sign*3.8,.4,0,.72,3.75,1.18);
-      solid.push(shape(sign*3.8,MACHINE_Z,.36,.59,DAIS_H+.4,DAIS_H+4.15));
-    }
-    function circle(parent, radius, tube, mat, z = 0) {
-      const g = new T.TorusGeometry(radius,tube,8,64);
-      geom.add(g);
-      const m = new T.Mesh(g,materials[mat]); m.position.z = z; parent.add(m);
-    }
-    circle(rings,4.13,.12,'stone');
-    const diam = [8,6.5,5];
-    diam.forEach((size,i) => {
-      const ring = group(rings,'CosmicGate_Ring_0'+(i+1));
-      const tube = [.17,.14,.115][i];
-      circle(ring,size/2-tube,tube,['gold','blue','lilac'][i]);
-    });
-    const disc = new T.CircleGeometry(2.27,48);
-    geom.add(disc);
-    const placeholder = new T.Mesh(disc,materials.inset);
-    placeholder.name = 'U7_InactiveTransitSurface';
-    placeholder.rotation.y = Math.PI;
-    rings.add(placeholder);
-    solid.push(shape(0,MACHINE_Z,4.26,.22,DAIS_H+.39,DAIS_H+8.7));
+    solid.push(shape(0,PARTITION+TRANSIT_D+.28,8.25,.28,DAIS_H,DAIS_H+TRANSIT_H));
+    solid.push(...Transit.hitVolumes(shape,DAIS_H,PARTITION));
 
     const violet = new T.PointLight(0xc895ff,8.5,18,1.70);
     violet.position.set(0,DAIS_H+4,51.2); hall.add(violet);
@@ -327,8 +300,6 @@
     amber.position.set(0,6.8,19); hall.add(amber);
     const vestibuleLight = new T.PointLight(0xffc186,5.5,13,1.55);
     vestibuleLight.position.set(0,4.9,4.8); vestibule.add(vestibuleLight);
-    const transitLight = new T.PointLight(0xa785e2,12,20,1.62);
-    transitLight.position.set(0,6,9.7); chamber.add(transitLight);
 
     for (const [parent,batches] of fills) for (const { mat,geo,matrices } of batches.values()) {
       if (matrices.length === 1) {
@@ -432,7 +403,10 @@
       const entranceOpen = main.progress > 0;
       violet.visible = (entranceOpen || v > 6) && v < PARTITION+3;
       amber.visible = (entranceOpen || v > -1) && v < 40;
-      transitLight.visible = secretProgress > .05 || v > PARTITION;
+      if (Math.abs(u)<17 && v>PARTITION-12 && !transitPending && performance.now()>=transitRetry) {
+        readyTransit().catch(error=>console.warn('[Ganzir transit]',error));
+      }
+      if (chamber.visible) transit?.tick(dt);
     }
     function floorAt(x,z) {
       const [u,v] = toLocal(x,z);
@@ -448,6 +422,13 @@
       hall.visible = inside || throughDoor;
       chamber.visible = inside && (secretProgress > .03 || v >= PARTITION);
       return { inside, occlude:inside && (v>VEST || main.sealed) };
+    }
+    function transitFraming(x,z,yaw) {
+      if (!transit) return 0;
+      const [u,v] = toLocal(x,z), depth=v-PARTITION;
+      if (depth < 0 || depth > 11 || Math.abs(u) > TRANSIT_W/2) return 0;
+      return ease(clamp(depth/1.8,0,1))*ease(clamp((11-depth)/4,0,1))*
+        ease(clamp((Math.cos(yaw-frame.yaw)-.42)/.54,0,1));
     }
     function ceilingAt(x,z) {
       const [u,v] = toLocal(x,z);
@@ -489,6 +470,7 @@
     }
     function dispose() {
       disposed = true;
+      transit?.dispose();
       if (exteriorAsset) options.releaseExterior(exteriorAsset);
       exteriorAsset = null;
       for (const b of Object.values(materials)) b.dispose();
@@ -497,7 +479,7 @@
       node.traverse(o=>{ if(o.isInstancedMesh) o.dispose(); });
       node.removeFromParent();
     }
-    return { node, exterior, toLocal, toWorld, ready, view, releaseShell, nextFrame, floorAt, ceilingAt, worldBoxes, blocks, dispose,
+    return { node, exterior, toLocal, toWorld, ready, readyTransit, view, transitFraming, releaseShell, nextFrame, floorAt, ceilingAt, worldBoxes, blocks, dispose,
       toggleSecret() { if (options.developer) secretTarget = !secretTarget; return secretTarget; },
       resetEntrance() { if (options.developer) { main.reset(); poseDoors(); } },
       state: () => ({ sealed: main.sealed, open: main.progress, secret: secretProgress, exteriorReady: !!exteriorAsset }) };

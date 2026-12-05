@@ -60,11 +60,20 @@ test('the walkable shell fits the hall, stairs, throne and developer-only wall',
   assert.ok(Math.abs(p.ceilingAt(u,v)-(58+RAISE+L.HALL_H))<1e-9);
   const columns=p.node.getObjectByName('U7_Columns');
   assert.ok(columns.children.some(c=>c.isInstancedMesh && c.count===12));
-  const ringNames=['01','02','03'].map(i=>'U7_CosmicGate_Ring_'+i);
-  const rings=ringNames.map(name=>p.node.getObjectByName(name));
-  assert.equal(new Set(rings).size,3);
-  assert.ok(rings.every(group=>group.parent.name==='U7_CosmicGate_Frame'));
-  assert.ok(rings[2].children[0].geometry.parameters.radius*2-rings[2].children[0].geometry.parameters.tube*2>=4.5);
+  const chamber=p.node.getObjectByName('U7_TransitChamber');
+  assert.equal(chamber.position.y,L.DAIS_H);
+  assert.equal(chamber.position.z,L.PARTITION);
+  assert.equal(floor(0,L.PARTITION+6.5).y,58+RAISE+L.DAIS_H);
+  for(const [depth,raise] of [[7.05,.14],[7.55,.27],[8.2,.40]]){
+    const y=floor(0,L.PARTITION+depth);
+    assert.equal(y.steps,true);
+    assert.ok(Math.abs(y.y-(58+RAISE+L.DAIS_H+raise))<1e-8);
+    assert.equal(blocks(0,L.DAIS_H+raise,L.PARTITION+depth),false);
+  }
+  assert.equal(blocks(0,L.DAIS_H+.4,L.MACHINE_Z),true,'inactive portal is solid');
+  assert.equal(blocks(-3.82,L.DAIS_H,L.PARTITION+4.95),true,'control console is on the right');
+  assert.equal(blocks(3.82,L.DAIS_H,L.PARTITION+4.95),false,'opposite circulation is clear');
+  assert.equal(blocks(-7.3,L.DAIS_H,L.PARTITION+9.6),false,'side walking lane remains clear');
   p.dispose();
   assert.equal(parent.children.length,0);
 });
@@ -130,4 +139,41 @@ test('the GLB keeps the authored maps and separate hinge nodes', () => {
   const nodes=names.map(name=>doc.nodes.find(n=>n.name===name));
   assert.ok(nodes.every(Boolean));
   assert.deepEqual(nodes.slice(1).map(n=>n.translation),[[-3.5,0,0],[3.5,0,0]]);
+});
+
+test('the separate transit packs carry Meshopt geometry, KTX2 maps and only the selected sculpture', () => {
+  const reader = file => {
+    const glb = readFileSync(require('node:path').join(__dirname,'../assets/irkalla/u7/',file));
+    const doc = JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)));
+    assert.ok(doc.extensionsRequired.includes('EXT_meshopt_compression'));
+    assert.ok(doc.extensionsRequired.includes('KHR_texture_basisu'));
+    assert.ok(doc.images.every(i=>i.mimeType==='image/ktx2' && !i.uri));
+    return doc;
+  };
+  const machine=reader('transit-machine.glb'), furniture=reader('transit-furniture.glb');
+  assert.deepEqual(machine.nodes.map(n=>n.name),['Transit_Machine']);
+  const names=furniture.scenes[0].nodes.map(i=>furniture.nodes[i].name);
+  assert.deepEqual(new Set(names),new Set(['Transit_Column','Transit_Brazier','Transit_Obelisk','Transit_Console']));
+  const triangles = doc => doc.meshes.flatMap(m=>m.primitives).reduce((n,p)=>n+doc.accessors[p.indices].count/3,0);
+  assert.ok(triangles(machine)<90000);
+  assert.ok(triangles(furniture)<70000);
+});
+
+test('transit dressing loads near the partition and releases an asset that arrives after disposal', async () => {
+  const T = await import('../vendor/three/build/three.module.js');
+  let begin, loads=0, releases=0;
+  const p=create(T,{x:0,y:0,z:0,yaw:0},{
+    parent:new T.Group(),retired:()=>false,
+    loadTransit(){ loads++;return new Promise(resolve=>{begin=resolve;}); }
+  });
+  p.nextFrame(1/60,0,0,L.VEST+4);
+  assert.equal(loads,0);
+  p.nextFrame(1/60,0,0,L.PARTITION-5);
+  p.nextFrame(1/60,0,0,L.PARTITION-4);
+  assert.equal(loads,1);
+  const inFlight=p.readyTransit();
+  p.dispose();
+  begin({dispose(){releases++;}});
+  await inFlight;
+  assert.equal(releases,1);
 });

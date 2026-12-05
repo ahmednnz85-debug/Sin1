@@ -48,3 +48,9 @@
 
 # Ganzir source upload. The authored atlas and hinged leaves ship in the Meshopt runtime pack.
 /assets/قصر غانزير.glb
+
+# Ganzir transit source uploads. The room loads the selected, compressed runtime pack.
+/assets/اله الانتقال.glb
+/assets/خامات القصر .JPG
+/assets/خامات غرفة الانتقال.JPG
+/assets/‎⁨اثاث_قصر_غازير⁩.glb

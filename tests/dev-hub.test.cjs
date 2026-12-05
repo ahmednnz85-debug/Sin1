@@ -40,7 +40,7 @@ function load({ search = '', enabled = true } = {}) {
   // Owners register in the browser as each script loads.
   window.fetch = fetch;
   window.ClipperLib = require(path.join(ROOT, 'vendor/clipper.js'));
-  for (const f of ['wing-architecture.js', 'babylon-exterior.js', 'r3-maw-geology.js', 'r3-maw-approach.js', 'r3-maw-dressing.js', 'r3-underworld.js', 'r3-sealed-zone.js', 'irkalla-u7.js', 'irkalla-world.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx);
+  for (const f of ['wing-architecture.js', 'babylon-exterior.js', 'r3-maw-geology.js', 'r3-maw-approach.js', 'r3-maw-dressing.js', 'r3-underworld.js', 'r3-sealed-zone.js', 'irkalla-u7-transit.js', 'irkalla-u7.js', 'irkalla-world.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx);
   vm.runInContext('(function(){const exterior=SinBabylonExterior;const {start:OUT_START,gateHalfDepth:GATE_HD,plaza:PL_Z0}=exterior.layout;const PL_FRONT=160;' + outdoorBlock + '})()', ctx);
   vm.runInContext('(function(){const bootPalace=()=>Promise.resolve();' + palaceChapter + '})()', ctx);
   vm.runInContext(hallBlock, ctx);
