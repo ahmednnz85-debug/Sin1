@@ -58,3 +58,7 @@
 # U6 Judgment Dais source uploads. The runtime loads the split, compressed pack in assets/irkalla/u6/.
 /assets/ancient_egyptian_ruins_collection_compressed.glb
 /assets/PhotoSlim_20261205_215937.JPG
+
+# Ganzir throne room source sheets. The build ships the selected Meshopt/KTX2 hall kit.
+/assets/assyria_ancient_set_compressed.glb
+/assets/خامات القصر 2.JPG

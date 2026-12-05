@@ -119,12 +119,12 @@
     }
   `;
 
-  function mount(T,parent,asset) {
+  function mount(T,parent,asset,leaves=[]) {
     const machine=asset.machine.getObjectByName('Transit_Machine');
     if(!machine || PIECES.some(([name])=>!asset.furniture.getObjectByName('Transit_'+name))) {
       throw Error('Ganzir transit pack is missing a selected object');
     }
-    const geos=new Set(), mats=new Set(), instances=[];
+    const geos=new Set(), mats=new Set(), instances=[], linings=[];
     const room=new T.Group(); room.name='U7_TransitDressing';parent.add(room);
     const {maps,atlas}=asset;
     const mat=(parameters)=>{const m=new T.MeshStandardMaterial(parameters);mats.add(m);return m;};
@@ -139,12 +139,12 @@
     const ornaments=mat({map:maps.reliefs,normalMap:maps['reliefs-n'],emissiveMap:maps.reliefs,
       emissive:0x463555,emissiveIntensity:.20,roughness:.58,metalness:.14,polygonOffset:true,polygonOffsetFactor:-1});
     function geometry(g){geos.add(g);return g;}
-    function surface(name,x,y,z,w,h,rx,ry,material,repeatX=1,repeatY=1) {
+    function surface(name,x,y,z,w,h,rx,ry,material,repeatX=1,repeatY=1,target=room) {
       const g=geometry(new T.PlaneGeometry(w,h));
       const uv=g.getAttribute('uv');
       for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*repeatX,uv.getY(i)*repeatY);
       const o=new T.Mesh(g,material);o.name=name;
-      o.position.set(x,y,z);o.rotation.set(rx,ry,0,'YXZ');room.add(o);
+      o.position.set(x,y,z);o.rotation.set(rx,ry,0,'YXZ');target.add(o);
       return o;
     }
     const panels=new Map();
@@ -172,8 +172,28 @@
     surface('Transit_Engraved_East_Wall',-7.993,7,7,14,14,0,Math.PI/2,wall,6,6);
     surface('Transit_Engraved_West_Wall',7.993,7,7,14,14,0,-Math.PI/2,wall,6,6);
     surface('Transit_Back_Wall',0,7,13.991,16,14,0,Math.PI,wall,7,6);
-    for(const sign of [-1,1])surface('Transit_Entry_Return',sign*6.5,7,.282,3,14,0,0,wall,1.5,6);
-    surface('Transit_Entry_Lintel',0,13.18,.282,10,1.64,0,0,wall,4,1);
+    for(const sign of [-1,1]){
+      surface('Transit_Entry_Return',sign*6.48,7,.647,3.02,14,0,0,wall,1.5,6);
+      panel('palmTrim',sign*6.47,.73,.650,2.96,0,0);
+      panel('cuneiform',sign*6.47,7.16,.650,2.96,0,0);
+      surface('Transit_Entry_Reveal',sign*5.065,6.0,.38,.74,12,0,-sign*Math.PI/2,wall,.26,5);
+    }
+    surface('Transit_Entry_Lintel',0,13.13,.425,10.16,1.73,0,0,wall,4,1);
+    panel('rosetteTrim',0,12.35,.428,10.10,0,0,3);
+    for(const leaf of leaves){
+      const lining=new T.Group();lining.name='U7_TransitLeafLining';leaf.add(lining);linings.push(lining);
+      surface('Transit_Sliding_Leaf',0,6,.269,5.012,12,0,0,wall,2.18,5.18,lining);
+      for(const sign of [-1,1])
+        surface('Transit_Leaf_Edge',sign*2.508,6,.011,.516,12,0,sign*Math.PI/2,wall,.23,5.18,lining);
+      const edges = [['palmTrim',.67],['cuneiform',6.9],['rosetteTrim',11.59]];
+      for(const [key,y] of edges){
+        const [u,v,w,h]=atlas.panels[key];
+        const piece=surface('Transit_Leaf_'+key,0,y,.272,4.88,4.88*h/w,0,0,ornaments,1,1,lining);
+        const uv=piece.geometry.attributes.uv;
+        for(let i=0;i<uv.count;i++)uv.setXY(i,(u+.65+uv.getX(i)*(w-1.3))/atlas.size,
+          1-(v+h-.65-uv.getY(i)*(h-1.3))/atlas.size);
+      }
+    }
     surface('Transit_Ceiling',0,13.993,7,16,14,Math.PI/2,0,stone,8,7);
     for(const x of [-1,1]){
       const ry=x===1?-Math.PI/2:Math.PI/2, facing=-x;
@@ -274,7 +294,7 @@
     return {
       tick(dt) { time.value+=Math.min(dt,.05); },
       dispose() {
-        room.removeFromParent();instances.forEach(m=>m.dispose());
+        room.removeFromParent();linings.forEach(lining=>lining.removeFromParent());instances.forEach(m=>m.dispose());
         geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());asset.dispose();
       }
     };
