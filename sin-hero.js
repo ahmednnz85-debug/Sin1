@@ -1604,14 +1604,18 @@
       if (W.state === 'Equipping') {
         W.t += dt; S.equip.time = W.t;
         if (W.seat !== 'hand' && W.t >= SW.equip) { seat('hand'); events.emit('weapon:grip'); }
-        const fi = clamp(W.t / (D2 ? 0.06 : 0.03), 0, 1), fo = D2 ? 1 - clamp((W.t - (DRAW2.dur - 0.14)) / 0.14, 0, 1) : 1 - clamp((W.t - 0.34) / 0.1, 0, 1);
-        S.equip.a = Math.min(fi, fo); if (D2) { S.equip.u = S.equip.a; regrip(W.t); }
+        // on the move (run) the draw eases in / out over the stride instead of replacing the whole upper body at once: the
+        // sprint keeps the torso, head and the left arm (u stays partial) and the right arm is handed over smoothly
+        const mv = D2 ? clamp(loco.w.run + loco.w.walk * 0.5, 0, 1) : 0, fin = 0.06 + 0.1 * mv, fout = 0.14 + 0.12 * mv;
+        const fi = clamp(W.t / (D2 ? fin : 0.03), 0, 1), fo = D2 ? 1 - clamp((W.t - (DRAW2.dur - fout)) / fout, 0, 1) : 1 - clamp((W.t - 0.34) / 0.1, 0, 1);
+        S.equip.a = Math.min(fi + (sstep(fi) - fi) * mv, fo + (sstep(fo) - fo) * mv); if (D2) { S.equip.u = S.equip.a * (1 - 0.55 * mv); regrip(W.t); }
         if (W.t >= (D2 ? DRAW2.dur : 0.44)) { if (D2) { S.equip.u = 0; seat('hand'); } W.state = 'Equipped'; S.equip.a = 0; events.emit('weapon:equipped'); if (W.queued === 'unequip') { W.queued = null; requestUnequip(); } }
       } else if (W.state === 'Unequipping') {
         W.t += dt; S.unequip.time = W.t;
         if (W.seat !== 'back' && W.t >= SW.unequip) { seat('back'); events.emit('weapon:sheathed'); if (D2) { S.grip.g = 0; backClearW = 1; backClear(0); } }
-        const fi = clamp(W.t / (D2 ? 0.08 : 0.05), 0, 1), fo = D2 ? 1 - clamp((W.t - (DRAW2.sheathe - 0.14)) / 0.14, 0, 1) : 1 - clamp((W.t - 0.245) / 0.12, 0, 1);
-        S.unequip.a = Math.min(fi, fo); if (D2) { S.unequip.u = S.unequip.a; if (W.seat === 'hand') regrip(DRAW2.dur - W.t * DRAW2.dur / DRAW2.sheathe); else backClear(0); }
+        const mv = D2 ? clamp(loco.w.run + loco.w.walk * 0.5, 0, 1) : 0, fin = 0.08 + 0.08 * mv, fout = 0.14 + 0.12 * mv;
+        const fi = clamp(W.t / (D2 ? fin : 0.05), 0, 1), fo = D2 ? 1 - clamp((W.t - (DRAW2.sheathe - fout)) / fout, 0, 1) : 1 - clamp((W.t - 0.245) / 0.12, 0, 1);
+        S.unequip.a = Math.min(fi + (sstep(fi) - fi) * mv, fo + (sstep(fo) - fo) * mv); if (D2) { S.unequip.u = S.unequip.a * (1 - 0.55 * mv); if (W.seat === 'hand') regrip(DRAW2.dur - W.t * DRAW2.dur / DRAW2.sheathe); else backClear(0); }
         if (W.t >= (D2 ? DRAW2.sheathe : 0.367)) { if (D2) S.unequip.u = 0; W.state = 'Holstered'; S.unequip.a = 0; events.emit('weapon:holstered'); if (W.queued === 'equip') { W.queued = null; requestEquip(); } }
       } else { S.equip.a = 0; S.unequip.a = 0; if (D2) { S.equip.u = 0; S.unequip.u = 0; backClear(dt); } }
       // the locomotion clips have an open right hand: while the axe is held (and no attack drives the fingers)
@@ -2960,6 +2964,9 @@
       }
       combat.blocking = blocking;
       const cap = Math.min(ctx.cap == null ? 99 : ctx.cap, blocking ? 1.5 : 99);
+      // axe-2.2: through the throw wind-up / charge the body is squared to the aim: no sprint (its steering fought the aim
+      // square-up every frame and the camera followed the compromise, so the hero kept turning), no steering, no hip twist
+      const charging = !!(TH.anim && !TH.anim.released);
       const idleKey = (weapon.seat === 'hand' || weapon.state === 'Equipping') ? 'cidle' : 'idle';
       if (ctx.paced) {
         // an outside module moves the root (door approach, hall entrance): walk blended by the measured ground speed
@@ -2983,7 +2990,7 @@
       } else {
         loco.settle = false; loco.hold = 0;
         loco.run = wantsRun;
-        if (cap < V.run || lockYaw !== null) loco.run = false;
+        if (cap < V.run || lockYaw !== null || charging) loco.run = false;
         setLocoTarget(loco.run ? 'run' : 'walk');
         if (loco.run) loco.runRate = Math.min(1, loco.runRate + dt * (1 - RUN_RAMP.from) / RUN_RAMP.up);
       }
@@ -2993,7 +3000,7 @@
       // picks the clip (forward / strafe / backpedal / blended diagonal); a backward stick never turns the body around.
       // The camera heading comes in as ctx.viewYaw; the travel direction itself never depends on the body or the camera
       // follow (the caller converts the stick with its own latched camera basis).
-      const steering = !owned && !ctx.paced;
+      const steering = !owned && !ctx.paced && !charging;
       loco.strafe = !!DW && !loco.run && !ctx.paced;
       const strafeYaw = lockYaw ?? (Number.isFinite(ctx.viewYaw) ? ctx.viewYaw : desiredYaw);
       const targetYaw = hasDir ? (loco.strafe ? strafeYaw : desiredYaw) : loco.speed < .05 ? lockYaw : null;
@@ -3014,7 +3021,7 @@
         // (the backpedal diagonals the same way: the hips turn their back toward the travel)
         const af = Math.abs(loco.local ?? 0), ab = Math.PI - af, sg = Math.sign(loco.local ?? 0);
         const tw = a => Math.min(a, HIP_TWIST.max) * (1 - sstep((a - HIP_TWIST.full) / (HIP_TWIST.end - HIP_TWIST.full)));
-        const twWant = !(hasDir && loco.strafe) ? 0 : af < HIP_TWIST.end ? sg * tw(af) : ab < HIP_TWIST.end ? -sg * tw(ab) : 0;
+        const twWant = !(hasDir && loco.strafe) || charging ? 0 : af < HIP_TWIST.end ? sg * tw(af) : ab < HIP_TWIST.end ? -sg * tw(ab) : 0;
         loco.twist += (twWant - loco.twist) * damp(HIP_TWIST.k, dt);
         if (!(ctx.paced || loco.run) && hasDir) dirTarget(loco.local - loco.twist);
         dirStep(dt);
