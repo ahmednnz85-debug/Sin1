@@ -294,7 +294,7 @@
   // upper-body layer; the natural idles (the armed one blends over the crouched Axe_CombatIdle out of a fight only): Mixamo Standing Idle (axe arm 9 deg wider, the axe hung head-forward-down by the
   // leg) x3 + the Looking variant (a look round every ~17 s) and Unarmed Idle Looking, both with a breathing layer.
   const AXE2_CLIPS = { aidle: 'idle_axe', idle: 'idle_unarmed', equip: 'axe_draw', unequip: 'axe_sheathe' };
-  const DRAW2 = { dur: 0.7, grab: 0.2, hold: 0.235, regrip: 0.55, slide: 0.1, roll: -140 * Math.PI / 180, sheathe: 0.65 };
+  const DRAW2 = { dur: 0.7, grab: 0.2, hold: 0.235, regrip: 0.55, slide: 0.1, roll: -140 * Math.PI / 180, sheathe: 0.65, clearZ: -0.035 };
   const AXE_THROW_FALLBACK = { axThrow: ['axw_throw2', 'axw_throw'], axRecall: ['axw_recall'] };
   const THROW = {
     start: 0.0,
@@ -1377,6 +1377,25 @@
       if (w > 1e-4) { rgM.compose(axe.position, axe.quaternion, axe.scale).multiply(rgR.makeRotationY(-DRAW2.roll * w)).multiply(rgT.makeTranslation(0, -DRAW2.slide * w, 0)); rgM.decompose(axe.position, axe.quaternion, axe.scale); }
       axe.updateMatrixWorld(true);
     }
+    // axe-2.1: after the sheathe seats the axe on the back, the right upper arm is still peeling off the haft; the standing
+    // idle's pelvis (the sheathe clip is played on the upper body only) puts the shoulder ~1-4 cm into the head. A 2 cm
+    // offset along the back socket's -Z clears it (upperarm_r / clavicle_r) without moving the hand path of the draw.
+    let backClearW = 0;
+    const bcA = new T.Vector3(), bcB = new T.Vector3(), bcD = new T.Vector3();
+    function backClear(dt) {
+      if (weapon.seat !== 'back' || axe.parent !== backSock) { backClearW = 0; return; }
+      if (weapon.state === 'Unequipping' && weapon.t >= SW.unequip) backClearW = 1;
+      else if (backClearW > 0) backClearW = Math.max(0, backClearW - (dt || 0) / 0.12);
+      const a = ATT.back; axe.position.fromArray(a.translation); axe.quaternion.fromArray(a.rotation); axe.scale.set(1, 1, 1);
+      axe.updateMatrixWorld(true);
+      if (backClearW > 1e-4 && rArm.up) {
+        // world-space: push the haft away from the right upper arm (the socket's -Z depends on whether the clip still keys the socket; the game strips those tracks)
+        rArm.up.getWorldPosition(bcA); axe.getWorldPosition(bcB);
+        bcD.subVectors(bcB, bcA); if (bcD.lengthSq() < 1e-8) bcD.set(0, 0, -1).applyQuaternion(backSock.getWorldQuaternion(new T.Quaternion()));
+        bcD.normalize().multiplyScalar(Math.abs(DRAW2.clearZ) * backClearW);
+        bcB.add(bcD); backSock.worldToLocal(bcB); axe.position.copy(bcB); axe.updateMatrixWorld(true);
+      }
+    }
 
     // ---------------- foot placement of the idle pose: sole on the ground, feet centred on the collision point
     let calib = null;
@@ -1590,11 +1609,11 @@
         if (W.t >= (D2 ? DRAW2.dur : 0.44)) { if (D2) { S.equip.u = 0; seat('hand'); } W.state = 'Equipped'; S.equip.a = 0; events.emit('weapon:equipped'); if (W.queued === 'unequip') { W.queued = null; requestUnequip(); } }
       } else if (W.state === 'Unequipping') {
         W.t += dt; S.unequip.time = W.t;
-        if (W.seat !== 'back' && W.t >= SW.unequip) { seat('back'); events.emit('weapon:sheathed'); if (D2) S.grip.g = 0; }   // axe-2: the sheathe clip carries the fingers (closed at the swap, opening as the hand leaves the haft)
+        if (W.seat !== 'back' && W.t >= SW.unequip) { seat('back'); events.emit('weapon:sheathed'); if (D2) { S.grip.g = 0; backClearW = 1; backClear(0); } }
         const fi = clamp(W.t / (D2 ? 0.08 : 0.05), 0, 1), fo = D2 ? 1 - clamp((W.t - (DRAW2.sheathe - 0.14)) / 0.14, 0, 1) : 1 - clamp((W.t - 0.245) / 0.12, 0, 1);
-        S.unequip.a = Math.min(fi, fo); if (D2) { S.unequip.u = S.unequip.a; if (W.seat === 'hand') regrip(DRAW2.dur - W.t * DRAW2.dur / DRAW2.sheathe); }
+        S.unequip.a = Math.min(fi, fo); if (D2) { S.unequip.u = S.unequip.a; if (W.seat === 'hand') regrip(DRAW2.dur - W.t * DRAW2.dur / DRAW2.sheathe); else backClear(0); }
         if (W.t >= (D2 ? DRAW2.sheathe : 0.367)) { if (D2) S.unequip.u = 0; W.state = 'Holstered'; S.unequip.a = 0; events.emit('weapon:holstered'); if (W.queued === 'equip') { W.queued = null; requestEquip(); } }
-      } else { S.equip.a = 0; S.unequip.a = 0; if (D2) { S.equip.u = 0; S.unequip.u = 0; } }
+      } else { S.equip.a = 0; S.unequip.a = 0; if (D2) { S.equip.u = 0; S.unequip.u = 0; backClear(dt); } }
       // the locomotion clips have an open right hand: while the axe is held (and no attack drives the fingers)
       // the fingers take the Axe_CombatIdle grip, so the handle never floats in an open palm
       // round 6: the throw keeps the authored axe grip until the release frame (then the hand opens); on the recall the open
@@ -1615,6 +1634,7 @@
       if (weapon.seat === 'thrown') return;                       // in flight / embedded: the ThrowController owns it
       const p = weapon.seat === 'hand' ? handSock : backSock;
       if (axe.parent !== p) seat(weapon.seat);
+      if (D2) backClear(0);
     }
     function forceHolster() { // cinematic push: put the axe away with the real clip
       snapHome();
@@ -3118,6 +3138,7 @@
       if (combat.act && dt > 0) { updateAxeSamples(false); sweepHits(combat.act); }
       else updateAxeSamples(true);
       throwPost(dt0, ctx);
+      if (D2) backClear(0);
 
       const moving = hasDir && !owned;
       result.vertical = jump?.phase === 'air';
@@ -3138,7 +3159,7 @@
       // start gathering the throw colliders
       warmFx(renderer, scene, camera) { COL.gl = [renderer, camera]; if (!scene) return; if (fx) { fx.attach(scene); fx.warm(renderer, camera); } gatherColliders(scene); },
       speeds: () => ({ walk: V.walk, run: V.run }),
-      weapon: { state: () => weapon.state, t: () => weapon.t, draw2: () => D2, aidle: () => aidleW, dbg: () => anim.list.filter(s => s.w[2] > 0.01 || s.w[1] > 0.01).map(s => [s.key, +s.time.toFixed(3), ...s.w.map(x => +x.toFixed(2))]), equip: requestEquip, unequip: requestUnequip, seat: () => weapon.seat, canThrow: () => weapon.state === 'Equipped' && canThrow() },
+      weapon: { state: () => weapon.state, t: () => weapon.t, draw2: () => D2, aidle: () => aidleW, clear: () => ({ w: +backClearW.toFixed(3), local: axe.position.toArray().map(v => +v.toFixed(3)), parent: axe.parent && axe.parent.name }), dbg: () => anim.list.filter(s => s.w[2] > 0.01 || s.w[1] > 0.01).map(s => [s.key, +s.time.toFixed(3), ...s.w.map(x => +x.toFixed(2))]), equip: requestEquip, unequip: requestUnequip, seat: () => weapon.seat, canThrow: () => weapon.state === 'Equipped' && canThrow() },
       // round 6: thrown axe (tests and the HUD)
       axe: { state: () => TH.anim && TH.state === 'none' ? (TH.anim.released ? 'none' : TH.anim.charging ? 'charging' : 'windup') : TH.state,
         throw: yaw => startThrow(yaw), recall: () => startRecall(false), snapHome,
