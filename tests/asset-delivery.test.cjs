@@ -32,3 +32,16 @@ test('manifest accounts for identical bytes only once and rejects unsafe paths',
     assert.throws(() => validate({...manifest, assets: [entry, {...entry, path}]}), /record/);
   }
 });
+
+test('split assets (Cloudflare Pages build) must cover the file in whole store chunks', () => {
+  const size = CHUNK * 6 + 5;
+  const entry = {path: 'index.html', sha256: 'a'.repeat(64), type: 'text/html', size,
+    parts: [{path: 'index.html.sin-part-000', size: CHUNK * 6}, {path: 'index.html.sin-part-001', size: 5}]};
+  const manifest = {schema: 1, id: 'test', revision: 'b'.repeat(64), size, assets: [entry]};
+  assert.equal(validate(manifest), manifest);
+  const bad = parts => ({...manifest, assets: [{...entry, parts}]});
+  assert.throws(() => validate(bad([{path: 'a', size: 5}])), /parts/);
+  assert.throws(() => validate(bad([{path: 'a', size: 5}, {path: 'b', size: CHUNK * 6}])), /parts/);
+  assert.throws(() => validate(bad([{path: '../a', size}])), /parts/);
+  assert.throws(() => validate(bad([])), /parts/);
+});

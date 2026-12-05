@@ -112,3 +112,33 @@ SinAreas.provide('name', async () => [ /* تعريفات */ ]);
 - عند إضافة منطقة أو شخصية أو حركة، ضمّن الملفات وتبعياتها بما فيها عناوين glTF الخارجية، المسارات المحسوبة، الوسائط والمفككات. حدّث أدلة التتبّع للاستخدام الديناميكي بأداة `tools/release/trace-areas.cjs` وسجّل المنطقة في `sin-areas.js`. تحقّق من المسارات على الخادم المعزول ومن عدم تكرار الأصول. راجع `.github/pages/exclude.txt` عند إضافة ملفات مصدر أو تجارب.
 - اقرأ الموارد عبر عناوين المشروع الخاضعة للـService Worker، وحافظ على KTX2 وMeshopt والتحميل القطاعي وسقف ذاكرة التشغيل 650 MB. تخزين الملف على القرص مستقل عن فكّه ورفعه إلى GPU.
 - شغّل `node --test tests/asset-delivery.test.cjs` واختبارات المتصفح في `tools/release/check-asset-delivery.cjs` عند تغيير هذه المنظومة. اختبر النسخة المنشورة على WebKit وSafari/PWA عندما يتوفر الجهاز، وميّز نتائج الجهاز الحقيقي عن نتائج بيئة الاختبار.
+
+## النشر على Cloudflare Pages (هدف نشر ثانٍ)
+
+للعبة هدفا نشر من الفرع `main`، ويجب أن يبقى الاثنان صالحين بعد أي تعديل:
+
+| | GitHub Pages | Cloudflare Pages |
+| --- | --- | --- |
+| الرابط | `https://ahmednnz85-debug.github.io/Sin1/` (المسار `/Sin1/`) | `https://<project>.pages.dev/` (الجذر `/`) |
+| البناء | `.github/workflows/pages.yml`: `stage.py` ثم `verify-bundle.py` | تكامل Git في Cloudflare: `python3 tools/cloudflare/build.py cloudflare-site` |
+| الحدود | الحزمة كلها ≤ 950 MB (سقف التحقق تحت حد 1 GB) | كل ملف ≤ 25 MiB، وأقل من 20,000 ملف، ومهلة البناء 20 دقيقة. لا سقف للحجم الكلي |
+
+- إعدادات Cloudflare: الفرع `main`، بلا Framework preset، أمر البناء `python3 tools/cloudflare/build.py cloudflare-site`، مجلد المخرجات `cloudflare-site`، الجذر فارغ، ولا متغيرات بيئة مطلوبة: تكفي Python 3.9+ وNode المثبتتان في صورة البناء v3. لا أسرار ولا GitHub Actions ولا Git LFS. يبني Cloudflare وينشر تلقائياً بعد كل Push أو Merge إلى `main`.
+- يستخدم بناء Cloudflare التجهيز نفسه (`stage.py` وقائمة `exclude.txt` وفهرس `asset-manifest.json`)، ثم يطبّق خطوتين على مخرجاته وحدها:
+  1. **تقسيم الملفات الكبيرة:** كل ملف أكبر من 24 MiB يُقسم تلقائياً إلى أجزاء مطابقة للبايتات (`<path>.sin-part-000`…). كل جزء 24 MiB، أي مضاعف لقطعة التخزين البالغة 4 MiB. يُضاف الحقل `parts` إلى سجل الملف في الفهرس. لا يتغيّر مسار الملف ولا حجمه ولا SHA-256 ولا `revision` الإصدار، فتبقى النسخ المخزنة والتحديثات الجزئية مشتركة بين الهدفين. ينزّل `asset-delivery/store.js` الأجزاء بالترتيب في Service Worker، ويتحقق من SHA-256 للملف المجمّع قبل تفعيله. يُستأنف التنزيل من حدّ الجزء. لا يقسم GitHub Pages أي ملف.
+  2. **ملف `_headers`:** يضمن إعادة التحقق دائماً من `sin-service-worker.js` و`asset-manifest.json` و`build.json` و`index.html`.
+- تُفحص المخرجات في نهاية البناء بـ`tools/cloudflare/check.py`، ويفشل البناء إذا:
+  - تجاوز ملف 25 MiB، أو بلغ عدد الملفات 20,000.
+  - لم يطابق جزء أو ملف مجمّع أو أي ملف آخر SHA-256 المسجّل في الفهرس.
+  - وُجد ملف خارج الفهرس.
+- **قبل الدمج في `main`**، عند تغيير الأصول أو منظومة التخزين أو أدوات النشر:
+  - شغّل `python3 tools/cloudflare/build.py cloudflare-site`.
+  - شغّل `NODE_PATH=<playwright> node tests/cloudflare-smoke.cjs`. يخدم المخرجات من الجذر `/` كما يخدمها Cloudflare، ويتحقق من التثبيت، وتجميع الملف المقسّم ومطابقة SHA-256، والتشغيل دون اتصال.
+  - لا يغني هذا عن فحوص GitHub Pages المذكورة في القسم السابق.
+- **قواعد للتطويرات القادمة:**
+  - لا تكتب مسار `/Sin1/` ولا أي مسار مطلق في كود اللعبة أو الـService Worker أو `manifest.webmanifest`. كل المسارات نسبية إلى مجلد اللعبة.
+  - أي مورد جديد أكبر من 24 MiB يُقسم تلقائياً لـCloudflare. بشرط أن يكون في الفهرس، وأن تحمّله اللعبة عبر الـService Worker كبقية الموارد، لا بطلب شبكة مباشر يتجاوزه.
+  - لا تجعل بناء Cloudflare يعتمد على مخرجات GitHub Actions أو أسرار أو حزم npm/pip. المكتبة القياسية لـPython وNode فقط.
+  - لا تضف الأصول عبر Git LFS. لا يجلب Cloudflare Pages كائنات LFS، فينشر ملفات مؤشر بدل الأصول.
+  - لا تغيّر `pages.yml` أو سقف 950 MB لأجل Cloudflare، ولا تضف قسمة الملفات إلى بناء GitHub Pages.
+  - لا يُعدّ Cloudflare منشوراً قبل نجاح بناء فعلي على Cloudflare وفتح رابط `pages.dev`.
