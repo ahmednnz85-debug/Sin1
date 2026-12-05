@@ -97,7 +97,8 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
     const t = await holdAt('Unequipping', at);
     const pn = await p.evaluate(() => window.__pen());
     const pr = await p.evaluate(() => window.__probe());
-    const rec = { tag, t, elbow: pr.elbow, wrist: pr.wrist, pen: pn && pn.cm, where: pn && pn.where, n: pn && pn.n };
+    const cl = await p.evaluate(() => window.__sinHero().weapon.clear());
+    const rec = { tag, t, elbow: pr.elbow, wrist: pr.wrist, pen: pn && pn.cm, where: pn && pn.where, n: pn && pn.n, clear: cl };
     samples.push(rec); if ((pn && pn.cm) > pmax) { pmax = pn.cm; worst = rec; }
     if (tag === 'seat' || tag === 'swap') { await close('sheathe_' + tag + '_b', 'b', 'spine_02', 1.4); await close('sheathe_' + tag + '_rb', 'rb', 'spine_03', 1.8); }
     await p.evaluate(() => { window.__holdSim = false; });

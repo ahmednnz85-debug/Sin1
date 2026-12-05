@@ -294,7 +294,7 @@
   // upper-body layer; the natural idles (the armed one blends over the crouched Axe_CombatIdle out of a fight only): Mixamo Standing Idle (axe arm 9 deg wider, the axe hung head-forward-down by the
   // leg) x3 + the Looking variant (a look round every ~17 s) and Unarmed Idle Looking, both with a breathing layer.
   const AXE2_CLIPS = { aidle: 'idle_axe', idle: 'idle_unarmed', equip: 'axe_draw', unequip: 'axe_sheathe' };
-  const DRAW2 = { dur: 0.7, grab: 0.2, hold: 0.235, regrip: 0.55, slide: 0.1, roll: -140 * Math.PI / 180, sheathe: 0.65, clearZ: -0.02 };
+  const DRAW2 = { dur: 0.7, grab: 0.2, hold: 0.235, regrip: 0.55, slide: 0.1, roll: -140 * Math.PI / 180, sheathe: 0.65, clearZ: -0.035 };
   const AXE_THROW_FALLBACK = { axThrow: ['axw_throw2', 'axw_throw'], axRecall: ['axw_recall'] };
   const THROW = {
     start: 0.0,
@@ -1381,13 +1381,20 @@
     // idle's pelvis (the sheathe clip is played on the upper body only) puts the shoulder ~1-4 cm into the head. A 2 cm
     // offset along the back socket's -Z clears it (upperarm_r / clavicle_r) without moving the hand path of the draw.
     let backClearW = 0;
+    const bcA = new T.Vector3(), bcB = new T.Vector3(), bcD = new T.Vector3();
     function backClear(dt) {
       if (weapon.seat !== 'back' || axe.parent !== backSock) { backClearW = 0; return; }
       if (weapon.state === 'Unequipping' && weapon.t >= SW.unequip) backClearW = 1;
       else if (backClearW > 0) backClearW = Math.max(0, backClearW - (dt || 0) / 0.12);
       const a = ATT.back; axe.position.fromArray(a.translation); axe.quaternion.fromArray(a.rotation); axe.scale.set(1, 1, 1);
-      if (backClearW > 1e-4) axe.position.z += DRAW2.clearZ * backClearW;
       axe.updateMatrixWorld(true);
+      if (backClearW > 1e-4 && rArm.up) {
+        // world-space: push the haft away from the right upper arm (the socket's -Z depends on whether the clip still keys the socket; the game strips those tracks)
+        rArm.up.getWorldPosition(bcA); axe.getWorldPosition(bcB);
+        bcD.subVectors(bcB, bcA); if (bcD.lengthSq() < 1e-8) bcD.set(0, 0, -1).applyQuaternion(backSock.getWorldQuaternion(new T.Quaternion()));
+        bcD.normalize().multiplyScalar(Math.abs(DRAW2.clearZ) * backClearW);
+        bcB.add(bcD); backSock.worldToLocal(bcB); axe.position.copy(bcB); axe.updateMatrixWorld(true);
+      }
     }
 
     // ---------------- foot placement of the idle pose: sole on the ground, feet centred on the collision point
@@ -3131,6 +3138,7 @@
       if (combat.act && dt > 0) { updateAxeSamples(false); sweepHits(combat.act); }
       else updateAxeSamples(true);
       throwPost(dt0, ctx);
+      if (D2) backClear(0);
 
       const moving = hasDir && !owned;
       result.vertical = jump?.phase === 'air';
@@ -3151,7 +3159,7 @@
       // start gathering the throw colliders
       warmFx(renderer, scene, camera) { COL.gl = [renderer, camera]; if (!scene) return; if (fx) { fx.attach(scene); fx.warm(renderer, camera); } gatherColliders(scene); },
       speeds: () => ({ walk: V.walk, run: V.run }),
-      weapon: { state: () => weapon.state, t: () => weapon.t, draw2: () => D2, aidle: () => aidleW, dbg: () => anim.list.filter(s => s.w[2] > 0.01 || s.w[1] > 0.01).map(s => [s.key, +s.time.toFixed(3), ...s.w.map(x => +x.toFixed(2))]), equip: requestEquip, unequip: requestUnequip, seat: () => weapon.seat, canThrow: () => weapon.state === 'Equipped' && canThrow() },
+      weapon: { state: () => weapon.state, t: () => weapon.t, draw2: () => D2, aidle: () => aidleW, clear: () => ({ w: +backClearW.toFixed(3), local: axe.position.toArray().map(v => +v.toFixed(3)), parent: axe.parent && axe.parent.name }), dbg: () => anim.list.filter(s => s.w[2] > 0.01 || s.w[1] > 0.01).map(s => [s.key, +s.time.toFixed(3), ...s.w.map(x => +x.toFixed(2))]), equip: requestEquip, unequip: requestUnequip, seat: () => weapon.seat, canThrow: () => weapon.state === 'Equipped' && canThrow() },
       // round 6: thrown axe (tests and the HUD)
       axe: { state: () => TH.anim && TH.state === 'none' ? (TH.anim.released ? 'none' : TH.anim.charging ? 'charging' : 'windup') : TH.state,
         throw: yaw => startThrow(yaw), recall: () => startRecall(false), snapHome,
