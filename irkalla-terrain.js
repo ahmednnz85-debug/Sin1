@@ -98,6 +98,8 @@
     uniform vec4 irkU4Frame;             // origin x, z; the axis direction
     uniform vec4 irkU4PlanRect;          // u0, v0, width, depth
     uniform vec4 irkU5PlanRect;          // kingdom x, z, width, depth
+    uniform float irkU6On;               // U6 / Ganzir: the kingdom's soils and rock over the land round the dais and the palace
+    uniform vec4 irkU6A, irkU6B;         // two discs: centre x, z, full radius, fade radius
     uniform float irkU5On, irkCityPlanWidth;
     uniform vec4 irkU4Med[3];            // inlaid medallions: u, v, half size, kind (0 sun, 1 rosette, 2 star)
     uniform vec4 irkU4Courts[2];         // walled courts: u, v, half width, half depth (patterned floors)
@@ -253,6 +255,22 @@
           sb = mix(sb,vec4(0.,.12,1.,1.),land4);
         }
       }
+      float land6 = 0.0;
+      if (irkU6On > 0.5 && inGrid) {
+        vec2 q6 = vIrkLocal.xz;
+        // never over another district's own splat (U2 / U3) or the Hubur's wet bed
+        land6 = max(1.0 - smoothstep(irkU6A.z, irkU6A.w, length(q6 - irkU6A.xy)), 1.0 - smoothstep(irkU6B.z, irkU6B.w, length(q6 - irkU6B.xy)))
+          * (1.0 - land4) * (1.0 - sb.b) * smoothstep(1.0, 4.0, vIrkLocal.y);
+        if (land6 > .003) {
+          float weathering = irkNoise(q6 / 22.0);
+          float scree = smoothstep(.04,.38,1.0-irkN.y);
+          float soil = mix(.38,.67,weathering) * (1.0-.82*scree);
+          float rubble = mix(.19,.44,weathering) * (1.0-.41*scree);
+          float cracked = (1.0-weathering)*.36*(1.0-scree);
+          sa = mix(sa,vec4(cracked,soil,rubble,0.),land6);
+          sb = mix(sb,vec4(0.,.12,1.,1.),land6);
+        }
+      }
       if (sb.b > 0.003) {
         irkMask = sb.b; irkAO = mix(1.0, sb.a, irkMask);
         if (irkMask > 0.003) {
@@ -348,6 +366,11 @@
               vec3 graded = irkGrade2.rgb * la * mix(1.0, 0.64, smoothstep(0.08, 0.32, la)) * mix(0.9, 1.0, rockW);
               a = mix(a, graded, gw * mix(0.9, 1.0, rockW));
             }
+            // U6 / Ganzir: the same earthy dusk family as the dais (dark ochre-brown, no pale dust)
+            if (land6 > 0.0) {
+              float l6 = dot(a, vec3(0.299, 0.587, 0.114));
+              a = mix(a, vec3(1.06, 0.7, 0.46) * l6 * mix(0.9, 0.48, smoothstep(0.06, 0.32, l6)), land6 * 0.92);
+            }
             irkAlbedo = mix(diffuseColor.rgb, a, irkMask);
             irkRough = mix(1.0, rr, irkMask);
             irkN = normalize(irkN + tn * 0.85 * irkMask);
@@ -357,7 +380,7 @@
       // the horizon ring (outside the grid) as distant rock: the rock layers' means by massif and steepness, the
       // rock normal maps at a mountain scale (300 m and 90 m per repeat: fractured ridges and gullies over the
       // 40 m facets), shaded hollows; two cheap reads, no detail texture at that distance
-      if (!inGrid && irkFarRock > 0.5) {
+      if (!inGrid && (irkFarRock > 0.5 || irkU6On > 0.5)) {
         vec3 vn = normalize(vIrkN);
         float stp = 1.0 - clamp(vn.y, 0.0, 1.0);
         vec4 f1 = textureLod(irkRNrh, vec3(irkP.xz / 300.0, 0.0), 3.0), f2 = textureLod(irkRNrh, vec3(irkP.xz / 90.0 + 0.37, 2.0), 3.0);
@@ -368,6 +391,7 @@
         rc = mix(irkGMean[4] * 0.55, rc, smoothstep(0.1, 0.3, stp + (f1.a - 0.5) * 0.2));
         float lr = dot(rc, vec3(0.299, 0.587, 0.114));
         rc = mix(rc, irkGrade2.rgb * lr, irkGrade2.a * 0.8);
+        if (irkU6On > 0.5) rc = mix(rc, vec3(1.06, 0.7, 0.46) * lr * 0.62, 0.85);    // U6 / Ganzir: the same earthy family far out
         irkAlbedo = rc * mix(0.55, 0.95, f1.a) * mix(0.85, 1.1, f2.a);
         irkMask = 1.0;
       }
@@ -467,7 +491,7 @@
     const uniforms = {
       irkU4Atlas: { value: blank }, irkU4Frame: { value: new T.Vector4() }, irkU4On: { value: 0 }, irkU4View: { value: 0 },
       irkU4SoilXf: { value: new T.Vector4(1, 1, 0, 0) }, irkU4PaveXf: { value: new T.Vector4(1, 1, 0, 0) }, irkU4Plan: { value: blank }, irkU4PlanRect: { value: new T.Vector4(0, 0, 1, 1) },
-      irkU5PlanRect: { value:new T.Vector4(0,0,1,1) }, irkU5On:{ value:0 }, irkCityPlanWidth:{ value:1 },
+      irkU5PlanRect: { value:new T.Vector4(0,0,1,1) }, irkU5On:{ value:0 }, irkU6On:{ value:0 }, irkU6A:{ value:new T.Vector4() }, irkU6B:{ value:new T.Vector4() }, irkCityPlanWidth:{ value:1 },
       irkU4Med: { value: [0, 1, 2].map(() => new T.Vector4()) }, irkU4Courts: { value: [0, 1].map(() => new T.Vector4()) },
       irkNormals: { value: normals }, irkNormalRect: { value: new T.Vector4(...normals.userData.rect) },
       irkRootRot: { value: new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationY(rootRotation)) },
@@ -542,6 +566,13 @@
       if (data) uniforms.irkU5PlanRect.value.fromArray(data.planRect);
       applyGroundPlans();
     };
+    // U6: the dais's and Ganzir's surroundings take the shared layer set (held by irkalla-u6.js while near)
+    m.userData.setU6Ground = data => {
+      u6Layers = data?.layers || null;
+      uniforms.irkU6On.value = data ? 1 : 0;
+      if (data) { uniforms.irkU6A.value.fromArray(data.areas[0]); uniforms.irkU6B.value.fromArray(data.areas[1]); }
+      applyLayers();
+    };
     m.userData.setU4Ground = data => {
       city = data;
       uniforms.irkU4SoilXf.value.fromArray(data?.soil || [1, 1, 0, 0]);
@@ -560,9 +591,9 @@
     // set is the kingdom's shared one, irkalla-assets.js): slot 1 (U2), slot 2 (U3); the arrays stay bound
     // while either slot is on
     const slots = [null, null];
-    let u4Layers = null;
+    let u4Layers = null, u6Layers = null;
     function applyLayers() {
-      const L = slots[0] || slots[1] || u4Layers;
+      const L = slots[0] || slots[1] || u4Layers || u6Layers;
       if (!L) {
         uniforms.irkGAlb.value = uniforms.irkGNrh.value = uniforms.irkRAlb.value = uniforms.irkRNrh.value = blankArray;
       } else {
