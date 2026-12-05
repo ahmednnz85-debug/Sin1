@@ -6,3 +6,6 @@ tools/room-budget-report.json
 # U2 asset evaluation copies and the locally built Quixel kit (not redistributed)
 assets/irkalla/u2/_eval/
 assets/irkalla/u2/local/
+
+# Cloudflare Pages build output (tools/cloudflare/build.py)
+/cloudflare-site/
