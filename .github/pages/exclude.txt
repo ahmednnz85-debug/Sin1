@@ -48,3 +48,5 @@
 
 # Ganzir source upload. The authored atlas and hinged leaves ship in the Meshopt runtime pack.
 /assets/قصر غانزير.glb
+# Ganzir palace furniture (relics), rebuilt by tools/ganzir-furniture: not loaded by the game yet.
+/assets/اثاث_قصر_غازير.glb
