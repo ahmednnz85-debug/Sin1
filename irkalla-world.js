@@ -1552,6 +1552,7 @@
         retired=true;
         releaseOutside();
       },
+      loadTransit: () => root.SinGanzirTransit.load(T,renderer),
       async loadExterior() {
         const decoder = await root.SinIrkallaAssets.decoder();
         const path = 'assets/irkalla/u7/ganzir.glb';
@@ -1675,6 +1676,10 @@
         const [u,v] = U4.local(ANCHOR.U4,lx,lz);
         return (1-sstep(4,13,Math.abs(u))) * sstep(-68,-51,v) * (1-sstep(-22,-6,v));
       },
+      transitFraming(x,z,yaw) {
+        const [lx,lz]=toLocal(x-stageOrigin.x,z-stageOrigin.z);
+        return palace.transitFraming(lx,lz,yaw-yaw0);
+      },
       cameraSurfaceAt(x, z) {
         const [lx, lz] = toLocal(x, z);
         const p = palace.floorAt(lx,lz);
@@ -1786,6 +1791,7 @@
           return stats;
         }
         if (palaceNear(sp[0],sp[2])) await readyGanzir();
+        if (palace.toLocal(sp[0],sp[2])[1] >= Ganzir.layout.PARTITION) await palace.readyTransit();
         palace.view(sp[0],sp[2]);
         const t0 = performance.now();
         for (let j = 0; j < NZ; j += 25) {

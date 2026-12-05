@@ -10,7 +10,7 @@
    is stale, location.replace with ?sin=<id> — a new URL that both Fastly
    and Safari treat as a new cache key. A visible build stamp lets the player
    confirm which deploy is running. */
-window.__SIN_BUILD__ = "20261205.4-axe-2.2";
+window.__SIN_BUILD__ = "20261205-ganzir-transit";
 window.__SIN_ASSET_RELEASE__ = false; // enabled after the deployment inventory is complete
 (function(){
   function badge(id){
@@ -312,6 +312,7 @@ body:not(.boat-active) #boat-action{bottom:calc(6.75rem + env(safe-area-inset-bo
 <script type="text/plain" data-legacy-script data-src="irkalla-boat.js?v=u3-boat"></script>
 <script type="text/plain" data-legacy-script data-src="irkalla-water.js?v=u3-water1"></script>
 <script type="text/plain" data-legacy-script data-src="irkalla-u5.js?v=2"></script>
+<script type="text/plain" data-legacy-script data-src="irkalla-u7-transit.js"></script>
 <script type="text/plain" data-legacy-script data-src="irkalla-u7.js"></script>
 <script type="text/plain" data-legacy-script data-src="irkalla-world.js?v=u7-ganzir"></script>
 <script type="text/plain" data-legacy-script data-src="irkalla-u4.js?v=u5-shared1"></script>
@@ -1402,13 +1403,14 @@ function loop(ts){requestAnimationFrame(loop);try{if(!window.__sinFirstTickLogge
     lock:bossFrame?.locked,boss:!!bossFrame,combat:!!opponent||combatState!=='none',
     stairs:onLibStairs||PalaceInterior.onR3Steps(hp),moving,running:run});
   const world=insideHall?PalaceInterior.cameraWorld():outsideCameraWorld;
-  const rigPitch=boatCameraActive?boatOrbit.pitch:pitch-.17*u4Framing;
+  const shrineFraming=boatStage?.transitFraming?.(hp.x,hp.z,yaw)||0;
+  const rigPitch=boatCameraActive?boatOrbit.pitch:pitch-.17*u4Framing-.40*shrineFraming;
   const rigDistance=boatCameraActive?boatOrbit.dist:dist;
   const target=camManual&&!bossFrame?.locked?null:(bossFrame?.target||
     (opponent&&Math.hypot(opponent.x-hp.x,opponent.z-hp.z)<9&&Number.isFinite(opponent.y)?opponent:null));
   const rigOptions={root:hp,yaw,pitch:rigPitch,distance:rigDistance,dt:cameraDt,world,mode,target,
     offset:Number.isFinite(window.SinGfx?.camera?.shoulder)?SinGfx.camera.shoulder-.29:0,
-    baseFov:window.SinGfx?.preferredFov(camera.aspect,isInteriorNow())??CAM_VFOV,
+    baseFov:(window.SinGfx?.preferredFov(camera.aspect,isInteriorNow())??CAM_VFOV)+10.5*shrineFraming,
     velocity:lensVelocity,focus:boatCameraActive?boatStage.boatCameraFocus():null};
   const clue=palaceWings&&PalaceWings.lunarSite();
   const lunarCamera=lunarLock&&lunar.advance(dt,clue,heroRoot,false);

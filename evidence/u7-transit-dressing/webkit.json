@@ -1,0 +1,137 @@
+{
+  "shots": {
+    "game": {
+      "ms": 17383,
+      "calls": 83,
+      "triangles": 459786
+    },
+    "front": {
+      "ms": 513,
+      "calls": 83,
+      "triangles": 459786
+    },
+    "oblique": {
+      "ms": 171,
+      "calls": 73,
+      "triangles": 427792
+    },
+    "return": {
+      "ms": 692,
+      "calls": 114,
+      "triangles": 472956
+    },
+    "reverse-machine": {
+      "ms": 131,
+      "calls": 115,
+      "triangles": 472962
+    }
+  },
+  "measure": {
+    "t": 1796478249560,
+    "phase": "R3",
+    "room": "U7_TransitChamber",
+    "cityReleased": false,
+    "geometries": 168,
+    "textures": 52,
+    "programs": 40,
+    "calls": 115,
+    "triangles": 472962,
+    "cpuImgMB": 47.5,
+    "cpuGeoMB": 27.4,
+    "cpuGltfMB": 0,
+    "cpuMB": 74.9,
+    "gpuTexMB": 94.5,
+    "gpuGeoMB": 27.4,
+    "gpuRTMB": 33.8,
+    "gpuMB": 155.7,
+    "programsMB": 24,
+    "heap": null,
+    "texMB": 94.5,
+    "geoMB": 27.4,
+    "processMB": 318.6,
+    "webkitMB": 64,
+    "texSources": 80
+  },
+  "info": {
+    "mode": "Tight Space",
+    "requested": "Exploration",
+    "pivot": [
+      1825.989117164019,
+      -409.68999999999994,
+      549.0029458966275
+    ],
+    "desired": [
+      1822.872229487099,
+      -410.307652028319,
+      550.3942104945302
+    ],
+    "actual": [
+      1823.0432365696647,
+      -410.25364581071204,
+      549.9601205244836
+    ],
+    "target": [
+      1826.100363281994,
+      -409.56999999999994,
+      549.3453262424937
+    ],
+    "obstacle": "architecture",
+    "radius": 0.4108452250966448,
+    "fallback": false,
+    "arm": 3.1483475577417157,
+    "objects": 17,
+    "fov": 52.42525139602733
+  },
+  "hero": [
+    1825.989117164019,
+    -410.98999999999995,
+    549.0029458966275
+  ],
+  "scene": true,
+  "asset": true,
+  "lighting": 3,
+  "instanced": 30,
+  "errors": [],
+  "requests": [
+    [
+      200,
+      "/assets/irkalla/u7/ganzir.glb"
+    ],
+    [
+      200,
+      "/assets/irkalla/u7/transit-machine.glb"
+    ],
+    [
+      200,
+      "/assets/irkalla/u7/transit-furniture.glb"
+    ],
+    [
+      200,
+      "/assets/irkalla/u7/transit-atlas.json"
+    ],
+    [
+      200,
+      "/assets/irkalla/u7/transit-stone.ktx2"
+    ],
+    [
+      200,
+      "/assets/irkalla/u7/transit-stone-n.ktx2"
+    ],
+    [
+      200,
+      "/assets/irkalla/u7/transit-brick.ktx2"
+    ],
+    [
+      200,
+      "/assets/irkalla/u7/transit-brick-n.ktx2"
+    ],
+    [
+      200,
+      "/assets/irkalla/u7/transit-reliefs.ktx2"
+    ],
+    [
+      200,
+      "/assets/irkalla/u7/transit-reliefs-n.ktx2"
+    ]
+  ]
+}
