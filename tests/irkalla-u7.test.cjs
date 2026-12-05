@@ -32,7 +32,7 @@ test('the sill opens, pauses on obstruction and only latches after a full crossi
   assert.equal(checkpoints,1);
 });
 
-test('the walkable shell fits the hall, stairs, throne and developer-only wall', async () => {
+test('the walkable shell fits the hall, stairs, throne and wall collision and developer toggle', async () => {
   const T = await import('../vendor/three/build/three.module.js');
   const parent = new T.Group();
   const p = create(T,{x:5,y:58+RAISE,z:10,yaw:1.2},{ parent,developer:true,sealed:false,retired:()=>false });
@@ -59,7 +59,7 @@ test('the walkable shell fits the hall, stairs, throne and developer-only wall',
   const [u,,v]=world(0,0,L.VEST+7);
   assert.ok(Math.abs(p.ceilingAt(u,v)-(58+RAISE+L.HALL_H))<1e-9);
   const columns=p.node.getObjectByName('U7_Columns');
-  assert.ok(columns.children.some(c=>c.isInstancedMesh && c.count===12));
+  assert.ok(columns.getObjectByName('U7_ColumnBlockout').children.some(c=>c.isInstancedMesh && c.count===12));
   const chamber=p.node.getObjectByName('U7_TransitChamber');
   assert.equal(chamber.position.y,L.DAIS_H);
   assert.equal(chamber.position.z,L.PARTITION);
@@ -176,4 +176,54 @@ test('transit dressing loads near the partition and releases an asset that arriv
   begin({dispose(){releases++;}});
   await inFlight;
   assert.equal(releases,1);
+});
+
+test('the stair reveal owns the lens once and keeps the saved passage clear', async () => {
+  const T = await import('../vendor/three/build/three.module.js');
+  const camera = new T.PerspectiveCamera();
+  camera.position.set(0,2,L.STAIR_FRONT-6);
+  camera.lookAt(0,2,L.THRONE_Z);
+  const parent = new T.Group();
+  let saves=0, resets=0;
+  const p = create(T,{x:0,y:0,z:0,yaw:0},{
+    parent, sealed:true, retired:()=>true, onReveal(){saves++;}
+  });
+  const tick=(frames,x,y,z)=>{
+    for(let i=0;i<frames;i++) p.nextFrame(1/60,x,y,z,.38,{
+      camera, onEncounterInput(){resets++;}
+    });
+  };
+  const z=L.STAIR_FRONT-1.8;
+  tick(60,4,0,z);
+  tick(60,0,1,z);
+  assert.equal(p.revealActive(),false,'side approach or airborne position cannot start the shot');
+  tick(1,0,0,z);
+  assert.equal(p.revealActive(),true);
+  assert.equal(p.frameReveal(camera,()=>{}),true);
+  assert.equal(p.blocks(0,L.DAIS_H,L.PARTITION,.38),true);
+  tick(115,0,0,z);
+  assert.ok(p.state().secret>0&&p.state().secret<1);
+  assert.equal(saves,0,'no checkpoint until the leaves finish sliding');
+  tick(300,0,0,z);
+  assert.equal(p.revealActive(),false);
+  assert.equal(p.state().secret,1);
+  assert.equal(saves,1);
+  assert.equal(resets,2);
+  assert.equal(p.blocks(0,L.DAIS_H,L.PARTITION,.38),false);
+  tick(200,0,0,z);
+  assert.equal(saves,1);
+  const resumed = create(T,{x:0,y:0,z:0,yaw:0},{parent,sealed:true,revealOpen:true,retired:()=>true});
+  assert.equal(resumed.state().revealed,true);
+  assert.equal(resumed.blocks(0,L.DAIS_H,L.PARTITION,.38),false);
+  p.dispose();resumed.dispose();
+});
+
+test('the authored hall ships the eight props as one Meshopt and KTX2 pack', () => {
+  const buffer=readFileSync(new URL('../assets/irkalla/u7/throne-architecture.glb','file://'+__filename));
+  const data=JSON.parse(buffer.subarray(20,20+buffer.readUInt32LE(12)).toString());
+  assert.deepEqual(data.nodes.map(node=>node.name).sort(),
+    ['Balustrade','Banner','Brazier','Column','LamassuLeft','LamassuRight','Lintel','Throne']);
+  assert.ok(data.extensionsRequired.includes('EXT_meshopt_compression'));
+  assert.ok(data.extensionsRequired.includes('KHR_texture_basisu'));
+  assert.ok(buffer.length<4*1024*1024);
 });

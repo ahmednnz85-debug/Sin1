@@ -1,0 +1,37 @@
+{
+  "scenarios": {
+    "U7_ThroneHall": {
+      "requests": {
+        "assets/irkalla/u7/throne-architecture.glb": 200,
+        "assets/irkalla/u7/throne-stone.ktx2": 200,
+        "assets/irkalla/u7/throne-atlas.json": 200,
+        "assets/irkalla/u7/throne-floor.ktx2": 200,
+        "assets/irkalla/u7/throne-brick.ktx2": 200,
+        "assets/irkalla/u7/throne-reliefs.ktx2": 200,
+        "assets/irkalla/u7/throne-door.ktx2": 200
+      },
+      "status": "ready"
+    },
+    "U7_TransitChamber": {
+      "requests": {
+        "assets/irkalla/u7/throne-atlas.json": 200,
+        "assets/irkalla/u7/throne-floor.ktx2": 200,
+        "assets/irkalla/u7/throne-architecture.glb": 200,
+        "assets/irkalla/u7/throne-stone.ktx2": 200,
+        "assets/irkalla/u7/throne-brick.ktx2": 200,
+        "assets/irkalla/u7/throne-reliefs.ktx2": 200,
+        "assets/irkalla/u7/throne-door.ktx2": 200,
+        "assets/irkalla/u7/transit-machine.glb": 200,
+        "assets/irkalla/u7/transit-furniture.glb": 200,
+        "assets/irkalla/u7/transit-atlas.json": 200,
+        "assets/irkalla/u7/transit-stone-n.ktx2": 200,
+        "assets/irkalla/u7/transit-brick.ktx2": 200,
+        "assets/irkalla/u7/transit-brick-n.ktx2": 200,
+        "assets/irkalla/u7/transit-stone.ktx2": 200,
+        "assets/irkalla/u7/transit-reliefs-n.ktx2": 200,
+        "assets/irkalla/u7/transit-reliefs.ktx2": 200
+      },
+      "status": "ready"
+    }
+  }
+}

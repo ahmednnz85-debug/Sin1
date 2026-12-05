@@ -1,12 +1,16 @@
 /* Ganzir stage architecture. Local +Z points from the original sill into the palace. */
 (function (root) {
   'use strict';
+  const HallKit = root.SinGanzirHall || (typeof module==='object' ? require('./irkalla-u7-hall.js') : null);
   const Transit = root.SinGanzirTransit || (typeof module==='object' ? require('./irkalla-u7-transit.js') : null);
   const SILL = 0, SILL_Y = .55, ENTRY_W = 7, ENTRY_H = 12, VEST = 8, HALL = 48, HALL_W = 32, HALL_H = 22;
   const PARTITION = VEST + HALL, TRANSIT_W = 16, TRANSIT_D = 14, TRANSIT_H = 14;
   const DAIS_W = 16, DAIS_D = 14, DAIS_H = 2.4, DAIS_FRONT = PARTITION - DAIS_D;
   const STEPS = 12, TREAD = .4, RISE = DAIS_H / STEPS, STAIR_W = 8, STAIR_FRONT = DAIS_FRONT - STEPS * TREAD;
   const THRONE_D = 2.2, THRONE_Z = PARTITION - .26 - 4 - THRONE_D / 2;
+  const THRONE_DEPTH = 2.63;
+  // The sculpt includes front steps, so its bounding-box centre is not the seat.
+  const THRONE_KIT_Z = THRONE_Z + .17 - (.73-.5)*THRONE_DEPTH;
   const MACHINE_Z = PARTITION + 10.4;
   // Half-metre vertical probes of the shipped shell, in the same frame as
   // the hinge pivots. The toe and the top landing stay walkable between samples.
@@ -18,11 +22,19 @@
   const RAISE = -TREAD_Y[0];
   const VESTIBULE_RAMP = 2.4, CROSSING_DEPTH = 4.45;
   const SAVE = 'sin:ganzir-sealed:v1';
+  const SHOT_START = .93, WALL_DURATION = 3.2, SHOT_HOLD = .54, SHOT_RETURN = .94;
+  const SHOT_EXIT = SHOT_START + WALL_DURATION + SHOT_HOLD;
+  const SHOT_END = SHOT_EXIT + SHOT_RETURN;
   const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
   const ease = t => t * t * (3 - 2 * t);
   const layout = Object.freeze({ SILL, SILL_Y, ENTRY_W, ENTRY_H, VEST, HALL, HALL_W, HALL_H, PARTITION,
     TRANSIT_W, TRANSIT_D, TRANSIT_H, DAIS_W, DAIS_D, DAIS_H, DAIS_FRONT, STEPS, TREAD, RISE, STAIR_W,
-    STAIR_FRONT, THRONE_Z, MACHINE_Z });
+    STAIR_FRONT, THRONE_Z, THRONE_KIT_Z, THRONE_DEPTH, MACHINE_Z });
+
+  function revealTrigger(x,y,z) {
+    return Math.abs(x)<=3.45 && z>=STAIR_FRONT-2.30 && z<=STAIR_FRONT+.84 &&
+      Math.abs(y-(localFloor(x,z)?.y ?? -20))<.22;
+  }
 
   function entranceController(sealed, seal) {
     let progress = 0, crossed = false;
@@ -105,8 +117,11 @@
     const exterior = group(node, 'Ganzir_Exterior');
     const hall = group(node, 'ThroneHall');
     const walls = group(hall, 'Walls');
+    const oldWallTrim=group(walls,'WallTrimBlockout');
     const vestibule = group(node, 'EntranceVestibule');
     const columns = group(hall, 'Columns');
+    const posts = group(columns,'ColumnBlockout');
+    const rails = group(hall,'RailingBlockout');
     const banners = group(hall, 'Banners');
     const lamassu = group(hall, 'Lamassu');
     const braziers = group(hall, 'Braziers');
@@ -119,7 +134,7 @@
       if (!options.loadTransit || disposed) return Promise.resolve();
       if (!transitPending) transitPending = options.loadTransit().then(asset=>{
         if (disposed) { asset.dispose(); return; }
-        try { transit = Transit.mount(T,chamber,asset); }
+        try { transit = Transit.mount(T,chamber,asset,secretLeaves); }
         catch (error) { asset.dispose(); throw error; }
       }).catch(error=>{
         transitPending = null;
@@ -181,6 +196,23 @@
       piece(parent,mat,x,y,z,size,size,size,starGem,Math.PI);
     }
 
+    let hallDressing = null, hallPending = null, hallRetry = 0, removeAudioUnlock = null;
+    function readyHall() {
+      if (!options.loadHall || disposed) return Promise.resolve();
+      if (!hallPending) removeAudioUnlock ||= HallKit.armSound();
+      if (!hallPending) hallPending=options.loadHall().then(kit=>{
+        if(disposed) {kit.dispose();return;}
+        try {hallDressing=HallKit.mount(T,hall,secretLeaves,kit,layout);}
+        catch(error) {kit.dispose();throw error;}
+        for (const item of [columns,rails,banners,lamassu,braziers,throne,oldWallTrim]) item.visible=false;
+        for (const leaf of secretLeaves) leaf.getObjectByName('U7_SecretOldTrim').visible=false;
+        hallDressing.clip(portalClipped?portalPlanes:null);
+      }).catch(error=>{
+        hallPending=null;hallRetry=performance.now()+3500;throw error;
+      });
+      return hallPending;
+    }
+
     // Opaque vestibule and hall. The upper blue recesses are only placeholders for clerestory lighting.
     block(vestibule,'floor',0,-.42,VEST/2,10,.42,VEST);
     const sillRamp = new T.PlaneGeometry(10,Math.hypot(VESTIBULE_RAMP,SILL_Y));
@@ -197,21 +229,22 @@
       wall(vestibule,'stone',sign*5.27,0,VEST/2,.54,16,VEST);
       wall(vestibule,'stone',sign*10.6,0,VEST-.27,11.2,16,.54);
       wall(walls,'stone',sign*16.35,0,(VEST+PARTITION)/2,.7,HALL_H,HALL);
-      for (const y of [.35,5.3,14.8,20.15]) piece(walls,y===14.8?'blue':'bronze',sign*15.96,y,32,.2,.23,HALL);
+      for (const y of [.35,5.3,14.8,20.15]) piece(oldWallTrim,y===14.8?'blue':'bronze',sign*15.96,y,32,.2,.23,HALL);
       wall(vestibule,'pier',sign*(ENTRY_W/2+.7),0,.32,1.4,ENTRY_H,.64);
       solid.push(shape(sign*14.25,-.22,10.75,.38,-4,16));
       for (let i=0;i<6;i++) {
         const v = 12.2 + i*5.12;
-        pillar(columns, sign*12.35, v, 0,20,1.1);
+        pillar(posts, sign*12.35, v, 0,20,1.14);
         block(walls,'lightwell',sign*15.87,17.2,v,.10,2,1.5);
         if (i < 4 && i%2===0) {
-          for (let dz of [-1,1]) wall(hall,'pier',sign*4.25,0,v+dz, .45,.78,1.75);
           block(banners,'linen',sign*9.6,9.9,v+.9,2.12,6.4,.10);
           piece(banners,'gold',sign*9.6,16.42,v+.85,2.75,.13,.18);
           piece(banners,'gold',sign*9.6,10.05,v+.83,2.12,.13,.14);
           star(banners,sign*9.6,14.5,v+.81,1.14);
         }
       }
+      for(const [z,length] of HallKit.RAILS)
+        wall(rails,'pier',sign*HallKit.RAIL_X,0,z,HallKit.RAIL_DEPTH,HallKit.RAIL_HEIGHT,length);
       block(columns,'pier',sign*12.35,20,28.5,2.2,.95,36);
       block(columns,'gold',sign*12.35,20.96,28.5,2.3,.21,36);
     }
@@ -231,7 +264,8 @@
       block(platform,'floor',0,0,v,STAIR_W,(i+1)*RISE,TREAD);
       piece(platform,'bronze',0,(i+1)*RISE-.033,v-TREAD*.5,STAIR_W,.035,.035);
     }
-    wall(throne,'blue',0,0,0,3,.56,THRONE_D,DAIS_H,THRONE_Z);
+    block(throne,'blue',0,0,0,3,.56,THRONE_D);
+    solid.push(shape(0,THRONE_KIT_Z,2.245,THRONE_DEPTH/2,DAIS_H,DAIS_H+3.65));
     block(throne,'bronze',0,.56,.65,2.91,3.94,.88);
     block(throne,'gold',0,.63,.17,2.1,.58,1.76);
     star(throne,0,3.23,.204,1.2);
@@ -242,14 +276,14 @@
       block(lamassu,'bronze',x,DAIS_H+.4,z,1.48,1.65,2.25);
       block(lamassu,'bronze',x,DAIS_H+1.8,z-.8,.91,1.55,.93);
       piece(lamassu,'gold',x+sign*.64,DAIS_H+1.63,z+.05,.36,2.05,2.1,box,0,sign*.28);
-      solid.push(shape(x,z,1.075,1.45,DAIS_H,DAIS_H+3.35));
-      for (const v of [13.5,23.6,33.1,46.6]) {
+      solid.push(shape(x,z,1.18,1.32,DAIS_H+.07,DAIS_H+5.25));
+      for (const v of [14.2,25.6,37.0,45.3]) {
         const by = v > DAIS_FRONT ? DAIS_H : 0;
-        const bx = sign*(v > DAIS_FRONT ? 5.5 : 5.4);
+        const bx = sign*(v > DAIS_FRONT ? 5.49 : 5.57);
         block(braziers,'pier',bx,by,v,.83,1.15,.83);
         piece(braziers,'gold',bx,by+1.3,v,1.33,.34,1.33,capital);
         piece(braziers,'lilac',bx,by+1.58,v,.48,.32,.48,pinnacle,Math.PI/4);
-        solid.push(shape(bx,v,.42,.42,by,by+1.5));
+        solid.push(shape(bx,v,.66,.66,by,by+2.24));
       }
     }
 
@@ -268,6 +302,7 @@
       const leaf = group(hall, sign<0?'SecretWall_Left':'SecretWall_Right',sign*2.5,DAIS_H,PARTITION);
       block(leaf,'blue',0,0,0,5.01,12,.52);
       piece(leaf,'pier',0,5.96,-.27,4.76,11.58,.11);
+      const trim=group(leaf,'SecretOldTrim');
       const flank = new T.Shape();
       flank.moveTo(0,.97);
       for (let i=1;i<=8;i++) {
@@ -281,8 +316,8 @@
       badge.position.set(-sign*2.5,7,-.35);
       badge.scale.x=-1;
       badge.rotation.y=Math.PI;
-      leaf.add(badge);
-      piece(leaf,'blue',0,9.45,-.34,4.7,.30,.08);
+      trim.add(badge);
+      piece(trim,'blue',0,9.45,-.34,4.7,.30,.08);
       return leaf;
     });
 
@@ -294,9 +329,15 @@
     solid.push(shape(0,PARTITION+TRANSIT_D+.28,8.25,.28,DAIS_H,DAIS_H+TRANSIT_H));
     solid.push(...Transit.hitVolumes(shape,DAIS_H,PARTITION));
 
-    const violet = new T.PointLight(0xc895ff,8.5,18,1.70);
-    violet.position.set(0,DAIS_H+4,51.2); hall.add(violet);
-    const amber = new T.PointLight(0xffbd8b,13,24,1.65);
+    const violet = new T.PointLight(0xe4a3a0,11.5,17,1.75);
+    violet.position.set(0,DAIS_H+2.2,49.6); hall.add(violet);
+    const mural = new T.PointLight(0xffc091,30,23,1.90);
+    mural.position.set(-.95,9.85,49.17); hall.add(mural);
+    const railingWarmth = new T.PointLight(0xffbc7b,10.4,20,1.75);
+    railingWarmth.position.set(0,4.1,33.8); hall.add(railingWarmth);
+    const lintelLight = new T.PointLight(0xf7bf9c,12.5,23,1.75);
+    lintelLight.position.set(-2.1,16.4,35.3); hall.add(lintelLight);
+    const amber = new T.PointLight(0xffa865,9.5,24,1.65);
     amber.position.set(0,6.8,19); hall.add(amber);
     const vestibuleLight = new T.PointLight(0xffc186,5.5,13,1.55);
     vestibuleLight.position.set(0,4.9,4.8); vestibule.add(vestibuleLight);
@@ -341,10 +382,47 @@
       if (clipped===portalClipped) return;
       portalClipped = clipped;
       hallMaterials.forEach(mat=>{mat.clippingPlanes=clipped ? portalPlanes : null;});
+      hallDressing?.clip(clipped?portalPlanes:null);
     }
 
     let exteriorAsset = null, shell = null, doorLeaves = [], pending = null, disposed = false;
-    let secretProgress = 0, secretTarget = false;
+    let secretProgress = options.revealOpen ? 1 : 0;
+    let secretTarget = !!options.revealOpen, revealOpen = !!options.revealOpen, revealTime = null;
+    let dust = null, sound = null;
+    const originalPosition = new T.Vector3(), originalRotation = new T.Quaternion();
+    const shotPosition = new T.Vector3(), shotTarget = new T.Vector3(), shotRotation = new T.Quaternion();
+    const pathEnd = new T.Vector3(), endRotation = new T.Quaternion();
+    const ramp = n=>ease(clamp(n,0,1));
+    function startReveal(ctx) {
+      revealTime=0;
+      originalPosition.copy(ctx.camera.position);
+      originalRotation.copy(ctx.camera.quaternion);
+      ctx.onEncounterInput?.();
+    }
+    function frameReveal(camera,safeFollow) {
+      if(revealTime===null) return false;
+      const advance=ramp((revealTime-SHOT_START)/(WALL_DURATION+.35));
+      node.localToWorld(shotPosition.set(-1.10+.93*advance,4.68+1.27*advance,32.12+1.65*advance));
+      node.localToWorld(shotTarget.set(0,7.10+.31*advance,PARTITION-1.7));
+      const shake = Math.max(0,1-Math.abs(revealTime-SHOT_START-.2)/.86);
+      camera.position.copy(shotPosition);
+      camera.position.x += .066*Math.sin(revealTime*38)*shake;
+      camera.position.y += .041*Math.cos(revealTime*49)*shake;
+      camera.lookAt(shotTarget);
+      shotRotation.copy(camera.quaternion);
+      if(revealTime>=SHOT_EXIT) {
+        safeFollow();
+        pathEnd.copy(camera.position);endRotation.copy(camera.quaternion);
+        const settle=ramp((revealTime-SHOT_EXIT)/SHOT_RETURN);
+        camera.position.lerpVectors(shotPosition,pathEnd,settle);
+        camera.quaternion.copy(shotRotation).slerp(endRotation,settle);
+      } else {
+        const enter=ramp(revealTime/SHOT_START);
+        camera.position.lerpVectors(originalPosition,camera.position,enter);
+        camera.quaternion.copy(originalRotation).slerp(shotRotation,enter);
+      }
+      return true;
+    }
     const main = entranceController(options.sealed,options.onSeal);
     function doorBoxes(progress = ease(main.progress)) {
       const a = progress * Math.PI / 2;
@@ -391,21 +469,49 @@
       return pending;
     }
 
-    function nextFrame(dt,x,y,z, radius = .38) {
+    function nextFrame(dt,x,y,z, radius = .38, ctx = null) {
       const [u,v] = toLocal(x,z), h = y-frame.y;
       if (exteriorAsset && (main.crossed || (v >= STAIR_TOE && v < CROSSING_DEPTH+1))) {
         main.update(dt,u,v,p => !doorBoxes(p).some(b=>hit(b,u,h,v,radius)));
       }
-      const next = secretProgress + clamp(Number(secretTarget)-secretProgress,-dt/2.4,dt/2.4);
+      if (!hallPending && v>-18 && v<PARTITION+6 && Math.abs(u)<17 && performance.now()>=hallRetry)
+        readyHall().catch(error=>console.warn('[Ganzir hall]',error));
+      if (Math.abs(u)<17 && v>STAIR_FRONT-11 && !transitPending && performance.now()>=transitRetry)
+        readyTransit().catch(error=>console.warn('[Ganzir transit]',error));
+
+      if(revealTime===null && !revealOpen && !secretTarget && ctx?.camera && ctx.chapterCinematicAllowed!==false && (main.sealed||options.developer) &&
+        (!options.loadTransit||transit) && revealTrigger(u,h,v)) startReveal(ctx);
+      let destination = secretTarget ? 1 : 0;
+      if(revealTime!==null){
+        const played=revealTime>=SHOT_START;
+        revealTime=Math.min(SHOT_END,revealTime+dt);
+        destination=clamp((revealTime-SHOT_START)/WALL_DURATION,0,1);
+        if(!played && revealTime>=SHOT_START){
+          dust=HallKit.dust(T,hall,DAIS_H,PARTITION);
+          try {sound=HallKit.stoneSound();} catch (error) {console.warn('[Ganzir sound]',error);}
+        }
+        dust?.update(revealTime-SHOT_START);
+      }
+      const next = revealTime===null ? secretProgress + clamp(destination-secretProgress,-dt/2.4,dt/2.4) : destination;
       if (next !== secretProgress && !secretBoxes(ease(next)).some(b=>hit(b,u,h,v,radius))) secretProgress = next;
+      if(revealTime!==null && secretProgress===1 && !revealOpen){
+        revealOpen=secretTarget=true;
+        if(!options.developer) options.onReveal?.();
+      }
+      if(revealTime!==null && revealTime===SHOT_END){
+        revealTime=null;
+        dust?.dispose();dust=null;
+        ctx?.onEncounterInput?.();
+      }
       poseDoors();
       // Cull rooms at doorway turns, while doors/roof remain opaque in free camera.
       const entranceOpen = main.progress > 0;
       violet.visible = (entranceOpen || v > 6) && v < PARTITION+3;
+      mural.visible=violet.visible;
       amber.visible = (entranceOpen || v > -1) && v < 40;
-      if (Math.abs(u)<17 && v>PARTITION-12 && !transitPending && performance.now()>=transitRetry) {
-        readyTransit().catch(error=>console.warn('[Ganzir transit]',error));
-      }
+      railingWarmth.visible = (entranceOpen || v>VEST) && v<PARTITION+1;
+      lintelLight.visible = railingWarmth.visible;
+      if(hall.visible) hallDressing?.tick(dt);
       if (chamber.visible) transit?.tick(dt);
     }
     function floorAt(x,z) {
@@ -471,6 +577,10 @@
     function dispose() {
       disposed = true;
       transit?.dispose();
+      hallDressing?.dispose();
+      dust?.dispose();
+      sound?.();
+      removeAudioUnlock?.();
       if (exteriorAsset) options.releaseExterior(exteriorAsset);
       exteriorAsset = null;
       for (const b of Object.values(materials)) b.dispose();
@@ -479,11 +589,13 @@
       node.traverse(o=>{ if(o.isInstancedMesh) o.dispose(); });
       node.removeFromParent();
     }
-    return { node, exterior, toLocal, toWorld, ready, readyTransit, view, transitFraming, releaseShell, nextFrame, floorAt, ceilingAt, worldBoxes, blocks, dispose,
-      toggleSecret() { if (options.developer) secretTarget = !secretTarget; return secretTarget; },
+    return { node, exterior, toLocal, toWorld, ready, readyHall, readyTransit, view, transitFraming, releaseShell, nextFrame, floorAt, ceilingAt, worldBoxes, blocks, dispose,
+      revealActive:()=>revealTime!==null,
+      frameReveal,
+      toggleSecret() { if (options.developer && revealTime===null) secretTarget = !secretTarget; return secretTarget; },
       resetEntrance() { if (options.developer) { main.reset(); poseDoors(); } },
-      state: () => ({ sealed: main.sealed, open: main.progress, secret: secretProgress, exteriorReady: !!exteriorAsset }) };
+      state: () => ({ sealed: main.sealed, open: main.progress, secret: secretProgress, revealed: revealOpen, hallReady: !!hallDressing, exteriorReady: !!exteriorAsset }) };
   }
-  root.SinGanzir = Object.freeze({ layout,RAISE,SAVE,create,localFloor,entranceController,hit });
+  root.SinGanzir = Object.freeze({ layout,RAISE,SAVE,create,localFloor,revealTrigger,entranceController,hit });
   if (typeof module === 'object' && module.exports) module.exports = root.SinGanzir;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -10,7 +10,7 @@
    is stale, location.replace with ?sin=<id> — a new URL that both Fastly
    and Safari treat as a new cache key. A visible build stamp lets the player
    confirm which deploy is running. */
-window.__SIN_BUILD__ = "20261205.7-u6-judgment";
+window.__SIN_BUILD__ = "20261205.8-u7-throne";
 window.__SIN_ASSET_RELEASE__ = false; // enabled after the deployment inventory is complete
 (function(){
   function badge(id){
@@ -313,6 +313,7 @@ body:not(.boat-active) #boat-action{bottom:calc(6.75rem + env(safe-area-inset-bo
 <script type="text/plain" data-legacy-script data-src="irkalla-water.js?v=u3-water1"></script>
 <script type="text/plain" data-legacy-script data-src="irkalla-u5.js?v=2"></script>
 <script type="text/plain" data-legacy-script data-src="irkalla-u7-transit.js"></script>
+<script type="text/plain" data-legacy-script data-src="irkalla-u7-hall.js"></script>
 <script type="text/plain" data-legacy-script data-src="irkalla-u7.js"></script>
 <script type="text/plain" data-legacy-script data-src="irkalla-u6.js?v=u6-2"></script>
 <script type="text/plain" data-legacy-script data-src="irkalla-world.js?v=u6-2"></script>
@@ -832,7 +833,7 @@ function zoomCamera(delta){
 // camera drag on the free right half; every pointer is tracked on its own, released on up / cancel / lost capture.
 const heroHud=SinHero.buildHUD(document);
 const heroInput=SinHero.InputController({el:{stick:heroHud.stick,knob:heroHud.knob,touch,buttons:heroHud.buttons},
-  enabled:()=>document.body.classList.contains('playing')&&!document.body.classList.contains('lunar-cinematic'),
+  enabled:()=>document.body.classList.contains('playing')&&!document.body.classList.contains('lunar-cinematic')&&!window.PalaceInterior?.chapterCinematic(),
   freeCamera:onBoat,onZoom:scale=>zoomCamera(-Math.log(scale)*5),
   onCamera:(dx,dy)=>{
     camManualAt=performance.now();
@@ -858,7 +859,7 @@ boatAction.addEventListener('click',()=>{
 addEventListener('keydown',e=>{
   if(e.code==='KeyF'&&!e.repeat&&boatStageNow()?.boatSteering()) boatStageNow().requestBoatDock();
 });
-touch.addEventListener('wheel',e=>zoomCamera(e.deltaY*.004),{passive:true});
+touch.addEventListener('wheel',e=>{if(!PalaceInterior.chapterCinematic())zoomCamera(e.deltaY*.004);},{passive:true});
 function __syncQualityLabels(){const G=window.SinGfx;const lab=G?G.label():(hq?'HIGH':'LOW');$('quality-value').textContent=lab;$('qual').textContent='الجودة: '+(G?{low:'منخفضة',medium:'متوسطة',high:'عالية'}[G.tier()]+(G.mode()==='auto'?' (تلقائي)':''):(hq?'عالية':'منخفضة'));}
 window.__syncQualityLabels=__syncQualityLabels;
 function setQuality(high){if(window.SinGfx){SinGfx.cycleMode();__syncQualityLabels();savePreference('quality',hq?'high':'low');return;}hq=!!high;const label=hq?'HIGH':'LOW';$('qual').textContent='الجودة: '+(hq?'عالية':'منخفضة');$('quality-value').textContent=label;renderer.shadowMap.enabled=hq;setShadowRes();resize();$('grade').style.display=hq?'':'none';savePreference('quality',hq?'high':'low');}
@@ -1280,13 +1281,13 @@ const smx=(a,b,t)=>ease(Math.max(0,Math.min(1,(t-a)/(b-a))));
 if (renderer && scene && camera) { try { renderer.compile(scene, camera); } catch(e) {} }
 function __sinTrace(step){try{if(!window.__sinTraceOn)return;const n=performance.now();const d=n-(window.__sinTraceAt||n);window.__sinTraceAt=n;console.info('[palace load] trace',step,Math.round(d)+'ms');}catch(_e){}}window.__sinTrace=__sinTrace;
 let heldPresentation=null;
-function loop(ts){requestAnimationFrame(loop);try{if(!window.__sinFirstTickLogged&&!window.__sinEntryBlackout&&window.PalaceInterior&&PalaceInterior.state&&PalaceInterior.state()==='DONE'){window.__sinFirstTickLogged=true;window.__sinTraceOn=true;window.__sinTraceAt=performance.now();window.__sinTraceFrames=(window.__sinTraceFrames||0);try{console.info('[palace load] first-tick-begin','last',typeof last,last,'ts',ts);}catch(_e){}}if(window.__sinTraceOn)__sinTrace('loop-after-flag');if(window.__sinEntryBlackout){const _ps0=window.PalaceInterior&&PalaceInterior.state&&PalaceInterior.state();if(_ps0==='SETUP'||_ps0==='REVEAL'||_ps0==='FADING_IN'){if(!(window.__palaceSetupBusy&&_ps0==='SETUP')){try{cameraDirector.capture();if(window.PalaceInterior)PalaceInterior.tick(0.016,{doorOpen:royalDoor.open(),hero:heroRoot,setFacing:v=>{heroYaw=v;yaw=v;ctrlYaw=v;ctrlStick=null;},camera:shotCamera,commitCamera:cameraDirector.adopt,renderer,scene,portal:royalDoor.portal(),combat});cameraDirector.adopt(shotCamera);}catch(_e){}}return;}}if(window.SinGfx){const ps_=window.PalaceInterior&&PalaceInterior.state?PalaceInterior.state():'';const transitionBusy=['LOADING','SETUP','FADING_OUT','FADING_IN','REVEAL','ENTRANCE','SETTLE'].indexOf(ps_)>=0||royalDoor.active();if(window.__sinTraceOn)__sinTrace('before-SinGfx.frame');SinGfx.frame(ts,state==='loading'||transitionBusy||!!heldPresentation);if(window.__sinTraceOn)__sinTrace('after-SinGfx.frame');}const portraitBlocked=document.documentElement.classList.contains('portrait-lock');if(portraitBlocked&&window.PalaceInterior&&PalaceInterior.locksControl&&PalaceInterior.locksControl())requestLandscape();if(window.__sinEntryBlackout){try{renderer.setClearColor(0x000000,1);renderer.clear(true,true,true);}catch(_e){}const _ps=window.PalaceInterior&&PalaceInterior.state&&PalaceInterior.state();if(_ps==='SETUP'){/* setupTask drives construction; a full sim tick here can stall the main thread for minutes on WebKit software GL */return;}/* tick continues below for teardown gate */}else if(window.__holdSim){if(heldPresentation)heldPresentation(ts);else renderer.render(scene,camera);return;}const t=ts/1000;const qaFast=window.__qaFast || false;const insideHall=window.PalaceInterior&&PalaceInterior.ownsGround&&PalaceInterior.ownsGround();const interiorBusy=window.PalaceInterior&&PalaceInterior.locksControl&&PalaceInterior.locksControl();const frameDt=Math.max(0.001,Math.min(!qaFast?0.05:interiorBusy?0.05:insideHall?0.35:2,(t-last)||0.016))*(window.__sinTimeScale||1)*(window.__sinCombatSlow||1);last=t;const steps=(qaFast&&!interiorBusy)?Math.max(1,Math.round(frameDt/0.05)):1;const dtStep=frameDt/steps;if(window.__sinTraceOn)__sinTrace('sim-plan qaFast='+qaFast+' insideHall='+insideHall+' interiorBusy='+interiorBusy+' frameDt='+frameDt.toFixed(3)+' steps='+steps+' lastGap='+((t-(typeof last==='number'?last:t))*1000).toFixed(0)+'ms');for(let __qaStep=0;__qaStep<steps;__qaStep++){const dt=dtStep;if(window.__sinTraceOn)__sinTrace('sim-step-'+__qaStep);tAcc+=dt;const heroXBefore=heroRoot.position.x,heroZBefore=heroRoot.position.z;
+function loop(ts){requestAnimationFrame(loop);try{if(!window.__sinFirstTickLogged&&!window.__sinEntryBlackout&&window.PalaceInterior&&PalaceInterior.state&&PalaceInterior.state()==='DONE'){window.__sinFirstTickLogged=true;window.__sinTraceOn=true;window.__sinTraceAt=performance.now();window.__sinTraceFrames=(window.__sinTraceFrames||0);try{console.info('[palace load] first-tick-begin','last',typeof last,last,'ts',ts);}catch(_e){}}if(window.__sinTraceOn)__sinTrace('loop-after-flag');if(window.__sinEntryBlackout){const _ps0=window.PalaceInterior&&PalaceInterior.state&&PalaceInterior.state();if(_ps0==='SETUP'||_ps0==='REVEAL'||_ps0==='FADING_IN'){if(!(window.__palaceSetupBusy&&_ps0==='SETUP')){try{cameraDirector.capture();if(window.PalaceInterior)PalaceInterior.tick(0.016,{doorOpen:royalDoor.open(),hero:heroRoot,setFacing:v=>{heroYaw=v;yaw=v;ctrlYaw=v;ctrlStick=null;},camera:shotCamera,commitCamera:cameraDirector.adopt,renderer,scene,portal:royalDoor.portal(),combat});cameraDirector.adopt(shotCamera);}catch(_e){}}return;}}if(window.SinGfx){const ps_=window.PalaceInterior&&PalaceInterior.state?PalaceInterior.state():'';const transitionBusy=['LOADING','SETUP','FADING_OUT','FADING_IN','REVEAL','ENTRANCE','SETTLE'].indexOf(ps_)>=0||royalDoor.active()||PalaceInterior.chapterCinematic();if(window.__sinTraceOn)__sinTrace('before-SinGfx.frame');SinGfx.frame(ts,state==='loading'||transitionBusy||!!heldPresentation);if(window.__sinTraceOn)__sinTrace('after-SinGfx.frame');}const portraitBlocked=document.documentElement.classList.contains('portrait-lock');if(portraitBlocked&&window.PalaceInterior&&PalaceInterior.locksControl&&PalaceInterior.locksControl())requestLandscape();if(window.__sinEntryBlackout){try{renderer.setClearColor(0x000000,1);renderer.clear(true,true,true);}catch(_e){}const _ps=window.PalaceInterior&&PalaceInterior.state&&PalaceInterior.state();if(_ps==='SETUP'){/* setupTask drives construction; a full sim tick here can stall the main thread for minutes on WebKit software GL */return;}/* tick continues below for teardown gate */}else if(window.__holdSim){if(heldPresentation)heldPresentation(ts);else renderer.render(scene,camera);return;}const t=ts/1000;const qaFast=window.__qaFast || false;const insideHall=window.PalaceInterior&&PalaceInterior.ownsGround&&PalaceInterior.ownsGround();const interiorBusy=window.PalaceInterior&&PalaceInterior.locksControl&&PalaceInterior.locksControl();const frameDt=Math.max(0.001,Math.min(!qaFast?0.05:interiorBusy?0.05:insideHall?0.35:2,(t-last)||0.016))*(window.__sinTimeScale||1)*(window.__sinCombatSlow||1);last=t;const steps=(qaFast&&!interiorBusy)?Math.max(1,Math.round(frameDt/0.05)):1;const dtStep=frameDt/steps;if(window.__sinTraceOn)__sinTrace('sim-plan qaFast='+qaFast+' insideHall='+insideHall+' interiorBusy='+interiorBusy+' frameDt='+frameDt.toFixed(3)+' steps='+steps+' lastGap='+((t-(typeof last==='number'?last:t))*1000).toFixed(0)+'ms');for(let __qaStep=0;__qaStep<steps;__qaStep++){const dt=dtStep;if(window.__sinTraceOn)__sinTrace('sim-step-'+__qaStep);tAcc+=dt;const heroXBefore=heroRoot.position.x,heroZBefore=heroRoot.position.z;
 
   const intro=introT>=0&&introT<INTRO;if(introT>=0&&introT<INTRO)introT+=dt;
   royalDoor.update(dt,introT>=INTRO);const doorCinematic=royalDoor.active(),lunarLock=lunar.active();
   const ri=heroInput.read();let fw=ri.fw,st=ri.st,mag=ri.mag;const k=inp.keys;
   const boatStage=boatStageNow();
-  if(!lunarLock){
+  if(!lunarLock&&!PalaceInterior.chapterCinematic()){
     const turn=(Number(!!k.KeyQ)-Number(!!k.KeyE))*dt*1.8;
     if(turn){if(boatStage?.gateActive())boatOrbit.yaw+=turn;else{yaw+=turn;manualYawChanged=true;}}
   }
@@ -1296,7 +1297,7 @@ function loop(ts){requestAnimationFrame(loop);try{if(!window.__sinFirstTickLogge
   const onLibStairs=!!(palaceWings&&palaceWings.onLibraryStairs(heroRoot.position));
   const doorWalk=royalDoor.wantsWalk&&royalDoor.wantsWalk();
   const hallWalk=window.PalaceInterior&&PalaceInterior.wantsWalk&&PalaceInterior.wantsWalk();
-  const paced=doorWalk||hallWalk;
+  const paced=doorWalk||hallWalk||PalaceInterior.chapterCinematic();
   if(doorWalk){fw=st=mag=0;yaw=0;}
   // Manual camera movement updates the movement basis. During automatic camera
   // follow, keep the basis of the current stick gesture so the camera cannot
@@ -1373,7 +1374,7 @@ function loop(ts){requestAnimationFrame(loop);try{if(!window.__sinFirstTickLogge
   royalDoor.postAnimation();if(window.__sinTraceOn)__sinTrace('royalDoor.postAnimation');
   if(palaceWings)palaceWings.groundLibraryHero(heroRoot);
   cameraDirector.capture();
-  if(window.__sinTraceOn)__sinTrace('pre-PalaceInterior.tick');if(window.PalaceInterior)PalaceInterior.tick(dt,{fighter:hero,onEncounterInput:releaseCinematicInput,resetEncounterCamera:()=>{pitch=CAM_PITCH;},gateMotion:introT>=INTRO&&!lunarLock?mx:0,stick:{x:mx,z:mz,mag:Math.min(1,mag)},boatStick:ri,setBoatFacing:(body,heading)=>{
+  if(window.__sinTraceOn)__sinTrace('pre-PalaceInterior.tick');if(window.PalaceInterior)PalaceInterior.tick(dt,{fighter:hero,chapterCinematicAllowed:!hr.vertical&&hero.combat.state()==='none',onEncounterInput:releaseCinematicInput,resetEncounterCamera:()=>{pitch=CAM_PITCH;},gateMotion:introT>=INTRO&&!lunarLock?mx:0,stick:{x:mx,z:mz,mag:Math.min(1,mag)},boatStick:ri,setBoatFacing:(body,heading)=>{
     heroYaw=body;heroRoot.rotation.y=body;
     if(!boatOrbit.active){
       boatOrbit.yaw=Math.atan2(Math.sin(yaw-heading),Math.cos(yaw-heading));
@@ -1532,6 +1533,7 @@ const startGame=()=>{
   }
   begin.addEventListener('click',loadNew,{capture:true,once:true});
   resume.addEventListener('click',()=>{
+    window.SinGanzirHall?.primeSound();
     begin.removeEventListener('click',loadNew,true);
     resume.disabled=true;begin.disabled=true;
     $('main-menu').style.display='none';

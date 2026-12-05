@@ -1556,8 +1556,18 @@
     let readyState = 'idle', renderer = null, envScene = null, sky = null, shadowCtl = null, valleyLook = null, u4Look = null;
     let retired = !!opts.sealed, outsideReleased = false, loadGanzir = null, ganzirRetry = 0;
     const [sillX,sillY,sillZ] = PLAN.landmarks.palace.entrance;
+    let revealOpen = false;
+    if (retired && !opts.developer) {
+      try { revealOpen=JSON.parse(root.localStorage.getItem(Ganzir.SAVE))?.throneOpen===true; }
+      catch (_) { /* Older or unavailable saves keep the partition closed. */ }
+    }
     const palace = Ganzir.create(T,{ x:sillX,y:sillY,z:sillZ,yaw:PLAN.landmarks.palace.yaw },{
-      parent:rootNode,developer:opts.developer,sealed:retired,retired:()=>retired,
+      parent:rootNode,developer:opts.developer,sealed:retired,revealOpen,retired:()=>retired,
+      onReveal() {
+        if (!retired) return;
+        try { root.localStorage.setItem(Ganzir.SAVE,JSON.stringify({ sealed:true, throneOpen:true })); }
+        catch (error) { console.warn('[Ganzir] Unable to save the throne passage',error); }
+      },
       enablePortalClipping() { if (renderer) renderer.localClippingEnabled=true; },
       onSeal() {
         // Developer traversal must leave other test areas available.
@@ -1567,6 +1577,7 @@
         retired=true;
         releaseOutside();
       },
+      loadHall: () => root.SinGanzirHall.load(T,renderer),
       loadTransit: () => root.SinGanzirTransit.load(T,renderer),
       async loadExterior() {
         const decoder = await root.SinIrkallaAssets.decoder();
@@ -1742,7 +1753,7 @@
         const p = ctx.hero.position;
         const [lx,lz] = toLocal(p.x-stageOrigin.x,p.z-stageOrigin.z);
         if (retired || palaceNear(lx,lz)) {
-          palace.nextFrame(dt,lx,p.y-stageOrigin.y-oy(),lz);
+          palace.nextFrame(dt,lx,p.y-stageOrigin.y-oy(),lz,.38,ctx);
         }
         const cam = ctx.camera.position;
         const [vx,vz] = toLocal(cam.x-stageOrigin.x,cam.z-stageOrigin.z);
@@ -1774,6 +1785,8 @@
       restoreBoatPose: () => pose?.restore(),
       gateActive: () => boat.sailing,                     // Sîn's own movement is locked while sailing
       gateApproach: () => false,
+      chapterCinematic: palace.revealActive,
+      gateCamera: palace.frameReveal,
       preview({ show,camera }) {
         show(rootNode,true);
         if (camera) {
@@ -1800,13 +1813,18 @@
           stage.spawn = toStage(...spawn.irk);
           stage.spawnFacing = spawn.yaw + yaw0;
           await readyGanzir();
+          await palace.readyHall().catch(error=>console.warn('[Ganzir hall]',error));
           releaseOutside();
           palace.view(spawn.irk[0],spawn.irk[2]);
           readyState = 'ready';
           return stats;
         }
         if (palaceNear(sp[0],sp[2])) await readyGanzir();
-        if (palace.toLocal(sp[0],sp[2])[1] >= Ganzir.layout.PARTITION) await palace.readyTransit();
+        const palaceDepth=palace.toLocal(sp[0],sp[2])[1];
+        if(palaceDepth>=0 && palaceDepth<Ganzir.layout.PARTITION+Ganzir.layout.TRANSIT_D &&
+           Math.abs(palace.toLocal(sp[0],sp[2])[0])<Ganzir.layout.HALL_W/2)
+          await palace.readyHall().catch(error=>console.warn('[Ganzir hall]',error));
+        if (palaceDepth >= Ganzir.layout.PARTITION) await palace.readyTransit();
         palace.view(sp[0],sp[2]);
         const t0 = performance.now();
         for (let j = 0; j < NZ; j += 25) {
