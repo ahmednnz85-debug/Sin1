@@ -97,7 +97,7 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
         const cinv = wq(ch).invert(), arm = names.map(n => cinv.clone().multiply(wq(B(n))));
         const rel = wq(pel).invert().multiply(wq(ch)), tw = (() => { const e = new T.Euler().setFromQuaternion(rel, 'YXZ'); return [e.x * 57.3, e.y * 57.3, e.z * 57.3]; })();
         const axe = (() => { let a = null; g.scene.traverse(o => { if (!a && o.name === 'Axe') a = o; }); return a; })();
-        window.__rec.push({ gt: window.__gt, yaw, tw, arm: arm.map(q => q.toArray()), ax: axe.getWorldPosition(new T.Vector3()).toArray(), hand: B('hand_r').getWorldPosition(new T.Vector3()).toArray(), wt: window.__sinHero().weapon.t(), dbg: window.__sinHero().weapon.dbg() });
+        window.__rec.push({ gt: window.__gt, yaw, tw, arm: arm.map(q => q.toArray()), ax: axe.getWorldPosition(new T.Vector3()).toArray(), hand: B('hand_r').getWorldPosition(new T.Vector3()).toArray(), wt: window.__sinHero().weapon.t(), ls: window.__sinHero().compat.state(), px: h.getWorldPosition(new T.Vector3()).toArray().map(v => +v.toFixed(2)), dbg: window.__sinHero().weapon.dbg() });
       }
       requestAnimationFrame(f);
     };
@@ -114,7 +114,7 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
   await p.evaluate(() => { window.__sinTimeScale = 3; });
   // ---------- (1) draw / sheathe while RUNNING (Shift + W): continuity of the right arm in the chest frame
   if (MODE === 'all' || MODE === 'run') {
-    await key('KeyW', true); await key('ShiftLeft', true); await waitGame(1.2);
+    await key(process.env.RK || 'KeyW', true); await key('ShiftLeft', true); await waitGame(1.2);
     await p.evaluate(() => { window.__sinTimeScale = 0.25; });
     await startRec(); await p.evaluate(() => window.__sinHero().weapon.equip());
     for (let i = 0; i < 200 && (await H()).w !== 'Equipped'; i++) await sleep(60);
@@ -122,7 +122,7 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
     const rec = await stopRec(); const d = armDeltas(rec);
     const dt = rec.slice(1).map((r, i) => r.gt - rec[i].gt);
     R.drawRun = { frames: rec.length, durGT: +(rec[rec.length - 1].gt - rec[0].gt).toFixed(2), maxDelta: +Math.max(...d).toFixed(1), top: d.map((v, i) => [+v.toFixed(1), +rec[i + 1].gt.toFixed(3)]).sort((a, b) => b[0] - a[0]).slice(0, 6), medianDelta: +d.slice().sort((a, b) => a - b)[d.length >> 1].toFixed(2), dtMax: +Math.max(...dt).toFixed(3) };
-    console.log('drawRun', JSON.stringify(R.drawRun)); if (process.env.DUMP) console.log('FRAMES', JSON.stringify(rec.map((r, i) => [+r.gt.toFixed(3), +r.wt.toFixed(3), i ? +d[i - 1].toFixed(1) : 0, r.dbg.map(x => x.join(':')).join('|')])));
+    console.log('drawRun', JSON.stringify(R.drawRun)); if (process.env.DUMP) console.log('FRAMES', JSON.stringify(rec.map((r, i) => [+r.gt.toFixed(3), +r.wt.toFixed(3), i ? +d[i - 1].toFixed(1) : 0, r.ls + ' ' + r.px.join(',') + ' ' + r.dbg.map(x => x.join(':')).join('|')])));
     await p.evaluate(() => { window.__sinTimeScale = 3; }); await waitGame(0.6); await p.evaluate(() => { window.__sinTimeScale = 0.25; });
     await startRec(); await p.evaluate(() => window.__sinHero().weapon.unequip());
     for (let i = 0; i < 200 && (await H()).w !== 'Holstered'; i++) await sleep(60);
@@ -130,7 +130,7 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
     const rec2 = await stopRec(); const d2 = armDeltas(rec2);
     R.sheatheRun = { frames: rec2.length, durGT: +(rec2[rec2.length - 1].gt - rec2[0].gt).toFixed(2), maxDelta: +Math.max(...d2).toFixed(1), top: d2.map((v, i) => [+v.toFixed(1), +rec2[i + 1].gt.toFixed(3)]).sort((a, b) => b[0] - a[0]).slice(0, 6), medianDelta: +d2.slice().sort((a, b) => a - b)[d2.length >> 1].toFixed(2) };
     console.log('sheatheRun', JSON.stringify(R.sheatheRun));
-    await key('KeyW', false); await key('ShiftLeft', false); await waitGame(0.8);
+    await key(process.env.RK || 'KeyW', false); await key('ShiftLeft', false); await waitGame(0.8);
     ok('run draw/sheathe: right arm continuous (max frame delta < 12 deg at 0.25x)', R.drawRun.maxDelta < 12 && R.sheatheRun.maxDelta < 12, R);
   }
   // ---------- (3) charge + walk / run: facing and torso stay stable
