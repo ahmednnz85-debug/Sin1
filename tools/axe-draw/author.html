@@ -259,6 +259,29 @@ function bakeIdle(name, as, fps = 15) {
   for (let i = 0; i <= N; i++) { const t = c.duration * i / N; times.push(t); idlePose(name, t); for (const b of bones) Q.get(b.name).push(...b.quaternion.toArray()); P.push(...B('pelvis').position.toArray()); }
   return new THREE.AnimationClip(as, c.duration, [...bones.map(b => new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', times, Q.get(b.name))), new THREE.VectorKeyframeTrack('pelvis.position', times, P)]);
 }
+// natural idles: the corrected Standing Idle looped 3x, then the Looking variant once (an occasional look round, ~every
+// 17 s), joined by 0.5 s cross-fades; a breathing layer on top (the Breathing Idle's chest / collar-bone / neck motion
+// relative to its first frame, at BREATH_W); the unarmed idle gets the same breathing.
+const BREATH_W = +(qs.get('bw') || 0.45), BRB = ['spine_02', 'spine_03', 'clavicle_l', 'clavicle_r', 'neck_01'];
+const BR0 = sample('idle_mutant_breath', 0);
+function breathAt(t) { const P = sample('idle_mutant_breath', t % clips['idle_mutant_breath'].duration); return BRB.map(n => [B(n), BR0.get(n).q.clone().invert().multiply(P.get(n).q)]); }
+function addBreath(t, w = BREATH_W, D = breathAt(t)) { for (const [b, d] of D) if (b) b.quaternion.multiply(q4().slerp(d, w)); model.updateMatrixWorld(true); }
+function poseOf(fn) { fn(); return new Map(bones.map(b => [b.name, { q: b.quaternion.clone(), p: b.position.clone() }])); }
+function bakeCombo(as, segs, fps = 15, xf = 0.5, armed = true) {
+  // segs: [[clipName, loops]] played in order, cyclic
+  const parts = []; let T0 = 0; for (const [n, k] of segs) { const d = clips[n].duration * k; parts.push({ n, t0: T0, d }); T0 += d; }
+  const dur = T0, N = Math.round(dur * fps), times = [], Q = new Map(bones.map(b => [b.name, []])), P = [];
+  const pose = (n, t) => poseOf(() => { if (armed) idlePose(n, t % clips[n].duration); else apply(sample(n, t % clips[n].duration)); });
+  for (let i = 0; i <= N; i++) {
+    const t = dur * i / N; const j = parts.findIndex(q => t < q.t0 + q.d + 1e-9); const cur = parts[j < 0 ? parts.length - 1 : j];
+    const lt = t - cur.t0; let M = pose(cur.n, lt);
+    const left = cur.d - lt; if (left < xf / 2) { const nx = parts[(parts.indexOf(cur) + 1) % parts.length]; if (nx.n !== cur.n) { const M2 = pose(nx.n, 0); const u = sm(0.5 + (xf / 2 - left) / xf); for (const [k, v] of M) { const w = M2.get(k); if (w) { v.q.slerp(w.q, u); v.p.lerp(w.p, u); } } } }
+    if (lt < xf / 2) { const pv = parts[(parts.indexOf(cur) + parts.length - 1) % parts.length]; if (pv.n !== cur.n) { const M0 = pose(pv.n, pv.d); const u = sm(0.5 - lt / xf); for (const [k, v] of M) { const w = M0.get(k); if (w) { v.q.slerp(w.q, u); v.p.lerp(w.p, u); } } } }
+    const BD = breathAt(t); apply(M); addBreath(t, BREATH_W, BD);   // sample the breath first: sampling poses the rig
+    times.push(t); for (const b of bones) Q.get(b.name).push(...b.quaternion.toArray()); P.push(...B('pelvis').position.toArray());
+  }
+  return new THREE.AnimationClip(as, dur, [...bones.map(b => new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', times, Q.get(b.name))), new THREE.VectorKeyframeTrack('pelvis.position', times, P)]);
+}
 // the draw ends in (and the sheathe starts from) the corrected armed idle
 { idlePose(IDLE_A, 0); for (const b of bones) PE.set(b.name, { q: b.quaternion.clone(), p: b.position.clone() }); seatAxe('back'); apply(PA); }
 window.__ad = {
@@ -274,6 +297,8 @@ window.__ad = {
   idleShot(name, t, view, focus, dist, seat) { apply(sample(name, t)); if (seat) seatAxe(seat); model.updateMatrixWorld(true); return frameCam(view, focus, dist); },
   idleShot2(name, t, view, focus, dist) { idlePose(name, t); return frameCam(view, focus, dist); },
   idleJ(name, t) { idlePose(name, t); return { ...joints(), pen: pen(false).cm }; },
+  comboCheck() { const out = {}; for (const [as, segs, armed, ref] of [['a', [[IDLE_A, 3], ['idle_axe_look1', 1]], true, IDLE_A], ['u', [[IDLE_U, 1]], false, IDLE_U]]) { const c = bakeCombo(as, segs, 10, 0.5, armed); const m = new THREE.AnimationMixer(model); const ac = m.clipAction(c).play(); m.setTime(1.0); const G = poseOf(() => { }); ac.stop(); const R = poseOf(() => armed ? idlePose(ref, 1.0) : apply(sample(ref, 1.0))); let worst = 0, wn = ''; for (const [k, v] of G) { const d = v.q.angleTo(R.get(k).q) * 57.3; if (d > worst) { worst = d; wn = k; } } out[as] = { worstDeg: +worst.toFixed(1), bone: wn }; } return out; },
+  comboPen(step = 0.5) { const c = bakeCombo('x', [[IDLE_A, 3], ['idle_axe_look1', 1]], 10); const m = new THREE.AnimationMixer(model); const a = m.clipAction(c).play(); const out = []; for (let t = 0; t < c.duration; t += step) { m.setTime(t); seatAxe('hand'); model.updateMatrixWorld(true); out.push(pen(false).cm); } a.stop(); return { dur: +c.duration.toFixed(2), max: Math.max(...out), n: out.filter(x => x > 0.3).length, of: out.length }; },
   idlePen2(name, step = 0.5, abd) { const c = clips[name]; const out = []; for (let t = 0; t < c.duration; t += step) { idlePose(name, t, abd == null ? IDLE_ABD : abd * Math.PI / 180); out.push({ t: +t.toFixed(2), ...pen(false) }); } return out; },
   idlePen(name, step = 0.25) { const c = clips[name]; const out = []; for (let t = 0; t < c.duration; t += step) { apply(sample(name, t)); fingers(1); seatAxe('hand'); model.updateMatrixWorld(true); out.push({ t: +t.toFixed(2), ...pen(false), fing: pen(true).cm }); } return out; },
   dbg(t) { const r = drawAt(t); const f = v => v.toArray().map(x => +x.toFixed(3)); return { A: f(wp(upR)), E: f(wp(lowR)), C: f(wp(handR)), G: f(r.G.p), L1: L1_, L2: L2_, chain: [handR.parent.name, lowR.parent.name, upR.parent.name], sc: f(model.getWorldScale(v3())) }; },
@@ -286,7 +311,7 @@ window.__ad = {
     // breathing layer source: only the chest, collar bones and neck of the breathing idle
     const breath = clips['idle_mutant_breath'].clone(); breath.name = 'idle_breath';
     breath.tracks = breath.tracks.filter(tr => /^(spine_02|spine_03|clavicle_l|clavicle_r|neck_01)\.quaternion$/.test(tr.name)).map(tr => resampleTrack(tr, 15));
-    const out = [draw, sheathe, bakeIdle(IDLE_A, 'idle_axe'), bakeIdle('idle_axe_look1', 'idle_axe_look'), keep(IDLE_U, 'idle_unarmed', 15), breath];
+    const out = [draw, sheathe, bakeCombo('idle_axe', [[IDLE_A, 3], ['idle_axe_look1', 1]]), bakeCombo('idle_unarmed', [[IDLE_U, 1]], 15, 0.5, false), breath];
     // a bones-only copy of the skeleton for the exporter (names only matter)
     const root = new THREE.Object3D(); root.name = 'Sin_AxeIdle_Anims';
     const copy = o => { const c = new THREE.Object3D(); c.name = o.name; c.position.copy(o.position); c.quaternion.copy(o.quaternion); for (const k of o.children) if (k.isBone) c.add(copy(k)); return c; };
