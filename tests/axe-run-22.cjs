@@ -168,10 +168,12 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
       const hand = rec.map(r => r.hl); const hr = k => +(Math.max(...hand.map(h => h[k])) - Math.min(...hand.map(h => h[k]))).toFixed(3);
       R['idle_' + tag] = { frames: rec.length, spineTwistRange: sw(tws), yawRange: sw(yaws), handRangeCm: [hr(0), hr(1), hr(2)].map(v => +(v * 100).toFixed(1)) };
       console.log('idle_' + tag, JSON.stringify(R['idle_' + tag])); if (process.env.DUMP) console.log('HL', tag, 'pelRange', sw(rec.map(r => r.pel * 100)), 'neckYRange', sw(rec.map(r => r.hd * 100)), JSON.stringify(rec.filter((r, i) => i % 4 == 0).map(r => [+r.gt.toFixed(1), ...r.hl.map(v => +(v * 100).toFixed(1))])));
+      if (tag === 'armed') { R.idlePen = await p.evaluate(() => window.__pen()); console.log('idlePen', JSON.stringify(R.idlePen)); }
       await close('idle_' + tag + '_f', 'f', 'spine_03', 2.6); await close('idle_' + tag + '_r', 'r', 'spine_03', 2.6); await release();
     };
     if ((await H()).w === 'Equipped') await uneq();
     await idleRun('unarmed'); await eq(); await idleRun('armed');
+    ok('idle armed: axe-in-body penetration 0 cm', !R.idlePen || R.idlePen.cm <= 0.05, R.idlePen);
     ok('idle: standing still (chest swings < 3 deg, no yaw change)', R.idle_unarmed.spineTwistRange < 3 && R.idle_armed.spineTwistRange < 3 && R.idle_unarmed.yawRange < 1 && R.idle_armed.yawRange < 1, { u: R.idle_unarmed, a: R.idle_armed });
     await uneq();
   }
