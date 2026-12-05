@@ -291,10 +291,10 @@
   // axe-2 (assets/Sin_AxeIdle_Anims.glb, tools/axe-draw/author.html): the Kratos draw from the back (the right hand goes
   // behind the lower back, takes the haft 10 cm up from the pommel with the fist rolled round it, pulls it up / out / forward
   // in a side arc and re-grips down to the pommel on the way, 0.7 s) and the sheathe (its reverse, 0.67 s), on the
-  // upper-body layer; the natural idles: Mixamo Standing Idle (axe arm 9 deg wider, the axe hung head-forward-down by the
+  // upper-body layer; the natural idles (the armed one blends over the crouched Axe_CombatIdle out of a fight only): Mixamo Standing Idle (axe arm 9 deg wider, the axe hung head-forward-down by the
   // leg) x3 + the Looking variant (a look round every ~17 s) and Unarmed Idle Looking, both with a breathing layer.
-  const AXE2_CLIPS = { cidle: 'idle_axe', idle: 'idle_unarmed', equip: 'axe_draw', unequip: 'axe_sheathe' };
-  const DRAW2 = { dur: 0.7, grab: 0.2, hold: 0.235, regrip: 0.55, slide: 0.1, roll: -140 * Math.PI / 180, sheathe: 0.667 };
+  const AXE2_CLIPS = { aidle: 'idle_axe', idle: 'idle_unarmed', equip: 'axe_draw', unequip: 'axe_sheathe' };
+  const DRAW2 = { dur: 0.7, grab: 0.2, hold: 0.235, regrip: 0.55, slide: 0.1, roll: -140 * Math.PI / 180, sheathe: 0.65 };
   const AXE_THROW_FALLBACK = { axThrow: ['axw_throw2', 'axw_throw'], axRecall: ['axw_recall'] };
   const THROW = {
     start: 0.0,
@@ -862,7 +862,7 @@
       if (!opts?.lazy) state.acts = bindState(state);
       S[key] = state; list.push(state);
     }
-    addState('idle', lib.idle, true); addState('cidle', lib.cidle, true);
+    addState('idle', lib.idle, true); addState('cidle', lib.cidle, true); if (lib.aidle) addState('aidle', lib.aidle, true);
     addState('walk', lib.walk, true); addState('run', lib.run, true);
     for (const k of DIR_KEYS) if (k !== 'walk' && lib[k]) addState(k, lib[k], true);
     for (const k of ['atkR', 'atkD', 'finH', 'finJ']) addState(k, lib[k], false);
@@ -1279,6 +1279,7 @@
       hand: { translation: [0.0159736704, 0.0025291829, 0.0006476183], rotation: [0.1958154589, 0.7226944566, -0.0331940479, 0.6620175243] }
     };
     const D2 = lib.equip && lib.equip.name === 'axe_draw';   // axe-2 draw / sheathe clips loaded
+    let aidleW = 0;   // axe-2: weight of the natural armed idle over the combat idle
     const SW = D2 ? { equip: DRAW2.grab, unequip: (DRAW2.dur - DRAW2.grab) * DRAW2.sheathe / DRAW2.dur } : { equip: (holster && holster.clips && holster.clips.Axe_Equip.switch.time) || 0.0668, unequip: (holster && holster.clips && holster.clips.Axe_Unequip.switch.time) || 0.2168 };
     // Off hand on the haft. The guard loop holds the axe in both hands; Axe_Perfect_Parry and Axe_Block_Impact throw
     // the left hand ~0.9 m off the handle for 0.15 s. While those two play, a two-bone arm IK keeps the left hand at the
@@ -2089,7 +2090,7 @@
     // and forward, then each leg is solved back (two-bone IK) onto its planted foot (the left one stepped forward and set
     // down again), foot orientation kept. Nothing when moving, airborne, reacting or dodging.
     const lb = { legs: [['thigh_l', 'calf_l', 'foot_l'], ['thigh_r', 'calf_r', 'foot_r']].map(([a, b, c]) => ({ up: model.getObjectByName(a), low: model.getObjectByName(b), hand: model.getObjectByName(c) })),
-      pelvis: model.getObjectByName('pelvis'), set: new T.Vector3(), off: new T.Vector3(), has: false, P: [new T.Vector3(), new T.Vector3()], Q: [new T.Quaternion(), new T.Quaternion()], v: new T.Vector3(), w: new T.Vector3(), q: new T.Quaternion(), f: new T.Vector3() };
+      pelvis: model.getObjectByName('pelvis'), set: new T.Vector3(), off: new T.Vector3(), has: false, P: [new T.Vector3(), new T.Vector3()], Q: [new T.Quaternion(), new T.Quaternion()], v: new T.Vector3(), w: new T.Vector3(), q: new T.Quaternion(), f: new T.Vector3(), ref: [null, null] };
     const lbWant = { drop: 0, fwd: 0, step: 0, lift: 0 };
     const lbOk = lb.pelvis && lb.pelvis.parent && lb.legs.every(l => l.up && l.low && l.hand);
     function lowerBody() {
@@ -2097,9 +2098,17 @@
       if (lb.has && lb.pelvis.position.equals(lb.set)) lb.pelvis.position.sub(lb.off);   // not re-keyed by the mixer this frame
       lb.has = false;
       const W = lbWant; const any = W.drop > 1e-4 || Math.abs(W.fwd) > 1e-4 || W.step > 1e-4 || W.lift > 1e-4;
-      if (!any || jump || dead || combat.react || combat.dodge) { W.drop = W.fwd = W.step = W.lift = 0; return; }
-      const L = lb.legs; lb.pelvis.updateMatrixWorld(true);
-      lb.pelvis.getWorldPosition(lb.v); L[0].hand.getWorldPosition(lb.P[0]); L[1].hand.getWorldPosition(lb.P[1]);
+      const L = lb.legs;
+      if (!any || jump || dead || combat.react || combat.dodge) {
+        // remember the standing ankle heights over the root (the throw's follow-through clip sinks the feet ~2 cm; the IK keeps them up)
+        if (!any && !jump && !dead) { model.getWorldPosition(lb.v); for (let i = 0; i < 2; i++) { const y = L[i].hand.getWorldPosition(lb.P[i]).y - lb.v.y; lb.ref[i] = lb.ref[i] == null ? y : Math.min(y, lb.ref[i] + 0.0015); } }   // follows the planted (lowest) height, rises slowly
+        W.drop = W.fwd = W.step = W.lift = 0; return;
+      }
+      lb.pelvis.updateMatrixWorld(true);
+      const rootY = model.getWorldPosition(lb.v).y;
+      L[0].hand.getWorldPosition(lb.P[0]); L[1].hand.getWorldPosition(lb.P[1]);
+      for (let i = 0; i < 2; i++) if (lb.ref[i] != null) lb.P[i].y = Math.max(lb.P[i].y, rootY + lb.ref[i] - 0.004);
+      lb.pelvis.getWorldPosition(lb.v);
       const hip = Math.max(0.05, lb.v.y - Math.min(lb.P[0].y, lb.P[1].y));
       lb.f.set(Math.sin(facing), 0, Math.cos(facing));
       for (let i = 0; i < 2; i++) L[i].hand.getWorldQuaternion(lb.Q[i]);
@@ -2680,8 +2689,11 @@
       }
       const calm = !relax && !action.cur && !push.mode && !ctx.paced && !hasDir && allowAct && weapon.state === 'Equipped' && loco.target === 'cidle' && loco.w.cidle > 0.95 && !fighting && tNow - lastFight > RELAX.quiet;
       relaxT = calm ? relaxT + dt0 : 0;
-      // axe-2: the natural armed idle has its own look round (5.5 s in, 16.8 s cycle), so the shoulder rest waits one cycle
-      if (calm && relaxT >= (D2 ? 18 : RELAX.after) && S.relaxEnter && S.relaxLoop && S.relaxExit) {
+      // axe-2: out of a fight the armed stand is the natural idle (Standing Idle + breathing + a look round 5.5 s into its
+      // 16.8 s cycle; already during the draw, whose end is that pose); the crouched combat idle comes back with a fight
+      if (S.aidle) { const want = weapon.state !== 'Holstered' && !fighting && !relax && !push.mode && tNow - lastFight > 1.5 ? 1 : 0; aidleW += (want - aidleW) * damp(want ? 3.5 : 9, dt0); if (aidleW < 1e-3) aidleW = 0; }
+      // so the shoulder rest waits one cycle of it
+      if (calm && relaxT >= (S.aidle ? 18 : RELAX.after) && S.relaxEnter && S.relaxLoop && S.relaxExit) {
         relaxT = 0; S.relaxEnter.time = 0; relax = { phase: 'enter', st: S.relaxEnter };
         beginAction({ kind: 'relax', st: S.relaxEnter }, RELAX.blendIn);
       }
@@ -2776,7 +2788,7 @@
 
       // ---------- 2. weapon
       if (!dead) weaponStep(dt);
-      else { S.equip.a = 0; S.unequip.a = 0; }
+      else { S.equip.a = 0; S.unequip.a = 0; S.equip.u = 0; S.unequip.u = 0; }
       if (TH.pending) {
         if (tNow - TH.pending.t > 1.2 || combat.react || combat.dodge || !allowAct) TH.pending = null;
         else if (weapon.state === 'Equipped' && !combat.act) startThrow(TH.pending.yaw);
@@ -2787,7 +2799,7 @@
         const P = combat.pending;
         if (tNow - P.t > 1.0 || combat.react || combat.dodge || !allowAct) combat.pending = null;
         else if (!combat.act && (weapon.state === 'Equipped' || (weapon.state === 'Equipping' && weapon.t >= 0.3 && weapon.seat === 'hand'))) {
-          if (weapon.state === 'Equipping') { weapon.state = 'Equipped'; S.equip.a = 0; events.emit('weapon:equipped'); }
+          if (weapon.state === 'Equipping') { weapon.state = 'Equipped'; S.equip.a = 0; S.equip.u = 0; if (D2) seat('hand'); events.emit('weapon:equipped'); }
           combat.pending = null;
           startAttack(openingAttack(P.name, loco.run, hasDir), hasDir ? inDir : null);
         }
@@ -3048,6 +3060,7 @@
       // ---------- 6. animation: base weights from locomotion x (1 - action), then one mixer evaluation
       for (const s of anim.list) s.b = 0;
       for (const k of LOCO_KEYS) S[k].b = loco.w[k] * lk;
+      if (S.aidle) { S.aidle.b = S.cidle.b * aidleW; S.cidle.b *= 1 - aidleW; S.aidle.time += dt; }
       if (DW) { const wb = S.walk.b; for (const k of DIR_KEYS) S[k].b = wb * dirW[k]; }
       if (action.cur) S[action.cur.st.key].b += action.cur.w;
       for (const f of action.fading) S[f.st.key].b += Math.max(0, f.w);
@@ -3125,7 +3138,7 @@
       // start gathering the throw colliders
       warmFx(renderer, scene, camera) { COL.gl = [renderer, camera]; if (!scene) return; if (fx) { fx.attach(scene); fx.warm(renderer, camera); } gatherColliders(scene); },
       speeds: () => ({ walk: V.walk, run: V.run }),
-      weapon: { state: () => weapon.state, t: () => weapon.t, draw2: () => D2, equip: requestEquip, unequip: requestUnequip, seat: () => weapon.seat, canThrow: () => weapon.state === 'Equipped' && canThrow() },
+      weapon: { state: () => weapon.state, t: () => weapon.t, draw2: () => D2, aidle: () => aidleW, dbg: () => anim.list.filter(s => s.w[2] > 0.01 || s.w[1] > 0.01).map(s => [s.key, +s.time.toFixed(3), ...s.w.map(x => +x.toFixed(2))]), equip: requestEquip, unequip: requestUnequip, seat: () => weapon.seat, canThrow: () => weapon.state === 'Equipped' && canThrow() },
       // round 6: thrown axe (tests and the HUD)
       axe: { state: () => TH.anim && TH.state === 'none' ? (TH.anim.released ? 'none' : TH.anim.charging ? 'charging' : 'windup') : TH.state,
         throw: yaw => startThrow(yaw), recall: () => startRecall(false), snapHome,

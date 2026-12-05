@@ -64,7 +64,7 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
   });
   // a close look at Sîn: freeze the sim, render from a lens around him
   let shotN = 0;
-  const close = async (tag, view, focus = 'spine_03', dist = 1.7) => {
+  const close = async (tag, view, focus = 'spine_03', dist = 1.7) => { if (process.env.QUICK) return;
     await p.evaluate(({ view, focus, dist }) => { const g = window.SinDevHub.game(), h = g.hero(), cam = g.camera.clone();
       const a = h.getObjectByName(focus).getWorldPosition(new THREE.Vector3()); const yaw = h.getWorldQuaternion(new THREE.Quaternion());
       const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(yaw).setY(0).normalize(), right = new THREE.Vector3(-fwd.z, 0, fwd.x).negate();
@@ -94,7 +94,7 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
   await p.evaluate(() => { window.__sinTimeScale = 0.2; window.__sinHero().weapon.equip(); });
   for (const [tag, at] of [['reach', 0.12], ['grab', 0.205], ['pull', 0.33], ['regrip', 0.46], ['ready', 0.62]]) {
     const t = await holdAt('Equipping', at); const pr = await p.evaluate(() => window.__probe()); const pn = await p.evaluate(() => window.__pen());
-    J.push({ draw: tag, t, elbow: pr.elbow, wrist: pr.wrist, shFlex: pr.shoulderFlexExt, shAbd: pr.shoulderAbd, pen: pn && pn.cm }); pmax = Math.max(pmax, (pn && pn.cm) || 0);
+    J.push({ draw: tag, dbg: await p.evaluate(() => window.__sinHero().weapon.dbg()), t, elbow: pr.elbow, wrist: pr.wrist, shFlex: pr.shoulderFlexExt, shAbd: pr.shoulderAbd, pen: pn && pn.cm }); pmax = Math.max(pmax, (pn && pn.cm) || 0);
     await close('draw_' + tag + '_rb', 'rb', 'spine_03', 1.8); await close('draw_' + tag + '_b', 'b', 'spine_02', 1.4); await close('draw_' + tag + '_hand', 'rf', 'hand_r', 0.7); await release();
   }
   for (let i = 0; i < 200 && (await p.evaluate(() => window.__sinHero().weapon.state())) !== 'Equipped'; i++) await sleep(100);
@@ -102,13 +102,13 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
   await p.evaluate(() => { window.__sinTimeScale = 1; }); await waitGame(1.5);
   // ---- armed idle (Standing Idle + breathing), then the look round (5.5 s into the combo)
   for (const [tag, wait] of [['axe', 0], ['axe_look', 6.5]]) { await waitGame(wait); await p.evaluate(() => { window.__holdSim = true; });
-    const pr = await p.evaluate(() => window.__probe()); const pn = await p.evaluate(() => window.__pen()); J.push({ idle: tag, elbow: pr.elbow, wrist: pr.wrist, shAbd: pr.shoulderAbd, pen: pn && pn.cm }); pmax = Math.max(pmax, (pn && pn.cm) || 0);
+    const pr = await p.evaluate(() => window.__probe()); const pn = await p.evaluate(() => window.__pen()); J.push({ idle: tag, aidle: await p.evaluate(() => window.__sinHero().weapon.aidle()), dbg: await p.evaluate(() => window.__sinHero().weapon.dbg()), elbow: pr.elbow, wrist: pr.wrist, shAbd: pr.shoulderAbd, pen: pn && pn.cm }); pmax = Math.max(pmax, (pn && pn.cm) || 0);
     await close('idle_' + tag + '_rf', 'rf', 'spine_03', 2.2); await close('idle_' + tag + '_r', 'r', 'pelvis', 1.4); await close('idle_' + tag + '_hand', 'rf', 'hand_r', 0.7); await release(); }
   // ---- sheathe
   await p.evaluate(() => { window.__sinTimeScale = 0.2; window.__sinHero().weapon.unequip(); });
   for (const [tag, at] of [['lift', 0.15], ['behind', 0.38], ['seat', 0.5]]) {
     const t = await holdAt('Unequipping', at); const pr = await p.evaluate(() => window.__probe()); const pn = await p.evaluate(() => window.__pen());
-    J.push({ sheathe: tag, t, elbow: pr.elbow, wrist: pr.wrist, shFlex: pr.shoulderFlexExt, shAbd: pr.shoulderAbd, pen: pn && pn.cm }); pmax = Math.max(pmax, (pn && pn.cm) || 0);
+    J.push({ sheathe: tag, dbg: await p.evaluate(() => window.__sinHero().weapon.dbg()), t, elbow: pr.elbow, wrist: pr.wrist, shFlex: pr.shoulderFlexExt, shAbd: pr.shoulderAbd, pen: pn && pn.cm }); pmax = Math.max(pmax, (pn && pn.cm) || 0);
     await close('sheathe_' + tag + '_rb', 'rb', 'spine_03', 1.8); await close('sheathe_' + tag + '_b', 'b', 'spine_02', 1.4); await release();
   }
   for (let i = 0; i < 200 && (await p.evaluate(() => window.__sinHero().weapon.state())) !== 'Holstered'; i++) await sleep(100);
