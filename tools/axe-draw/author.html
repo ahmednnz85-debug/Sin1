@@ -298,7 +298,8 @@ function bakeIdle(name, as, fps = 15) {
 // (axe-2: the corrected Standing Idle looped 3x, then the Looking variant once (an occasional look round, ~every
 // 17 s), joined by 0.5 s cross-fades; a breathing layer on top (the Breathing Idle's chest / collar-bone / neck motion
 // relative to its first frame, at BREATH_W); the unarmed idle gets the same breathing.
-const BREATH_W = +(qs.get('bw') || 0.12)   // axe-2.2: very subtle (was 0.45), BRB = ['spine_02', 'spine_03', 'clavicle_l', 'clavicle_r', 'neck_01'];
+const BREATH_W = +(qs.get('bw') || 0.12);   // axe-2.2: very subtle (was 0.45)
+const BRB = ['spine_02', 'spine_03', 'clavicle_l', 'clavicle_r', 'neck_01'];
 const BR0 = sample('idle_mutant_breath', 0);
 function breathAt(t) { const P = sample('idle_mutant_breath', t % clips['idle_mutant_breath'].duration); return BRB.map(n => [B(n), BR0.get(n).q.clone().invert().multiply(P.get(n).q)]); }
 function addBreath(t, w = BREATH_W, D = breathAt(t)) { for (const [b, d] of D) if (b) b.quaternion.multiply(q4().slerp(d, w)); model.updateMatrixWorld(true); }
