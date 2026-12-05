@@ -97,7 +97,7 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
         const cinv = wq(ch).invert(), arm = names.map(n => cinv.clone().multiply(wq(B(n))));
         const rel = wq(pel).invert().multiply(wq(ch)), tw = (() => { const e = new T.Euler().setFromQuaternion(rel, 'YXZ'); return [e.x * 57.3, e.y * 57.3, e.z * 57.3]; })();
         const axe = (() => { let a = null; g.scene.traverse(o => { if (!a && o.name === 'Axe') a = o; }); return a; })();
-        window.__rec.push({ gt: window.__gt, yaw, tw, arm: arm.map(q => q.toArray()), ax: axe.getWorldPosition(new T.Vector3()).toArray(), hand: B('hand_r').getWorldPosition(new T.Vector3()).toArray(), hl: B('hand_r').getWorldPosition(new T.Vector3()).sub(h.getWorldPosition(new T.Vector3())).applyQuaternion(h.getWorldQuaternion(new T.Quaternion()).invert()).toArray(), wt: window.__sinHero().weapon.t(), ls: window.__sinHero().compat.state(), px: h.getWorldPosition(new T.Vector3()).toArray().map(v => +v.toFixed(2)), dbg: window.__sinHero().weapon.dbg() });
+        window.__rec.push({ gt: window.__gt, yaw, tw, arm: arm.map(q => q.toArray()), ax: axe.getWorldPosition(new T.Vector3()).toArray(), hand: B('hand_r').getWorldPosition(new T.Vector3()).toArray(), pel: B('pelvis').getWorldPosition(new T.Vector3()).y - h.getWorldPosition(new T.Vector3()).y, hd: B('neck_01').getWorldPosition(new T.Vector3()).y - h.getWorldPosition(new T.Vector3()).y, hl: B('hand_r').getWorldPosition(new T.Vector3()).sub(h.getWorldPosition(new T.Vector3())).applyQuaternion(h.getWorldQuaternion(new T.Quaternion()).invert()).toArray(), wt: window.__sinHero().weapon.t(), ls: window.__sinHero().compat.state(), px: h.getWorldPosition(new T.Vector3()).toArray().map(v => +v.toFixed(2)), dbg: window.__sinHero().weapon.dbg() });
       }
       requestAnimationFrame(f);
     };
@@ -159,20 +159,36 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
     await key(process.env.RK || 'KeyW', false); await key('ShiftLeft', false); await waitGame(0.8);
     ok('run draw/sheathe: right arm continuous (max frame delta < 12 deg at 0.25x)', R.drawRun.maxDelta < 12 && R.sheatheRun.maxDelta < 12, R);
   }
+
+  // ---------- (2) idle: just standing (armed and unarmed): spine / chest motion range over 8 s + close-ups
+  if (MODE === 'all' || MODE === 'idle') {
+    const idleRun = async tag => {
+      await waitGame(3.0); await startRec(); await waitGame(8.0); const rec = await stopRec();
+      const tws = rec.map(r => r.tw[1]), yaws = rec.map(r => r.yaw); const sw = a => +(Math.max(...a) - Math.min(...a)).toFixed(2);
+      const hand = rec.map(r => r.hl); const hr = k => +(Math.max(...hand.map(h => h[k])) - Math.min(...hand.map(h => h[k]))).toFixed(3);
+      R['idle_' + tag] = { frames: rec.length, spineTwistRange: sw(tws), yawRange: sw(yaws), handRangeCm: [hr(0), hr(1), hr(2)].map(v => +(v * 100).toFixed(1)) };
+      console.log('idle_' + tag, JSON.stringify(R['idle_' + tag])); if (process.env.DUMP) console.log('HL', tag, 'pelRange', sw(rec.map(r => r.pel * 100)), 'neckYRange', sw(rec.map(r => r.hd * 100)), JSON.stringify(rec.filter((r, i) => i % 4 == 0).map(r => [+r.gt.toFixed(1), ...r.hl.map(v => +(v * 100).toFixed(1))])));
+      await close('idle_' + tag + '_f', 'f', 'spine_03', 2.6); await close('idle_' + tag + '_r', 'r', 'spine_03', 2.6); await release();
+    };
+    if ((await H()).w === 'Equipped') await uneq();
+    await idleRun('unarmed'); await eq(); await idleRun('armed');
+    ok('idle: standing still (chest swings < 3 deg, no yaw change)', R.idle_unarmed.spineTwistRange < 3 && R.idle_armed.spineTwistRange < 3 && R.idle_unarmed.yawRange < 1 && R.idle_armed.yawRange < 1, { u: R.idle_unarmed, a: R.idle_armed });
+    await uneq();
+  }
   // ---------- (3) charge + walk / run: facing and torso stay stable
   if (MODE === 'all' || MODE === 'charge') {
     await p.evaluate(() => { window.__sinTimeScale = 1; });
     if ((await H()).w !== 'Equipped') await eq();
-    const charge = async (runIt, tag) => {
+    const charge = async (runIt, tag, wk = 'KeyW') => {
       await key('KeyT', true); await waitGame(0.8);
       const a0 = await p.evaluate(() => window.__sinHero().axe.state());
-      await key('KeyW', true); if (runIt) await key('ShiftLeft', true);
+      await key(wk, true); if (runIt) await key('ShiftLeft', true);
       await startRec(); await waitGame(2.2);
       if (!process.env.QUICK) await close('charge_' + tag + '_b', 'b', 'spine_03', 2.2);
       if (!process.env.QUICK) await close('charge_' + tag + '_rf', 'rf', 'spine_03', 2.2);
       await p.evaluate(() => { window.__holdSim = false; });
       const rec = await stopRec();
-      await key('KeyW', false); if (runIt) await key('ShiftLeft', false); await key('KeyT', false); await waitGame(2.0);
+      await key(wk, false); if (runIt) await key('ShiftLeft', false); await key('KeyT', false); await waitGame(2.0);
       const yaws = rec.map(r => r.yaw); let tot = 0, maxStep = 0; for (let i = 1; i < yaws.length; i++) { const s = wrapD(yaws[i] - yaws[i - 1]); tot += s; maxStep = Math.max(maxStep, Math.abs(s)); }
       const tws = rec.map(r => r.tw[1]); const twR = [Math.min(...tws), Math.max(...tws)];
       const arm = Math.max(...armDeltas(rec));
@@ -180,10 +196,11 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
       console.log('charge_' + tag, JSON.stringify(R['charge_' + tag]));
       await p.evaluate(() => window.__sinHero().axe.recall()); for (let i = 0; i < 60 && (await p.evaluate(() => window.__sinHero().axe.state())) !== 'none'; i++) await sleep(250); await waitGame(1.0);
     };
-    await charge(false, 'walk'); await charge(true, 'run');
+    await charge(false, 'walk'); await charge(true, 'run'); await charge(true, 'runback', 'KeyS'); await charge(false, 'strafe', 'KeyA');
     const cw = R.charge_walk, cr = R.charge_run;
     ok('charge + walk: no continuous rotation, torso stable', Math.abs(cw.yawTotalDeg) < 25 && cw.yawMaxStep < 8 && (cw.twistRange[1] - cw.twistRange[0]) < 40, cw);
     ok('charge + run: no continuous rotation, torso stable', Math.abs(cr.yawTotalDeg) < 25 && cr.yawMaxStep < 8 && (cr.twistRange[1] - cr.twistRange[0]) < 40, cr);
+    for (const t of ['runback', 'strafe']) { const c = R['charge_' + t]; ok('charge + ' + t + ': stable', Math.abs(c.yawTotalDeg) < 25 && c.yawMaxStep < 8 && (c.twistRange[1] - c.twistRange[0]) < 40, c); }
   }
   ok('no console errors', errs.length === 0, errs.slice(0, 4));
   fs.writeFileSync(OUT + '/results.json', JSON.stringify({ results, R }, null, 1));
