@@ -1590,7 +1590,7 @@
         if (W.t >= (D2 ? DRAW2.dur : 0.44)) { if (D2) { S.equip.u = 0; seat('hand'); } W.state = 'Equipped'; S.equip.a = 0; events.emit('weapon:equipped'); if (W.queued === 'unequip') { W.queued = null; requestUnequip(); } }
       } else if (W.state === 'Unequipping') {
         W.t += dt; S.unequip.time = W.t;
-        if (W.seat !== 'back' && W.t >= SW.unequip) { seat('back'); events.emit('weapon:sheathed'); }
+        if (W.seat !== 'back' && W.t >= SW.unequip) { seat('back'); events.emit('weapon:sheathed'); if (D2) S.grip.g = 0; }   // axe-2: the sheathe clip carries the fingers (closed at the swap, opening as the hand leaves the haft)
         const fi = clamp(W.t / (D2 ? 0.08 : 0.05), 0, 1), fo = D2 ? 1 - clamp((W.t - (DRAW2.sheathe - 0.14)) / 0.14, 0, 1) : 1 - clamp((W.t - 0.245) / 0.12, 0, 1);
         S.unequip.a = Math.min(fi, fo); if (D2) { S.unequip.u = S.unequip.a; if (W.seat === 'hand') regrip(DRAW2.dur - W.t * DRAW2.dur / DRAW2.sheathe); }
         if (W.t >= (D2 ? DRAW2.sheathe : 0.367)) { if (D2) S.unequip.u = 0; W.state = 'Holstered'; S.unequip.a = 0; events.emit('weapon:holstered'); if (W.queued === 'equip') { W.queued = null; requestEquip(); } }
