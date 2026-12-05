@@ -119,11 +119,22 @@ SinAreas.provide('name', async () => [ /* تعريفات */ ]);
 
 | | GitHub Pages | Cloudflare Pages |
 | --- | --- | --- |
-| الرابط | `https://ahmednnz85-debug.github.io/Sin1/` (المسار `/Sin1/`) | `https://<project>.pages.dev/` (الجذر `/`) |
+| الرابط | `https://ahmednnz85-debug.github.io/Sin1/` (المسار `/Sin1/`) | `https://sin1-d9j.pages.dev/` (الجذر `/`) |
 | البناء | `.github/workflows/pages.yml`: `stage.py` ثم `verify-bundle.py` | تكامل Git في Cloudflare: `python3 tools/cloudflare/build.py cloudflare-site` |
 | الحدود | الحزمة كلها ≤ 950 MB (سقف التحقق تحت حد 1 GB) | كل ملف ≤ 25 MiB، وأقل من 20,000 ملف، ومهلة البناء 20 دقيقة. لا سقف للحجم الكلي |
 
-- إعدادات Cloudflare: الفرع `main`، بلا Framework preset، أمر البناء `python3 tools/cloudflare/build.py cloudflare-site`، مجلد المخرجات `cloudflare-site`، الجذر فارغ، ولا متغيرات بيئة مطلوبة: تكفي Python 3.9+ وNode المثبتتان في صورة البناء v3. لا أسرار ولا GitHub Actions ولا Git LFS. يبني Cloudflare وينشر تلقائياً بعد كل Push أو Merge إلى `main`.
+- الرابط الدائم للمنشور: `https://sin1-d9j.pages.dev/` (`sin1.pages.dev` غير متاح). المشروع في لوحة Cloudflare اسمه `sin1`.
+- إعدادات البناء في لوحة Cloudflare (Settings → Builds)، وهي المعتمدة:
+  - Production branch: `main`
+  - Framework preset: `None`
+  - Build command: `python3 tools/cloudflare/build.py cloudflare-site`
+  - Build output directory: `cloudflare-site`
+  - Root directory: فارغ
+  - Environment variables: لا شيء
+  - Automatic deployments: مفعّلة (كل Push أو Merge إلى `main` ينشر نسخة الإنتاج)
+  - Preview deployments: `None` (لا بناء لمعاينات الفروع، توفيراً لحد الـ 500 بناء المجاني في الشهر)
+- لا أسرار ولا GitHub Actions ولا Git LFS. تكفي Python 3.9+ وNode المثبتتان في صورة البناء v3.
+- أداة Cloudflare في هذا البوت (`user-Cloudflare`) لا تملك صلاحية Pages. أي تغيير على إعدادات البناء أو النشر يُنفَّذ من لوحة Cloudflare، لا عبر الموصل.
 - يستخدم بناء Cloudflare التجهيز نفسه (`stage.py` وقائمة `exclude.txt` وفهرس `asset-manifest.json`)، ثم يطبّق خطوتين على مخرجاته وحدها:
   1. **تقسيم الملفات الكبيرة:** كل ملف أكبر من 24 MiB يُقسم تلقائياً إلى أجزاء مطابقة للبايتات (`<path>.sin-part-000`…). كل جزء 24 MiB، أي مضاعف لقطعة التخزين البالغة 4 MiB. يُضاف الحقل `parts` إلى سجل الملف في الفهرس. لا يتغيّر مسار الملف ولا حجمه ولا SHA-256 ولا `revision` الإصدار، فتبقى النسخ المخزنة والتحديثات الجزئية مشتركة بين الهدفين. ينزّل `asset-delivery/store.js` الأجزاء بالترتيب في Service Worker، ويتحقق من SHA-256 للملف المجمّع قبل تفعيله. يُستأنف التنزيل من حدّ الجزء. لا يقسم GitHub Pages أي ملف.
   2. **ملف `_headers`:** يضمن إعادة التحقق دائماً من `sin-service-worker.js` و`asset-manifest.json` و`build.json` و`index.html`.
@@ -141,4 +152,4 @@ SinAreas.provide('name', async () => [ /* تعريفات */ ]);
   - لا تجعل بناء Cloudflare يعتمد على مخرجات GitHub Actions أو أسرار أو حزم npm/pip. المكتبة القياسية لـPython وNode فقط.
   - لا تضف الأصول عبر Git LFS. لا يجلب Cloudflare Pages كائنات LFS، فينشر ملفات مؤشر بدل الأصول.
   - لا تغيّر `pages.yml` أو سقف 950 MB لأجل Cloudflare، ولا تضف قسمة الملفات إلى بناء GitHub Pages.
-  - لا يُعدّ Cloudflare منشوراً قبل نجاح بناء فعلي على Cloudflare وفتح رابط `pages.dev`.
+  - رابط الإنتاج المعتمد هو `https://sin1-d9j.pages.dev/`. بعد تغيير إعدادات البناء في اللوحة، انتظر نجاح نشر الإنتاج وتحقق أن `asset-manifest.json` JSON وأن ملفات `.sin-part` تُخدم.
