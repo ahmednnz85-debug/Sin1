@@ -17,12 +17,25 @@
       if (typeof path !== 'string' || path.includes('\\') || path.split('/').some(p => !p || p === '..' || p === '.') ||
           !HASH.test(sha256) || !Number.isSafeInteger(size) || size < 0 || typeof type !== 'string' || paths.has(path) ||
           (hashes.has(sha256) && hashes.get(sha256) !== size)) throw new Error('Invalid asset record: ' + path);
+      if (entry.parts !== undefined) validParts(entry);
       paths.add(path);
       hashes.set(sha256, size);
     }
     if (!paths.has('index.html')) throw new Error('Asset manifest lacks the game entry');
     if ([...hashes.values()].reduce((n, size) => n + size, 0) !== manifest.size) throw new Error('Invalid asset manifest size');
     return manifest;
+  }
+
+  // Hosts with a per-file limit (Cloudflare Pages: 25 MiB) serve a large asset as
+  // byte-exact parts. Each part except the last is a whole number of cache parts,
+  // so a resumed download restarts on a part boundary; the file SHA-256 still
+  // covers the reassembled bytes.
+  function validParts(entry) {
+    const {parts, path, size} = entry;
+    const safe = p => typeof p === 'string' && !p.includes('\\') && !p.split('/').some(s => !s || s === '..' || s === '.');
+    if (!Array.isArray(parts) || !parts.length || parts.some((part, i) => !safe(part?.path) || !Number.isSafeInteger(part.size) ||
+        part.size <= 0 || (i < parts.length - 1 && part.size % CHUNK) || (part.sha256 !== undefined && !HASH.test(part.sha256))) ||
+        parts.reduce((n, part) => n + part.size, 0) !== size) throw new Error('Invalid asset parts: ' + path);
   }
 
   function parseRange(header, size) {
@@ -161,6 +174,43 @@
       return sha.hex() === asset.sha256;
     }
 
+    // Reads the parts of a split asset in order, as one body.
+    function partReader(asset, first, opts) {
+      let index = first, current = null, received = 0, closed = false;
+      return {
+        async read() {
+          for (;;) {
+            if (closed || index >= asset.parts.length) { closed = true; return {done: true, value: undefined}; }
+            const part = asset.parts[index];
+            if (!current) {
+              const url = resourceURL(base, part.path);
+              url.searchParams.set('sin-asset', asset.sha256);
+              const res = await fetch(url, opts);
+              if (res.status !== 200 || !res.body) {
+                await res.body?.cancel();
+                throw new Error('Download unavailable (' + res.status + '): ' + part.path);
+              }
+              current = res.body.getReader();
+              received = 0;
+            }
+            const result = await current.read();
+            if (result.done) {
+              current.releaseLock();
+              current = null;
+              if (received !== part.size) throw new Error('Incomplete response: ' + part.path);
+              index++;
+              continue;
+            }
+            received += result.value.length;
+            if (received > part.size) throw new Error('Unexpected response length: ' + part.path);
+            return result;
+          }
+        },
+        async cancel() { closed = true; await current?.cancel().catch(() => {}); },
+        releaseLock() { try { current?.releaseLock(); } catch (_) { /* already released */ } }
+      };
+    }
+
     async function download(asset, onBytes = () => {}, check = false) {
       return lock('file:' + asset.sha256, async ensureLock => {
         if (check ? await verify(asset) : await exists(asset)) return;
@@ -171,15 +221,24 @@
         source.searchParams.set('sin-asset', hash);
         let offset = record.done ? 0 : record.bytes;
         if (offset <= 0 || offset >= asset.size || offset !== record.parts * CHUNK) offset = 0;
-        for (let i = 0; offset && i < record.parts; i++) {
+        const split = Array.isArray(asset.parts) && asset.parts.length ? asset.parts : null;
+        if (split) {
+          let start = 0;
+          for (const part of split) { if (start + part.size > offset) break; start += part.size; }
+          offset = start;
+        }
+        for (let i = 0; offset && i < offset / CHUNK; i++) {
           const previous = await c.match(key(hash, i));
           const bytes = previous && new Uint8Array(await previous.arrayBuffer());
           if (bytes?.length !== CHUNK) offset = 0;
           else sha.update(bytes);
         }
+        if (offset) record = { parts: offset / CHUNK, bytes: offset, done: false };
         const opts = { cache: 'no-store', credentials: 'same-origin' };
-        let res = await fetch(source, offset ? { ...opts, headers: { Range: 'bytes=' + offset + '-' } } : opts);
-        if (offset) {
+        let first = 0;
+        if (split) for (let start = 0; start < offset; start += split[first++].size);
+        let res = split ? null : await fetch(source, offset ? { ...opts, headers: { Range: 'bytes=' + offset + '-' } } : opts);
+        if (offset && !split) {
           const expected = `bytes ${offset}-${asset.size - 1}/${asset.size}`;
           const encoding = res.headers.get('Content-Encoding');
           if (res.status !== 206 || res.headers.get('Content-Range') !== expected || (encoding && encoding !== 'identity')) {
@@ -191,7 +250,7 @@
             offset = 0;
           }
         }
-        if ((offset ? res.status !== 206 : res.status !== 200) || (!res.body && asset.size !== 0)) {
+        if (!split && ((offset ? res.status !== 206 : res.status !== 200) || (!res.body && asset.size !== 0))) {
           await res.body?.cancel();
           throw new Error('Download unavailable (' + res.status + '): ' + asset.path);
         }
@@ -213,7 +272,7 @@
           block = new Uint8Array(Math.min(CHUNK, remaining()));
           used = 0;
         };
-        const reader = res.body?.getReader();
+        const reader = split ? partReader(asset, first, opts) : res.body?.getReader();
         try {
           if (reader) for (;;) {
             const result = await reader.read();
