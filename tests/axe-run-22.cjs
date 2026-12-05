@@ -97,7 +97,7 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
         const cinv = wq(ch).invert(), arm = names.map(n => cinv.clone().multiply(wq(B(n))));
         const rel = wq(pel).invert().multiply(wq(ch)), tw = (() => { const e = new T.Euler().setFromQuaternion(rel, 'YXZ'); return [e.x * 57.3, e.y * 57.3, e.z * 57.3]; })();
         const axe = (() => { let a = null; g.scene.traverse(o => { if (!a && o.name === 'Axe') a = o; }); return a; })();
-        window.__rec.push({ gt: window.__gt, yaw, tw, arm: arm.map(q => q.toArray()), ax: axe.getWorldPosition(new T.Vector3()).toArray(), hand: B('hand_r').getWorldPosition(new T.Vector3()).toArray(), wt: window.__sinHero().weapon.t(), ls: window.__sinHero().compat.state(), px: h.getWorldPosition(new T.Vector3()).toArray().map(v => +v.toFixed(2)), dbg: window.__sinHero().weapon.dbg() });
+        window.__rec.push({ gt: window.__gt, yaw, tw, arm: arm.map(q => q.toArray()), ax: axe.getWorldPosition(new T.Vector3()).toArray(), hand: B('hand_r').getWorldPosition(new T.Vector3()).toArray(), hl: B('hand_r').getWorldPosition(new T.Vector3()).sub(h.getWorldPosition(new T.Vector3())).applyQuaternion(h.getWorldQuaternion(new T.Quaternion()).invert()).toArray(), wt: window.__sinHero().weapon.t(), ls: window.__sinHero().compat.state(), px: h.getWorldPosition(new T.Vector3()).toArray().map(v => +v.toFixed(2)), dbg: window.__sinHero().weapon.dbg() });
       }
       requestAnimationFrame(f);
     };
@@ -107,11 +107,37 @@ const results = []; const ok = (name, pass, info) => { results.push({ name, pass
   const stopRec = () => p.evaluate(() => { const r = window.__rec; window.__rec = null; return r; });
   const ang = (a, b) => { const d = (a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3]); return 2 * Math.acos(Math.min(1, Math.abs(d))) * 57.2958; };
   const armDeltas = rec => rec.slice(1).map((r, i) => Math.max(...r.arm.map((q, k) => ang(q, rec[i].arm[k]))));
+  const handStep = rec => rec.slice(1).map((r, i) => Math.hypot(...r.hl.map((v, k) => v - rec[i].hl[k])) * 100);
+  const handJerk = rec => { const st = handStep(rec); return st.slice(1).map((v, i) => Math.abs(v - st[i])); };
   const wrapD = d => ((d + 540) % 360) - 180;
   const eq = async () => { await p.evaluate(() => { window.__sinTimeScale = 3; window.__sinHero().weapon.equip(); }); for (let i = 0; i < 80 && (await H()).w !== 'Equipped'; i++) await sleep(80); await p.evaluate(() => { window.__sinTimeScale = 1; }); await waitGame(0.5); };
   const uneq = async () => { await p.evaluate(() => { window.__sinTimeScale = 3; window.__sinHero().weapon.unequip(); }); for (let i = 0; i < 80 && (await H()).w !== 'Holstered'; i++) await sleep(80); await p.evaluate(() => { window.__sinTimeScale = 1; }); await waitGame(0.5); };
   const R = {};
   await p.evaluate(() => { window.__sinTimeScale = 3; });
+
+  // ---------- (1b) hand path continuity: standing draw vs running draw (hand position in the body frame, cm per frame at 0.25x)
+  if (MODE === 'cmp') {
+    const H2 = async () => p.evaluate(() => window.__sinHero().weapon.state());
+    const series = async (tag, shots) => {
+      await p.evaluate(() => { window.__sinTimeScale = 0.25; });
+      await startRec(); await p.evaluate(() => window.__sinHero().weapon.equip());
+      const targets = shots ? [0.1, 0.22, 0.34, 0.5] : []; let ti = 0;
+      for (let i = 0; i < 300 && (await H2()) !== 'Equipped'; i++) {
+        if (ti < targets.length && (await p.evaluate(() => window.__sinHero().weapon.t())) >= targets[ti]) { await close(`${tag}_draw_t${targets[ti]}`, 'r', 'spine_03', 2.4); await release(); ti++; }
+        await sleep(40);
+      }
+      await p.evaluate(() => { window.__sinTimeScale = 1; });
+      const rec = await stopRec(); const st = handStep(rec), jk = handJerk(rec);
+      return { frames: rec.length, maxStepCm: +Math.max(...st).toFixed(1), medStepCm: +st.slice().sort((a, b) => a - b)[st.length >> 1].toFixed(1), maxJerkCm: +Math.max(...jk).toFixed(1), steps: st.map(v => +v.toFixed(1)).join(' ') };
+    };
+    await key('KeyW', false);
+    R.stand = await series('stand', !process.env.QUICK); console.log('stand', JSON.stringify(R.stand));
+    await uneq();
+    await key(process.env.RK || 'KeyW', true); await key('ShiftLeft', true); await waitGame(1.0);
+    R.run = await series('run', !process.env.QUICK); console.log('run', JSON.stringify(R.run));
+    await p.evaluate(() => { window.__sinTimeScale = 3; }); await waitGame(0.5);
+    await key(process.env.RK || 'KeyW', false); await key('ShiftLeft', false); await waitGame(0.5);
+  }
   // ---------- (1) draw / sheathe while RUNNING (Shift + W): continuity of the right arm in the chest frame
   if (MODE === 'all' || MODE === 'run') {
     await key(process.env.RK || 'KeyW', true); await key('ShiftLeft', true); await waitGame(1.2);
