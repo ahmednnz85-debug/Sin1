@@ -34,6 +34,7 @@
   'use strict';
   const Ganzir = root.SinGanzir || (typeof module === 'object' ? require('./irkalla-u7.js') : null);
   const SevenGates = root.SinIrkallaU5 || (typeof module === 'object' ? require('./irkalla-u5.js') : null);
+  const Judgment = root.SinIrkallaU6 || (typeof module === 'object' ? require('./irkalla-u6.js') : null);
 
   // ============================================================================ plan
   const WORLD = Object.freeze({ name: 'Irkalla_World', minX: -1200, maxX: 600, minZ: -2000, maxZ: 0,
@@ -571,13 +572,20 @@
       for (const p of ramps) block.platforms.push(p);
       // seats: opposite both entrances, a half circle facing the dais
       const far = Math.atan2(-(Math.sin(entry) + Math.sin(exit)), -(Math.cos(entry) + Math.cos(exit)));
-      const seats = [];
-      for (let k = 0; k < DAIS.seats; k++) {
+      let seats = [], props = [];
+      if (Judgment) {
+        // U6: the throne (middle seat) and six chairs on the dais's back curve, its ruins, one box per piece
+        const u6 = Judgment.layout({ x, y, z, r, top, entry, exit });
+        const boxes = u6.solids.map(b => obb(b.cx, b.cz, b.hx, b.hz, b.yaw, b.y0, b.y1, b.tag));
+        block.solids.push(...boxes);
+        seats = u6.seats.map(s => boxes[u6.solids.indexOf(s)]);
+        props = u6.props;
+      } else for (let k = 0; k < DAIS.seats; k++) {
         const a = far + (k - 3) * 0.44, sx = x + Math.sin(a) * 40, sz = z + Math.cos(a) * 40;
         const b = obb(sx, sz, 4, 5, a, y, y + 13, 'seat');
         block.solids.push(b); seats.push(b);
       }
-      landmarks.dais = { x, y, z, r, top, ramps, seats };
+      landmarks.dais = { x, y, z, r, top, ramps, seats, props };
     }
     // Original sill and route heading, raised by the authored stair's climb.
     {
@@ -596,7 +604,8 @@
     landmarks.gates = gates.map(g => { const [x, z] = at(g.x, g.z); return { ...g, x, z, yaw: g.yaw + yaw, walls: g.walls.map(mv) }; });
     {
       const d = landmarks.dais, [x, z] = at(d.x, d.z);
-      landmarks.dais = { ...d, x, z, ramps: d.ramps.map(r => ({ ...r, b: mv(r.b), a: r.a + yaw })), seats: d.seats.map(mv) };
+      landmarks.dais = { ...d, x, z, ramps: d.ramps.map(r => ({ ...r, b: mv(r.b), a: r.a + yaw })), seats: d.seats.map(mv),
+        props: d.props.map(p => { const [px, pz] = at(p.x, p.z); return { ...p, x: px, z: pz, yaw: p.yaw + yaw }; }) };
       const P = landmarks.palace, [px, pz] = at(P.x, P.z), [ex, ez] = at(P.entrance[0], P.entrance[2]);
       landmarks.palace = { ...P, x: px, z: pz, yaw: yaw + Math.PI / 2, entrance: [ex, P.entrance[1], ez] };
     }
@@ -1056,14 +1065,20 @@
         g.computeVertexNormals();
         return g.applyMatrix4(new T.Matrix4().makeRotationY(r.b.yaw).setPosition(r.b.cx, 0, r.b.cz));
       });
-      groups.structures.add(mesh('IRK_JudgmentDais', merge([disc, ...ramps]), materials.stone));
-      const seatGeo = new T.BoxGeometry(8, 13, 10);
-      seatGeo.translate(0, 6.5, 0);
-      const seats = new T.InstancedMesh(seatGeo, materials.dark, d.seats.length);
-      seats.name = 'IRK_SevenSeats';
-      d.seats.forEach((b, k) => seats.setMatrixAt(k, mtx.makeRotationY(b.yaw).setPosition(b.cx, b.y0, b.cz)));
-      seats.computeBoundingSphere();
-      groups.structures.add(seats);
+      if (Judgment) {
+        // U6 dresses the dais, its entry ramp and the seats (irkalla-u6.js); the ramp toward Ganzir stays as built
+        disc.dispose(); ramps[0].dispose();
+        groups.structures.add(mesh('IRK_GanzirRamp', merge([ramps[1]]), materials.stone));
+      } else {
+        groups.structures.add(mesh('IRK_JudgmentDais', merge([disc, ...ramps]), materials.stone));
+        const seatGeo = new T.BoxGeometry(8, 13, 10);
+        seatGeo.translate(0, 6.5, 0);
+        const seats = new T.InstancedMesh(seatGeo, materials.dark, d.seats.length);
+        seats.name = 'IRK_SevenSeats';
+        d.seats.forEach((b, k) => seats.setMatrixAt(k, mtx.makeRotationY(b.yaw).setPosition(b.cx, b.y0, b.cz)));
+        seats.computeBoundingSphere();
+        groups.structures.add(seats);
+      }
       // Tile the existing stone atlas across the decks. Keep the trim on the
       // apron rather than stretching the whole sheet across the walkway.
       const decks = [];
@@ -1848,6 +1863,9 @@
           grid.u5LeafHit = u5.hits;
           districts.push(u5);
         }
+        // U6 Judgment Dais: its colliders are in the plan; the dressing streams by distance
+        const u6 = Judgment?.create(T,{grid,visual:()=>visGrid,root:rootNode,renderer:()=>renderer});
+        if (u6) districts.push(u6);
         // the kingdom sky (shared by every Irkalla area) and the light it implies
         const Atmos = root.SinIrkallaAtmosphere;
         if (Atmos && renderer && envScene) {

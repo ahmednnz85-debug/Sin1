@@ -54,3 +54,7 @@
 /assets/خامات القصر .JPG
 /assets/خامات غرفة الانتقال.JPG
 /assets/‎⁨اثاث_قصر_غازير⁩.glb
+
+# U6 Judgment Dais source uploads. The runtime loads the split, compressed pack in assets/irkalla/u6/.
+/assets/ancient_egyptian_ruins_collection_compressed.glb
+/assets/PhotoSlim_20261205_215937.JPG
