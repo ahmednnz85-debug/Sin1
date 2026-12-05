@@ -61,7 +61,7 @@ let FA_H = null, L2_ = 0, L1_ = 0;
 const M_ha = M_ah.clone().invert();
 // body frame (model faces +Z after load? measured)
 apply(PA);
-const v3 = () => new THREE.Vector3(), q4 = () => new THREE.Quaternion();
+const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), q4 = () => new THREE.Quaternion();
 const wp = o => o.getWorldPosition(v3()), wq = o => o.getWorldQuaternion(q4());
 apply(PE); FA_H = wp(lowR).sub(wp(handR)).applyQuaternion(wq(handR).invert()).normalize(); L2_ = wp(lowR).distanceTo(wp(handR)); L1_ = wp(upR).distanceTo(wp(lowR)); apply(PA);
 const RIGHT = wp(upR).sub(wp(upL)).setY(0).normalize(), UP = new THREE.Vector3(0, 1, 0), FWD = v3().crossVectors(UP, RIGHT).normalize();   // faces +Z: right = -X
@@ -128,7 +128,9 @@ function shareRoll() {
 const GRIP = new Map([...PG].filter(([n]) => FING.test(n)));
 function fingers(w) { if (w <= 0) return; for (const b of bones) if (FING.test(b.name)) b.quaternion.slerp(GRIP.get(b.name).q, w); model.updateMatrixWorld(true); }
 // the haft grab = the hand transform that holds the axe exactly where it hangs on the back
-function grabTarget() { seatAxe('back'); model.updateMatrixWorld(true); const M = axe.matrixWorld.clone().multiply(M_ha); const p = v3(), q = q4(), s = v3(); M.decompose(p, q, s); return { p, q }; }
+let SLIDE = +(qs.get('slide') || 0.1), ROLL = +(qs.get('groll') || -140) * Math.PI / 180;   // ROLL: the hand may close on the round haft at any angle around it   // axe-2: the hand takes the haft this far up from the pommel (axe-local +Y = toward the head), then slides back down to the held grip during the pull
+function gripW(t) { return t < TM.hold ? 1 : 1 - sm((t - TM.hold) / (TM.pullEnd + 0.08 - TM.hold)); }   // the regrip: slide + roll back to the held grip during the pull
+function grabTarget() { seatAxe('back'); model.updateMatrixWorld(true); const M = axe.matrixWorld.clone().multiply(new THREE.Matrix4().makeTranslation(0, SLIDE, 0)).multiply(new THREE.Matrix4().makeRotationY(ROLL)).multiply(M_ha); const p = v3(), q = q4(), s = v3(); M.decompose(p, q, s); return { p, q }; }
 function bez(a, b, c, u) { return a.clone().multiplyScalar((1 - u) * (1 - u)).addScaledVector(b, 2 * (1 - u) * u).addScaledVector(c, u * u); }
 let SIDE = +(qs.get('side') || 0.34), UPV = +(qs.get('upv') || 0.22), FWV = +(qs.get('fwv') || -0.02), OUT = +(qs.get('out') || 0.07);
 let poleBack = [+(qs.get('px') || 0.75), +(qs.get('py') || -0.25), +(qs.get('pz') || -0.6)];
@@ -174,7 +176,9 @@ function drawAt(t, opts = {}) {
   shareRoll();
   // fingers: open (the idle's own) -> closed on the haft at the grab, the approved grip after
   fingers(fw);
-  seatAxe(seat); model.updateMatrixWorld(true);
+  seatAxe(seat);
+  if (seat === 'hand') { const w = gripW(t); if (w > 0) { axe.matrix.compose(axe.position, axe.quaternion, axe.scale).multiply(new THREE.Matrix4().makeRotationY(-ROLL * w)).multiply(new THREE.Matrix4().makeTranslation(0, -SLIDE * w, 0)); axe.matrix.decompose(axe.position, axe.quaternion, axe.scale); } }
+  model.updateMatrixWorld(true);
   return { seat, G, err: seat === 'hand' && t < TM.hold + 1e-6 ? wp(handR).distanceTo(G.p) : null };
 }
 // ---- joint measures (degrees)
@@ -237,17 +241,40 @@ function frameCam(view, focus, dist) {
   const dir = { r: RIGHT, l: RIGHT.clone().negate(), f: FWD, b: FWD.clone().negate(), rb: RIGHT.clone().sub(FWD).normalize(), rf: RIGHT.clone().add(FWD).normalize(), lb: RIGHT.clone().negate().sub(FWD).normalize() }[view] || RIGHT;
   camera.position.copy(p).addScaledVector(dir, dist).addScaledVector(UP, 0.12); camera.lookAt(p); renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.9);
 }
+// axe-2: the Mixamo standing idles carry the axe ~1-1.6 (page) cm into the right thigh / against the left hand: the right
+// upper arm goes a few degrees wider (abduction about the body's forward axis) for the whole clip
+const IDLE_ABD = +(qs.get('iabd') || 9) * Math.PI / 180;
+let abdS = 1; { apply(PE); const x0 = wp(handR).dot(RIGHT); rotWorld(upR, FWD, 0.1); abdS = wp(handR).dot(RIGHT) > x0 ? 1 : -1; apply(PA); }
+let HANG = [+(qs.get('hf') || 0.55), +(qs.get('hu') || -0.75), +(qs.get('hr') || 0.3)], HANGW = +(qs.get('hw') || 0.5);
+function idlePose(name, t, abd = IDLE_ABD) {
+  apply(sample(name, t)); rotWorld(upR, FWD, abdS * abd); fingers(1); seatAxe('hand'); model.updateMatrixWorld(true);
+  if (HANGW > 0) {   // the axe hangs head-forward-down by the leg instead of sticking out: the wrist (and half of it the forearm roll) turns it
+    const head = v3(0, 1, 0).applyQuaternion(wq(axe)).normalize(), want = v3().addScaledVector(FWD, HANG[0]).addScaledVector(UP, HANG[1]).addScaledVector(RIGHT, HANG[2]).normalize();
+    const q = q4().setFromUnitVectors(head, want); const [ax, ang] = (() => { const w = Math.min(1, Math.abs(q.w)); const a = 2 * Math.acos(w); const sn = Math.sqrt(1 - w * w) || 1; return [v3(q.x / sn, q.y / sn, q.z / sn).multiplyScalar(Math.sign(q.w) || 1), a]; })();
+    rotWorld(handR, ax.normalize(), ang * HANGW); seatAxe('hand'); model.updateMatrixWorld(true);
+  }
+}
+function bakeIdle(name, as, fps = 15) {
+  const c = clips[name], N = Math.max(2, Math.round(c.duration * fps)), times = [], Q = new Map(bones.map(b => [b.name, []])), P = [];
+  for (let i = 0; i <= N; i++) { const t = c.duration * i / N; times.push(t); idlePose(name, t); for (const b of bones) Q.get(b.name).push(...b.quaternion.toArray()); P.push(...B('pelvis').position.toArray()); }
+  return new THREE.AnimationClip(as, c.duration, [...bones.map(b => new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', times, Q.get(b.name))), new THREE.VectorKeyframeTrack('pelvis.position', times, P)]);
+}
+// the draw ends in (and the sheathe starts from) the corrected armed idle
+{ idlePose(IDLE_A, 0); for (const b of bones) PE.set(b.name, { q: b.quaternion.clone(), p: b.position.clone() }); seatAxe('back'); apply(PA); }
 window.__ad = {
-  set(o) { if (o.tm) Object.assign(TM, o.tm); if (o.side != null) SIDE = o.side; if (o.upv != null) UPV = o.upv; if (o.fwv != null) FWV = o.fwv; if (o.out != null) OUT = o.out; if (o.pole) poleBack = o.pole; },
+  set(o) { if (o.tm) Object.assign(TM, o.tm); if (o.side != null) SIDE = o.side; if (o.upv != null) UPV = o.upv; if (o.fwv != null) FWV = o.fwv; if (o.out != null) OUT = o.out; if (o.pole) poleBack = o.pole; if (o.slide != null) SLIDE = o.slide; if (o.hang) HANG = o.hang; if (o.hangw != null) HANGW = o.hangw; if (o.roll != null) ROLL = o.roll; },
   scan(step = 1 / 30, withPen = false) {
     const rows = [];
     for (let t = 0; t <= D + 1e-6; t += step) { const r = drawAt(t); rows.push({ t: +t.toFixed(3), seat: r.seat, reach: lastReach, gd: +(wp(B('upperarm_r')).distanceTo(r.G.p) * 100).toFixed(1), err: r.err != null ? +(r.err * 100).toFixed(2) : null, ...joints(), ...(withPen ? { pen: pen(false) } : {}) }); }
     return rows;
   },
-  pop() { drawAt(TM.grab - 1e-4); seatAxe('back'); model.updateMatrixWorld(true); const a = axe.matrixWorld.clone(); seatAxe('hand'); model.updateMatrixWorld(true); const b = axe.matrixWorld.clone();
+  pop() { drawAt(TM.grab - 1e-4); seatAxe('back'); model.updateMatrixWorld(true); const a = axe.matrixWorld.clone(); drawAt(TM.grab + 1e-4); const b = axe.matrixWorld.clone();
     const pa = v3(), pb = v3(), qa = q4(), qb = q4(), s = v3(); a.decompose(pa, qa, s); b.decompose(pb, qb, s); return { cm: +(pa.distanceTo(pb) * 100).toFixed(3), deg: +deg(qa.angleTo(qb)).toFixed(3) }; },
   shot(t, view, focus, dist) { drawAt(t); return frameCam(view, focus, dist); },
   idleShot(name, t, view, focus, dist, seat) { apply(sample(name, t)); if (seat) seatAxe(seat); model.updateMatrixWorld(true); return frameCam(view, focus, dist); },
+  idleShot2(name, t, view, focus, dist) { idlePose(name, t); return frameCam(view, focus, dist); },
+  idleJ(name, t) { idlePose(name, t); return { ...joints(), pen: pen(false).cm }; },
+  idlePen2(name, step = 0.5, abd) { const c = clips[name]; const out = []; for (let t = 0; t < c.duration; t += step) { idlePose(name, t, abd == null ? IDLE_ABD : abd * Math.PI / 180); out.push({ t: +t.toFixed(2), ...pen(false) }); } return out; },
   idlePen(name, step = 0.25) { const c = clips[name]; const out = []; for (let t = 0; t < c.duration; t += step) { apply(sample(name, t)); fingers(1); seatAxe('hand'); model.updateMatrixWorld(true); out.push({ t: +t.toFixed(2), ...pen(false), fing: pen(true).cm }); } return out; },
   dbg(t) { const r = drawAt(t); const f = v => v.toArray().map(x => +x.toFixed(3)); return { A: f(wp(upR)), E: f(wp(lowR)), C: f(wp(handR)), G: f(r.G.p), L1: L1_, L2: L2_, chain: [handR.parent.name, lowR.parent.name, upR.parent.name], sc: f(model.getWorldScale(v3())) }; },
   info() { return { D, TM, twSign, clavSign, RIGHT: RIGHT.toArray(), FWD: FWD.toArray(), clips: Object.keys(clips).length }; },
@@ -259,7 +286,7 @@ window.__ad = {
     // breathing layer source: only the chest, collar bones and neck of the breathing idle
     const breath = clips['idle_mutant_breath'].clone(); breath.name = 'idle_breath';
     breath.tracks = breath.tracks.filter(tr => /^(spine_02|spine_03|clavicle_l|clavicle_r|neck_01)\.quaternion$/.test(tr.name)).map(tr => resampleTrack(tr, 15));
-    const out = [draw, sheathe, keep(IDLE_A, 'idle_axe', 15), keep('idle_axe_look1', 'idle_axe_look', 15), keep(IDLE_U, 'idle_unarmed', 15), breath];
+    const out = [draw, sheathe, bakeIdle(IDLE_A, 'idle_axe'), bakeIdle('idle_axe_look1', 'idle_axe_look'), keep(IDLE_U, 'idle_unarmed', 15), breath];
     // a bones-only copy of the skeleton for the exporter (names only matter)
     const root = new THREE.Object3D(); root.name = 'Sin_AxeIdle_Anims';
     const copy = o => { const c = new THREE.Object3D(); c.name = o.name; c.position.copy(o.position); c.quaternion.copy(o.quaternion); for (const k of o.children) if (k.isBone) c.add(copy(k)); return c; };
