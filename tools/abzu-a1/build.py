@@ -22,7 +22,7 @@ Requires: python3 + Pillow + numpy, @gltf-transform/cli (v4) and KTX-Software (k
     GLTF_BIN=$HOME/gt/node_modules/.bin/gltf-transform \\
     python3 tools/abzu-a1/build.py [--only hero-1,fern] [--ground] [--jobs 2]
 """
-import argparse
+import argparse, re
 import hashlib
 import json
 import os
@@ -519,7 +519,8 @@ def main():
                 size, origin = [0, 0, 0], [0, 0, 0]
             rec = manifest['assets'].get(rid, {})
             rec.update({'kind': entry[5], 'lods': [], 'size': size, 'origin': origin,
-                        'height': round(size[1], 3), 'source': os.path.basename(entry[1]),
+                        'height': round(size[1], 3),
+                        'source': re.sub(r'\.(gltf|glb|zip)$', '', os.path.basename(entry[1])).replace('_1k', '').replace('شجرة محملة', 'loaded tree pack'),
                         'triangles': triangles(doc0)})
             for n, p in enumerate(lods):
                 d, _ = read_glb(p)

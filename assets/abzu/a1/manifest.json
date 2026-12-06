@@ -36,7 +36,7 @@
     0
    ],
    "height": 0,
-   "source": "‎⁨شجرة_معمرة_معدلة_v2⁩.glb",
+   "source": "‎⁨شجرة_معمرة_معدلة_v2⁩",
    "triangles": 106750,
    "images": 4,
    "textureKey": "1170cce9fceac301abc1219aa49bd1186ce07af7"
@@ -76,7 +76,7 @@
     0
    ],
    "height": 0,
-   "source": "‎⁨شجرة_معمرة_معدلة_v2⁩.glb",
+   "source": "‎⁨شجرة_معمرة_معدلة_v2⁩",
    "triangles": 66374,
    "images": 4,
    "textureKey": "1170cce9fceac301abc1219aa49bd1186ce07af7"
@@ -116,7 +116,7 @@
     0
    ],
    "height": 0,
-   "source": "شجرة محملة.zip",
+   "source": "loaded tree pack (project)",
    "triangles": 137065,
    "images": 4,
    "textureKey": "3c47121e6e978e8cb65a795776d522afffa74ede"
@@ -156,7 +156,7 @@
     0
    ],
    "height": 0,
-   "source": "شجرة محملة.zip",
+   "source": "loaded tree pack (project)",
    "triangles": 70194,
    "images": 4,
    "textureKey": "3c47121e6e978e8cb65a795776d522afffa74ede"
@@ -196,7 +196,7 @@
     0
    ],
    "height": 0,
-   "source": "شجرة محملة.zip",
+   "source": "loaded tree pack (project)",
    "triangles": 136965,
    "images": 4,
    "textureKey": "3c47121e6e978e8cb65a795776d522afffa74ede"
@@ -236,7 +236,7 @@
     0
    ],
    "height": 0,
-   "source": "polyhaven-fern-02.glb",
+   "source": "polyhaven-fern-02",
    "triangles": 6232,
    "images": 3,
    "textureKey": "1e9038e9e360cf6a5099af0c9bb2fa1a78d5455f"
@@ -276,7 +276,7 @@
     0
    ],
    "height": 0,
-   "source": "anthurium_botany_01_1k.gltf.zip",
+   "source": "anthurium_botany_01",
    "triangles": 67152,
    "images": 3,
    "textureKey": "b9db022ac21be71b2e828977975c7ab9cab9d1ed"
@@ -316,7 +316,7 @@
     0
    ],
    "height": 0,
-   "source": "calathea_orbifolia_01_1k.gltf.zip",
+   "source": "calathea_orbifolia_01",
    "triangles": 16688,
    "images": 3,
    "textureKey": "a72502343724eec6ffa2bdec6712ec07d8a2c5cf"
@@ -356,7 +356,7 @@
     0
    ],
    "height": 0,
-   "source": "pachira_aquatica_01_1k.gltf.zip",
+   "source": "pachira_aquatica_01",
    "triangles": 76914,
    "images": 6,
    "textureKey": "34c19dba79c1d572e43381e7c68ca1539004d149"
@@ -396,7 +396,7 @@
     0
    ],
    "height": 0,
-   "source": "bush__ivy_pack_lowpoly.glb",
+   "source": "bush__ivy_pack_lowpoly",
    "triangles": 12,
    "images": 1,
    "textureKey": "220dcca35daa68c2be530766fb05f7fc62a2c61b"
@@ -436,7 +436,7 @@
     0
    ],
    "height": 0,
-   "source": "bush__ivy_pack_lowpoly.glb",
+   "source": "bush__ivy_pack_lowpoly",
    "triangles": 8,
    "images": 1,
    "textureKey": "610798d3015053c00b1a3fc832485da2bc0dbf80"
@@ -476,7 +476,7 @@
     0
    ],
    "height": 0,
-   "source": "grass_bermuda_01_1k.gltf.zip",
+   "source": "grass_bermuda_01",
    "triangles": 941,
    "images": 3,
    "textureKey": "629cbc4e66e5735d86605757ad1c0638adfdc3df"
@@ -516,7 +516,7 @@
     0
    ],
    "height": 0,
-   "source": "grass_medium_02_1k.gltf.zip",
+   "source": "grass_medium_02",
    "triangles": 7842,
    "images": 3,
    "textureKey": "a3b482eb7b944e4b4110d2fa31709bae3b3e31cd"
@@ -556,7 +556,7 @@
     0
    ],
    "height": 0,
-   "source": "moss_01_1k.gltf.zip",
+   "source": "moss_01",
    "triangles": 204,
    "images": 3,
    "textureKey": "51efd4e495bc76fb37730b1d62068829bdcb9639"
@@ -596,7 +596,7 @@
     0
    ],
    "height": 0,
-   "source": "shrub_02_1k.gltf.zip",
+   "source": "shrub_02",
    "triangles": 27254,
    "images": 3,
    "textureKey": "03d35ed42b202e887f4858775c6400e7076c31bb"
@@ -636,7 +636,7 @@
     0
    ],
    "height": 0,
-   "source": "shrub_04_1k.gltf.zip",
+   "source": "shrub_04",
    "triangles": 27327,
    "images": 3,
    "textureKey": "3f5f6edd6104b5a0dafcdb97641696e205bb1b29"
@@ -676,7 +676,7 @@
     0
    ],
    "height": 0,
-   "source": "bush__ivy_pack_lowpoly.glb",
+   "source": "bush__ivy_pack_lowpoly",
    "triangles": 2,
    "images": 0,
    "textureKey": ""
@@ -716,7 +716,7 @@
     0
    ],
    "height": 0,
-   "source": "bush__ivy_pack_lowpoly.glb",
+   "source": "bush__ivy_pack_lowpoly",
    "triangles": 1026,
    "images": 2,
    "textureKey": "22b288d165abbcc427250a48344f19ffb74ffec6"
@@ -756,7 +756,7 @@
     0
    ],
    "height": 0,
-   "source": "bush__ivy_pack_lowpoly.glb",
+   "source": "bush__ivy_pack_lowpoly",
    "triangles": 2106,
    "images": 2,
    "textureKey": "22b288d165abbcc427250a48344f19ffb74ffec6"
@@ -796,7 +796,7 @@
     0
    ],
    "height": 0,
-   "source": "low_poly_ivy.glb",
+   "source": "low_poly_ivy",
    "triangles": 36,
    "images": 2,
    "textureKey": "80e0de4a6d19a7029dca554d6e5947eff5533059"
@@ -836,7 +836,7 @@
     0
    ],
    "height": 0,
-   "source": "modular_vines.glb",
+   "source": "modular_vines",
    "triangles": 63220,
    "images": 4,
    "textureKey": "545773ec6b5bb5cca025684664b228bc019cd25a"
@@ -876,7 +876,7 @@
     0
    ],
    "height": 0,
-   "source": "reed_plants_pack 2.glb",
+   "source": "reed plants pack (CC0)",
    "triangles": 1619,
    "images": 4,
    "textureKey": "a445ecf193a5533b2d2bcee1fd91e3255ba97848"
@@ -916,7 +916,7 @@
     0
    ],
    "height": 0,
-   "source": "cattail_plant.glb",
+   "source": "cattail_plant",
    "triangles": 1314,
    "images": 3,
    "textureKey": "07d47001304419429f0b83447b6c625b35b33aba"
@@ -956,7 +956,7 @@
     0
    ],
    "height": 0,
-   "source": "tree_stump_01_1k.gltf.zip",
+   "source": "tree_stump_01",
    "triangles": 41046,
    "images": 3,
    "textureKey": "02cb53f7d2f802d3351f456c76efea4377e7077d"
@@ -996,7 +996,7 @@
     0
    ],
    "height": 0,
-   "source": "tree_stump_02_1k.gltf.zip",
+   "source": "tree_stump_02",
    "triangles": 62345,
    "images": 3,
    "textureKey": "1abcb6ec1633baf31e5d4262bb9f010bdf122108"
@@ -1036,7 +1036,7 @@
     0
    ],
    "height": 0,
-   "source": "dead_tree_trunk_1k.gltf.zip",
+   "source": "dead_tree_trunk",
    "triangles": 101802,
    "images": 3,
    "textureKey": "00cf7bf7656de147ac91dd304b1b596efadba618"
@@ -1076,7 +1076,7 @@
     -1.701
    ],
    "height": 1.473,
-   "source": "rock_moss_set_01_1k.gltf.zip",
+   "source": "rock_moss_set_01",
    "triangles": 11000,
    "images": 3,
    "textureKey": "40cea65d8aa4ee73a93b04af19963834d061eee9"
@@ -1116,7 +1116,7 @@
     -1.644
    ],
    "height": 1.262,
-   "source": "rock_moss_set_01_1k.gltf.zip",
+   "source": "rock_moss_set_01",
    "triangles": 10996,
    "images": 3,
    "textureKey": "40cea65d8aa4ee73a93b04af19963834d061eee9"
@@ -1156,7 +1156,7 @@
     -1.024
    ],
    "height": 1.1,
-   "source": "rock_moss_set_01_1k.gltf.zip",
+   "source": "rock_moss_set_01",
    "triangles": 5000,
    "images": 3,
    "textureKey": "40cea65d8aa4ee73a93b04af19963834d061eee9"
@@ -1196,7 +1196,7 @@
     -0.887
    ],
    "height": 1.768,
-   "source": "rock_moss_set_01_1k.gltf.zip",
+   "source": "rock_moss_set_01",
    "triangles": 10589,
    "images": 3,
    "textureKey": "40cea65d8aa4ee73a93b04af19963834d061eee9"
@@ -1236,7 +1236,7 @@
     -1.351
    ],
    "height": 1.205,
-   "source": "rock_moss_set_01_1k.gltf.zip",
+   "source": "rock_moss_set_01",
    "triangles": 16548,
    "images": 3,
    "textureKey": "40cea65d8aa4ee73a93b04af19963834d061eee9"
@@ -1276,7 +1276,7 @@
     -1.48
    ],
    "height": 1.262,
-   "source": "rock_moss_set_01_1k.gltf.zip",
+   "source": "rock_moss_set_01",
    "triangles": 8994,
    "images": 3,
    "textureKey": "40cea65d8aa4ee73a93b04af19963834d061eee9"
@@ -1316,7 +1316,7 @@
     -0.902
    ],
    "height": 1.097,
-   "source": "rock_moss_set_02_1k.gltf.zip",
+   "source": "rock_moss_set_02",
    "triangles": 9826,
    "images": 3,
    "textureKey": "12252219a98a560940359973e83af831abdcfab0"
@@ -1356,7 +1356,7 @@
     -0.444
    ],
    "height": 0.529,
-   "source": "rock_moss_set_02_1k.gltf.zip",
+   "source": "rock_moss_set_02",
    "triangles": 8000,
    "images": 3,
    "textureKey": "12252219a98a560940359973e83af831abdcfab0"
@@ -1396,7 +1396,7 @@
     -0.526
    ],
    "height": 0.61,
-   "source": "rock_moss_set_02_1k.gltf.zip",
+   "source": "rock_moss_set_02",
    "triangles": 7894,
    "images": 3,
    "textureKey": "12252219a98a560940359973e83af831abdcfab0"
@@ -1436,7 +1436,7 @@
     -0.785
    ],
    "height": 0.768,
-   "source": "rock_moss_set_02_1k.gltf.zip",
+   "source": "rock_moss_set_02",
    "triangles": 8000,
    "images": 3,
    "textureKey": "12252219a98a560940359973e83af831abdcfab0"
@@ -1519,6 +1519,6 @@
   "polyhaven": "CC0 — Poly Haven (fern, anthurium/pachira/calathea, grasses, shrubs, moss, stumps, dead trunk, rock moss sets)",
   "irkalla-u2-kit": "CC0 — Poly Haven cliff and mountain scans, already optimised for Irkalla (reused, unmodified)",
   "ancient-tree-v2": "project asset (assets/شجرة_معمرة_معدلة_v2.glb), do not redistribute separately",
-  "loaded-tree-pack": "project asset (assets/شجرة محملة.zip), do not redistribute separately"
+  "loaded-tree-pack": "project asset (assets/loaded tree pack), do not redistribute separately"
  }
 }
