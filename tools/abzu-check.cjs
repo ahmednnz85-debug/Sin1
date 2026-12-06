@@ -92,42 +92,17 @@ async function shot(page, file, { at, look, fov = 55, far = 3000, focus, fog = t
 }
 
 const P = A.PLAN, S = P.spawns;
+// aerial views from the package's area boxes (Abzu metres); the top view covers the whole 700 × 950 m kingdom
+const air = (k, lift = 1) => { const { c: [cx, cz], size } = A.AREA[k], r = Math.max(...size);
+  return { name: k + '-air', focus: [cx, 2, cz], at: [cx + r * .45, (r * .6 + 40) * lift, cz + r * .75], look: [cx, 6, cz], fov: 55 }; };
 const VIEWS = [
-  { name: 'top', focus: [0, 1, 0], at: [0, 1050, 1], look: [0, 0, 0], fov: 50, fog: false },
-  { name: 'overview-north', focus: [0, 4, 200], at: [0, 260, 470], look: [0, 0, -40], fov: 60 },
-  { name: 'overview-south', focus: [0, 6, -205], at: [60, 230, -470], look: [0, 0, 60], fov: 60 },
-  { name: 'A1-air', focus: [0, 4.4, 238], at: [55, 55, 300], look: [0, 4, 228], fov: 55 },
-  { name: 'A1-gate', focus: [0, 4.4, 238], at: [0, 6.2, 222], look: [0, 6, 250], fov: 60 },
-  { name: 'A1-lake', focus: [0, 4.4, 238], at: [0, 6.2, 246], look: [0, 0, 150], fov: 60 },
-  { name: 'A2-lake', focus: [0, .5, 120], at: [-40, 30, 160], look: [10, 0, 20], fov: 60 },
-  { name: 'A3-air', focus: [-170, 3, 100], at: [-100, 70, 170], look: [-190, 3, 95], fov: 58 },
-  { name: 'A3-beach', focus: [-150, 1, 100], at: [-146, 2.6, 110], look: [-190, 3, 95], fov: 62 },
-  { name: 'A4-air', focus: [0, 4, -5], at: [70, 60, 40], look: [0, 3, -12], fov: 55 },
-  { name: 'A5-air', focus: [195, 2, -80], at: [120, 95, 0], look: [205, 0, -105], fov: 58 },
-  { name: 'A5-canal', focus: [181, 2, -100], at: [181, 3.6, -96], look: [181, 1, -140], fov: 62 },
-  { name: 'A6-air', focus: [-170, 2, -120], at: [-90, 90, -60], look: [-190, 12, -140], fov: 58 },
-  { name: 'A6-falls', focus: [-170, 2, -110], at: [-160, 6, -112], look: [-195, 16, -150], fov: 64 },
-  { name: 'A7-air', focus: [0, 15, -300], at: [80, 90, -190], look: [0, 15, -310], fov: 55 },
-  { name: 'A7-approach', focus: [0, 6, -205], at: [0, 8.2, -203], look: [0, 18, -290], fov: 62 },
-  { name: 'A7-hall', focus: [0, 15, -312], at: [0, 16.8, -300], look: [0, 18, -330], fov: 70 }
+  { name: 'top', focus: [0, 1, 0], at: [0, 1250, 1], look: [0, 0, 0], fov: 50, fog: false },
+  { name: 'overview-south', focus: [0, 4, 300], at: [80, 420, 640], look: [0, 0, 0], fov: 60, fog: false },
+  ...['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7'].map(k => air(k))
 ];
 
 // ---- routes on foot (Abzu metres [x, y, z]; y is a hint, the floor decides)
-const ROUTES = [
-  ['A1 gate → stair → arrival deck', [[0, 4.4, 244], [0, 4, 226], [0, 1, 212], [0, 1, 190], [0, .5, 166]]],
-  ['A3 landing → main plaza → secondary', [[-140, 1, 100], ...P.paths[0].pts.map(q => [q[0], q[2], q[1]]), [-190, 3, 100], [-182, 3, 124], ...P.paths[1].pts.map(q => [q[0], q[2], q[1]])]],
-  ['A3 plaza → ruins', [[-188, 3, 80], ...P.paths[2].pts.map(q => [q[0], q[2], q[1]]), [-205, 7, 40]]],
-  ['A4 landing → stair → shrine', [[29, 1, -10], [22, 1, -10], [14, 4, -10], [0, 4, -10], [0, 4.5, -18], [0, 4.5, -30], [4, 4.5, -36]]],
-  ['A5 landing → central plaza → B1', [[136, 1, 75], ...P.paths[3].pts.map(q => [q[0], q[2], q[1]]), [195, 2, -60], [175, 2, -65], [160, 2, -65]]],
-  ['A5 bridges and B4, B8, B2 roof', [[195, 2, -60], [215, 2, -70], [232, 2, -70], [250, 2, -70], [218, 2, -70], [210, 2, -96], [181, 2, -96], [181, 2, -116], [195, 2, -125],
-    [235, 2, -125], [235, 2, -112], [235, 2, -125], [237, 2, -158], [237, 2, -170], [237, 2, -158], [210, 2, -127], [204.6, 2, -127], [204.6, 10, -144], [196, 10, -142]]],
-  ['A5 grove hill', [[182, 2.6, 22], ...P.paths[4].pts.slice(1).map(q => [q[0], q[2], q[1]]), [245, 7.2, 45]]],
-  ['A6 landing → cave', [[-139, 1, -115], [-150, 2, -106], [-170, 2, -95], [-189, 2, -95], [-200, 2, -95], [-212, 2, -95]]],
-  ['A6 switchback → upper plaza → lookout', [[-150, 2, -110], ...P.paths[7].pts.map(q => [q[0], q[2], q[1]]), [-170, 20, -180], [-170, 25, -198]]],
-  ['A6 temple road → A7 forecourt', [[-165, 20, -195], ...P.paths[8].pts.map(q => [q[0], q[2], q[1]]), [-20, 6, -222], [0, 6, -222]]],
-  ['A7 quay → stair → terrace → main hall → puzzle room', [[0, 1, -184], [0, 6, -200], [0, 6, -230], [0, 15, -262], [0, 15, -280], [0, 15, -292], [0, 15, -312], [0, 15, -331], [0, 15, -345]]],
-  ['A7 corridors', [[0, 15, -292], [-12, 15, -292], [-20.5, 15, -292], [-20.5, 15, -331], [20.5, 15, -331], [20.5, 15, -292], [12, 15, -292]]]
-];
+const ROUTES = [];   // V2.1: the routes on foot are checked in tests/abzu-world.test.cjs (the stage's own collision)
 
 // ---- the boat: a route between moorings planned on the plan's own height field (4 m cells, boatClear at two yaws)
 let gridCache = null;
@@ -191,7 +166,7 @@ async function plan(fromM, toM) {
       }
       // every area by the developer hub (in-place teleport) at the game's own camera
       r.areas = [];
-      for (const id of ['A1_ArrivalGate', 'A2_SacredLake', 'A3_PalmBeach', 'A4_SacredIsland', 'A5_SunkenCity', 'A6_WaterfallValley', 'A7_TempleOfEnki']) {
+      for (const id of A.NAMES.map(n => n[0])) {
         await page.evaluate(id => window.SinDevHub.go(id), id);
         await waitGame(page, 1.2);
         const at = await page.evaluate(() => { const g = window.SinDevHub.game(), f = window.PalaceInterior.r3Frame(), h = g.hero().position, st = window.PalaceInterior.abzu();
