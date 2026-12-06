@@ -346,7 +346,7 @@ async function plan(fromM, toM) {
       await page.waitForFunction(() => window.PalaceInterior?.irkalla?.()?.state?.() === 'ready' && window.PalaceInterior.state() === 'R3', null, { timeout: 900000 });
       await waitGame(page, 1);
       // to the transit chamber (its registered spawn), wait for the machine, face the gate
-      const spawn = await page.evaluate(() => window.SinDevHub.area('U7_TransitChamber').spawn);
+      const spawn = await page.evaluate(async () => { await window.SinDevHub.catalog(); return window.SinDevHub.area('U7_TransitChamber').spawn; });
       await page.evaluate(s => { const g = window.SinDevHub.game(), st = window.PalaceInterior.irkalla(); st.place(g.hero(), v => g.setFacing(v), s.irk, s.yaw || 0); }, spawn);
       await page.waitForFunction(() => { const a = window.PalaceInterior.irkalla()?.ganzirTransit?.(); return a && a.gateState() === 'open'; }, null, { timeout: 600000 });
       await waitGame(page, 1);
