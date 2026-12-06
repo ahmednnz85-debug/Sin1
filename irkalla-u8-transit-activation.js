@@ -18,6 +18,7 @@
   const ARRIVE = CUE.main+CUE.mainGrow;
   const TRIGGER = 2.3, STANCE = .74, SAFE = .98, SIDE = .12, LEAN = .12;
   const PALM_SKIN = .022, NODE_Y = 2.2, CROSS_SPEED = .6, CROSS_DEPTH = .5;
+  const BEYOND_HOLD = 1.4;   // s of full black before the next chapter takes over (the water sound has gone)
   const STEADY = { surge:1.5, ornaments:.32, purple:13.6, filaments:1.35, sheen:1.4, altar:1.3, obelisk:1.25, hum:.05 };
 
   const billboardVertex = `
@@ -136,7 +137,7 @@
     const wrap=new T.Mesh(quad,wrapMat);wrap.name='U8_CrossingWrap';wrap.visible=false;wrap.renderOrder=5;group.add(wrap);
 
     // ---- state
-    let phase='idle', gateState=opts.active?'open':'sealed', t=0, tc=-1, crossT=0, blackT=0;
+    let phase=opts.active?'open':'idle', gateState=opts.active?'open':'sealed', t=0, tc=-1, crossT=0, blackT=0;
     let activations=0, crossings=0, prevZ=null, hum=null, water=null, overlay=null, clip=null;
     const camStart={p:new T.Vector3(),q:new T.Quaternion()}, shotP=new T.Vector3(), shotL=new T.Vector3();
     const tmpP=new T.Vector3(), tmpL=new T.Vector3(), tmpQ=new T.Quaternion(), wideQ=new T.Quaternion(), W=new T.Vector3();
@@ -344,7 +345,7 @@
     function frame(camera,safeFollow){
       if(phase==='idle'||phase==='open'||phase==='done'||phase==='fadein'||phase==='settle') return false;
       room.updateWorldMatrix(true,false);
-      if(phase==='cross'||phase==='black'){
+      if(phase==='cross'||phase==='black'||phase==='beyond'){
         const k=sstep(crossT/.45), push=sstep(crossT/2.4)*.5;
         look(camera,v1.copy(CROSS_P).lerp(CROSS_L,.0+push*.12),CROSS_L);
         if(k<1){ tmpQ.copy(camera.quaternion); camera.position.lerpVectors(camStart.p,camera.position,k); camera.quaternion.copy(camStart.q).slerp(tmpQ,k); }
@@ -426,6 +427,7 @@
           clipHero(hero,true); startWater();
         }
       }
+      if(phase==='beyond'){ crossT+=dt; blackT+=dt; blackout(1); }
       if(phase==='cross'||phase==='black'){
         crossT+=dt; surfaceMat.uniforms.hitT.value=crossT;
         if(phase==='cross'){
@@ -437,7 +439,15 @@
           if(zz>=gate.plane+CROSS_DEPTH){ phase='black'; blackT=0; blackout(1); wrap.visible=false; }
         } else {
           blackT+=dt;
-          if(blackT>=2.2&&blackT-dt<2.2){
+          // the next chapter, when there is one, takes over at full black: the room is never seen again
+          if(opts.onCrossed&&blackT>=BEYOND_HOLD&&blackT-dt<BEYOND_HOLD){
+            let next=false; try{ next=opts.onCrossed()===true; }catch(e){ console.warn('[U8 transit] next chapter',e); }
+            if(next){
+              clipHero(hero,false); gateState='done'; phase='beyond';
+              try{ root.dispatchEvent?.(new root.CustomEvent('sin:transit-crossed',{detail:{beyond:true}})); }catch(_){}
+            }
+          }
+          if(phase==='black'&&blackT>=2.2&&blackT-dt<2.2){
             clipHero(hero,false);
             const back=new T.Vector3(0,.40,7.85); placeHero(hero,back);
             const h=room.localToWorld(back.clone()); if(hero.parent) hero.parent.worldToLocal(h); hero.position.y=h.y;
@@ -452,7 +462,7 @@
       levels();
       // sound beds
       const inRoom=z>-1&&z<14.5&&Math.abs(x)<8.5;
-      level(hum,phase==='cross'?.012:phase==='black'||phase==='fadein'&&blackT<2.4?0:(gateState!=='sealed'&&steady&&inRoom?STEADY.hum:0)*(phase==='activate'?sstep((tc-ARRIVE)/1.5):1),dt,.05);
+      level(hum,phase==='cross'?.012:phase==='black'||phase==='beyond'||phase==='fadein'&&blackT<2.4?0:(gateState!=='sealed'&&steady&&inRoom?STEADY.hum:0)*(phase==='activate'?sstep((tc-ARRIVE)/1.5):1),dt,.05);
       level(water,phase==='cross'?.34:phase==='black'&&blackT<1.4?.34:0,dt,phase==='cross'?.3:.26);
       if(water&&phase!=='cross'&&water.level<=0&&blackT>1.4){ stopSound(water); water=null; }
       prevZ=(phase==='open')?z:null;

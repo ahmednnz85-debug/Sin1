@@ -103,8 +103,9 @@
   let entranceLeft = 0;
   let state = 'IDLE';
   let r3Entry = null, r3Stage = null, r3Curtain = null, r3Fade = 0;
-  const r3Memory = {}, underworldMemory = {}, irkallaMemory = {};
-  const chapterMemory = chapter => chapter === 'u1' ? underworldMemory : chapter === 'irkalla' ? irkallaMemory : r3Memory;
+  const r3Memory = {}, underworldMemory = {}, irkallaMemory = {}, abzuMemory = {};
+  const chapterMemory = chapter => chapter === 'u1' ? underworldMemory : chapter === 'irkalla' ? irkallaMemory :
+    chapter === 'abzu' ? abzuMemory : r3Memory;
   let r3Door = null, r3Alcove = null, r3Entrance = null, r3Preview = false;
   const R3_CLEARANCE = 0.32;
   const inR3 = () => r3Entry !== null;
@@ -4680,10 +4681,12 @@
     r3Stage?.dispose?.();
     r3Stage = null;
     await releaseStage;
+    // the crossing's own black frame belonged to the retired chapter; the curtain holds the black from here
+    if (chapter === 'abzu') document.getElementById('u8-transit-black')?.remove();
     const origin = new THREE.Vector3(portalX, floorY, portalFront);
     const stage = R3.mount(THREE, r3Entry.passage, r3Entry.hall, origin, { chapter, entry: r3Entry });
     const envelope = new THREE.Group();
-    envelope.name = chapter === 'u1' ? 'U1Stage' : chapter === 'irkalla' ? 'IrkallaStage' : 'R3Stage';
+    envelope.name = chapter === 'u1' ? 'U1Stage' : chapter === 'irkalla' ? 'IrkallaStage' : chapter === 'abzu' ? 'AbzuStage' : 'R3Stage';
     envelope.position.copy(origin);
     envelope.add(stage.root, new THREE.HemisphereLight(0xe9e9e9, 0x525252, 1.2));
     const key = new THREE.DirectionalLight(0xffffff, 1.35);
@@ -4724,7 +4727,8 @@
       document.body.appendChild(r3Curtain);
     }
     r3Curtain.textContent = r3Entry?.chapter === 'u1' ? 'تعذّر تحميل العالم السفلي' :
-      r3Entry?.chapter === 'irkalla' ? 'تعذّر تحميل مملكة إركالا' : 'تعذّر عرض مقام العهد المدفون';
+      r3Entry?.chapter === 'irkalla' ? 'تعذّر تحميل مملكة إركالا' : r3Entry?.chapter === 'abzu' ? 'تعذّر تحميل مملكة الأبزو' :
+      'تعذّر عرض مقام العهد المدفون';
     Object.assign(r3Curtain.style, {position:'fixed', inset:'0', zIndex:'12000', background:'#000', opacity:'1',
       display:'grid', placeItems:'center', color:'#fff'});
     console.error('[R3] transition failed', error);
@@ -4744,7 +4748,7 @@
       return;
     }
     if (state === 'R3_FADING_IN') {
-      r3Fade = Math.min(1, r3Fade + dt / (r3Entry.chapter === 'u1' || r3Entry.chapter === 'irkalla' ? 0.8 : 0.55));
+      r3Fade = Math.min(1, r3Fade + dt / (r3Entry.chapter === 'u1' || r3Entry.chapter === 'irkalla' || r3Entry.chapter === 'abzu' ? 0.8 : 0.55));
       r3Curtain.style.opacity = String(1 - r3Fade);
       if (r3Fade === 1) {
         r3Curtain.remove();
@@ -4756,6 +4760,10 @@
       const p = ctx.hero.position;
       if (state === 'R3' && tickR3Lift(dt, ctx)) return;
       if (state === 'R3' && r3Stage.tickGate) r3Stage.tickGate(dt, ctx, ctx.gateMotion > .18);
+      if (state === 'R3' && r3Entry.chapter === 'irkalla' && r3Stage.abzuCrossed?.()) {
+        beginAbzu(ctx);
+        return;
+      }
       if (state === 'R3' && r3Entry.chapter === 'u1' && r3Stage.crossing?.(p.x - portalX, p.y - floorY, p.z - portalFront)) {
         beginIrkalla(ctx);
         return;
@@ -4810,6 +4818,26 @@
     r3Curtain.id = 'r3-transition';
     Object.assign(r3Curtain.style, { position: 'fixed', inset: '0', zIndex: '12000', background: '#000', opacity: '0', pointerEvents: 'auto' });
     document.body.appendChild(r3Curtain);
+  }
+
+  // The Ganzir transit gate is the point of no return into the kingdom of Abzu (abzu-world.js). The
+  // crossing cinematic ends in full black (irkalla-u8-transit-activation.js); the curtain takes that
+  // black over, every chapter before it is released by the same retirement, and Abzu loads as a world
+  // of its own. Sîn appears at the gate's far side; nothing leads back.
+  function beginAbzu(ctx) {
+    abzuMemory.before = r3Snapshot(ctx, 'abzu-before');
+    Object.assign(r3Entry, { chapter: 'abzu', arrival: undefined, facing: undefined, irkSpawn: null,
+      abzuSpawn: null, abzuResume: false, ganzirResume: false });
+    if (!r3Entry.developer) {
+      try { localStorage.setItem(window.SinAbzu.SAVE, JSON.stringify({ entered: true, mooring: 'M1', at: Date.now() })); }
+      catch (_) { /* storage off */ }
+    }
+    r3Curtain = document.createElement('div');
+    r3Curtain.id = 'r3-transition';
+    Object.assign(r3Curtain.style, { position: 'fixed', inset: '0', zIndex: '12000', background: '#000', opacity: '1', pointerEvents: 'auto' });
+    document.body.appendChild(r3Curtain);
+    state = 'R3_BLACK';
+    requestAnimationFrame(() => loadR3(ctx).catch(failR3));
   }
 
   function tickR3Door(dt, hero) {
@@ -5573,7 +5601,7 @@
     ctx.place(ctx.portal.x, ctx.floorY, ctx.portal.frontZ + 0.1, 0);
     return waitState(() => state === 'DONE');
   }
-  async function bootSealedChapter(ctx, { chapter = 'r3', developer = false, ganzirResume = false } = {}, area = null) {
+  async function bootSealedChapter(ctx, { chapter = 'r3', developer = false, ganzirResume = false, abzuResume = false } = {}, area = null) {
     if (state !== 'IDLE') throw new Error('R3 direct start needs a fresh stage (state ' + state + ')');
     const bake = await fetch('data/palace-colliders.json?v=20261117l1', { cache: 'no-cache' }).then(r => r.json());
     const passage = r3Passage(bake.hall && bake.hall.passages);
@@ -5582,10 +5610,11 @@
     const box = new THREE.Box3().setFromObject(ctx.hero);
     H = Math.max(1.2, box.getSize(new THREE.Vector3()).y);
     r3Entry = { passage: { position: [...passage.position] },
-      hall: { wallThickness: bake.hall.wallThickness, alcoveDepth: bake.hall.alcoveDepth }, chapter, developer, ganzirResume };
+      hall: { wallThickness: bake.hall.wallThickness, alcoveDepth: bake.hall.alcoveDepth }, chapter, developer, ganzirResume, abzuResume };
     // Arrive at the chosen area's own spawn (R3 stage space -> stage root).
     const s = area && area.spawn;
     if (s && s.irk) r3Entry.irkSpawn = s;                   // Irkalla: local metres, resolved by its own stage
+    else if (s && s.abzu) r3Entry.abzuSpawn = s;            // Abzu: its own metres
     else if (s && !s.stageSpawn) r3Entry.arrival = [passage.position[0] - s.u, s.y, passage.position[2] + s.v];
     r3Curtain = document.createElement('div');
     r3Curtain.id = 'r3-transition';
@@ -5608,6 +5637,7 @@
   window.PalaceInterior = {
     enterR3Direct: (ctx, options, area) => bootSealedChapter(ctx, { ...options, developer: true }, area),
     resumeGanzir: ctx => bootSealedChapter(ctx, { chapter: 'irkalla', ganzirResume: true }),
+    resumeAbzu: ctx => bootSealedChapter(ctx, { chapter: 'abzu', abzuResume: true }),
     // Frame of the R3 stage in world space (portal, floor, passage-L0).
     r3Frame: () => r3Entry && { portalX, front: portalFront, floorY,
       px: r3Entry.passage.position[0], pz: r3Entry.passage.position[2] },
@@ -5627,6 +5657,10 @@
     underworldMemory: () => structuredClone(underworldMemory),
     irkallaMemory: () => structuredClone(irkallaMemory),
     irkalla: () => r3Entry?.chapter === 'irkalla' ? r3Stage : null,
+    abzuMemory: () => structuredClone(abzuMemory),
+    abzu: () => r3Entry?.chapter === 'abzu' ? r3Stage : null,
+    // the stage whose boat the game drives (Irkalla or Abzu)
+    boatStage: () => (r3Entry?.chapter === 'irkalla' || r3Entry?.chapter === 'abzu') && typeof r3Stage?.restoreBoatPose === 'function' ? r3Stage : null,
     activeSealedChapter: () => r3Stage ? r3Entry.chapter || 'r3' : null,
     // Deferred R3 dressing (R3-03 streams in after arrival): resolves when complete.
     previewR3: view => r3Stage?.preview(view),

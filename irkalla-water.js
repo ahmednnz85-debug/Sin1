@@ -81,6 +81,7 @@
     uniform sampler2D uRipple;            // RG ripple slope xy, B noise
     uniform sampler2D uField;             // R bed height, GB flow (m/s), A rock contact
     uniform vec4 uFieldRect;              // minX, cell, nx, nz
+    uniform float uFieldZ0;               // local z of the field's first row (0 for Irkalla)
     uniform mat3 uRootRot;                // Irkalla local → world rotation
     uniform samplerCube uEnv;
     uniform mat3 uEnvRot;
@@ -118,7 +119,7 @@
       float far = smoothstep(140.0, 950.0, dist);
 
       // ---- field: bed, depth, flow
-      vec2 fuv = vec2(((p.x - uFieldRect.x) / uFieldRect.y + 0.5) / uFieldRect.z, (-p.y / uFieldRect.y + 0.5) / uFieldRect.w);
+      vec2 fuv = vec2(((p.x - uFieldRect.x) / uFieldRect.y + 0.5) / uFieldRect.z, ((uFieldZ0 - p.y) / uFieldRect.y + 0.5) / uFieldRect.w);
       float inField = step(0.0, fuv.x) * step(fuv.x, 1.0) * step(0.0, fuv.y) * step(fuv.y, 1.0);
       vec4 field = texture2D(uField, clamp(fuv, vec2(0.0), vec2(1.0)));
       float bed = mix(-14.0, field.r, inField);
@@ -397,7 +398,7 @@
     const uniforms = {
       uTime: { value: 0 }, uCentre: { value: new T.Vector3() },
       uWaves: { value: WAVES.map(w => new T.Vector4(w.dx, w.dz, w.k, w.A)) }, uWaveW: { value: new T.Vector3(...WAVES.map(w => w.w)) },
-      uSwell: { value: blank }, uRipple: { value: blank }, uField: { value: blank }, uFieldRect: { value: new T.Vector4(0, 1, 1, 1) },
+      uSwell: { value: blank }, uRipple: { value: blank }, uField: { value: blank }, uFieldRect: { value: new T.Vector4(0, 1, 1, 1) }, uFieldZ0: { value: 0 },
       uRootRot: { value: new T.Matrix3() },
       uEnv: { value: blankCube }, uEnvRot: { value: new T.Matrix3() }, uEnvLod: { value: 1.2 }, uEnvOn: { value: 0 }, uEnvIntensity: { value: 0.85 },
       uRefl: { value: blank }, uReflMatrix: { value: new T.Matrix4() }, uReflOn: { value: 0 },
@@ -452,6 +453,7 @@
       if (uniforms.uField.value !== blank) uniforms.uField.value.dispose();
       uniforms.uField.value = t;
       uniforms.uFieldRect.value.set(rect.minX, rect.cell, rect.nx, rect.nz);
+      uniforms.uFieldZ0.value = rect.z0 || 0;
       stats.fieldBytes = data.byteLength;
     }
 

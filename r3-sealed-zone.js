@@ -26,6 +26,7 @@
   function mount(THREE, passage, hall, origin, { entranceOnly = false, chapter, entry } = {}) {
     if (chapter === 'u1') return mountUnderworld(THREE, passage, origin);
     if (chapter === 'irkalla') return mountIrkalla(THREE, passage, origin, entry);
+    if (chapter === 'abzu') return mountAbzu(THREE, origin, entry);
     const root = new THREE.Group();
     root.name = entranceOnly ? 'R3DoorStairEntrance' : 'R3_SealedZone';
     root.position.set(passage.position[0], 0, passage.position[2]);
@@ -931,6 +932,14 @@
     return window.SinIrkalla.mount(THREE, { threshold: irkallaThreshold(passage), origin,
       spawnLocal: spawn ? spawn.irk : null, spawnYaw: spawn ? spawn.yaw : Math.PI,
       developer: entry.developer, sealed: entry.ganzirResume });
+  }
+
+  // The kingdom of Abzu (abzu-world.js) lies beyond the Ganzir transit gate: a world of its own, its frame
+  // at the envelope origin. It needs nothing of the chapters before it.
+  function mountAbzu(THREE, origin, entry = {}) {
+    if (!window.SinAbzu) throw new Error('Abzu world module is unavailable');
+    return window.SinAbzu.mount(THREE, { origin, spawn: entry.abzuSpawn || null, resume: !!entry.abzuResume,
+      developer: !!entry.developer });
   }
 
   // Collect owned resources from live roots and detached asset caches. Use
