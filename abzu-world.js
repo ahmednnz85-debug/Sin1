@@ -442,7 +442,7 @@
       const [sx, sz, sy] = far ? [d.anchor[0], d.anchor[1], p[0][2]] : [l.x, l.z, l.y];
       spawns[d.area] = [sx, sy, sz, Math.atan2(p[1][0] - sx, p[1][1] - sz)];
     }
-    spawns.CAVE = [CAVE.x + 2, 28, CAVE.z, Math.PI / 2];                     // inside the cave, facing its mouth
+    spawns.CAVE = [CAVE.x - 4, 28, CAVE.z + 6, Math.PI / 2];                 // inside the cave beside the spring, facing the mouth
     spawns.HALL = [T71.x, C72.y, temV(36), Math.PI];
     spawns.ARENA = [temU(26.5), A7.interior.secret_arena_level_y, temV(27), Math.PI];
     const mid = TRAIL.path[Math.floor(TRAIL.path.length / 2) - 1], nxt = TRAIL.path[Math.floor(TRAIL.path.length / 2)];

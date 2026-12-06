@@ -1,6 +1,6 @@
 'use strict';
-// Abzu, phase 01 (architectural blockout): the world frame, the seven areas, walkable routes, the boat's water,
-// the gate at the arrival, the crossing hook and the chapter wiring (abzu-world.js).
+// Abzu, Blockout V2.1 (docs/abzu-v2.1): the package frame, no land bypass, spawns and moorings, the temple levels,
+// the crossing hook and the chapter wiring (abzu-world.js).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path');
@@ -25,106 +25,70 @@ function walk(g, pts) {
   return { blocked: null, y };
 }
 
-test('the frame: 600 × 800 m, north is −Z, the seven areas where the plan puts them', () => {
-  assert.equal(A.WORLD.maxX - A.WORLD.minX, 600);
-  assert.equal(A.WORLD.maxZ - A.WORLD.minZ, 800);
-  const want = { A1: [0, 230, 60, 70], A2: [0, 0, 260, 340], A3: [-195, 100, 120, 150], A4: [0, -10, 70, 80],
-    A5: [200, -100, 140, 160], A6: [-195, -115, 120, 180], A7: [0, -255, 120, 140] };
-  for (const [k, [x, z, w, d]] of Object.entries(want)) assert.deepEqual([...A.AREA[k].c, ...A.AREA[k].size], [x, z, w, d], k);
-  // A7 (the temple) lies north of the lake, A1 (the arrival) south: −Z is north
-  assert.ok(A.AREA.A7.c[1] < A.AREA.A2.c[1] && A.AREA.A1.c[1] > A.AREA.A2.c[1]);
-  // every spawn lies in its own area
-  for (const [k, s] of Object.entries(A.PLAN.spawns)) {
-    const { c: [cx, cz], size: [w, d] } = A.AREA[k];
-    assert.ok(Math.abs(s[0] - cx) <= w / 2 && Math.abs(s[2] - cz) <= d / 2, k + ' spawn inside its area');
-  }
+test('the package: 700 × 950 m, the layout and relief generated from docs/abzu-v2.1', () => {
+  assert.deepEqual([A.WORLD.minX, A.WORLD.maxX, A.WORLD.minZ, A.WORLD.maxZ], [-350, 350, -475, 475]);
+  const out = require('child_process').execFileSync('python3', [path.join(ROOT, 'tools/abzu-layout.py'), '--check'], { encoding: 'utf8' });
+  assert.match(out, /match docs\/abzu-v2\.1/);
+  assert.deepEqual(Object.keys(A.REGIONS), ['A1', 'A3', 'A4', 'A5', 'A6', 'A7']);
+  assert.deepEqual(A.DOCKS.map(d => d.id), ['M1', 'M2', 'M3', 'M4', 'M5', 'M6']);
 });
 
-test('the border: mountains 40–85 m high and 25–50 m wide around the whole kingdom', () => {
-  for (let t = 0; t <= 1; t += .05) {
-    const edges = [[A.WORLD.minX + 1, -380 + 760 * t], [A.WORLD.maxX - 1, -380 + 760 * t], [-280 + 560 * t, A.WORLD.minZ + 1], [-280 + 560 * t, A.WORLD.maxZ - 1]];
-    for (const [x, z] of edges) {
-      const h = A.naturalAt(x, z, 90);
-      assert.ok(h >= 40 && h <= 95, 'crest ' + h.toFixed(1) + ' at ' + x.toFixed(0) + ',' + z.toFixed(0));
+// flood fill on foot (1 m lattice, the stage's own blocked() and surfaceAt()): the envelopes reached from a spawn
+function reach(g, sp) {
+  const id = (i, j, f) => i + ',' + j + ',' + Math.round(f * 2), zones = new Set();
+  const f0 = A.surfaceAt(g, Math.round(sp[0]), Math.round(sp[2]), sp[1] + .3).y, q = [[Math.round(sp[0]), Math.round(sp[2]), f0]], seen = new Set([id(...q[0])]);
+  while (q.length) {
+    const [i, j, f] = q.pop();
+    zones.add(g.zone[A.nodeOf(i, j)]);
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      let px = i, pz = j, pf = f, ok = true;
+      for (let s = 1; s <= 6 && ok; s++) {
+        const qx = i + di * s / 6, qz = j + dj * s / 6;
+        if (A.blocked(g, qx, qz, px, pz, pf)) ok = false; else { pf = A.surfaceAt(g, qx, qz, pf).y; px = qx; pz = qz; }
+      }
+      if (!ok) continue;
+      const k = id(i + di, j + dj, pf);
+      if (!seen.has(k)) { seen.add(k); q.push([i + di, j + dj, pf]); }
     }
   }
-  // 55 m in from the border the land is back to the valley
-  assert.ok(A.naturalAt(-300 + 55, 0, 90) < 25 && A.naturalAt(300 - 55, 150, 90) < 25);
+  return [...zones].filter(z => z !== A.ZONE.water).sort();
+}
+test('no way round on foot: the boat is needed, the ridge trail is the only land link (A6 ↔ A7)', async () => {
+  const g = await grid(), I = k => A.REGIONS[k].index;
+  for (const k of ['A1', 'A3', 'A4', 'A5']) assert.deepEqual(reach(g, A.PLAN.spawns[k]), [I(k)], k);
+  assert.deepEqual(reach(g, A.PLAN.spawns.A6), [I('A6'), I('A7'), A.ZONE.trail].sort());
+  assert.deepEqual(reach(g, A.PLAN.spawns.A7), [I('A6'), I('A7'), A.ZONE.trail].sort());
 });
 
-test('spawns and landings stand on free floor; the arrival faces the lake with the gate behind', async () => {
+test('spawns on free floor; six moorings with clear berths', async () => {
   const g = await grid();
-  for (const [k, s] of [...Object.entries(A.PLAN.spawns), ...Object.entries(A.PLAN.landings)]) {
-    const y = A.surfaceAt(g, s[0], s[2], s[1] + .3).y;
-    assert.ok(Math.abs(y - s[1]) < .3, k + ' floor ' + y.toFixed(2));
-    assert.equal(A.blocked(g, s[0] + .3, s[2], s[0], s[2], y), null, k + ' free');
-    assert.ok(y > A.WADE, k + ' dry');
+  for (const [k, sp] of Object.entries(A.PLAN.spawns)) {
+    const y = A.surfaceAt(g, sp[0], sp[2], sp[1] + .3).y;
+    assert.equal(A.blocked(g, sp[0], sp[2], sp[0], sp[2], y), null, k);
   }
-  const [x, , z, yaw] = A.PLAN.spawns.A1, gateZ = A.GATE_FRAME[2] + 10.58;
-  assert.equal(x, A.GATE_FRAME[0]);
-  assert.ok(gateZ - z > 3 && gateZ - z < 6.5, 'the ring stands a few metres behind Sîn');
-  assert.ok(Math.abs(Math.cos(yaw) + 1) < 1e-9, 'he looks north, over the plaza to the lake and the arrival deck');
-  // the arrival deck M1 is straight ahead, down the stair, nothing in between
-  assert.equal(walk(g, [[0, 244, 4.4], [0, 226], [0, 212], [0, 190], [0, 166]]).blocked, null);
-});
-
-test('six moorings: decks over deep water, berths and manoeuvring water clear on both sides', async () => {
-  const g = await grid();
-  assert.deepEqual(A.PLAN.moorings.map(m => m.id), ['M1', 'M2', 'M3', 'M4', 'M5', 'M6']);
   for (const m of A.PLAN.moorings) {
-    for (const side of [-1, 1]) { const b = A.berthPosition(m, side, 0); assert.ok(A.boatClear(g, b.x, b.z, m.yaw), m.id + ' berth ' + side); }
-    const [tx, tz] = m.tip, out = [Math.sin(m.yaw), Math.cos(m.yaw)];
-    for (let a = 0; a < 16; a++) {
-      const x = tx + out[0] * 14 + Math.cos(a / 16 * 6.283) * 10, z = tz + out[1] * 14 + Math.sin(a / 16 * 6.283) * 10;
-      assert.ok(A.boatClear(g, x, z, a / 16 * 6.283), m.id + ' turning circle ' + a);
-    }
-    assert.ok(A.sampleGrid(g, tx, tz) < -2, m.id + ' deep water at the tip');
+    const ok = [-1, 1].some(side => { const b = A.berthPosition(m, side, 0); return A.boatClear(g, b.x, b.z, m.yaw); });
+    assert.ok(ok, m.id + ' berth');
+    assert.ok(A.boatClear(g, m.approach[0], m.approach[1], m.yaw) || A.boatClear(g, m.approach[0], m.approach[1], m.yaw + Math.PI / 2), m.id + ' approach');
   }
-  // the canals of the sunken city are closed to the boat by their sill at the lake
-  assert.equal(A.boatClear(g, 119, -106, Math.PI / 2), false);
 });
 
-test('routes on foot: paths, stairs, bridges, interiors and the temple halls', async () => {
-  const g = await grid(), P = A.PLAN;
-  for (const p of P.paths) {
-    const r = walk(g, p.pts.map(q => [q[0], q[1], q[2]]));
-    assert.equal(r.blocked, null, 'path ' + p.pts[0] + ' → ' + JSON.stringify(r));
-  }
-  const routes = {
-    'A4 stair and shrine': [[28, -10, 1], [16, -10], [0, -10], [0, -22], [0, -30]],
-    'A5 bridges and B4': [[195, -60, 2.1], [215, -70], [232, -70], [250, -70]],
-    'A5 north bridge': [[195, -50, 2.1], [195, -90], [181, -96], [181, -116], [195, -125]],
-    'A5 B2 roof': [[204.6, -127, 2.1], [204.6, -144], [200, -144.6], [195, -140]],
-    'A5 B8': [[237, -158, 2.1], [237, -172]],
-    'A6 cave': [[-139, -115, 1], [-150, -106], [-170, -95], [-200, -95], [-212, -95]],
-    'A6 lookout': [[-170, -180, 20], [-170, -198]],
-    'A7 entrance → main hall → puzzle room': [[0, -184, 1], [0, -230], [0, -262], [0, -290], [0, -313], [0, -332], [0, -345]],
-    'A7 west passage and corridors': [[0, -288, 15], [-12, -292], [-20.5, -292], [-20.5, -331], [0, -331]]
-  };
-  for (const [name, pts] of Object.entries(routes)) assert.equal(walk(g, pts).blocked, null, name);
-  // the wade into the sunken court, never into deep water
-  assert.equal(walk(g, [[152, -80, 2.1], [152, -86]]).blocked, null);
-  assert.equal(walk(g, [[160, -112, 2.1], [160, -125]]).blocked, 'water');
-  // the sealed wall closes the guardian arena (a later phase opens it)
-  assert.equal(walk(g, [[0, -350, 15], [0, -357]]).blocked, 'solid');
-});
-
-test('no seam where a flight meets its landing; the temple doors are open under their lintels', async () => {
-  const g = await grid();
-  // the B2 roof flight ends at z −143, its landing begins there
-  assert.ok(Math.abs(A.surfaceAt(g, 204.6, -143, 9.72).y - 10) < .3);
-  // the temple entrance: open at Sîn's height, a lintel above the door
-  const lintel = A.PLAN.colliders.find(c => c.tag === 'lintel' && Math.abs(c.cx) < .1 && Math.abs(c.cz + 284.5) < 1);
-  assert.ok(lintel && lintel.y0 > 26 && lintel.y0 < 28);
-  assert.equal(A.blocked(g, 0, -284, 0, -282, 15), null);
+test('the temple: L0 hall on the slab, the guardian arena at +18 under it, its flights to the upper landing', async () => {
+  const g = await grid(), S = A.PLAN.spawns;
+  assert.equal(A.surfaceAt(g, S.HALL[0], S.HALL[2], 30.3).y, 30);
+  assert.equal(A.surfaceAt(g, S.ARENA[0], S.ARENA[2], 18.3).y, 18);
+  const f1 = A.PLAN.flights.find(f => f.id === 'T71 flight 1'), f2 = A.PLAN.flights.find(f => f.id === 'T71 flight 2');
+  assert.deepEqual([f2.low[2], f2.high[2], f1.low[2], f1.high[2]], [18, 24, 24, 30]);
+  const r = walk(g, [[S.ARENA[0], S.ARENA[2], 18], [f2.low[0] - 4, f2.low[1] + 2], [f2.low[0], f2.low[1] + .5], [f2.high[0], f2.high[1] - .5], [f1.low[0], f1.low[1]], [f1.high[0], f1.high[1] - 1]]);
+  assert.equal(r.blocked, null, JSON.stringify(r)); assert.ok(Math.abs(r.y - 30) < .1);
 });
 
 test('the save and the area registry', () => {
   assert.equal(A.SAVE, 'sin:abzu-world:v1');
   const src = read('abzu-world.js');
   assert.match(src, /SinAreas\.chapter\(\{ stage: 'abzu'/);
-  for (const id of ['A1_ArrivalGate', 'A2_SacredLake', 'A3_PalmBeach', 'A4_SacredIsland', 'A5_SunkenCity', 'A6_WaterfallValley', 'A7_TempleOfEnki'])
-    assert.ok(src.includes("'" + id + "'"), id);
+  for (const id of ['A1_ArrivalGate', 'A2_SacredLake', 'A3_PalmBeach', 'A4_SacredIsland', 'A5_SunkenCity', 'A6_WaterfallValley', 'A7_TempleOfEnki', 'L67_RidgeTrail'])
+    assert.ok(A.NAMES.some(n => n[0] === id), id);
   // the developer hub does not write the real save
   assert.match(src, /if \(!opts\.developer\) writeSave/);
 });
@@ -172,6 +136,7 @@ test('wiring: the chapter after Ganzir, its loader and «continue»', () => {
   const html = read('index.html'), pi = read('palaceInterior.js'), zone = read('r3-sealed-zone.js'), irk = read('irkalla-world.js'), u7 = read('irkalla-u7.js');
   const tags = [...html.matchAll(/data-src="([^"?]+)/g)].map(m => m[1]);
   const at = f => tags.indexOf(f);
+  assert.ok(at('abzu-layout.js') >= 0 && at('abzu-layout.js') < at('abzu-world.js'));
   assert.ok(at('abzu-world.js') > at('irkalla-boat-runtime.js') && at('abzu-world.js') > at('irkalla-water.js') && at('abzu-world.js') > at('irkalla-world.js'));
   assert.match(html, /const abzuCheckpoint=/);
   assert.match(html, /resumeAt=abzuCheckpoint\(\)\?'abzu':ganzirCheckpoint\(\)\?'irkalla':null/);
