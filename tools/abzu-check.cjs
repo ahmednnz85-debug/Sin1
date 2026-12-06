@@ -118,15 +118,19 @@ async function toMenu(page) {
   await page.waitForSelector('#ganzir-resume:not([hidden])', { timeout: 300000 });
 }
 async function plan(fromM, toM) {
-  const g = await grid(), C = 4, x0 = -300, z0 = -400, nx = 151, nz = 201;
+  const g = await grid(), C = 4, x0 = A.WORLD.minX, z0 = A.WORLD.minZ, nx = (A.WORLD.maxX - x0) / C + 1, nz = (A.WORLD.maxZ - z0) / C + 1;
   const ok = new Uint8Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + i * C, z = z0 + j * C;
-    // a route keeps a hull's length from every shore and deck: the pursuit below cuts its corners
-    ok[j * nx + i] = [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6], [4, 4], [4, -4], [-4, 4], [-4, -4]].every(([dx, dz]) => A.boatClear(g, x + dx, z + dz, 0) && A.boatClear(g, x + dx, z + dz, Math.PI / 2)) ? 1 : 0;
+    // a route keeps 3 m of margin round the hull's own clearance: the pursuit below cuts its corners
+    ok[j * nx + i] = [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [2, -2], [-2, 2], [-2, -2]].every(([dx, dz]) => A.boatClear(g, x + dx, z + dz, 0) && A.boatClear(g, x + dx, z + dz, Math.PI / 2)) ? 1 : 0;
   }
   const cell = ([x, z]) => [Math.round((x - x0) / C), Math.round((z - z0) / C)];
-  const [si, sj] = cell(approach(fromM, 10)), [ti, tj] = cell(approach(toM, 22));
+  // the package's approach point of each mooring, or the nearest open cell to it (V2.1 channels are narrow)
+  const open0 = p => { const [i0, j0] = cell(p); let best = null, bd = Infinity;
+    for (let b = j0 - 5; b <= j0 + 5; b++) for (let a = i0 - 5; a <= i0 + 5; a++) if (a >= 0 && b >= 0 && a < nx && b < nz && ok[b * nx + a] && Math.hypot(a - i0, b - j0) < bd) { bd = Math.hypot(a - i0, b - j0); best = [a, b]; }
+    return best || [i0, j0]; };
+  const [si, sj] = open0(fromM.approach), [ti, tj] = open0(toM.approach);
   const key = (i, j) => j * nx + i, dist = new Float32Array(nx * nz).fill(Infinity), prev = new Int32Array(nx * nz).fill(-1);
   const open = [[0, si, sj]]; dist[key(si, sj)] = 0;
   while (open.length) {
@@ -251,14 +255,16 @@ async function plan(fromM, toM) {
           for (let i = 0; i < 200 && !st.boatSteering(); i++) await wait(100);
           if (!st.boatSteering()) return { error: 'boarding did not complete at ' + from };
           window.__sinTimeScale = 3;
-          let i = 0, last = performance.now(), back = 0, still = 0, coast = 0, tries = 0, unberth = true, docked = false, final = false;
+          let i = 0, last = performance.now(), back = 0, still = 0, coast = 0, tries = 0, unberth = true, docked = false, final = false, px = b.x, pz = b.z;
           const out = [Math.sin(m.yaw), Math.cos(m.yaw)], tc = Math.cos(t.yaw), ts = Math.sin(t.yaw);
           st.testStick = boat => {
             const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now;
             // leave the berth: bow out → row out past the deck's end; bow to the shore (it came in that way) → back out
             if (unberth && (boat.x - m.tip[0]) * out[0] + (boat.z - m.tip[1]) * out[1] > 6) unberth = false;
             if (unberth) return Math.sin(boat.yaw) * out[0] + Math.cos(boat.yaw) * out[1] >= 0 ? { fw: 1, st: 0 } : { fw: -1, st: 0 };
-            if (Math.abs(boat.speed) < .12) still += dt; else still = 0;
+            // held by the hull test, the speed stays up while the boat does not move: judge by the ground made good
+            if (Math.hypot(boat.x - px, boat.z - pz) < .12 * dt) still += dt; else still = 0;
+            px = boat.x; pz = boat.z;
             // aground: back off as a player does (the stroke takes a few seconds to turn into a reverse stroke)
             if (still > 2 && back <= 0) { back = 14; still = 0; }
             if (back > 0 && coast <= 0) { back -= dt; return { fw: -1, st: 0 }; }

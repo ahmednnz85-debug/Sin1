@@ -60,6 +60,11 @@ test('no way round on foot: the boat is needed, the ridge trail is the only land
   assert.deepEqual(reach(g, A.PLAN.spawns.A7), [I('A6'), I('A7'), A.ZONE.trail].sort());
 });
 
+test('no soft-lock: from every cell reached on foot the spawn can be reached again (tools/abzu-softlocks.cjs)', async () => {
+  const found = await require('../tools/abzu-softlocks.cjs').find(await grid());
+  assert.equal(found.size, 0, 'run node tools/abzu-softlocks.cjs');
+});
+
 test('spawns on free floor; six moorings with clear berths', async () => {
   const g = await grid();
   for (const [k, sp] of Object.entries(A.PLAN.spawns)) {
