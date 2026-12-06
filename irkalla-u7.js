@@ -140,7 +140,8 @@
         try {
           activation = Activation?.create(T,transit.anchors,{ active:!!options.transitActive,
             audio:()=>HallKit.audio?.(), enableClipping:()=>options.enablePortalClipping?.(),
-            onActive:()=>options.onTransitActive?.() }) || null;
+            onActive:()=>options.onTransitActive?.(),
+            onCrossed:()=>options.onTransitCrossed?.()===true }) || null;
         } catch (error) { console.warn('[Ganzir transit] activation unavailable',error); }
       }).catch(error=>{
         transitPending = null;

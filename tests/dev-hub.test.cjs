@@ -179,7 +179,7 @@ test('chapter starts and the exterior hold are reachable only from the developer
     assert.ok(f === 'index.html' ? calls === 1 : calls === 0, f + ' calls a chapter boot');
   }
   const direct = game.filter(([, src]) => /enterR3Direct[(:]/.test(src)).map(([f]) => f).sort();
-  assert.deepEqual(direct, ['irkalla-world.js', 'palaceInterior.js', 'r3-sealed-zone.js']);
+  assert.deepEqual(direct, ['abzu-world.js', 'irkalla-world.js', 'palaceInterior.js', 'r3-sealed-zone.js']);
 });
 
 test('removing the hub: the boot hook falls back to the original start', () => {

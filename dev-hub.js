@@ -239,8 +239,9 @@ html.sin-dev-clean #sin-dev-tool>button{opacity:.25}
     }
     root.location.href = link(id);
   }
-  // sealed-chapter spawns: R3/U1 stage space ({ u, v, y } / stageSpawn) or Irkalla local metres ({ irk: [x, y, z] })
-  const stageSpace = a => a.spawn.stageSpawn || typeof a.spawn.u === 'number' || Array.isArray(a.spawn.irk);
+  // sealed-chapter spawns: R3/U1 stage space ({ u, v, y } / stageSpawn), Irkalla local metres ({ irk: [x, y, z] })
+  // or Abzu metres ({ abzu: [x, y, z] })
+  const stageSpace = a => a.spawn.stageSpawn || typeof a.spawn.u === 'number' || Array.isArray(a.spawn.irk) || Array.isArray(a.spawn.abzu);
 
   // ---- boot hook (called by index.html) ---------------------------------------
   let session = null;
@@ -369,6 +370,14 @@ html.sin-dev-clean #sin-dev-tool>button{opacity:.25}
       const stage = root.PalaceInterior.irkalla?.();
       if (!stage) throw new Error('Irkalla stage is not active');
       stage.place(hero, face, s.irk, s.yaw || 0);
+      game.placeCamera(hero.position, hero.rotation.y, 4);
+      return;
+    }
+    if (s.abzu) {
+      // Abzu: its own world frame; the stage resolves the surface and streams the sectors around the spawn
+      const stage = root.PalaceInterior.abzu?.();
+      if (!stage) throw new Error('Abzu stage is not active');
+      stage.place(hero, face, s.abzu, s.yaw || 0);
       game.placeCamera(hero.position, hero.rotation.y, 4);
       return;
     }
