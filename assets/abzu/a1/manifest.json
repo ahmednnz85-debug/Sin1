@@ -1,0 +1,1524 @@
+{
+ "version": 1,
+ "assets": {
+  "hero-1": {
+   "kind": "hero",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/hero-1.glb",
+     "triangles": 106750,
+     "bytes": 1736280
+    },
+    {
+     "file": "assets/abzu/a1/hero-1.l1.glb",
+     "triangles": 66313,
+     "bytes": 1486288
+    },
+    {
+     "file": "assets/abzu/a1/hero-1.l2.glb",
+     "triangles": 38443,
+     "bytes": 1259704
+    },
+    {
+     "file": "assets/abzu/a1/hero-1.l3.glb",
+     "triangles": 25769,
+     "bytes": 1146244
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "‎⁨شجرة_معمرة_معدلة_v2⁩",
+   "triangles": 106750,
+   "images": 4,
+   "textureKey": "1170cce9fceac301abc1219aa49bd1186ce07af7"
+  },
+  "hero-2": {
+   "kind": "hero",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/hero-2.glb",
+     "triangles": 66374,
+     "bytes": 1248324
+    },
+    {
+     "file": "assets/abzu/a1/hero-2.l1.glb",
+     "triangles": 40300,
+     "bytes": 1088384
+    },
+    {
+     "file": "assets/abzu/a1/hero-2.l2.glb",
+     "triangles": 22068,
+     "bytes": 938800
+    },
+    {
+     "file": "assets/abzu/a1/hero-2.l3.glb",
+     "triangles": 13778,
+     "bytes": 863744
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "‎⁨شجرة_معمرة_معدلة_v2⁩",
+   "triangles": 66374,
+   "images": 4,
+   "textureKey": "1170cce9fceac301abc1219aa49bd1186ce07af7"
+  },
+  "tree-a": {
+   "kind": "tree",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/tree-a.glb",
+     "triangles": 137065,
+     "bytes": 3451500
+    },
+    {
+     "file": "assets/abzu/a1/tree-a.l1.glb",
+     "triangles": 105008,
+     "bytes": 3245240
+    },
+    {
+     "file": "assets/abzu/a1/tree-a.l2.glb",
+     "triangles": 87146,
+     "bytes": 3020408
+    },
+    {
+     "file": "assets/abzu/a1/tree-a.l3.glb",
+     "triangles": 78472,
+     "bytes": 2876828
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "loaded tree pack (project)",
+   "triangles": 137065,
+   "images": 4,
+   "textureKey": "3c47121e6e978e8cb65a795776d522afffa74ede"
+  },
+  "tree-b": {
+   "kind": "tree",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/tree-b.glb",
+     "triangles": 70194,
+     "bytes": 2068044
+    },
+    {
+     "file": "assets/abzu/a1/tree-b.l1.glb",
+     "triangles": 56201,
+     "bytes": 2025804
+    },
+    {
+     "file": "assets/abzu/a1/tree-b.l2.glb",
+     "triangles": 46902,
+     "bytes": 1910024
+    },
+    {
+     "file": "assets/abzu/a1/tree-b.l3.glb",
+     "triangles": 42386,
+     "bytes": 1835444
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "loaded tree pack (project)",
+   "triangles": 70194,
+   "images": 4,
+   "textureKey": "3c47121e6e978e8cb65a795776d522afffa74ede"
+  },
+  "tree-c": {
+   "kind": "tree",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/tree-c.glb",
+     "triangles": 136965,
+     "bytes": 3452768
+    },
+    {
+     "file": "assets/abzu/a1/tree-c.l1.glb",
+     "triangles": 105206,
+     "bytes": 3250968
+    },
+    {
+     "file": "assets/abzu/a1/tree-c.l2.glb",
+     "triangles": 87177,
+     "bytes": 3024548
+    },
+    {
+     "file": "assets/abzu/a1/tree-c.l3.glb",
+     "triangles": 78609,
+     "bytes": 2883700
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "loaded tree pack (project)",
+   "triangles": 136965,
+   "images": 4,
+   "textureKey": "3c47121e6e978e8cb65a795776d522afffa74ede"
+  },
+  "fern": {
+   "kind": "fern",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/fern.glb",
+     "triangles": 6232,
+     "bytes": 422552
+    },
+    {
+     "file": "assets/abzu/a1/fern.l1.glb",
+     "triangles": 3115,
+     "bytes": 402840
+    },
+    {
+     "file": "assets/abzu/a1/fern.l2.glb",
+     "triangles": 1121,
+     "bytes": 385436
+    },
+    {
+     "file": "assets/abzu/a1/fern.l3.glb",
+     "triangles": 689,
+     "bytes": 380916
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "polyhaven-fern-02",
+   "triangles": 6232,
+   "images": 3,
+   "textureKey": "1e9038e9e360cf6a5099af0c9bb2fa1a78d5455f"
+  },
+  "anthurium": {
+   "kind": "fern",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/anthurium.glb",
+     "triangles": 67152,
+     "bytes": 961920
+    },
+    {
+     "file": "assets/abzu/a1/anthurium.l1.glb",
+     "triangles": 33576,
+     "bytes": 780480
+    },
+    {
+     "file": "assets/abzu/a1/anthurium.l2.glb",
+     "triangles": 12087,
+     "bytes": 631748
+    },
+    {
+     "file": "assets/abzu/a1/anthurium.l3.glb",
+     "triangles": 5372,
+     "bytes": 580300
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "anthurium_botany_01",
+   "triangles": 67152,
+   "images": 3,
+   "textureKey": "b9db022ac21be71b2e828977975c7ab9cab9d1ed"
+  },
+  "calathea": {
+   "kind": "fern",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/calathea.glb",
+     "triangles": 16688,
+     "bytes": 620484
+    },
+    {
+     "file": "assets/abzu/a1/calathea.l1.glb",
+     "triangles": 8344,
+     "bytes": 576952
+    },
+    {
+     "file": "assets/abzu/a1/calathea.l2.glb",
+     "triangles": 3003,
+     "bytes": 539408
+    },
+    {
+     "file": "assets/abzu/a1/calathea.l3.glb",
+     "triangles": 1315,
+     "bytes": 526312
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "calathea_orbifolia_01",
+   "triangles": 16688,
+   "images": 3,
+   "textureKey": "a72502343724eec6ffa2bdec6712ec07d8a2c5cf"
+  },
+  "pachira": {
+   "kind": "fern",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/pachira.glb",
+     "triangles": 76914,
+     "bytes": 1568792
+    },
+    {
+     "file": "assets/abzu/a1/pachira.l1.glb",
+     "triangles": 38437,
+     "bytes": 1375128
+    },
+    {
+     "file": "assets/abzu/a1/pachira.l2.glb",
+     "triangles": 13534,
+     "bytes": 1188512
+    },
+    {
+     "file": "assets/abzu/a1/pachira.l3.glb",
+     "triangles": 6140,
+     "bytes": 1117776
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "pachira_aquatica_01",
+   "triangles": 76914,
+   "images": 6,
+   "textureKey": "34c19dba79c1d572e43381e7c68ca1539004d149"
+  },
+  "hosta": {
+   "kind": "fern",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/hosta.glb",
+     "triangles": 12,
+     "bytes": 91724
+    },
+    {
+     "file": "assets/abzu/a1/hosta.l1.glb",
+     "triangles": 12,
+     "bytes": 91712
+    },
+    {
+     "file": "assets/abzu/a1/hosta.l2.glb",
+     "triangles": 12,
+     "bytes": 91712
+    },
+    {
+     "file": "assets/abzu/a1/hosta.l3.glb",
+     "triangles": 12,
+     "bytes": 91712
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "bush__ivy_pack_lowpoly",
+   "triangles": 12,
+   "images": 1,
+   "textureKey": "220dcca35daa68c2be530766fb05f7fc62a2c61b"
+  },
+  "fern-b": {
+   "kind": "fern",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/fern-b.glb",
+     "triangles": 8,
+     "bytes": 99368
+    },
+    {
+     "file": "assets/abzu/a1/fern-b.l1.glb",
+     "triangles": 8,
+     "bytes": 99352
+    },
+    {
+     "file": "assets/abzu/a1/fern-b.l2.glb",
+     "triangles": 8,
+     "bytes": 99352
+    },
+    {
+     "file": "assets/abzu/a1/fern-b.l3.glb",
+     "triangles": 8,
+     "bytes": 99352
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "bush__ivy_pack_lowpoly",
+   "triangles": 8,
+   "images": 1,
+   "textureKey": "610798d3015053c00b1a3fc832485da2bc0dbf80"
+  },
+  "grass-a": {
+   "kind": "grass",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/grass-a.glb",
+     "triangles": 941,
+     "bytes": 146792
+    },
+    {
+     "file": "assets/abzu/a1/grass-a.l1.glb",
+     "triangles": 517,
+     "bytes": 144332
+    },
+    {
+     "file": "assets/abzu/a1/grass-a.l2.glb",
+     "triangles": 188,
+     "bytes": 140584
+    },
+    {
+     "file": "assets/abzu/a1/grass-a.l3.glb",
+     "triangles": 75,
+     "bytes": 139248
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "grass_bermuda_01",
+   "triangles": 941,
+   "images": 3,
+   "textureKey": "629cbc4e66e5735d86605757ad1c0638adfdc3df"
+  },
+  "grass-b": {
+   "kind": "grass",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/grass-b.glb",
+     "triangles": 7842,
+     "bytes": 155040
+    },
+    {
+     "file": "assets/abzu/a1/grass-b.l1.glb",
+     "triangles": 4312,
+     "bytes": 132288
+    },
+    {
+     "file": "assets/abzu/a1/grass-b.l2.glb",
+     "triangles": 1568,
+     "bytes": 103500
+    },
+    {
+     "file": "assets/abzu/a1/grass-b.l3.glb",
+     "triangles": 627,
+     "bytes": 91548
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "grass_medium_02",
+   "triangles": 7842,
+   "images": 3,
+   "textureKey": "a3b482eb7b944e4b4110d2fa31709bae3b3e31cd"
+  },
+  "moss-a": {
+   "kind": "moss",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/moss-a.glb",
+     "triangles": 204,
+     "bytes": 102132
+    },
+    {
+     "file": "assets/abzu/a1/moss-a.l1.glb",
+     "triangles": 102,
+     "bytes": 101440
+    },
+    {
+     "file": "assets/abzu/a1/moss-a.l2.glb",
+     "triangles": 97,
+     "bytes": 101400
+    },
+    {
+     "file": "assets/abzu/a1/moss-a.l3.glb",
+     "triangles": 97,
+     "bytes": 101400
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "moss_01",
+   "triangles": 204,
+   "images": 3,
+   "textureKey": "51efd4e495bc76fb37730b1d62068829bdcb9639"
+  },
+  "shrub-a": {
+   "kind": "shrub",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/shrub-a.glb",
+     "triangles": 27254,
+     "bytes": 667524
+    },
+    {
+     "file": "assets/abzu/a1/shrub-a.l1.glb",
+     "triangles": 13624,
+     "bytes": 601272
+    },
+    {
+     "file": "assets/abzu/a1/shrub-a.l2.glb",
+     "triangles": 4834,
+     "bytes": 528244
+    },
+    {
+     "file": "assets/abzu/a1/shrub-a.l3.glb",
+     "triangles": 2124,
+     "bytes": 502524
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "shrub_02",
+   "triangles": 27254,
+   "images": 3,
+   "textureKey": "03d35ed42b202e887f4858775c6400e7076c31bb"
+  },
+  "shrub-b": {
+   "kind": "shrub",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/shrub-b.glb",
+     "triangles": 27327,
+     "bytes": 677812
+    },
+    {
+     "file": "assets/abzu/a1/shrub-b.l1.glb",
+     "triangles": 13634,
+     "bytes": 608904
+    },
+    {
+     "file": "assets/abzu/a1/shrub-b.l2.glb",
+     "triangles": 4741,
+     "bytes": 536700
+    },
+    {
+     "file": "assets/abzu/a1/shrub-b.l3.glb",
+     "triangles": 2167,
+     "bytes": 511332
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "shrub_04",
+   "triangles": 27327,
+   "images": 3,
+   "textureKey": "3f5f6edd6104b5a0dafcdb97641696e205bb1b29"
+  },
+  "ivy-wall": {
+   "kind": "ivy",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/ivy-wall.glb",
+     "triangles": 2,
+     "bytes": 2296
+    },
+    {
+     "file": "assets/abzu/a1/ivy-wall.l1.glb",
+     "triangles": 2,
+     "bytes": 2272
+    },
+    {
+     "file": "assets/abzu/a1/ivy-wall.l2.glb",
+     "triangles": 2,
+     "bytes": 2272
+    },
+    {
+     "file": "assets/abzu/a1/ivy-wall.l3.glb",
+     "triangles": 2,
+     "bytes": 2272
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "bush__ivy_pack_lowpoly",
+   "triangles": 2,
+   "images": 0,
+   "textureKey": ""
+  },
+  "ivy-square": {
+   "kind": "ivy",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/ivy-square.glb",
+     "triangles": 1026,
+     "bytes": 237972
+    },
+    {
+     "file": "assets/abzu/a1/ivy-square.l1.glb",
+     "triangles": 1026,
+     "bytes": 238980
+    },
+    {
+     "file": "assets/abzu/a1/ivy-square.l2.glb",
+     "triangles": 1026,
+     "bytes": 238980
+    },
+    {
+     "file": "assets/abzu/a1/ivy-square.l3.glb",
+     "triangles": 1026,
+     "bytes": 238980
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "bush__ivy_pack_lowpoly",
+   "triangles": 1026,
+   "images": 2,
+   "textureKey": "22b288d165abbcc427250a48344f19ffb74ffec6"
+  },
+  "ivy-strand": {
+   "kind": "ivy",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/ivy-strand.glb",
+     "triangles": 2106,
+     "bytes": 234904
+    },
+    {
+     "file": "assets/abzu/a1/ivy-strand.l1.glb",
+     "triangles": 1010,
+     "bytes": 231088
+    },
+    {
+     "file": "assets/abzu/a1/ivy-strand.l2.glb",
+     "triangles": 530,
+     "bytes": 228796
+    },
+    {
+     "file": "assets/abzu/a1/ivy-strand.l3.glb",
+     "triangles": 431,
+     "bytes": 228300
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "bush__ivy_pack_lowpoly",
+   "triangles": 2106,
+   "images": 2,
+   "textureKey": "22b288d165abbcc427250a48344f19ffb74ffec6"
+  },
+  "ivy-small": {
+   "kind": "ivy",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/ivy-small.glb",
+     "triangles": 36,
+     "bytes": 165532
+    },
+    {
+     "file": "assets/abzu/a1/ivy-small.l1.glb",
+     "triangles": 30,
+     "bytes": 165468
+    },
+    {
+     "file": "assets/abzu/a1/ivy-small.l2.glb",
+     "triangles": 30,
+     "bytes": 165468
+    },
+    {
+     "file": "assets/abzu/a1/ivy-small.l3.glb",
+     "triangles": 30,
+     "bytes": 165468
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "low_poly_ivy",
+   "triangles": 36,
+   "images": 2,
+   "textureKey": "80e0de4a6d19a7029dca554d6e5947eff5533059"
+  },
+  "vines": {
+   "kind": "vine",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/vines.glb",
+     "triangles": 63220,
+     "bytes": 1162008
+    },
+    {
+     "file": "assets/abzu/a1/vines.l1.glb",
+     "triangles": 25288,
+     "bytes": 942948
+    },
+    {
+     "file": "assets/abzu/a1/vines.l2.glb",
+     "triangles": 8849,
+     "bytes": 796560
+    },
+    {
+     "file": "assets/abzu/a1/vines.l3.glb",
+     "triangles": 5056,
+     "bytes": 759668
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "modular_vines",
+   "triangles": 63220,
+   "images": 4,
+   "textureKey": "545773ec6b5bb5cca025684664b228bc019cd25a"
+  },
+  "reeds": {
+   "kind": "reed",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/reeds.glb",
+     "triangles": 1619,
+     "bytes": 173620
+    },
+    {
+     "file": "assets/abzu/a1/reeds.l1.glb",
+     "triangles": 808,
+     "bytes": 166988
+    },
+    {
+     "file": "assets/abzu/a1/reeds.l2.glb",
+     "triangles": 322,
+     "bytes": 160300
+    },
+    {
+     "file": "assets/abzu/a1/reeds.l3.glb",
+     "triangles": 116,
+     "bytes": 156844
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "reed plants pack (CC0)",
+   "triangles": 1619,
+   "images": 4,
+   "textureKey": "a445ecf193a5533b2d2bcee1fd91e3255ba97848"
+  },
+  "cattail": {
+   "kind": "reed",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/cattail.glb",
+     "triangles": 1314,
+     "bytes": 158780
+    },
+    {
+     "file": "assets/abzu/a1/cattail.l1.glb",
+     "triangles": 824,
+     "bytes": 154904
+    },
+    {
+     "file": "assets/abzu/a1/cattail.l2.glb",
+     "triangles": 746,
+     "bytes": 154240
+    },
+    {
+     "file": "assets/abzu/a1/cattail.l3.glb",
+     "triangles": 742,
+     "bytes": 154232
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "cattail_plant",
+   "triangles": 1314,
+   "images": 3,
+   "textureKey": "07d47001304419429f0b83447b6c625b35b33aba"
+  },
+  "stump-a": {
+   "kind": "stump",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/stump-a.glb",
+     "triangles": 41046,
+     "bytes": 434316
+    },
+    {
+     "file": "assets/abzu/a1/stump-a.l1.glb",
+     "triangles": 20522,
+     "bytes": 327484
+    },
+    {
+     "file": "assets/abzu/a1/stump-a.l2.glb",
+     "triangles": 8207,
+     "bytes": 243168
+    },
+    {
+     "file": "assets/abzu/a1/stump-a.l3.glb",
+     "triangles": 3280,
+     "bytes": 206516
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "tree_stump_01",
+   "triangles": 41046,
+   "images": 3,
+   "textureKey": "02cb53f7d2f802d3351f456c76efea4377e7077d"
+  },
+  "stump-b": {
+   "kind": "stump",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/stump-b.glb",
+     "triangles": 62345,
+     "bytes": 534332
+    },
+    {
+     "file": "assets/abzu/a1/stump-b.l1.glb",
+     "triangles": 31172,
+     "bytes": 384976
+    },
+    {
+     "file": "assets/abzu/a1/stump-b.l2.glb",
+     "triangles": 12464,
+     "bytes": 264928
+    },
+    {
+     "file": "assets/abzu/a1/stump-b.l3.glb",
+     "triangles": 4976,
+     "bytes": 212224
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "tree_stump_02",
+   "triangles": 62345,
+   "images": 3,
+   "textureKey": "1abcb6ec1633baf31e5d4262bb9f010bdf122108"
+  },
+  "dead-trunk": {
+   "kind": "log",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/dead-trunk.glb",
+     "triangles": 101802,
+     "bytes": 715444
+    },
+    {
+     "file": "assets/abzu/a1/dead-trunk.l1.glb",
+     "triangles": 40720,
+     "bytes": 428644
+    },
+    {
+     "file": "assets/abzu/a1/dead-trunk.l2.glb",
+     "triangles": 14248,
+     "bytes": 268300
+    },
+    {
+     "file": "assets/abzu/a1/dead-trunk.l3.glb",
+     "triangles": 8136,
+     "bytes": 229024
+    }
+   ],
+   "size": [
+    0,
+    0,
+    0
+   ],
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "height": 0,
+   "source": "dead_tree_trunk",
+   "triangles": 101802,
+   "images": 3,
+   "textureKey": "00cf7bf7656de147ac91dd304b1b596efadba618"
+  },
+  "rock-01": {
+   "kind": "rock",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/rock-01.glb",
+     "triangles": 11000,
+     "bytes": 188624
+    },
+    {
+     "file": "assets/abzu/a1/rock-01.l1.glb",
+     "triangles": 5498,
+     "bytes": 160476
+    },
+    {
+     "file": "assets/abzu/a1/rock-01.l2.glb",
+     "triangles": 1980,
+     "bytes": 136232
+    },
+    {
+     "file": "assets/abzu/a1/rock-01.l3.glb",
+     "triangles": 880,
+     "bytes": 127464
+    }
+   ],
+   "size": [
+    2.238,
+    1.473,
+    3.369
+   ],
+   "origin": [
+    -1.114,
+    -0.657,
+    -1.701
+   ],
+   "height": 1.473,
+   "source": "rock_moss_set_01",
+   "triangles": 11000,
+   "images": 3,
+   "textureKey": "40cea65d8aa4ee73a93b04af19963834d061eee9"
+  },
+  "rock-02": {
+   "kind": "rock",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/rock-02.glb",
+     "triangles": 10996,
+     "bytes": 189468
+    },
+    {
+     "file": "assets/abzu/a1/rock-02.l1.glb",
+     "triangles": 5496,
+     "bytes": 161528
+    },
+    {
+     "file": "assets/abzu/a1/rock-02.l2.glb",
+     "triangles": 1974,
+     "bytes": 136768
+    },
+    {
+     "file": "assets/abzu/a1/rock-02.l3.glb",
+     "triangles": 876,
+     "bytes": 127992
+    }
+   ],
+   "size": [
+    2.655,
+    1.262,
+    3.264
+   ],
+   "origin": [
+    -1.273,
+    -0.466,
+    -1.644
+   ],
+   "height": 1.262,
+   "source": "rock_moss_set_01",
+   "triangles": 10996,
+   "images": 3,
+   "textureKey": "40cea65d8aa4ee73a93b04af19963834d061eee9"
+  },
+  "rock-03": {
+   "kind": "rock",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/rock-03.glb",
+     "triangles": 5000,
+     "bytes": 158596
+    },
+    {
+     "file": "assets/abzu/a1/rock-03.l1.glb",
+     "triangles": 2500,
+     "bytes": 142268
+    },
+    {
+     "file": "assets/abzu/a1/rock-03.l2.glb",
+     "triangles": 900,
+     "bytes": 128736
+    },
+    {
+     "file": "assets/abzu/a1/rock-03.l3.glb",
+     "triangles": 686,
+     "bytes": 126664
+    }
+   ],
+   "size": [
+    2.109,
+    1.1,
+    2.08
+   ],
+   "origin": [
+    -1.018,
+    -0.411,
+    -1.024
+   ],
+   "height": 1.1,
+   "source": "rock_moss_set_01",
+   "triangles": 5000,
+   "images": 3,
+   "textureKey": "40cea65d8aa4ee73a93b04af19963834d061eee9"
+  },
+  "rock-04": {
+   "kind": "rock",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/rock-04.glb",
+     "triangles": 10589,
+     "bytes": 184164
+    },
+    {
+     "file": "assets/abzu/a1/rock-04.l1.glb",
+     "triangles": 5293,
+     "bytes": 158140
+    },
+    {
+     "file": "assets/abzu/a1/rock-04.l2.glb",
+     "triangles": 1906,
+     "bytes": 134992
+    },
+    {
+     "file": "assets/abzu/a1/rock-04.l3.glb",
+     "triangles": 988,
+     "bytes": 127720
+    }
+   ],
+   "size": [
+    2.128,
+    1.768,
+    1.965
+   ],
+   "origin": [
+    -0.95,
+    -0.661,
+    -0.887
+   ],
+   "height": 1.768,
+   "source": "rock_moss_set_01",
+   "triangles": 10589,
+   "images": 3,
+   "textureKey": "40cea65d8aa4ee73a93b04af19963834d061eee9"
+  },
+  "rock-05": {
+   "kind": "rock",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/rock-05.glb",
+     "triangles": 16548,
+     "bytes": 215304
+    },
+    {
+     "file": "assets/abzu/a1/rock-05.l1.glb",
+     "triangles": 8274,
+     "bytes": 174332
+    },
+    {
+     "file": "assets/abzu/a1/rock-05.l2.glb",
+     "triangles": 2978,
+     "bytes": 140900
+    },
+    {
+     "file": "assets/abzu/a1/rock-05.l3.glb",
+     "triangles": 1322,
+     "bytes": 129284
+    }
+   ],
+   "size": [
+    1.817,
+    1.205,
+    2.999
+   ],
+   "origin": [
+    -0.861,
+    -0.573,
+    -1.351
+   ],
+   "height": 1.205,
+   "source": "rock_moss_set_01",
+   "triangles": 16548,
+   "images": 3,
+   "textureKey": "40cea65d8aa4ee73a93b04af19963834d061eee9"
+  },
+  "rock-06": {
+   "kind": "rock",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/rock-06.glb",
+     "triangles": 8994,
+     "bytes": 173624
+    },
+    {
+     "file": "assets/abzu/a1/rock-06.l1.glb",
+     "triangles": 4496,
+     "bytes": 151188
+    },
+    {
+     "file": "assets/abzu/a1/rock-06.l2.glb",
+     "triangles": 1618,
+     "bytes": 132120
+    },
+    {
+     "file": "assets/abzu/a1/rock-06.l3.glb",
+     "triangles": 718,
+     "bytes": 125400
+    }
+   ],
+   "size": [
+    2.126,
+    1.262,
+    2.757
+   ],
+   "origin": [
+    -1.201,
+    -0.528,
+    -1.48
+   ],
+   "height": 1.262,
+   "source": "rock_moss_set_01",
+   "triangles": 8994,
+   "images": 3,
+   "textureKey": "40cea65d8aa4ee73a93b04af19963834d061eee9"
+  },
+  "rock-07": {
+   "kind": "rock",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/rock-07.glb",
+     "triangles": 9826,
+     "bytes": 205960
+    },
+    {
+     "file": "assets/abzu/a1/rock-07.l1.glb",
+     "triangles": 4910,
+     "bytes": 181844
+    },
+    {
+     "file": "assets/abzu/a1/rock-07.l2.glb",
+     "triangles": 1768,
+     "bytes": 161532
+    },
+    {
+     "file": "assets/abzu/a1/rock-07.l3.glb",
+     "triangles": 786,
+     "bytes": 154152
+    }
+   ],
+   "size": [
+    2.493,
+    1.097,
+    1.79
+   ],
+   "origin": [
+    -1.314,
+    -0.47,
+    -0.902
+   ],
+   "height": 1.097,
+   "source": "rock_moss_set_02",
+   "triangles": 9826,
+   "images": 3,
+   "textureKey": "12252219a98a560940359973e83af831abdcfab0"
+  },
+  "rock-08": {
+   "kind": "rock",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/rock-08.glb",
+     "triangles": 8000,
+     "bytes": 196376
+    },
+    {
+     "file": "assets/abzu/a1/rock-08.l1.glb",
+     "triangles": 4000,
+     "bytes": 175664
+    },
+    {
+     "file": "assets/abzu/a1/rock-08.l2.glb",
+     "triangles": 1438,
+     "bytes": 158412
+    },
+    {
+     "file": "assets/abzu/a1/rock-08.l3.glb",
+     "triangles": 1042,
+     "bytes": 155476
+    }
+   ],
+   "size": [
+    1.206,
+    0.529,
+    0.984
+   ],
+   "origin": [
+    -0.535,
+    -0.011,
+    -0.444
+   ],
+   "height": 0.529,
+   "source": "rock_moss_set_02",
+   "triangles": 8000,
+   "images": 3,
+   "textureKey": "12252219a98a560940359973e83af831abdcfab0"
+  },
+  "rock-09": {
+   "kind": "rock",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/rock-09.glb",
+     "triangles": 7894,
+     "bytes": 194580
+    },
+    {
+     "file": "assets/abzu/a1/rock-09.l1.glb",
+     "triangles": 3946,
+     "bytes": 174768
+    },
+    {
+     "file": "assets/abzu/a1/rock-09.l2.glb",
+     "triangles": 1420,
+     "bytes": 158160
+    },
+    {
+     "file": "assets/abzu/a1/rock-09.l3.glb",
+     "triangles": 630,
+     "bytes": 152416
+    }
+   ],
+   "size": [
+    1.629,
+    0.61,
+    1.011
+   ],
+   "origin": [
+    -0.778,
+    -0.038,
+    -0.526
+   ],
+   "height": 0.61,
+   "source": "rock_moss_set_02",
+   "triangles": 7894,
+   "images": 3,
+   "textureKey": "12252219a98a560940359973e83af831abdcfab0"
+  },
+  "rock-10": {
+   "kind": "rock",
+   "lods": [
+    {
+     "file": "assets/abzu/a1/rock-10.glb",
+     "triangles": 8000,
+     "bytes": 195000
+    },
+    {
+     "file": "assets/abzu/a1/rock-10.l1.glb",
+     "triangles": 3998,
+     "bytes": 175172
+    },
+    {
+     "file": "assets/abzu/a1/rock-10.l2.glb",
+     "triangles": 1440,
+     "bytes": 158280
+    },
+    {
+     "file": "assets/abzu/a1/rock-10.l3.glb",
+     "triangles": 640,
+     "bytes": 152560
+    }
+   ],
+   "size": [
+    2.203,
+    0.768,
+    1.552
+   ],
+   "origin": [
+    -1.064,
+    -0.024,
+    -0.785
+   ],
+   "height": 0.768,
+   "source": "rock_moss_set_02",
+   "triangles": 8000,
+   "images": 3,
+   "textureKey": "12252219a98a560940359973e83af831abdcfab0"
+  }
+ },
+ "ground": {
+  "layers": [
+   {
+    "layer": 0,
+    "name": "leaf-litter",
+    "tile": 1.7,
+    "role": "fallen leaves under the ancients",
+    "mean": [
+     0.0848,
+     0.0338,
+     0.014
+    ]
+   },
+   {
+    "layer": 1,
+    "name": "compacted-soil",
+    "tile": 2.1,
+    "role": "trodden soil, path centres",
+    "mean": [
+     0.0749,
+     0.04,
+     0.0189
+    ]
+   },
+   {
+    "layer": 2,
+    "name": "stony-gravel",
+    "tile": 1.9,
+    "role": "stony soil and gravel, slopes",
+    "mean": [
+     0.0666,
+     0.0392,
+     0.0203
+    ]
+   },
+   {
+    "layer": 3,
+    "name": "mossy-earth",
+    "tile": 2.3,
+    "role": "earth mixed with moss and small growth",
+    "mean": [
+     0.0826,
+     0.0456,
+     0.0135
+    ]
+   },
+   {
+    "layer": 4,
+    "name": "dark-wet",
+    "tile": 2.0,
+    "role": "dark damp soil, near the water",
+    "mean": [
+     0.0403,
+     0.0191,
+     0.0092
+    ]
+   },
+   {
+    "layer": 5,
+    "name": "moss-cover",
+    "tile": 2.6,
+    "role": "green cover and moss",
+    "mean": [
+     0.0578,
+     0.0601,
+     0.0042
+    ]
+   }
+  ],
+  "albedo": "assets/abzu/a1/ground-albedo.ktx2",
+  "nrh": "assets/abzu/a1/ground-nrh.ktx2",
+  "note": "layer index is the splat weight channel order used by abzu-a1-ground.js"
+ },
+ "licences": {
+  "polyhaven": "CC0 — Poly Haven (fern, anthurium/pachira/calathea, grasses, shrubs, moss, stumps, dead trunk, rock moss sets)",
+  "irkalla-u2-kit": "CC0 — Poly Haven cliff and mountain scans, already optimised for Irkalla (reused, unmodified)",
+  "ancient-tree-v2": "project asset (assets/شجرة_معمرة_معدلة_v2.glb), do not redistribute separately",
+  "loaded-tree-pack": "project asset (assets/loaded tree pack), do not redistribute separately"
+ }
+}
