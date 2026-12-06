@@ -138,7 +138,8 @@ async function plan(fromM, toM) {
   const ok = new Uint8Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + i * C, z = z0 + j * C;
-    ok[j * nx + i] = A.boatClear(g, x, z, 0) && A.boatClear(g, x, z, Math.PI / 2) && A.boatClear(g, x + 3, z, 0) && A.boatClear(g, x - 3, z, 0) && A.boatClear(g, x, z + 3, Math.PI / 2) && A.boatClear(g, x, z - 3, Math.PI / 2) ? 1 : 0;
+    // a route keeps a hull's length from every shore and deck: the pursuit below cuts its corners
+    ok[j * nx + i] = [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6], [4, 4], [4, -4], [-4, 4], [-4, -4]].every(([dx, dz]) => A.boatClear(g, x + dx, z + dz, 0) && A.boatClear(g, x + dx, z + dz, Math.PI / 2)) ? 1 : 0;
   }
   const cell = ([x, z]) => [Math.round((x - x0) / C), Math.round((z - z0) / C)];
   const [si, sj] = cell(approach(fromM, 10)), [ti, tj] = cell(approach(toM, 22));
@@ -275,7 +276,7 @@ async function plan(fromM, toM) {
             if (unberth) return Math.sin(boat.yaw) * out[0] + Math.cos(boat.yaw) * out[1] >= 0 ? { fw: 1, st: 0 } : { fw: -1, st: 0 };
             if (Math.abs(boat.speed) < .12) still += dt; else still = 0;
             // aground: back off as a player does (the stroke takes a few seconds to turn into a reverse stroke)
-            if (still > 2 && back <= 0) { back = 8; still = 0; }
+            if (still > 2 && back <= 0) { back = 14; still = 0; }
             if (back > 0 && coast <= 0) { back -= dt; return { fw: -1, st: 0 }; }
             while (i < route.length - 1 && Math.hypot(route[i][0] - boat.x, route[i][1] - boat.z) < 14) i++;
             if (!final && i >= route.length - 1 && Math.hypot(route[i][0] - boat.x, route[i][1] - boat.z) < 16) final = true;
