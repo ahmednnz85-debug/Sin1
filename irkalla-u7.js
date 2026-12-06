@@ -3,6 +3,7 @@
   'use strict';
   const HallKit = root.SinGanzirHall || (typeof module==='object' ? require('./irkalla-u7-hall.js') : null);
   const Transit = root.SinGanzirTransit || (typeof module==='object' ? require('./irkalla-u7-transit.js') : null);
+  const Activation = root.SinGanzirActivation || (typeof module==='object' ? require('./irkalla-u8-transit-activation.js') : null);
   const SILL = 0, SILL_Y = .55, ENTRY_W = 7, ENTRY_H = 12, VEST = 8, HALL = 48, HALL_W = 32, HALL_H = 22;
   const PARTITION = VEST + HALL, TRANSIT_W = 16, TRANSIT_D = 14, TRANSIT_H = 14;
   const DAIS_W = 16, DAIS_D = 14, DAIS_H = 2.4, DAIS_FRONT = PARTITION - DAIS_D;
@@ -129,13 +130,18 @@
     const throne = group(platform, 'Throne', 0, DAIS_H, THRONE_Z - DAIS_FRONT);
     const chamber = group(node, 'TransitChamber', 0, DAIS_H, PARTITION);
     chamber.visible = false;
-    let transit = null, transitPending = null, transitRetry = 0;
+    let transit = null, transitPending = null, transitRetry = 0, activation = null;
     function readyTransit() {
       if (!options.loadTransit || disposed) return Promise.resolve();
       if (!transitPending) transitPending = options.loadTransit().then(asset=>{
         if (disposed) { asset.dispose(); return; }
         try { transit = Transit.mount(T,chamber,asset,secretLeaves); }
         catch (error) { asset.dispose(); throw error; }
+        try {
+          activation = Activation?.create(T,transit.anchors,{ active:!!options.transitActive,
+            audio:()=>HallKit.audio?.(), enableClipping:()=>options.enablePortalClipping?.(),
+            onActive:()=>options.onTransitActive?.() }) || null;
+        } catch (error) { console.warn('[Ganzir transit] activation unavailable',error); }
       }).catch(error=>{
         transitPending = null;
         transitRetry = performance.now()+4000;
@@ -328,6 +334,8 @@
     }
     solid.push(shape(0,PARTITION+TRANSIT_D+.28,8.25,.28,DAIS_H,DAIS_H+TRANSIT_H));
     solid.push(...Transit.hitVolumes(shape,DAIS_H,PARTITION));
+    // U8: the ring's opening follows the machine state.
+    const solidSealed = solid.filter(b=>b.gate!=='open'), solidOpen = solid.filter(b=>b.gate!=='sealed');
 
     const violet = new T.PointLight(0xe4a3a0,11.5,17,1.75);
     violet.position.set(0,DAIS_H+2.2,49.6); hall.add(violet);
@@ -400,7 +408,7 @@
       ctx.onEncounterInput?.();
     }
     function frameReveal(camera,safeFollow) {
-      if(revealTime===null) return false;
+      if(revealTime===null) return !!activation?.frame(camera,safeFollow);
       const advance=ramp((revealTime-SHOT_START)/(WALL_DURATION+.35));
       node.localToWorld(shotPosition.set(-1.10+.93*advance,4.68+1.27*advance,32.12+1.65*advance));
       node.localToWorld(shotTarget.set(0,7.10+.31*advance,PARTITION-1.7));
@@ -513,6 +521,7 @@
       lintelLight.visible = railingWarmth.visible;
       if(hall.visible) hallDressing?.tick(dt);
       if (chamber.visible) transit?.tick(dt);
+      if (activation && ctx?.hero) activation.update(dt,ctx,u,h-DAIS_H,v-PARTITION);
     }
     function floorAt(x,z) {
       const [u,v] = toLocal(x,z);
@@ -544,7 +553,7 @@
     function boxes(x,z) {
       const [u,v] = toLocal(x,z);
       if (Math.abs(u)>38 || v < -25 || v > PARTITION+TRANSIT_D+20) return [];
-      return [...solid,...doorBoxes(),...secretBoxes()];
+      return [...(activation?.gateState()==='open'?solidOpen:solidSealed),...doorBoxes(),...secretBoxes()];
     }
     function worldBoxes(x,z) {
       return boxes(x,z).map(b => {
@@ -576,6 +585,7 @@
     }
     function dispose() {
       disposed = true;
+      activation?.dispose();
       transit?.dispose();
       hallDressing?.dispose();
       dust?.dispose();
@@ -590,7 +600,9 @@
       node.removeFromParent();
     }
     return { node, exterior, toLocal, toWorld, ready, readyHall, readyTransit, view, transitFraming, releaseShell, nextFrame, floorAt, ceilingAt, worldBoxes, blocks, dispose,
-      revealActive:()=>revealTime!==null,
+      revealActive:()=>revealTime!==null||!!activation?.active(),
+      restorePose:()=>activation?.restorePose(),
+      transitScene:()=>activation,
       frameReveal,
       toggleSecret() { if (options.developer && revealTime===null) secretTarget = !secretTarget; return secretTarget; },
       resetEntrance() { if (options.developer) { main.reset(); poseDoors(); } },

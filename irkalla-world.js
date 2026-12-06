@@ -1556,13 +1556,21 @@
     let readyState = 'idle', renderer = null, envScene = null, sky = null, shadowCtl = null, valleyLook = null, u4Look = null;
     let retired = !!opts.sealed, outsideReleased = false, loadGanzir = null, ganzirRetry = 0;
     const [sillX,sillY,sillZ] = PLAN.landmarks.palace.entrance;
-    let revealOpen = false;
+    let revealOpen = false, transitActive = false;
     if (retired && !opts.developer) {
-      try { revealOpen=JSON.parse(root.localStorage.getItem(Ganzir.SAVE))?.throneOpen===true; }
+      try { const saved=JSON.parse(root.localStorage.getItem(Ganzir.SAVE)); revealOpen=saved?.throneOpen===true; transitActive=saved?.transitActive===true; }
       catch (_) { /* Older or unavailable saves keep the partition closed. */ }
     }
     const palace = Ganzir.create(T,{ x:sillX,y:sillY,z:sillZ,yaw:PLAN.landmarks.palace.yaw },{
-      parent:rootNode,developer:opts.developer,sealed:retired,revealOpen,retired:()=>retired,
+      parent:rootNode,developer:opts.developer,sealed:retired,revealOpen,transitActive,retired:()=>retired,
+      onTransitActive() {
+        // U8: the machine stays awake on the real save; developer sessions do not write it.
+        if (opts.developer || !retired) return;
+        try {
+          const saved=JSON.parse(root.localStorage.getItem(Ganzir.SAVE)||'{}')||{};
+          root.localStorage.setItem(Ganzir.SAVE,JSON.stringify({ ...saved, sealed:true, throneOpen:true, transitActive:true }));
+        } catch (error) { console.warn('[Ganzir] Unable to save the transit machine',error); }
+      },
       onReveal() {
         if (!retired) return;
         try { root.localStorage.setItem(Ganzir.SAVE,JSON.stringify({ sealed:true, throneOpen:true })); }
@@ -1782,7 +1790,8 @@
       boatSteering: () => driveBoat.steering,
       boatCanDock: () => dockOffer,
       requestBoatDock: () => { dockRequest = true; },
-      restoreBoatPose: () => pose?.restore(),
+      restoreBoatPose: () => { pose?.restore(); palace.restorePose(); },
+      ganzirTransit: () => palace.transitScene(),
       gateActive: () => boat.sailing,                     // Sîn's own movement is locked while sailing
       gateApproach: () => false,
       chapterCinematic: palace.revealActive,

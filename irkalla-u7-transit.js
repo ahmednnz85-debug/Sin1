@@ -18,7 +18,20 @@
     ['Console',[[-3.82,4.95,1.78,1.27,1.07,.28]]]
   ];
   const MACHINE = { z:10.58, width:8.74, y:.40, yaw:Math.PI/2, front:9.66, depth:2.95 };
+  // U8: the energy surface sits on the authored disc (measured z 10.02-10.08,
+  // centre y 3.75, radius ~2.1). Treads climb the plinth to its lower lip.
+  const GATE = { plane:10.0, centreY:3.75, radius:2.12, lane:1.0 };
+  const GATE_TREADS = [
+    { front:8.42, back:8.78, width:2.6, top:.66 },
+    { front:8.78, back:9.36, width:2.2, top:.93 },
+    { front:9.36, back:9.80, width:1.6, top:1.25 },
+    { front:9.80, back:10.95, width:1.3, top:1.58, hidden:true }
+  ];
   function localSupport(x,z) {
+    for(let i=GATE_TREADS.length-1;i>=0;i--){
+      const p=GATE_TREADS[i];
+      if (z>=p.front&&z<p.back&&Math.abs(x)<=p.width/2) return p.top;
+    }
     for(let i=STEPS.length-1;i>=0;i--){
       const p=STEPS[i];
       if (z>=p.front&&z<=p.back&&Math.abs(x)<=p.width/2) return p.top;
@@ -34,7 +47,18 @@
     }
     // The engraved disc stays inert. This slab keeps Sîn and the lens ahead
     // of its volume while leaving circulation down either side of the dais.
-    boxes.push(shape(0,offset+MACHINE.z,MACHINE.width*.49,MACHINE.depth/2,room+MACHINE.y,room+8.4));
+    // U8: the sealed slab stands until the machine is activated. Then two
+    // jambs keep the ring's sides solid and leave the lane through the lower
+    // lip; the stopper behind the surface is reached only during the crossing.
+    const seal=shape(0,offset+MACHINE.z,MACHINE.width*.49,MACHINE.depth/2,room+MACHINE.y,room+8.4);
+    seal.tag='transit gate seal';seal.gate='sealed';boxes.push(seal);
+    const half=MACHINE.width*.49, jamb=(half-GATE.lane)/2;
+    for(const sign of [-1,1]){
+      const b=shape(sign*(GATE.lane+jamb),offset+MACHINE.z,jamb,MACHINE.depth/2,room+MACHINE.y,room+8.4);
+      b.tag='transit gate jamb';b.gate='open';boxes.push(b);
+    }
+    const back=shape(0,offset+GATE.plane+1.05,GATE.lane,.42,room+MACHINE.y,room+8.4);
+    back.tag='transit gate stopper';back.gate='open';boxes.push(back);
     return boxes;
   }
 
@@ -78,7 +102,7 @@
     void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
   `;
   const effectFragment = `
-    uniform float time, style, phase;
+    uniform float time, style, phase, gain;
     varying vec2 vUv;
     float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.54);}
     float noise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 s=f*f*(3.-2.*f);
@@ -113,7 +137,7 @@
         opacity=reflection*reflection*.32;
       }
       vec3 violet=mix(vec3(.45,.058,1.),vec3(1.,.71,1.),white);
-      gl_FragColor=vec4(violet,opacity);
+      gl_FragColor=vec4(violet,opacity*gain);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }
@@ -218,6 +242,14 @@
         p.back-p.front,p.top-prev,0,s*Math.PI/2,wall,3,.25);
     }
 
+    for(const p of GATE_TREADS.filter(p=>!p.hidden)){
+      const i=GATE_TREADS.indexOf(p), prev=GATE_TREADS[i-1]?.top ?? STEPS[STEPS.length-1].top;
+      surface('Transit_Gate_Tread',0,p.top+.004,(p.front+p.back)/2,p.width,p.back-p.front,-Math.PI/2,0,stone,p.width/2,(p.back-p.front)/2);
+      surface('Transit_Gate_Riser',0,(p.top+prev)/2,p.front-.002,p.width,p.top-prev,0,Math.PI,wall,p.width/2,.24);
+      for(const s of [-1,1])surface('Transit_Gate_Flank',s*p.width/2,(p.top+.40)/2,(p.front+p.back)/2,
+        p.back-p.front,p.top-.40,0,s*Math.PI/2,wall,(p.back-p.front)/2,.3);
+    }
+
     function addBatch(geo,material,matrices,name){
       const mesh=new T.InstancedMesh(geo,material,matrices.length);
       mesh.name=name;matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));
@@ -267,14 +299,14 @@
     const effectPlane=geometry(new T.PlaneGeometry(1,1));
     function fx(name,style,phase,x,y,z,w,h,ry=0){
       const material=new T.ShaderMaterial({name,vertexShader:effectVertex,fragmentShader:effectFragment,
-        uniforms:{time,style:{value:style},phase:{value:phase}},side:T.DoubleSide,transparent:true,
+        uniforms:{time,style:{value:style},phase:{value:phase},gain:{value:1}},side:T.DoubleSide,transparent:true,
         blending:T.AdditiveBlending,depthWrite:false});
       mats.add(material);
       const mesh=new T.Mesh(effectPlane,material);
       mesh.position.set(x,y,z);mesh.scale.set(w,h,1);mesh.rotation.y=ry;room.add(mesh);
       return mesh;
     }
-    fx('Transit animated portal filaments',0,0,0,3.92,MACHINE.front,6.26,6.26);
+    const filaments=fx('Transit animated portal filaments',0,0,0,3.92,MACHINE.front,6.26,6.26);
     PIECES.find(([name])=>name==='Brazier')[1].forEach(([x,z,,h],i)=>{
       const y=localSupport(x,z)+h+.58;
       fx('Transit brazier flame',1,i*3,x,y,z,1.28,1.32,.04);
@@ -291,8 +323,36 @@
     fill.position.set(.9,6.7,3.35);room.add(fill);
     const bounce=new T.PointLight(0x7c8eff,4.8,15,1.5);
     bounce.position.set(-4.4,4,9.7);room.add(bounce);
+    // U8 activation hooks: per-gem materials so the altar and the four
+    // obelisk crystals pulse separately (four meshes replace one batch).
+    const gems={altar:null,obelisks:[]};
+    for(const mesh of [...instances]){
+      if(mesh.material.name!=='Amethyst_Gem_Emissive')continue;
+      mesh.geometry.computeBoundingBox();
+      const list=[];
+      for(let i=0;i<mesh.count;i++){
+        const m=new T.Matrix4();mesh.getMatrixAt(i,m);
+        const material=mesh.material.clone();mats.add(material);
+        material.emissiveIntensity=.82;
+        const single=new T.Mesh(mesh.geometry,material);single.name=mesh.name+'_Gem'+i;
+        single.matrixAutoUpdate=false;single.matrix.copy(m);room.add(single);
+        const box=mesh.geometry.boundingBox.clone().applyMatrix4(m), c=box.getCenter(new T.Vector3());
+        list.push({mesh:single,material,box,tip:new T.Vector3(c.x,box.max.y,c.z),centre:c});
+      }
+      mesh.removeFromParent();mesh.dispose();instances.splice(instances.indexOf(mesh),1);
+      if(mesh.name==='U7_Transit_Console')gems.altar=list[0];
+      else gems.obelisks.push(...list);
+    }
+    const consolePlacement=PIECES.find(([name])=>name==='Console')[1][0];
+    let surge=1;
+    const anchors={ gems, gate:{...GATE,centre:new T.Vector3(0,GATE.centreY,GATE.plane)},
+      medallion:new T.Vector3(0,.028,3.95), consoleYaw:consolePlacement[5]||0,
+      consoleDepth:consolePlacement[4], room, ornaments, lights:{purple,fill,bounce},
+      filaments:filaments.material.uniforms.gain, sheen:violetFloor.material.uniforms.gain,
+      setSurge(v){surge=v;}, geometry, material:m=>{mats.add(m);return m;} };
     return {
-      tick(dt) { time.value+=Math.min(dt,.05); },
+      anchors,
+      tick(dt) { time.value+=Math.min(dt,.05)*surge; },
       dispose() {
         room.removeFromParent();linings.forEach(lining=>lining.removeFromParent());instances.forEach(m=>m.dispose());
         geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());asset.dispose();
@@ -300,7 +360,7 @@
     };
   }
 
-  const api={load,mount,localSupport,hitVolumes};
+  const api={load,mount,localSupport,hitVolumes,GATE,GATE_TREADS,MACHINE};
   root.SinGanzirTransit=api;
   if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

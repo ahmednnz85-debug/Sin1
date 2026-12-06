@@ -347,6 +347,6 @@
     return ()=>{try{air.stop();roll.stop();}catch(_){}};
   }
 
-  root.SinGanzirHall=Object.freeze({load,mount,dust,primeSound,armSound,stoneSound,RAILS,RAIL_X,RAIL_DEPTH,RAIL_HEIGHT});
+  root.SinGanzirHall=Object.freeze({load,mount,dust,primeSound,armSound,stoneSound,audio:()=>{primeSound();return audio;},RAILS,RAIL_X,RAIL_DEPTH,RAIL_HEIGHT});
   if(typeof module==='object'&&module.exports) module.exports=root.SinGanzirHall;
 })(typeof window!=='undefined'?window:globalThis);
