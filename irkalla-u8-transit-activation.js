@@ -16,7 +16,7 @@
     fade:[4.9,6.0], lift:6.15, liftFor:.75, back:[6.2,7.6]
   });
   const ARRIVE = CUE.main+CUE.mainGrow;
-  const TRIGGER = 2.3, STANCE = .74, SAFE = .98, SIDE = .12, LEAN = .12;
+  const TRIGGER = 2.3, STANCE = 1.02, SAFE = 1.26, SIDE = .14, LEAN = .34;
   const PALM_SKIN = .022, NODE_Y = 2.2, CROSS_SPEED = .6, CROSS_DEPTH = .5;
   const BEYOND_HOLD = 1.4;   // s of full black before the next chapter takes over (the water sound has gone)
   const STEADY = { surge:1.5, ornaments:.32, purple:13.6, filaments:1.35, sheen:1.4, altar:1.3, obelisk:1.25, hum:.05 };
@@ -214,7 +214,8 @@
       const map=root.SinHero?.resolveRig?.(hero); const by=n=>hero.getObjectByName(n);
       if(!map?.left?.upperarm) return null;
       rig={hero,up:map.left.upperarm,low:map.left.lowerarm,hand:map.left.hand,mid:map.left.palm||map.left.hand,
-        index:by('index_01_l'),pinky:by('pinky_01_l'),spine:by('spine_02')};
+        index:by('index_01_l'),pinky:by('pinky_01_l'),spine:by('spine_02'),spine1:by('spine_01'),
+        clav:by('clavicle_l')||by('shoulder_l')};
       return rig;
     }
     const v1=new T.Vector3(),v2=new T.Vector3(),v3=new T.Vector3(),v4=new T.Vector3(),v5=new T.Vector3();
@@ -239,10 +240,16 @@
     function pose(hero,w){
       const r=rigOf(hero); if(!r||w<=.001) return;
       hero.updateMatrixWorld(true);
-      saved=[r.spine,r.up,r.low,r.hand].filter(Boolean).map(b=>[b,b.quaternion.clone()]);
+      saved=[r.spine1,r.spine,r.clav,r.up,r.low,r.hand].filter(Boolean).map(b=>[b,b.quaternion.clone()]);
       const fW=room.localToWorld(v4.copy(F)).sub(room.localToWorld(v5.set(0,0,0))).normalize().clone();
       const lW=new T.Vector3(0,1,0).cross(fW).normalize();          // hero's left
+      if(r.spine1){ r.spine1.getWorldQuaternion(q1); q2.setFromAxisAngle(lW,LEAN*.45*w).multiply(q1); setWorldQ(r.spine1,q2); }
       if(r.spine){ r.spine.getWorldQuaternion(q1); q2.setFromAxisAngle(lW,LEAN*w).multiply(q1); setWorldQ(r.spine,q2); }
+      if(r.clav){
+        const cp=r.clav.getWorldPosition(new T.Vector3()), sp=r.up.getWorldPosition(new T.Vector3());
+        const aim=room.localToWorld(contact.clone()).sub(cp); aim.y+=.06;
+        swing(r.clav,sp.sub(cp),aim,w*.5);
+      }
       // desired hand orientation: palm down (slightly forward), fingers forward and a little outward
       const n0=new T.Vector3(),f0=new T.Vector3(); palmFrame(r,n0,f0); f0.addScaledVector(n0,-f0.dot(n0)).normalize();
       const n1=new T.Vector3(0,-1,0).addScaledVector(fW,.15).normalize();
@@ -255,11 +262,11 @@
       const offset=mid.sub(hp).multiplyScalar(.48).applyQuaternion(dq);
       const C=room.localToWorld(contact.clone());
       const wrist=C.addScaledVector(n1,-PALM_SKIN).sub(offset);
-      // two bones, elbow biased down and out
+      // two bones, elbow biased up and out so the forearm clears the altar lip
       const a=r.up.getWorldPosition(new T.Vector3()), b=r.low.getWorldPosition(new T.Vector3()), c=r.hand.getWorldPosition(new T.Vector3());
       const u=b.clone().sub(a), L1=u.length(), L2=c.distanceTo(b);
       const axis=wrist.clone().sub(a), len=clamp(axis.length(),Math.abs(L1-L2)+.002,L1+L2-.003); axis.normalize();
-      const pole=new T.Vector3(0,-.65,0).addScaledVector(lW,.55).addScaledVector(fW,-.15);
+      const pole=new T.Vector3(0,.55,0).addScaledVector(lW,.7).addScaledVector(fW,-.3);
       const across=pole.addScaledVector(axis,-pole.dot(axis)).normalize();
       const along=(L1*L1-L2*L2+len*len)/(2*len);
       const elbow=a.clone().addScaledVector(axis,along).addScaledVector(across,Math.sqrt(Math.max(0,L1*L1-along*along)));
@@ -390,7 +397,7 @@
         const d=Math.hypot(stance.x-x,stance.z-z), step=Math.min(d,speed*dt);
         const dir=new T.Vector3(stance.x-x,0,stance.z-z).normalize();
         if(d>.004) placeHero(hero,new T.Vector3(x+dir.x*step,y,z+dir.z*step));
-        const end=worldYaw(F), walkYaw=d>.05?worldYaw(dir):end;
+        const end=worldYaw(new T.Vector3(contact.x-stance.x,0,contact.z-stance.z)), walkYaw=d>.05?worldYaw(dir):end;
         const want=Math.atan2(Math.sin(end-walkYaw),Math.cos(end-walkYaw))*(1-clamp((d-.05)/.4,0,1))+walkYaw;
         const cur=hero.rotation.y, turn=Math.atan2(Math.sin(want-cur),Math.cos(want-cur));
         ctx.setFacing?.(cur+turn*(1-Math.exp(-dt*9)));
