@@ -403,7 +403,7 @@ async function plan(fromM, toM) {
         const g = window.SinDevHub.game(), f = window.PalaceInterior.r3Frame(), h = g.hero().position, st = window.PalaceInterior.abzu();
         const x = h.x - f.portalX, y = h.y - f.floorY, z = h.z - f.front;
         return { at: [+x.toFixed(2), +y.toFixed(2), +z.toFixed(2)], facing: +g.hero().rotation.y.toFixed(3), blocked: st.blockedAt(x, z, y), gate: st.stats.gate,
-          irkalla: !!window.PalaceInterior.irkalla(), scene: g.scene.children.map(c => c.name || c.type),
+          irkalla: !!window.PalaceInterior.irkalla(), scene: g.scene.children.map(c => c.name || c.type), camera: (() => { const d = new THREE.Vector3(); g.camera.getWorldDirection(d); return { pitchDeg: +(Math.asin(-d.y) * 180 / Math.PI).toFixed(1), heading: +Math.atan2(d.x, d.z).toFixed(3) }; })(),
           save: JSON.parse(localStorage.getItem(window.SinAbzu.SAVE) || 'null') };
       });
       r.afterA1 = await info(page, 'abzu-after-a1');
@@ -425,7 +425,7 @@ async function plan(fromM, toM) {
       r.resumeEarlierChapterRequests = requests.filter(u => /assets\/(irkalla\/(?!u7\/transit-machine|boat)|r3|u1|palace|outdoor)/i.test(u)).slice(0, 20);
       await page.screenshot({ path: path.join(OUT, 'transition-3-continue.jpg'), type: 'jpeg', quality: 86 });
       r.errors = log.errors; r.console = log.console.slice(0, 40); save();
-      console.log('transition', JSON.stringify({ crossedByControls: r.crossedByControls, seconds: r.seconds, uncovered: r.uncoveredBeforeAbzu, arrival: r.arrival?.at, blocked: r.arrival?.blocked,
+      console.log('transition', JSON.stringify({ crossedByControls: r.crossedByControls, seconds: r.seconds, uncovered: r.uncoveredBeforeAbzu, arrival: r.arrival?.at, blocked: r.arrival?.blocked, camera: r.arrival?.camera,
         save: r.arrival?.save, reload: r.reloadLabel, resume: r.resume, memory: r.memory, errors: log.errors.length }));
       await ctx.close();
     }

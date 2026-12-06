@@ -350,7 +350,8 @@
     }
 
     const spawns = {
-      A1: [0, 4.4, 244.0, Math.PI], A2: [0, DECK, 163, Math.PI], A3: [-146, 1.0, 100, -Math.PI / 2],
+      // A1: the ring 6 m behind Sîn, the follow camera's arm clear in front of the gate (no rise over it)
+      A1: [0, 4.4, 242.6, Math.PI], A2: [0, DECK, 163, Math.PI], A3: [-146, 1.0, 100, -Math.PI / 2],
       A4: [28, 1.0, -10, -Math.PI / 2], A5: [195, 2.1, -50, Math.PI], A6: [-160, 2.0, -96, -Math.PI / 2], A7: [0, 6.0, -205, Math.PI]
     };
     // where Sîn stands when the boat waits at a mooring (the Abzu checkpoint)
