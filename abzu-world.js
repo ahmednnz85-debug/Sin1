@@ -714,6 +714,114 @@
     }
     return { h, paint, reserved, wet, walk, zone, nx: NX, nz: NZ, cell: WORLD.cell };
   }
+
+  // A1 art direction. All coordinates below are the design package's metre frame.
+  // The plan is independent of rendering/LOD, and never edits h/walk/zone/reserved.
+  const A1_FOREST = Object.freeze({
+    seed: 0xA1B2026,
+    heroAnchors: [[109, 831], [182, 884]],
+    groves: [[110, 819], [95, 851], [126, 907], [177, 896], [210, 845], [167, 805]],
+    materialNames: ['خامه1.PNG', 'خامه2.PNG', 'خامه3.PNG', 'خامه4.PNG', 'خامه5.PNG', 'خامه6.PNG'],
+    tileMetres: [3.2, 3.0, 3.5, 3.0, 3.2, 2.6]
+  });
+  const a1Envelope = REGIONS.A1.envelope, a1Bounds = polyBox(a1Envelope);
+  function a1Masks(g, x, z) {
+    if (x < a1Bounds[0] || x > a1Bounds[1] || z < a1Bounds[2] || z > a1Bounds[3] ||
+        !inPoly(a1Envelope, x, z)) return null;
+    const k = nodeOf(x, z);
+    if (g.zone[k] !== REGIONS.A1.index) return null;
+    const edge = polyEdge(a1Envelope, x, z);
+    const path = polyNearest(REGIONS.A1.path, x, z).d;
+    const clearing = Math.min(...REGIONS.A1.clearings.map(c => boxSD(obb(c.x, c.z, c.w / 2, c.d / 2, 0), x, z)));
+    const shore = g.wet[k], slope = slopeGrid(g, x, z);
+    const moisture = 1 - sstep(4, 34, shore);
+    const grove = Math.max(...A1_FOREST.groves.map(([u,v]) => 1 - sstep(5, 26, Math.hypot(x-(u-OX), z-(v-OZ)))));
+    const shade = clamp(grove * .82 + fbm(x / 18, z / 18, 2) * .18, 0, 1);
+    return { k, edge, path, clearing, shore, slope, moisture, grove, shade,
+      height: sampleGrid(g, x, z), reserved: !!g.reserved[k], paint: g.paint[k] };
+  }
+  function forestGroundWeights(g, x, z, out = new Float32Array(7)) {
+    out.fill(0);
+    const m = a1Masks(g, x, z);
+    if (!m || m.paint === PAINT.paving || m.height < -.2) return out;
+    const trail = Math.max(m.paint === PAINT.dirt ? .88 : 0, 1 - sstep(3.5, 8, m.path));
+    const open = 1 - sstep(-1, 5, m.clearing);
+    const stone = Math.max(m.paint === PAINT.rock ? .8 : 0, sstep(.25, .68, m.slope));
+    const moss = clamp((.25 + m.moisture * .45 + m.shade * .25) * (1 - trail) * (1 - open * .8), 0, 1);
+    const n = fbm(x / 13, z / 13, 3);
+    out[0] = (.15 + m.shade * .85) * (1 - trail) * (1 - stone); // litter
+    out[1] = .08 + trail * 2.8 + open * 1.5;                     // compact path
+    out[2] = .08 + stone * 2.4 + trail * .18;                   // gravel
+    out[3] = .15 + moss * (.6 + n);                             // mixed soil
+    out[4] = .08 + m.moisture * (1 - trail * .7) * 1.4;          // damp soil
+    out[5] = .05 + moss * moss * 1.8 * (1 - stone * .75);        // green cover
+    const sum = out[0]+out[1]+out[2]+out[3]+out[4]+out[5];
+    for (let i=0;i<6;i++) out[i] /= sum;
+    out[6] = sstep(0, 4, m.edge);
+    return out;
+  }
+  function planA1Forest(g) {
+    const r = rng(A1_FOREST.seed), placed = [], trees = [];
+    // A footprint must be clear at the centre and around its edge; the visual
+    // pass never changes the path, water mask, existing relief or architecture.
+    function eligible(x,z,kind,radius) {
+      const m = a1Masks(g,x,z);
+      if (!m || m.reserved || m.paint === PAINT.paving || m.paint === PAINT.clearing ||
+          m.paint === PAINT.dirt || m.edge < radius + 1 || m.clearing < radius + 1 ||
+          m.path < 4 + radius + 1 || m.height < .35) return null;
+      if (kind === 'reed') { if (m.shore > 8 || m.shore < 1 || m.slope > .35) return null; }
+      else if (m.shore < radius + 1 || m.slope > (kind === 'cliff' ? .9 : kind === 'rock' ? .58 : .42)) return null;
+      for (let i=0;i<8;i++) {
+        const a=i*Math.PI/4, q=a1Masks(g,x+radius*Math.cos(a),z+radius*Math.sin(a));
+        if (!q || q.reserved || q.paint===PAINT.paving || q.paint===PAINT.dirt || q.paint===PAINT.clearing || q.shore < .2) return null;
+      }
+      return m;
+    }
+    function add(kind,x,z,radius,height,variant) {
+      const m=eligible(x,z,kind,radius); if (!m) return false;
+      const structural = kind==='hero'||kind==='tree'||kind==='rock'||kind==='log'||kind==='cliff';
+      if (structural && placed.some(p=>p.structural && Math.hypot(p.x-x,p.z-z)<p.radius+radius+1.2)) return false;
+      if (!structural && trees.some(p=>Math.hypot(p.x-x,p.z-z)<p.radius*.65)) return false;
+      if (!structural && placed.some(p=>p.kind===kind && Math.hypot(p.x-x,p.z-z)<radius*1.5)) return false;
+      const item={kind,x,z,y:m.height,yaw:r()*Math.PI*2,height,variant,radius,structural};
+      placed.push(item); if(kind==='hero'||kind==='tree')trees.push(item); return true;
+    }
+    // Search around two authored landmarks instead of drawing hero locations randomly.
+    for (let n=0;n<A1_FOREST.heroAnchors.length;n++){
+      const [ax,az]=loc(A1_FOREST.heroAnchors[n]); let done=false;
+      for(let ring=0;ring<=16&&!done;ring+=2) for(let k=0;k<(ring?16:1)&&!done;k++){
+        const a=k*Math.PI/8; done=add('hero',ax+ring*Math.cos(a),az+ring*Math.sin(a),3.4,18+n*2,n);
+      }
+    }
+    // Bounded groves with reproducible blue-noise spacing; do not scatter globally.
+    for(let n=0;n<A1_FOREST.groves.length;n++){
+      const [cx,cz]=loc(A1_FOREST.groves[n]);
+      let count=0;
+      for(let k=0;k<100&&count<5;k++){
+        const a=r()*Math.PI*2,d=Math.sqrt(r())*20,x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d;
+        if(add('tree',x,z,2.6,7+r()*3.4,(n+k)%3))count++;
+      }
+    }
+    // Understory grows around the grove margins and root zones, not on the walk line.
+    for(const t of trees){
+      for(let k=0;k<12;k++){
+        const a=r()*Math.PI*2,d=t.radius+1+r()*4.5,x=t.x+Math.cos(a)*d,z=t.z+Math.sin(a)*d;
+        const m=a1Masks(g,x,z); if(!m)continue;
+        const kind=k%4===0?'shrub':k%3===0?'broadleaf':'fern';
+        add(kind,x,z,.55,.45+r()*.55,k%4);
+      }
+    }
+    for(let k=0;k<420;k++){
+      const x=lerp(a1Bounds[0],a1Bounds[1],r()),z=lerp(a1Bounds[2],a1Bounds[3],r()),m=a1Masks(g,x,z);
+      if(!m)continue;
+      if(m.shore>=1&&m.shore<=8){add('reed',x,z,.6,.65+r()*.65,k%2);continue;}
+      if(m.grove>.2&&m.slope<.38) add(k%5===0?'moss':'grass',x,z,.35,.16+r()*.28,k%4);
+      if(k%19===0&&m.slope>.22) add('rock',x,z,1.0,1+r()*.65,k%6);
+      if(k%53===0&&m.grove>.35) add('log',x,z,1.6,.65+r()*.25,k%3);
+    }
+    return placed;
+  }
+
   const sampleGrid = (g, x, z) => sampleArray(g.h, x, z);
   function slopeGrid(g, x, z) {
     const e = g.cell;
@@ -1340,7 +1448,7 @@
 
   const api = { SAVE, WORLD, AREA, PLAN, LAYOUT, REGIONS, DOCKS, TRAIL, WATER, GATE, GATE_FRAME, BAND, ZONE, PAINT, BOAT, MAX_SLOPE, MAX_STEP, WADE, LEDGE, DECK, HEAD,
     NAMES, LOCKS, loadRelief, buildGrid, sampleGrid, slopeGrid, surfaceAt, ceilingAt, blocked, boatClear, berthPosition, inPoly, nodeOf, walkable,
-    readSave, writeSave, mount, active: null };
+    A1_FOREST, a1Masks, forestGroundWeights, planA1Forest, readSave, writeSave, mount, active: null };
   root.SinAbzu = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
