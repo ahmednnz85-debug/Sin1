@@ -133,6 +133,15 @@ const ROUTES = [
 let gridCache = null;
 async function grid() { if (!gridCache) gridCache = await A.buildGrid(() => Promise.resolve()); return gridCache; }
 function approach(m, d) { return [m.tip[0] + Math.sin(m.yaw) * d, m.tip[1] + Math.cos(m.yaw) * d]; }
+// the plain link as a player opens it: the developer hub's entry screen (while the hub is on) → «بدء اللعبة» →
+// the game's own main menu with its «continue» button
+async function toMenu(page) {
+  const sel = '#ganzir-resume:not([hidden]), #sin-dev-gate [data-act="play"], [data-act="play"]';
+  await page.waitForSelector(sel, { timeout: 300000 });
+  const play = await page.$('[data-act="play"]');
+  if (play && await play.isVisible()) await play.click();
+  await page.waitForSelector('#ganzir-resume:not([hidden])', { timeout: 300000 });
+}
 async function plan(fromM, toM) {
   const g = await grid(), C = 4, x0 = -300, z0 = -400, nx = 151, nz = 201;
   const ok = new Uint8Array(nx * nz);
@@ -331,7 +340,7 @@ async function plan(fromM, toM) {
         localStorage.removeItem('sin:abzu-world:v1');
       });
       await page.goto(BASE, { waitUntil: 'load' });
-      await page.waitForSelector('#ganzir-resume:not([hidden])', { timeout: 300000 });
+      await toMenu(page);
       r.menuLabel = await page.textContent('#ganzir-resume');
       await page.click('#ganzir-resume');
       await page.waitForFunction(() => window.PalaceInterior?.irkalla?.()?.state?.() === 'ready' && window.PalaceInterior.state() === 'R3', null, { timeout: 900000 });
@@ -404,7 +413,7 @@ async function plan(fromM, toM) {
       const requests = [];
       page.on('request', q => requests.push(decodeURIComponent(q.url()).replace(/^https?:\/\/[^/]+\//, '')));
       await page.reload({ waitUntil: 'load' });
-      await page.waitForSelector('#ganzir-resume:not([hidden])', { timeout: 300000 });
+      await toMenu(page);
       r.reloadLabel = (await page.textContent('#ganzir-resume')).trim();
       await page.click('#ganzir-resume');
       await page.waitForFunction(() => window.PalaceInterior?.abzu?.()?.state?.() === 'ready' && window.PalaceInterior.state() === 'R3', null, { timeout: 900000 });
