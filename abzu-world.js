@@ -990,23 +990,30 @@
     const NATURE = [];
     function buildNature() {
       const r = rng(20261206), palms = [], trees = [], bushes = [], rocks = [];
+      const a1env = REGIONS.A1 && REGIONS.A1.envelope || [];
+      let a1cx = 0, a1cz = 0;
+      for (const p of a1env) { a1cx += p[0]; a1cz += p[1]; }
+      if (a1env.length) { a1cx /= a1env.length; a1cz /= a1env.length; }
+      const nearA1 = (x, z) => a1env.length > 0 && Math.hypot(x - a1cx, z - a1cz) < 260;
       const nodeAt = (x, z) => Math.round((z - WORLD.minZ) / WORLD.cell) * NX + Math.round((x - WORLD.minX) / WORLD.cell);
-      const ok = (x, z, k) => !grid.reserved[k] && grid.zone[k] !== ZONE.water && grid.zone[k] !== ZONE.trail && grid.paint[k] !== PAINT.rock && grid.h[k] > 1.1;
+      const ok = (x, z, k) => !grid.reserved[k] && grid.zone[k] !== ZONE.water && grid.zone[k] !== ZONE.trail && grid.zone[k] !== 1 && grid.paint[k] !== PAINT.rock && grid.h[k] > 1.1;
       const W = WORLD.maxX - WORLD.minX, D = WORLD.maxZ - WORLD.minZ;
       for (let t = 0; t < 60000 && palms.length + trees.length < 1150; t++) {
         const x = WORLD.minX + 8 + r() * (W - 16), z = WORLD.minZ + 8 + r() * (D - 16), k = nodeAt(x, z), h = grid.h[k];
         if (!ok(x, z, k) || slopeGrid(grid, x, z) > .42) continue;
         const zn = grid.zone[k], barrier = zn === ZONE.barrier, key = barrier ? null : KEYS[zn - 1], shore = grid.wet[k];
+        if (barrier && nearA1(x, z)) continue;
         const wantPalm = barrier ? h < 14 && shore < 30 : key === 'A3' || key === 'A4' || key === 'A5' || (shore < 26 && key !== 'A6');
         const dens = barrier ? .1 : key === 'A6' ? .6 : key === 'A7' ? .3 : wantPalm ? .5 : .3;
         if (r() > dens) continue;
         const list = wantPalm ? palms : trees;
         if (list.some(p => Math.hypot(p[0] - x, p[2] - z) < (wantPalm ? 5 : 6))) continue;
         list.push([x, h, z, r(), r(), barrier]);
-        if (r() < .5) bushes.push([x + (r() - .5) * 6, z + (r() - .5) * 6, r()]);
+        if (r() < .5) { const bx = x + (r() - .5) * 6, bz = z + (r() - .5) * 6; if (!(barrier && nearA1(bx, bz))) bushes.push([bx, bz, r()]); }
       }
       for (let t = 0; t < 12000 && rocks.length < 460; t++) {
         const x = WORLD.minX + 8 + r() * (W - 16), z = WORLD.minZ + 8 + r() * (D - 16), k = nodeAt(x, z);
+        if (nearA1(x, z)) continue;
         if (!ok(x, z, k) && !(grid.zone[k] === ZONE.barrier && grid.paint[k] === PAINT.rock && !grid.reserved[k])) continue;
         const s = slopeGrid(grid, x, z);
         if (r() > .12 + s) continue;
@@ -1040,6 +1047,88 @@
       grid.nature = new Map();
       for (const c of NATURE) { const key = hashKey(c.cx, c.cz); let list = grid.nature.get(key); if (!list) grid.nature.set(key, list = []); list.push(c); }
       stats.palms = palms.length; stats.trees = trees.length; stats.rocks = rocks.length;
+    }
+
+    // ------------------------------------------------------------------ A1: the forest and its floor
+    // The arrival mooring is the wood it is in the plan: two ancients at their hand-picked marks, a medium-tree
+    // core, understorey, floor cover, climbers on the stone, reeds at the bank and the U2 cliffs of the ridge,
+    // over six blended forest-floor layers. Placement is artist-directed and seeded (abzu-a1-forest.js), the
+    // ground is one shader with two splat maps and a 2D array of the six textures (abzu-a1-ground.js).
+    let a1 = null, groundMat = null;
+    const A1_KIT = [
+      ['mountainside', 'assets/irkalla/u2/kit/mountainside.glb'],
+      ['namaqualand_cliff_01', 'assets/irkalla/u2/kit/namaqualand_cliff_01.glb'],
+      ['namaqualand_cliff_02', 'assets/irkalla/u2/kit/namaqualand_cliff_02.glb'],
+      ['rock_face_01', 'assets/irkalla/u2/kit/rock_face_01.glb'],
+      ['rock_face_02', 'assets/irkalla/u2/kit/rock_face_02.glb']
+    ];
+    async function buildA1(loader, asset, ktx) {
+      if (!root.SinAbzuA1Forest || !root.SinAbzuA1Ground) return;
+      const t0 = performance.now();
+      const mooring = PLAN.moorings.find(m => m.id === 'M1');
+      const ctx = { grid, world: WORLD, region: REGIONS.A1, cell: WORLD.cell,
+        berth: mooring ? [mooring.tip[0], mooring.tip[1], 26] : null };
+      const forestLayout = root.SinAbzuA1Forest.layout(ctx);
+      // the floor: six textures in two KTX2 arrays + the splat maps derived from the stage grid and the canopy
+      let albedo = null, nrh = null, meta = null;
+      try {
+        meta = await (await fetch(asset('assets/abzu/a1/manifest.json'))).json();
+        albedo = await ktx.loadAsync(asset('assets/abzu/a1/ground-albedo.ktx2'));
+        nrh = await ktx.loadAsync(asset('assets/abzu/a1/ground-nrh.ktx2'));
+      } catch (error) { console.warn('[Abzu A1 ground]', error); }
+      if (albedo) {
+        owned.textures.add(albedo); if (nrh) owned.textures.add(nrh);
+        const canopy = root.SinAbzuA1Forest.canopyField(forestLayout, grid, WORLD);
+        const splats = root.SinAbzuA1Ground.splatMaps(grid, WORLD, { canopy, paths: [{ pts: REGIONS.A1.path, width: 8 }] });
+        groundMat = root.SinAbzuA1Ground.create(T, { albedo, nrh, splats, world: WORLD, cell: WORLD.cell, renderer, far: 380,
+          means: (meta && meta.ground && meta.ground.layers || []).map(l => l.mean) });
+        MAT.terrain = groundMat;
+      }
+      // the cliffs: the shared Irkalla U2 kit, LOD0-3, measured here (KHR_mesh_quantization makes manifest bounds lie)
+      const kit = new Map();
+      for (const [id, file] of A1_KIT) {
+        try {
+          const gltf = await loader.loadAsync(asset(file));
+          gltf.scene.updateMatrixWorld(true);
+          const lods = [];
+          for (let n = 0; n < 4; n++) {
+            let node = null;
+            const re = new RegExp('_LOD' + n + '$');
+            gltf.scene.traverse(o => { if (!node && o.isMesh && re.test(o.name)) node = o; });
+            if (!node) continue;
+            const mat = Array.isArray(node.material) ? node.material[0] : node.material;
+            // Abzu's own material: a shade deeper and a touch rougher than Irkalla's, never editing the source
+            if (!mat.userData.abzuA1) {
+              mat.userData.abzuA1 = true;
+              mat.color = mat.color ? mat.color.clone().multiplyScalar(.9).multiply(new T.Color(0xb6ac97)) : mat.color;
+              mat.roughness = Math.min(1, (mat.roughness === undefined ? 1 : mat.roughness) * 1.05);
+              mat.side = T.FrontSide;
+            }
+            const box = new T.Box3().setFromObject(node), size = box.getSize(new T.Vector3());
+            owned.geometries.add(node.geometry); owned.materials.add(mat);
+            for (const v of Object.values(mat)) if (v && v.isTexture) owned.textures.add(v);
+            lods.push({ geometry: node.geometry, material: mat, height: Math.max(.4, size.y) });
+          }
+          if (lods.length) kit.set(id, lods);
+        } catch (error) { console.warn('[Abzu A1 cliff]', id, error); }
+      }
+      root.SinAbzuA1Forest.WIND.dir.value = new T.Vector2(.82, .57);
+      a1 = await root.SinAbzuA1Forest.build({ stage, layout: forestLayout, loader, assetUrl: asset, group: groups.nature, renderer,
+        bounds: { x0: WORLD.minX, z0: WORLD.minZ }, kitMeshes: kit, radius: 120 });
+      if (disposed) { a1.dispose(); a1 = null; return; }
+      a1.setWindDir(new T.Vector2(.82, .57));
+      let a1c = REGIONS.A1.centre;
+      if (!a1c && REGIONS.A1.envelope) {
+        let sx = 0, sz = 0;
+        for (const p of REGIONS.A1.envelope) { sx += p[0]; sz += p[1]; }
+        a1c = [sx / REGIONS.A1.envelope.length, sz / REGIONS.A1.envelope.length];
+      }
+      a1.update([(a1c && a1c[0]) || 0, (a1c && a1c[1]) || 0], 0);
+      root.__abzuA1 = a1;
+      stage.addNature(a1.colliders());
+      stats.a1 = { instances: a1.layout.counts, cliffs: a1.layout.cliffs.length, climbOnStone: a1.layout.climbOnStone,
+        meshes: a1.stats.meshes, ground: !!albedo, kit: [...kit.keys()], ms: Math.round(performance.now() - t0) };
+      stats.trees = (stats.trees || 0) + (a1.layout.counts.canopy || 0);
     }
     const fallTime = { value: 0 };
     function buildFalls() {
@@ -1168,6 +1257,18 @@
       budget: Object.freeze({ geometryBytes: 64 * 1024 * 1024, lod0: 24, memoryCapMB: 650 }), cost: stats,
       toStage, toLocal, local: (x, y, z) => [x, y, z],
       grid: () => grid,
+      addNature(list) {
+        if (!grid || !list) return 0;
+        if (!grid.nature) grid.nature = new Map();
+        for (const c of list) {
+          const box = obb(c.x, c.z, c.r, c.r, 0, c.y0, c.y1, c.tag || 'nature');
+          box.cam = false;
+          NATURE.push(box);
+          const key = hashKey(box.cx, box.cz);
+          let bucket = grid.nature.get(key); if (!bucket) grid.nature.set(key, bucket = []); bucket.push(box);
+        }
+        return list.length;
+      },
       nearFloor(x, z, y) {
         if (boat.sailing && Math.hypot(x - boat.x, z - boat.z) < 2) return { y: .55, ceiling: Infinity };
         if (!grid) return { y, ceiling: Infinity };
@@ -1211,6 +1312,8 @@
         if (boat.docked && boat.docked !== lastDocked) { lastDocked = boat.docked; if (!opts.developer) writeSave({ mooring: boat.docked }); }
         const fx = boat.sailing ? boat.x : lx, fz = boat.sailing ? boat.z : lz;
         followSun(fx, sampleGrid(grid, fx, fz), fz);
+        if (a1) a1.update([fx, fz], dt);
+        if (groundMat) groundMat.userData.setTime(fallTime.value);
         water?.render();
       },
       boatState: () => driveBoat.state,
@@ -1256,6 +1359,11 @@
         const [boatModel] = await Promise.all([new T.GLTFLoader().loadAsync(asset('assets/irkalla/boat.glb')), waterMaps, loadGate()]);
         if (disposed) { release(boatModel.scene); return stats; }
         buildArchitecture(); await pause();
+        try {
+          const [ktx, decoder] = await Promise.all([root.SinIrkallaAtmosphere.ktx2(T, renderer), root.SinIrkallaAssets.decoder()]);
+          await buildA1(new T.GLTFLoader().setKTX2Loader(ktx).setMeshoptDecoder(decoder), asset, ktx);
+        } catch (error) { console.warn('[Abzu A1]', error); }
+        if (disposed) return stats;
         buildNature(); await pause();
         buildFalls(); buildHorizon();
         boatRt.build(boatModel.scene);
@@ -1293,6 +1401,8 @@
         if (disposed) return;
         disposed = true; readyState = 'disposed';
         boatRt.release();
+        a1?.dispose(); a1 = null;
+        groundMat?.userData.disposeOwn?.(); groundMat = null;
         water?.dispose(); water = null; stage.water = null;
         for (const s of sectors) { dropSector(s, 0); dropSector(s, 1); }
         if (gate) { release(gate); gate = null; }
