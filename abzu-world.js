@@ -823,7 +823,7 @@
       pool: keepM(new T.MeshLambertMaterial({ color: 0x5e8fa0, transparent: true, opacity: .72, depthWrite: false, name: 'ABZU_Pool' })),
       tank: keepM(new T.MeshLambertMaterial({ color: 0x4f7f86, transparent: true, opacity: .8, depthWrite: false, name: 'ABZU_TankWater' }))
     };
-    let grid = null, water = null, readyState = 'idle', renderer = null, envScene = null, gate = null, sun = null, hemi = null;
+    let grid = null, water = null, forest = null, readyState = 'idle', renderer = null, envScene = null, gate = null, sun = null, hemi = null;
     let envTarget = null, skyTexture = null, disposed = false, lastFocus = [0, 0], gateGlow = null, glowT = 0;
     const stats = { built: 0, dropped: 0, resident: { 0: 0, 1: 0 }, gridMs: 0, archMs: 0, boxes: PLAN.boxes.length, colliders: PLAN.colliders.length, geometryBytes: 0 };
     const toStage = (x, y, z) => [x, y, z], toLocal = (x, z) => [x, z];
@@ -984,62 +984,16 @@
       g.computeVertexNormals(); g.computeBoundingSphere();
       return g;
     }
-    // placeholder vegetation and rocks (instanced): palms on the beach, the island, the city and the shores, trees
-    // in the valley and on the temple's slopes, a sparse cover on the barrier ridges (no colliders there). Never on
-    // a clearing, a walk line, the trail, the barrier band or architecture.
+    // A1's authored ecosystem replaces the old blockout scatter. Other Abzu regions remain
+    // intentionally un-dressed until their own art passes are commissioned.
     const NATURE = [];
-    function buildNature() {
-      const r = rng(20261206), palms = [], trees = [], bushes = [], rocks = [];
-      const nodeAt = (x, z) => Math.round((z - WORLD.minZ) / WORLD.cell) * NX + Math.round((x - WORLD.minX) / WORLD.cell);
-      const ok = (x, z, k) => !grid.reserved[k] && grid.zone[k] !== ZONE.water && grid.zone[k] !== ZONE.trail && grid.paint[k] !== PAINT.rock && grid.h[k] > 1.1;
-      const W = WORLD.maxX - WORLD.minX, D = WORLD.maxZ - WORLD.minZ;
-      for (let t = 0; t < 60000 && palms.length + trees.length < 1150; t++) {
-        const x = WORLD.minX + 8 + r() * (W - 16), z = WORLD.minZ + 8 + r() * (D - 16), k = nodeAt(x, z), h = grid.h[k];
-        if (!ok(x, z, k) || slopeGrid(grid, x, z) > .42) continue;
-        const zn = grid.zone[k], barrier = zn === ZONE.barrier, key = barrier ? null : KEYS[zn - 1], shore = grid.wet[k];
-        const wantPalm = barrier ? h < 14 && shore < 30 : key === 'A3' || key === 'A4' || key === 'A5' || (shore < 26 && key !== 'A6');
-        const dens = barrier ? .1 : key === 'A6' ? .6 : key === 'A7' ? .3 : wantPalm ? .5 : .3;
-        if (r() > dens) continue;
-        const list = wantPalm ? palms : trees;
-        if (list.some(p => Math.hypot(p[0] - x, p[2] - z) < (wantPalm ? 5 : 6))) continue;
-        list.push([x, h, z, r(), r(), barrier]);
-        if (r() < .5) bushes.push([x + (r() - .5) * 6, z + (r() - .5) * 6, r()]);
-      }
-      for (let t = 0; t < 12000 && rocks.length < 460; t++) {
-        const x = WORLD.minX + 8 + r() * (W - 16), z = WORLD.minZ + 8 + r() * (D - 16), k = nodeAt(x, z);
-        if (!ok(x, z, k) && !(grid.zone[k] === ZONE.barrier && grid.paint[k] === PAINT.rock && !grid.reserved[k])) continue;
-        const s = slopeGrid(grid, x, z);
-        if (r() > .12 + s) continue;
-        rocks.push([x, grid.h[k], z, r(), r(), grid.zone[k] === ZONE.barrier]);
-      }
-      const inst = (geo, mat, list, place, name, shadow = true) => {
-        if (!list.length) return;
-        const mesh = new T.InstancedMesh(keepG(geo), mat, list.length), o = new T.Object3D();
-        list.forEach((it, n) => { place(o, it); o.updateMatrix(); mesh.setMatrixAt(n, o.matrix); });
-        mesh.name = name; mesh.castShadow = shadow; mesh.receiveShadow = true; mesh.computeBoundingSphere(); groups.nature.add(mesh);
-      };
-      const trunkGeo = new T.CylinderGeometry(.22, .34, 1, 7); trunkGeo.translate(0, .5, 0);
-      const frondGeo = new T.CylinderGeometry(2.6, .2, .9, 9); frondGeo.translate(0, .1, 0);
-      const coneGeo = new T.CylinderGeometry(0, 2.6, 5.5, 8); coneGeo.translate(0, 2.75, 0);
-      const bushGeo = new T.CylinderGeometry(.9, 1.2, 1.1, 7); bushGeo.translate(0, .55, 0);
-      const rockGeo = new T.BoxGeometry(1, 1, 1);
-      const lean = a => (a - .5) * .32, tall = a => 7 + a * 5;
-      inst(trunkGeo, MAT.trunk, palms, (o, [x, y, z, a, b]) => { o.position.set(x, y - .2, z); o.rotation.set(lean(a), b * 6.28, 0, 'YXZ'); o.scale.set(1, tall(a), 1); }, 'ABZU_PalmTrunks');
-      inst(frondGeo, MAT.frond, palms, (o, [x, y, z, a, b]) => {
-        const h = tall(a), L = lean(a), yaw = b * 6.28;
-        o.position.set(x + h * Math.sin(L) * Math.sin(yaw), y - .2 + h * Math.cos(L), z + h * Math.sin(L) * Math.cos(yaw));
-        o.rotation.set(0, yaw, 0, 'YXZ'); o.scale.set(1 + a * .3, 1, 1 + a * .3); }, 'ABZU_PalmCrowns');
-      inst(trunkGeo.clone(), MAT.trunk, trees, (o, [x, y, z, a, b]) => { o.position.set(x, y - .2, z); o.rotation.set(0, b * 6.28, 0); o.scale.set(1.2, 2.5 + a * 1.5, 1.2); }, 'ABZU_TreeTrunks');
-      inst(coneGeo, MAT.tree, trees, (o, [x, y, z, a, b]) => { o.position.set(x, y + 1.6 + a, z); o.rotation.set(0, b * 6.28, 0); o.scale.setScalar(.8 + a * .7); }, 'ABZU_TreeCrowns');
-      inst(bushGeo, MAT.bush, bushes.filter(([x, z]) => { const k = nodeAt(x, z); return ok(x, z, k); }),
-        (o, [x, z, a]) => { o.position.set(x, sampleGrid(grid, x, z) - .15, z); o.rotation.set(0, a * 6.28, 0); o.scale.setScalar(.7 + a * .8); }, 'ABZU_Bushes', false);
-      inst(rockGeo, MAT.rock, rocks, (o, [x, y, z, a, b]) => { const s = .6 + a * a * 3.2; o.position.set(x, y + s * .15, z); o.rotation.set(a * .6, b * 6.28, b * .5); o.scale.set(s * (1 + b * .6), s * .7, s); }, 'ABZU_Rocks');
-      // only what stands on walkable ground collides (the barrier is closed by the walk mask already)
-      for (const [x, , z, , , barrier] of [...palms, ...trees]) { if (barrier) continue; const c = obb(x, z, .38, .38, 0, -1, 80, 'trunk'); c.cam = false; NATURE.push(c); }
-      for (const [x, y, z, a, , barrier] of rocks) { const s = .6 + a * a * 3.2; if (barrier || s < 1.6) continue; const c = obb(x, z, s * .45, s * .45, 0, y - 1, y + s * .45, 'rock'); c.cam = false; NATURE.push(c); }
+    async function buildNature() {
+      if (!root.SinAbzuA1Forest) return;
+      forest = await root.SinAbzuA1Forest.create(T, { group: groups.nature, grid: { ...grid, minX: WORLD.minX, minZ: WORLD.minZ }, region: REGIONS.A1, paths: PLAN.paths, asset: name => root.__sinAsset ? root.__sinAsset(name) : encodeURI(name), renderer });
+      NATURE.push(...forest.colliders);
       grid.nature = new Map();
       for (const c of NATURE) { const key = hashKey(c.cx, c.cz); let list = grid.nature.get(key); if (!list) grid.nature.set(key, list = []); list.push(c); }
-      stats.palms = palms.length; stats.trees = trees.length; stats.rocks = rocks.length;
+      Object.assign(stats, { forestPlanned: forest.stats.planned, forestHero: forest.stats.hero, forestAssets: forest.stats.assets });
     }
     const fallTime = { value: 0 };
     function buildFalls() {
@@ -1196,6 +1150,7 @@
         if (readyState !== 'ready') return;
         const fx = boat.sailing ? boat.x : x, fz = boat.sailing ? boat.z : z;
         if (Math.hypot(fx - lastFocus[0], fz - lastFocus[1]) > 4 || sectors.some(s => s.show === 1 && sectorDistance(s, fx, fz) < RADIUS)) stream(fx, fz, false);
+        forest?.update(envScene?.userData?.camera || null);
       },
       tickGate(dt, ctx) {
         if (readyState !== 'ready') return;
@@ -1207,6 +1162,7 @@
         if (ctx.hero && !boatRt.motionRequested() && boat.docked && Math.hypot(lx - boat.x, lz - boat.z) < 18) boatRt.preload();
         water?.frame(dt, ctx.camera, ctx.hero);
         boatRt.tick(dt, ctx);
+        forest?.tick(dt); forest?.update(ctx.camera);
         water?.setBoat(boat.x, boat.z, boat.yaw, boat.speed, dt, driveBoat.active);
         if (boat.docked && boat.docked !== lastDocked) { lastDocked = boat.docked; if (!opts.developer) writeSave({ mooring: boat.docked }); }
         const fx = boat.sailing ? boat.x : lx, fz = boat.sailing ? boat.z : lz;
@@ -1256,7 +1212,7 @@
         const [boatModel] = await Promise.all([new T.GLTFLoader().loadAsync(asset('assets/irkalla/boat.glb')), waterMaps, loadGate()]);
         if (disposed) { release(boatModel.scene); return stats; }
         buildArchitecture(); await pause();
-        buildNature(); await pause();
+        await buildNature(); await pause();
         buildFalls(); buildHorizon();
         boatRt.build(boatModel.scene);
         boatModel.scene.traverse(o => { if (o.isMesh) { owned.geometries.add(o.geometry); for (const m of [].concat(o.material)) { owned.materials.add(m); for (const v of Object.values(m)) if (v?.isTexture) owned.textures.add(v); } } });
@@ -1294,6 +1250,7 @@
         disposed = true; readyState = 'disposed';
         boatRt.release();
         water?.dispose(); water = null; stage.water = null;
+        forest?.dispose(); forest = null;
         for (const s of sectors) { dropSector(s, 0); dropSector(s, 1); }
         if (gate) { release(gate); gate = null; }
         for (const g of owned.geometries) g.dispose();
