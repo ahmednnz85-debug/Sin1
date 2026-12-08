@@ -74,6 +74,8 @@
     if (renderer && !(tex.userData && tex.userData.sinGpuW) && !textureUploaded(renderer, tex)) {
       return 0;
     }
+    // Texture arrays and packed formats declare their exact size (abzu-arrival-cladding.js: layers × RGBA8 / RG8 + mips).
+    if (!tex.isCompressedTexture && tex.userData && tex.userData.sinGpuBytes) return tex.userData.sinGpuBytes;
     // Compressed blocks (ASTC 4x4: 1 byte per texel) — not 4 bytes per texel.
     if (tex.isCompressedTexture) {
       if (renderer && !textureUploaded(renderer, tex)) return 0;

@@ -40,6 +40,8 @@
   // Ganzir gate to the lake: the circular platform, the moat, the harbour terrace, the water stair, the cliff bowl)
   const ARRIVAL = root.SinAbzuArrival || (typeof module === 'object' && module.exports ? require('./abzu-arrival.js') : null);
   if (!ARRIVAL) throw new Error('[Abzu] abzu-arrival.js must load before abzu-world.js');
+  // A1's cladding (abzu-arrival-cladding.js): optional; without it the arrival keeps its placeholder colours
+  const CLADDING = root.SinAbzuArrivalCladding || null;
   const SAVE = 'sin:abzu-world:v1';
   const RELIEF = LAYOUT.runtime_relief, [BX0, BZ0, BX1, BZ1] = LAYOUT.coordinate_frame.bounds;
   const OX = (BX0 + BX1) / 2, OZ = (BZ0 + BZ1) / 2;                       // "X = x − 350; Z = z − 475; Y = y"
@@ -837,7 +839,7 @@
       tank: keepM(new T.MeshLambertMaterial({ color: 0x4f7f86, transparent: true, opacity: .8, depthWrite: false, name: 'ABZU_TankWater' }))
     };
     let grid = null, water = null, readyState = 'idle', renderer = null, envScene = null, gate = null, sun = null, hemi = null;
-    let envTarget = null, skyTexture = null, disposed = false, lastFocus = [0, 0], gateGlow = null, glowT = 0;
+    let envTarget = null, skyTexture = null, disposed = false, lastFocus = [0, 0], gateGlow = null, glowT = 0, clad = null, cladMats = null;
     const stats = { built: 0, dropped: 0, resident: { 0: 0, 1: 0 }, gridMs: 0, archMs: 0, boxes: PLAN.boxes.length, colliders: PLAN.colliders.length, geometryBytes: 0 };
     const toStage = (x, y, z) => [x, y, z], toLocal = (x, z) => [x, z];
 
@@ -876,14 +878,21 @@
       const paved = p === PAINT.paving || p === PAINT.clearing;
       const rocky = sstep(.42, .8, s) * (paved ? 0 : 1) + (p === PAINT.rock ? .45 : 0) + (outside ? sstep(.3, .6, s) * .35 : 0);
       for (let a = 0; a < 3; a++) out[a] = Math.pow(lerp(c[a], COL.rock[a], clamp(rocky, 0, 1)) * (.92 + .16 * n), 2.2);
+      // the cladding's rock weight (near A1): the carved crags and the high ground are bare rock, the rest by its slope
+      out[3] = h < -.2 ? 0 : clamp(Math.max(rocky, p === PAINT.rock ? .9 : 0, outside ? sstep(18, 46, h) * .85 : 0), 0, 1);
       return out;
     }
+    // the mountains round A1 take the cladding's rock (triplanar) by a per-vertex weight: the terrain's own rockiness,
+    // faded out before the edge of the sectors that carry it (the others keep the plain material: no seam). The reach
+    // takes in the headlands across the harbour mouth (≈ 300 m), which frame the views from the harbour and the quay.
+    const A1C = ARRIVAL.W(0, 70), ROCK_NEAR = 350, ROCK_FADE = [285, 340];
     function buildSector(s, lod) {
       const step = lod ? 5 : 1, na = s.ci / step + 1, nb = s.cj / step + 1, i0 = Math.round((s.x0 - WORLD.minX) / WORLD.cell), j0 = Math.round((s.z0 - WORLD.minZ) / WORLD.cell);
       const ring = [];
       for (let a = 0; a < na; a++) ring.push([a, 0]); for (let b = 1; b < nb; b++) ring.push([na - 1, b]);
       for (let a = na - 2; a >= 0; a--) ring.push([a, nb - 1]); for (let b = nb - 2; b > 0; b--) ring.push([0, b]);
-      const count = na * nb + ring.length, pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3), tmp = [0, 0, 0];
+      const count = na * nb + ring.length, pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3), tmp = [0, 0, 0, 0];
+      const rocky = MAT.terrainRock && sectorDistance(s, A1C[0], A1C[1]) < ROCK_NEAR ? new Float32Array(count) : null;
       const put = (v, i, j, drop) => {
         const k = j * NX + i, x = WORLD.minX + i * WORLD.cell, z = WORLD.minZ + j * WORLD.cell;
         pos[v * 3] = x; pos[v * 3 + 1] = grid.h[k] - drop; pos[v * 3 + 2] = z;
@@ -891,6 +900,7 @@
         const gx = (grid.h[j * NX + ir] - grid.h[j * NX + il]) / ((ir - il) * WORLD.cell), gz = (grid.h[jr * NX + i] - grid.h[jl * NX + i]) / ((jr - jl) * WORLD.cell);
         const l = Math.hypot(gx, 1, gz); nor[v * 3] = -gx / l; nor[v * 3 + 1] = 1 / l; nor[v * 3 + 2] = -gz / l;
         colourAt(i, j, tmp); col[v * 3] = tmp[0]; col[v * 3 + 1] = tmp[1]; col[v * 3 + 2] = tmp[2];
+        if (rocky) rocky[v] = tmp[3] * (1 - sstep(ROCK_FADE[0], ROCK_FADE[1], Math.hypot(x - A1C[0], z - A1C[1])));
       };
       for (let b = 0; b < nb; b++) for (let a = 0; a < na; a++) put(b * na + a, i0 + a * step, j0 + b * step, 0);
       // skirts: one dropped ring along the border hides the seams between levels of detail
@@ -905,13 +915,14 @@
       g.setAttribute('position', new T.BufferAttribute(pos, 3));
       g.setAttribute('normal', new T.BufferAttribute(nor, 3));
       g.setAttribute('color', new T.BufferAttribute(col, 3));
+      if (rocky) g.setAttribute('rockw', new T.BufferAttribute(rocky, 1));
       g.setIndex(idx);
       g.computeBoundingBox(); g.computeBoundingSphere();
-      const m = new T.Mesh(g, MAT.terrain); m.name = 'ABZU_Terrain_' + s.si + '_' + s.sj + '_L' + lod;
+      const m = new T.Mesh(g, rocky ? MAT.terrainRock : MAT.terrain); m.name = 'ABZU_Terrain_' + s.si + '_' + s.sj + '_L' + lod;
       m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = false;
       groups.terrain.add(m);
       s.mesh[lod] = m; stats.built++; stats.resident[lod]++;
-      stats.geometryBytes += pos.byteLength + nor.byteLength + col.byteLength + idx.length * 4;
+      stats.geometryBytes += pos.byteLength + nor.byteLength + col.byteLength + idx.length * 4 + (rocky ? rocky.byteLength : 0);
     }
     function dropSector(s, lod) {
       const m = s.mesh[lod]; if (!m) return;
@@ -967,33 +978,54 @@
       for (const c of PLAN.columns) {
         const g = new T.CylinderGeometry(c.r, c.r * 1.06, c.y1 - c.y0, 14, 1); g.translate(c.x, (c.y0 + c.y1) / 2, c.z); add(c.mat, g);
       }
-      for (const m of PLAN.moorings) {                    // decks: planks over posts
-        const g = unit.clone(); mtx.compose(new T.Vector3(m.b.cx, DECK - .15, m.b.cz), q.setFromAxisAngle(up, m.yaw), new T.Vector3(m.width, .3, m.length)); g.applyMatrix4(mtx); add('deck', g);
+      for (const m of PLAN.moorings) {                    // decks: planks over posts (A1's pier, M1: clad as the quay's stone)
+        const key = m.id === 'M1' && cladMats ? 'a1pier' : 'deck';
+        const g = unit.clone(); mtx.compose(new T.Vector3(m.b.cx, DECK - .15, m.b.cz), q.setFromAxisAngle(up, m.yaw), new T.Vector3(m.width, .3, m.length)); g.applyMatrix4(mtx); add(key, g);
         for (let v = -m.length / 2 + 1; v <= m.length / 2 - .5; v += 3) for (const s of [-1, 1]) {
-          const [ox, oz] = rot(m.yaw, s * (m.width / 2 - .3), v), p = new T.CylinderGeometry(.22, .25, 3.6, 8); p.translate(m.b.cx + ox, -1.5, m.b.cz + oz); add('deck', p);
+          const [ox, oz] = rot(m.yaw, s * (m.width / 2 - .3), v), p = new T.CylinderGeometry(.22, .25, 3.6, 8); p.translate(m.b.cx + ox, -1.5, m.b.cz + oz); add(key, p);
         }
       }
       unit.dispose();
       for (const [key, list] of pieces) {
         const g = keepG(merge(list)); list.forEach(x => x.dispose());
-        const mesh = new T.Mesh(g, MAT[key] || MAT.stone); mesh.name = 'ABZU_Arch_' + key;
+        if (key === 'a1pier') cladBoxMapped(g, ARRIVAL.CLAD.STONE);
+        const mesh = new T.Mesh(g, key === 'a1pier' ? cladMats.arch : MAT[key] || MAT.stone); mesh.name = 'ABZU_Arch_' + key;
         mesh.castShadow = mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
         groups.arch.add(mesh);
       }
-      // A1: the arrival's procedural architecture and cliff curtain (abzu-arrival.js): one buffer per surface slot, UVs
-      // in metres, neutral placeholder colours (the textures to come replace them slot by slot)
+      // A1: the arrival's procedural architecture and cliff curtain (abzu-arrival.js): one buffer per surface slot,
+      // clad (abzu-arrival-cladding.js: one PBR material for the stonework, one for the rock) or, if the cladding could
+      // not load, the neutral placeholder colours
       let tris = 0;
+      const ROCKY = new Set(['cliff', 'cliffTop', 'relief']);
       for (const [key, g] of ARRIVAL.build(T)) {
         const spec = ARRIVAL.MATS[key];
-        // the palette is sRGB: the game runs with colour management off (three-compat.js), so convert as r3-hall-dressing does
-        const col = new T.Color(spec.color); if (!T.ColorManagement || !T.ColorManagement.enabled) col.convertSRGBToLinear();
-        const mat = lambert(col, spec.name);                        // ABZU_A1_Paving, ABZU_A1_RetainingWall …
+        let mat;
+        if (cladMats) mat = ROCKY.has(key) ? cladMats.rock : cladMats.arch;
+        else {
+          // the palette is sRGB: the game runs with colour management off (three-compat.js), so convert as r3-hall-dressing does
+          const col = new T.Color(spec.color); if (!T.ColorManagement || !T.ColorManagement.enabled) col.convertSRGBToLinear();
+          mat = lambert(col, spec.name);                            // ABZU_A1_Paving, ABZU_A1_RetainingWall …
+        }
         const mesh = new T.Mesh(keepG(g), mat); mesh.name = 'ABZU_' + spec.name; mesh.userData.surface = key;
         mesh.castShadow = mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
         groups.arch.add(mesh); tris += g.index.count / 3;
       }
-      stats.arrival = { meshes: ARRIVAL.MATS ? groups.arch.children.filter(m => m.userData.surface).length : 0, tris };
+      stats.arrival = { meshes: ARRIVAL.MATS ? groups.arch.children.filter(m => m.userData.surface).length : 0, tris,
+        cladding: clad ? { gpuMB: +(clad.gpuBytes / 1048576).toFixed(1), textures: clad.textures.length } : null };
       stats.archMs = Math.round(performance.now() - t0);
+    }
+    // the cladding's channels on a merged piece (abzu-arrival-cladding.js): uv in metres projected on its dominant axis,
+    // paving on the faces that look up, masonry elsewhere
+    function cladBoxMapped(g, STONE) {
+      const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2), cl = new Float32Array(p.count * 4);
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i), ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+        const [u, v] = ay >= ax && ay >= az ? [x, z] : ax >= az ? [z, y] : [x, y];
+        uv[i * 2] = u; uv[i * 2 + 1] = v;
+        cl.set([0, -1, 0, n.getY(i) > .7 ? STONE.paving : STONE.masonry], i * 4);
+      }
+      g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setAttribute('clad', new T.BufferAttribute(cl, 4));
     }
     function merge(list) {
       let n = 0, ni = 0; for (const g of list) { n += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
@@ -1279,8 +1311,20 @@
           groups.water.add(water.mesh);
         }
         const asset = name => root.__sinAsset ? root.__sinAsset(name) : encodeURI(name);
-        const [boatModel] = await Promise.all([new T.GLTFLoader().loadAsync(asset('assets/irkalla/boat.glb')), waterMaps, loadGate()]);
+        const cladding = CLADDING && renderer ? CLADDING.load(T, renderer, asset).catch(error => { console.warn('[Abzu A1 cladding]', error); return null; }) : null;
+        const [boatModel, , , kit] = await Promise.all([new T.GLTFLoader().loadAsync(asset('assets/irkalla/boat.glb')), waterMaps, loadGate(), cladding]);
+        if (kit) for (const t of kit.textures) owned.textures.add(t);
         if (disposed) { release(boatModel.scene); return stats; }
+        if (kit) {
+          clad = kit;
+          const C = ARRIVAL.CLAD, falls = ARRIVAL.PLAN.falls;
+          cladMats = CLADDING.materials(T, kit, {
+            tile: Object.keys(C.STONE).sort((a, b) => C.STONE[a] - C.STONE[b]).map(k => C.TILE[k]),
+            archFalls: falls.filter(f => f.id !== 'A1 cliff fall'), rockFalls: falls.filter(f => f.id === 'A1 cliff fall')
+          });
+          keepM(cladMats.arch); keepM(cladMats.rock);
+          MAT.terrainRock = keepM(cladMats.terrain(MAT.terrain));
+        }
         buildArchitecture(); await pause();
         buildNature(); await pause();
         buildFalls(); buildHorizon();

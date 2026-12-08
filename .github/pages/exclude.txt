@@ -27,6 +27,9 @@
 /assets/البوابات السبعة.glb
 /assets/خامات ارضية 22.PNG
 /assets/خامات الجبال 11.PNG
+/assets/خامات ارضية مرسى.PNG
+/assets/نقوش ارضية مرسى.PNG
+/assets/خامات الجبال 1.PNG
 # Developer-only experiment and VFX source sheets. The playable VFX Lab and its runtime atlases ship.
 /wings-test.html
 /assets/vfx/preview/

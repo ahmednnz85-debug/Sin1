@@ -130,6 +130,64 @@ test('A1: procedural geometry, every surface slot with normals and UVs (metres),
   assert.ok(R.PLAN.colliders.some(c => c.arc) && R.PLAN.flights.length >= 11 && R.PLAN.falls.length >= 10);
 });
 
+// the A1 cladding (abzu-arrival-cladding.js, assets/abzu/a1 from tools/abzu-a1-textures.py): the layer orders the
+// shaders read agree with the manifest and with abzu-arrival.js CLAD, every sheet is present at its declared size
+// (each side ≤ 2560 px, under the WebKit decoder limit), and every vertex carries a valid `clad` attribute
+function jpegSize(file) {
+  const b = fs.readFileSync(file);
+  assert.equal(b.readUInt16BE(0), 0xffd8, file);
+  for (let i = 2; i < b.length;) {
+    const m = b.readUInt16BE(i), len = b.readUInt16BE(i + 2);
+    if (m >= 0xffc0 && m <= 0xffcf && m !== 0xffc4 && m !== 0xffc8 && m !== 0xffcc) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
+    i += 2 + len;
+  }
+  throw new Error('no SOF in ' + file);
+}
+test('A1 cladding: the texture sets, their manifest and the clad attribute of every surface', async () => {
+  const C = require('../abzu-arrival-cladding.js'), R = require('../abzu-arrival.js'), T = await import('../vendor/three/build/three.module.js');
+  const man = JSON.parse(read(C.MANIFEST));
+  assert.deepEqual(Object.keys(man.sets).sort(), Object.keys(C.ORDER).sort());
+  const byIndex = o => Object.entries(o).sort((a, b) => a[1] - b[1]).map(e => e[0]);
+  assert.deepEqual(C.ORDER.stone, byIndex(R.CLAD.STONE), 'stone layers = CLAD.STONE');
+  assert.deepEqual(C.ORDER.band, byIndex(R.CLAD.BAND).filter(k => R.CLAD.BAND[k] < C.ORDER.band.length), 'band layers = CLAD.BAND');
+  let bytes = 0;
+  for (const [name, set] of Object.entries(man.sets)) {
+    assert.deepEqual(set.layers, C.ORDER[name], name + ' layer order');
+    const [cols, rows] = set.grid;
+    assert.ok(cols * rows >= set.layers.length, name + ' grid');
+    for (const f of [set.albedo, set.pbr]) {
+      const [w, h] = jpegSize(path.join(ROOT, C.DIR, f));
+      assert.deepEqual([w, h], [cols * set.width, rows * set.height], f);
+      assert.ok(w <= 2560 && h <= 2560, f + ' ' + w + '×' + h);
+      bytes += fs.statSync(path.join(ROOT, C.DIR, f)).size;
+    }
+  }
+  assert.ok(bytes < 12 * 1024 * 1024, 'A1 cladding download ' + bytes);
+  // the three source sheets the tool reads stay out of the published bundle, and the runtime index never names them
+  const sheets = [...read('tools/abzu-a1-textures.py').matchAll(/os\.path\.join\(ROOT, 'assets', '([^']+\.PNG)'\)/g)].map(m => m[1]);
+  assert.equal(sheets.length, 3);
+  for (const f of sheets) {
+    assert.ok(read('.github/pages/exclude.txt').includes('/assets/' + f + '\n'), 'source sheet excluded from the bundle: ' + f);
+    assert.ok(!read(C.MANIFEST).includes(f.replace(/\.PNG$/, '')), 'the manifest names no excluded sheet: ' + f);
+  }
+  const parts = R.build(T), stones = Object.keys(R.CLAD.STONE).length, bands = Object.keys(R.CLAD.BAND).length;
+  for (const [key, geo] of parts) {
+    const c = geo.attributes.clad;
+    assert.ok(c && c.itemSize === 4 && c.count === geo.attributes.position.count, key + ' clad');
+    for (let i = 0; i < c.count; i++) {
+      const bu = c.getX(i), bv = c.getY(i), band = c.getZ(i), stone = c.getW(i);
+      assert.ok(Number.isFinite(bu) && Number.isFinite(bv), key + ' band uv');
+      assert.ok(Number.isInteger(band) && band >= 0 && band < bands, key + ' band layer ' + band);
+      assert.ok(Number.isInteger(stone) && stone >= 0 && stone < stones, key + ' stone layer ' + stone);
+    }
+  }
+  // load order, relative paths only, nothing reaches the developer hub
+  const tags = [...read('index.html').matchAll(/data-src="([^"?]+)/g)].map(m => m[1]), at = f => tags.indexOf(f);
+  assert.ok(at('abzu-arrival.js') >= 0 && at('abzu-arrival.js') < at('abzu-arrival-cladding.js') && at('abzu-arrival-cladding.js') < at('abzu-world.js'));
+  const src = read('abzu-arrival-cladding.js');
+  assert.ok(!/SinDevHub/.test(src) && !/['"`]\/(Sin1\/|assets)/.test(src));
+});
+
 test('the temple: L0 hall on the slab, the guardian arena at +18 under it, its flights to the upper landing', async () => {
   const g = await grid(), S = A.PLAN.spawns;
   assert.equal(A.surfaceAt(g, S.HALL[0], S.HALL[2], 30.3).y, 30);
