@@ -8,7 +8,7 @@
    (x − 350, z − 475): the world is 700 m (E–W) by 950 m (N–S), X −350 … 350, Z −475 … 475. Stage space (the
    sealed-chapter envelope's local space) IS this frame: the world root sits at the envelope origin, unrotated.
 
-     A1 Arrival mooring: the Ganzir gate P01, C11, M1         A5 The sunken city: C51–C53, B51–B56, two sunken tanks, M4
+     A1 Arrival mooring: abzu-arrival.js, M1                  A5 The sunken city: C51–C53, B51–B56, two sunken tanks, M4
      A2 The sacred lake: one connected water, two holes       A6 Waterfall valley: C61–C63, the CAVE, F1–F3, R61, M5
      A3 Palm beach: C31–C33, ruins R31–R33, M2                A7 Great Temple of Enki: C71, C72, T71 (L0 and L−1), M6
      A4 The sacred island: C41, C42, the shrine S41, M3       L67 The ridge trail, A6 ↔ A7: the only land link
@@ -22,9 +22,11 @@
    collision: outside it Sîn cannot stand, whatever the slope.
 
    Blockout only: box and cylinder architecture in functional colours, instanced placeholder vegetation, cascade
-   planes. The Ganzir transit machine (assets/irkalla/u7/transit-machine.glb) stands on P01 at its original scale;
-   the boat (assets/irkalla/boat.glb, irkalla-boat-runtime.js) and the water (irkalla-water.js) are the shared
-   systems. Puzzles, guardians, combat and final materials are later phases: their rooms are prepared, nothing is
+   planes. A1 is re-engineered procedurally (abzu-arrival.js: the gate plaza, the circular platform in its moat, the
+   side terraces, the harbour terrace, the water stair, the carved cliff bowl; its bowl replaces the package
+   envelope, its pier is M1). The Ganzir transit machine (assets/irkalla/u7/transit-machine.glb) stands on the A1
+   gate plaza at its original scale; the boat (assets/irkalla/boat.glb, irkalla-boat-runtime.js) and the water
+   (irkalla-water.js) are the shared systems. Puzzles, guardians, combat and final materials are later phases: their rooms are prepared, nothing is
    scripted.
 
    Mounted by the sealed-chapter loader (palaceInterior.js → r3-sealed-zone.js) after the Ganzir crossing, by the
@@ -34,6 +36,10 @@
   'use strict';
   const LAYOUT = root.SinAbzuLayout || (typeof module === 'object' && module.exports ? require('./abzu-layout.js') : null);
   if (!LAYOUT) throw new Error('[Abzu] abzu-layout.js must load before abzu-world.js');
+  // A1, the arrival mooring: its architecture and terrain are re-engineered in abzu-arrival.js (one axis from the
+  // Ganzir gate to the lake: the circular platform, the moat, the harbour terrace, the water stair, the cliff bowl)
+  const ARRIVAL = root.SinAbzuArrival || (typeof module === 'object' && module.exports ? require('./abzu-arrival.js') : null);
+  if (!ARRIVAL) throw new Error('[Abzu] abzu-arrival.js must load before abzu-world.js');
   const SAVE = 'sin:abzu-world:v1';
   const RELIEF = LAYOUT.runtime_relief, [BX0, BZ0, BX1, BZ1] = LAYOUT.coordinate_frame.bounds;
   const OX = (BX0 + BX1) / 2, OZ = (BZ0 + BZ1) / 2;                       // "X = x − 350; Z = z − 475; Y = y"
@@ -90,10 +96,10 @@
   const KEYS = Object.freeze(['A1', 'A3', 'A4', 'A5', 'A6', 'A7']);
   const rectOf = (o, extra = {}) => Object.assign({ id: o.id, x: o.x - OX, z: o.z - OZ, w: o.width, d: o.depth }, extra);
   const REGIONS = Object.freeze(Object.fromEntries(KEYS.map((key, n) => {
-    const r = LAYOUT.regions[key];
+    const r = LAYOUT.regions[key], a1 = key === 'A1';
     return [key, Object.freeze({
-      key, index: n + 1, ar: r.name_ar, envelope: ring(r.walkable_envelope), path: r.path_xyz.map(loc3),
-      clearings: r.clearings.map(c => rectOf(c, { y: c.y })), footprints: (r.building_footprints || []).map(b => rectOf(b)),
+      key, index: n + 1, ar: r.name_ar, envelope: a1 ? ARRIVAL.BOWL.map(p => p.slice()) : ring(r.walkable_envelope), path: a1 ? ARRIVAL.PLAN.route.map(p => p.slice()) : r.path_xyz.map(loc3),
+      clearings: a1 ? [] : r.clearings.map(c => rectOf(c, { y: c.y })), footprints: a1 ? [] : (r.building_footprints || []).map(b => rectOf(b)),
       falls: (r.waterfalls || []).map(f => ({ id: f.id, top: loc3(f.top), bottom: loc3(f.bottom), width: f.width_m })),
       tanks: (r.local_flooded_courtyards || []).map((c, i) => ({ id: key + '-T' + (i + 1), poly: ring(c.polygon), y: c.water_y, depth: c.depth_m })),
       interior: r.interior || null
@@ -101,24 +107,18 @@
   })));
   const TRAIL = Object.freeze({ id: LAYOUT.ridge_trail.id, path: LAYOUT.ridge_trail.path_xyz.map(loc3), polygon: ring(LAYOUT.ridge_trail.polygon), width: LAYOUT.ridge_trail.width_m });
   const WATER = Object.freeze({ outer: ring(LAYOUT.water.outer), holes: LAYOUT.water.holes.map(ring) });
-  const DOCKS = Object.freeze(LAYOUT.docks.map(d => Object.freeze({ id: d.id, area: d.area, anchor: loc(d.land_anchor), shore: loc(d.shore),
+  const DOCKS = Object.freeze(LAYOUT.docks.map(d => Object.freeze(d.id === 'M1' ? Object.assign({}, ARRIVAL.PLAN.dock) : { id: d.id, area: d.area, anchor: loc(d.land_anchor), shore: loc(d.shore),
     tip: loc(d.tip), approach: loc(d.approach), length: d.length, width: d.width, yaw: Math.atan2(d.direction[0], d.direction[1]) })));
   const AREA = Object.freeze(Object.fromEntries([['A2', WATER.outer], ...KEYS.map(k => [k, REGIONS[k].envelope])].map(([k, p]) => {
     const [x0, x1, z0, z1] = polyBox(p); return [k, Object.freeze({ c: [(x0 + x1) / 2, (z0 + z1) / 2], size: [x1 - x0, z1 - z0] })];
   })));
   const findId = (list, id) => list.find(o => o.id === id);
 
-  // P01: the Ganzir transit machine (its envelope 16 × 14) behind Sîn, who walks out of the ring toward C11. The
-  // transit room's frame (irkalla-u7-transit.js) has its +Z running into the ring: frame yaw = heading − π.
-  const P01 = findId(REGIONS.A1.footprints, 'P01'), C11 = findId(REGIONS.A1.clearings, 'C11');
-  const GATE_TOP = REGIONS.A1.path[REGIONS.A1.path.length - 1][2];        // the A1 path ends on P01 at +7
-  const GATE_FACE = Math.atan2(C11.x - P01.x, C11.z - P01.z);
-  const MACHINE_Z = 10.58, RING_Z = 10.0;                                   // the machine and its ring plane, room frame
-  const GATE = (() => {
-    const dx = Math.sin(GATE_FACE), dz = Math.cos(GATE_FACE), mx = P01.x - 3 * dx, mz = P01.z - 3 * dz;
-    return Object.freeze({ machine: [mx, mz], yaw: GATE_FACE - Math.PI, face: GATE_FACE, top: GATE_TOP,
-      frame: [mx + MACHINE_Z * dx, GATE_TOP, mz + MACHINE_Z * dz], ring: [mx + (MACHINE_Z - RING_Z) * dx, mz + (MACHINE_Z - RING_Z) * dz] });
-  })();
+  // The Ganzir transit machine stands on the arrival's gate plaza (abzu-arrival.js), its back to the canyon wall; Sîn
+  // walks out of the ring along the axis. The transit room's frame (irkalla-u7-transit.js) has its +Z running into
+  // the ring (the machine at z 10.58, the ring plane at 10.0): frame yaw = heading − π.
+  const GATE = Object.freeze(Object.assign({}, ARRIVAL.PLAN.gate));
+  const GATE_TOP = GATE.top, GATE_FACE = GATE.face;
   const GATE_FRAME = Object.freeze([...GATE.frame, GATE.yaw]);
 
   // ============================================================================ the plan
@@ -284,6 +284,12 @@
     // the path's start (+2) and a landing pad, where Sîn stands while the boat waits.
     const landingOf = {};
     for (const d of DOCKS) {
+      if (d.area === 'A1') {                             // M1: the arrival pier (its steps and quay are A1's architecture)
+        mooring(d);
+        const [lx, ly, lz] = ARRIVAL.PLAN.landing;
+        landingOf[d.id] = { x: lx, z: lz, y: ly };
+        continue;
+      }
       const m = mooring(d), top = P[d.area].path[0][2], back = d.yaw + Math.PI, [bx, bz] = rot(back, 0, 1);
       const s = stairs(m.root[0], m.root[1], back, 4, DECK, top, { walk: true, id: d.id + ' landing' });
       const lx = s.end[0] + bx * 2, lz = s.end[1] + bz * 2;
@@ -293,26 +299,16 @@
       if (Math.hypot(d.anchor[0] - lx, d.anchor[1] - lz) > 3) path([[lx, lz, top], [...d.anchor, top]], 6);
     }
 
-    // ------------------------------------------------------------------ A1: the arrival mooring
-    // The gate P01 (16 × 14, +7) at the head of the pocket, the machine behind Sîn; the walk turns down to C11
-    // (+6), then to the mooring M1. The pocket's cliffs and the lake's southern bend hide the rest of the kingdom.
-    const A1 = P.A1;
-    A1.clearings.forEach(clearing);
-    path(A1.path, 8);
-    pad(P01.x, P01.z, P01.w, P01.d, GATE_TOP, 'paving', { blend: 4, tag: 'gate platform' });
-    disc(GATE.machine[0], GATE.machine[1], 4.6, GATE_TOP + .4, 'gateStone', { tag: 'gate dais', blend: 2 });
-    const gateHit = obb(GATE.machine[0], GATE.machine[1], 4.37, 1.48, GATE.yaw, GATE_TOP + .4, GATE_TOP + 8.4, 'transit gate');
-    gateHit.cam = true; colliders.push(gateHit);
-    {
-      const x0 = P01.x - P01.w / 2, x1 = P01.x + P01.w / 2, z0 = P01.z - P01.d / 2, z1 = P01.z + P01.d / 2;
-      wall(x0 + .3, z0, x0 + .3, z1, GATE_TOP, 1.0, .6, 'stone', { tag: 'parapet' });           // behind the machine: west and south
-      wall(x0, z1 - .3, x1, z1 - .3, GATE_TOP, 1.0, .6, 'stone', { tag: 'parapet' });
-      const [fx, fz] = rot(GATE_FACE, 0, 5), [px, pz] = rot(GATE_FACE, 4, 0);
-      for (const s of [-1, 1]) {
-        box(P01.x + fx + s * px, P01.z + fz + s * pz, 2, 2, GATE_TOP, GATE_TOP + 6, 'stoneDark', { yaw: GATE_FACE, tag: 'pylon' });
-        box(P01.x + fx + s * px, P01.z + fz + s * pz, 2.4, 2.4, GATE_TOP + 6, GATE_TOP + 6.6, 'lapis', { yaw: GATE_FACE, solid: false });
-      }
-    }
+    // ------------------------------------------------------------------ A1: the arrival mooring (abzu-arrival.js)
+    // The gate plaza (+4.5) against the canyon wall, the arched causeway, the ring terrace (+7.5) and the circular
+    // platform (+10.5) in the moat, the side bridges and crescent terraces, the rear landing (+13.5), the harbour
+    // terrace (+16.5), the imperial water stair to the quay (+2) and the pier M1. Its colliders (boxes, discs, flights,
+    // annular sectors `arc`), walks, flights and falls join the stage's; its meshes are built in mount().
+    const AP = ARRIVAL.PLAN;
+    colliders.push(...AP.colliders);
+    walks.push(...AP.walks.map(w => obb(w.cx, w.cz, w.hx, w.hz, w.yaw)));
+    flights.push(...AP.flights);
+    falls.push(...AP.falls);
 
     // ------------------------------------------------------------------ A3: palm beach
     // Three clearings in a loop (+12, +12, +16) behind a curved entry from M2; the ruins R31–R33 are footprints
@@ -431,7 +427,7 @@
 
     // ------------------------------------------------------------------ spawns and landings
     const spawns = {}, landings = {};
-    spawns.A1 = [GATE.ring[0] + 5.4 * Math.sin(GATE_FACE), GATE_TOP, GATE.ring[1] + 5.4 * Math.cos(GATE_FACE), GATE_FACE];
+    for (const [k, sp] of Object.entries(ARRIVAL.PLAN.spawns)) spawns[k] = sp.slice();   // A1 (the gate), A1C, A1H, A1Q, A1S
     const M1 = moorings.find(m => m.id === 'M1');
     spawns.A2 = [M1.tip[0] - Math.sin(M1.yaw) * 3, DECK, M1.tip[1] - Math.cos(M1.yaw) * 3, M1.yaw];
     for (const d of DOCKS) {
@@ -456,7 +452,7 @@
   // downhill, width]. The top stands on the upper level; the run goes down the slope to the relief.
   // Soft-lock cells: 2 m nodes at the foot of steep banks Sîn could walk down into and never climb out of, closed in
   // the walk mask (generated by tools/abzu-softlocks.cjs from the stage's own collision; base-36 node indices).
-  const LOCKS_TEXT = 'mu2 mu3 p9g utc vm8 z91 zir zis zsa zsb zsh zsi 1020 1028 10bq 10by 10bz 10lh 10lo 10lp 10v8 10v9 10va 10vf 10vg 1151 1152 1156 1157 11et 11eu 11ew 11ex 11ol 11om 11on 11oo 11qe 11qo 1205 120f 129q 129x 12a6 12jh 12jo 12jx 12t8 12t9 12tg 12to 1330 1337 133f 13cz 13mj 13mq 13wi 13wn 1462 1469 146e 14g1 14g5 14pl 14ps 14pw 14zk 14zn 1594 159b 159e 15j3 15j4 15j5 15sn 15su 15sv 15sw 160b 16c6 16jy 16lx 16tp 16vo 173f 173g 175f 17d6 17f7 17f9 17fa 17mp 17mq 17mx 17oy 17oz 17p0 17p1 17wg 17wn 17wo 186e 18fx 18g5 18g6 18po 18pp 18pw 18px 18zf 18zg 18zh 18zi 18zn 18zo 1999 199a 199b 199c 199d 199e 19j2 19j3 19j4 19j5 1bhh 1can 1cke 1jed 1jee 1jef 1jo2 1jo3 1jo4 1jo7 1jo8 1jo9 1joa 1jxr 1jxs 1jxt 1jy2 1jy3 1jy4 1jy5 1k7h 1k7i 1k7x 1k7y 1k7z 1k80 1kh6 1kh7 1kh8 1khs 1kht 1khu 1khv 1kqv 1kqw 1kqx 1krn 1l0l 1l0m 1laa 1lab 1lac 1lb6 1ljz 1lk0 1lk1 1lky 1ltp 1ltq 1luq 1m3g 1md7 1me9 1mmx 1mmy 1mo1 1mwo 1n6f 1n7k 1ng5 1ng6 1nhc 1npw 1nr4 1nzn 1o9d 1o9e 1oan 1oj4 1okf 1osv 1p2l 1p2m 1pcc 1pm3 1pvt 1pvu 1q5k 1qfb 1qp2 1qyu 1r8l 1ric 1rs4 1s1v 1sbm 1sle 1sv5 1t4w 1teo 1tof 1ty6 1u7y 1uhp 1urg 1v17 1v18 1v3l 1vb0 1vdb 1vdc 1vks 1vn0 1vn1 1vn2 1vuk 1vwq 1vwr 1w4c 1w6f 1w6g 1w6h 1wg5 1wg6 1wny 1wpu 1wpv 1wpw 1wxp 1wzk 1wzl 1x7h 1x7y 1x9b 1xh9 1xhj 1xj1 1xj2 1xr1 1xr4 1xss 1xt2 1y2i 1y2j 1yc9 1ylz 1ym0 1ymd 1yvq 1yw5 1z5g 1z5h 1zf7 1zfi 1zox 1zoy 1zpg 1zyo 1zz1 1zz8 208f 208z 20i5 20i6 20ik 20rw 20si 211m 211n 2123 2129 21bd 21bv 21bz 21lo 21lq 224k 224l 22eb 22ec 22o1 22o2 22xs 237j 23ha 23r1 240s 24aj 24ka 24u1 253s 25dj 25na 25x1 266s 26gj 26qa 2700 2701 279r 27ji 27t9 2830 28cr 28mi 28w9 2960 29fs 29pj 29zb 2a93 2aiu 2bdp 2bni 2bxb 2c74 2cgl 2cgx 2cqd 2cqq 2cuv 2djo 2do3 2zv6 2zv7 2zv8 3050 30es 30ok 30ol 30yd 31ro 31rp 321h 32b9 32ba 32l2 32uu 334m 33ee 33o6 33xy';
+  const LOCKS_TEXT = 'mu2 mu3 p9g utc vm8 z91 zir zis zsa zsb zsh zsi 1020 1028 10bq 10by 10bz 10lh 10lo 10lp 10v8 10v9 10va 10vf 10vg 1151 1152 1156 1157 11et 11eu 11ew 11ex 11ol 11om 11on 11oo 11qe 11qo 1205 120f 129q 129x 12a6 12jh 12jo 12jx 12t8 12t9 12tg 12to 1330 1337 133f 13cz 13mj 13mq 13wi 13wn 1462 1469 146e 14g1 14g5 14pl 14ps 14pw 14zk 14zn 1594 159b 159e 15j3 15j4 15j5 15sn 15su 15sv 15sw 160b 16c6 16jy 16lx 16tp 16vo 173f 173g 175f 17d6 17f7 17f9 17fa 17mp 17mq 17mx 17oy 17oz 17p0 17p1 17wg 17wn 17wo 186e 18fx 18g5 18g6 18po 18pp 18pw 18px 18zf 18zg 18zh 18zi 18zn 18zo 1999 199a 199b 199c 199d 199e 19j2 19j3 19j4 19j5 1bhh 1can 1cke 1jed 1jee 1jef 1jo2 1jo3 1jo4 1jo7 1jo8 1jo9 1joa 1jxr 1jxs 1jxt 1jy2 1jy3 1jy4 1jy5 1k7h 1k7i 1k7x 1k7y 1k7z 1k80 1kh6 1kh7 1kh8 1khs 1kht 1khu 1khv 1kqv 1kqw 1kqx 1krn 1l0l 1l0m 1laa 1lab 1lac 1lb6 1ljz 1lk0 1lk1 1lky 1ltp 1ltq 1luq 1m3g 1md7 1me9 1mmx 1mmy 1mo1 1mwo 1n6f 1n7k 1ng5 1ng6 1nhc 1npw 1nr4 1nzn 1o9d 1o9e 1oan 1oj4 1okf 1osv 1p2l 1p2m 1pcc 1pm3 1pvt 1pvu 1q5k 1qfb 1qp2 1qyu 1r8l 1ric 1rs4 1s1v 1sbm 1sle 1sv5 1t4w 1teo 1tof 1ty6 1u7y 1uhp 1urg 1v17 1v18 1v3l 1vb0 1vdb 1vdc 1vks 1vn0 1vn1 1vn2 1vuk 1vwq 1vwr 1w4c 1w6f 1w6g 1w6h 1wg5 1wg6 1wny 1wpu 1wpv 1wpw 1wxp 1wzk 1wzl 1x7h 1x7y 1x9b 1xh9 1xhj 1xj1 1xj2 1xr1 1xr4 1xss 1xt2 1y2i 1y2j 1yc9 1ylz 1ym0 1ymd 1yvq 1yw5 1z5g 1z5h 1zf7 1zfi 1zox 1zoy 1zpg 1zyo 1zz1 1zz8 208f 208z 20i5 20i6 20ik 20rw 20si 211m 211n 2123 2129 21bd 21bv 21bz 21lo 21lq 224k 224l 22eb 22ec 22o1 22o2 22xs 237j 23ha 23r1 240s 24aj 24ka 24u1 253s 25dj 25na 25x1 266s 26gj 26qa 2700 2701 279r 27ji 27t9 2830 28cr 28mi 28w9 2960 29fs 29pj 29zb 2a93 2aiu 2bdp 2bni 2bxb 2c74 2cgl 2cgx 2cqd 2cqq 2cuv 2djo 2do3';
   const LOCKS = Object.freeze(LOCKS_TEXT ? LOCKS_TEXT.split(' ').map(t => parseInt(t, 36)) : []);
   const RETAINING = [
     ['A4 C42 west flight', 388.5, 481.5, -Math.PI / 2, 6],     // C42 (+10) over the walk down to the M3 shore (+6)
@@ -638,6 +634,7 @@
     // the masks: the water (its outline minus the island and the islet), the six envelopes, the ridge trail
     fillPoly(WATER.outer, zone, ZONE.water);
     for (const hole of WATER.holes) fillPoly(hole, zone, ZONE.barrier, ZONE.water);
+    fillPoly(ARRIVAL.BASIN, zone, ZONE.water, ZONE.barrier);                // A1: the basin before the water stair
     for (const key of KEYS) fillPoly(REGIONS[key].envelope, zone, REGIONS[key].index);
     fillPoly(TRAIL.polygon, zone, ZONE.trail, ZONE.barrier);
     for (let k = 0; k < N; k++) walk[k] = zone[k] >= 1 && zone[k] <= ZONE.trail ? 1 : 0;
@@ -676,6 +673,13 @@
       paint[k] = PAINT.natural;
     }
     await yieldFn();
+    // A1: the bowl carved to the moat bed, the cliff curtain's rim and ridge, the ground under the quay (abzu-arrival.js)
+    {
+      const toOther = chamfer(k => zone[k] >= 2 && zone[k] <= ZONE.trail);
+      ARRIVAL.carve({ h, paint, reserved, zone, nx: NX, nz: NZ, minX: WORLD.minX, minZ: WORLD.minZ, cell: WORLD.cell },
+        { PAINT, ZONE, A1: REGIONS.A1.index, away: (x, z) => toOther[nodeOf(x, z)] });
+    }
+    await yieldFn();
     for (const zn of PLAN.zones.filter(zn => zn.stage >= 6).sort((a, b) => a.stage - b.stage)) apply(zn);
     // the walkable mask: decks and flights outside the envelopes in, tanks and cascade channels out
     const each = (b, pad, fn) => {
@@ -709,7 +713,7 @@
     }
     // footprints of the architecture and decks: no vegetation
     for (const c of PLAN.colliders) {
-      if (c.disc) { each(obb(c.cx, c.cz, c.r, c.r, 0), 1.5, k => { reserved[k] = 1; }); continue; }
+      if (c.disc || c.arc) { const r = c.disc ? c.r : c.r1; each(obb(c.cx, c.cz, r, r, 0), 1.5, k => { reserved[k] = 1; }); continue; }
       each(c, 1.5, k => { reserved[k] = 1; });
     }
     return { h, paint, reserved, wet, walk, zone, nx: NX, nz: NZ, cell: WORLD.cell };
@@ -725,7 +729,8 @@
   // ============================================================================ collision (stage space = Abzu frame)
   const HASH = 16, hashCells = new Map();
   function hashInsert(c) {
-    const r = c.disc ? c.r : Math.abs(c.c) * c.hx + Math.abs(c.s) * c.hz, rz = c.disc ? c.r : Math.abs(c.s) * c.hx + Math.abs(c.c) * c.hz;
+    const round = c.disc || c.arc, rr = c.disc ? c.r : c.r1;
+    const r = round ? rr : Math.abs(c.c) * c.hx + Math.abs(c.s) * c.hz, rz = round ? rr : Math.abs(c.s) * c.hx + Math.abs(c.c) * c.hz;
     for (let a = Math.floor((c.cx - r) / HASH); a <= Math.floor((c.cx + r) / HASH); a++)
       for (let b = Math.floor((c.cz - rz) / HASH); b <= Math.floor((c.cz + rz) / HASH); b++) {
         const key = a * 4096 + b; let list = hashCells.get(key); if (!list) hashCells.set(key, list = []); list.push(c);
@@ -740,12 +745,20 @@
     return a && b ? a.concat(b) : a || b || EMPTY;
   }
   function topOf(c, x, z) {
-    if (c.disc) return c.y1;
+    if (c.disc || c.arc) return c.y1;
     if (!c.ramp) return c.y1;
     const [, v] = toBox(c, x, z);
     return lerp(c.ramp[0], c.ramp[1], clamp((v + c.hz) / (2 * c.hz), 0, 1));
   }
-  const covers = (c, x, z, pad = 0) => c.disc ? Math.hypot(x - c.cx, z - c.cz) <= c.r + pad : inBox(c, x, z, pad);
+  // an annular sector `arc` (abzu-arrival.js): centre, radii r0 … r1, angle φ0 … φ1 from the axis (bx, bz) toward (dx, dz)
+  function inArc(c, x, z, pad) {
+    const ex = x - c.cx, ez = z - c.cz, rho = Math.hypot(ex, ez);
+    if (rho < c.r0 - pad || rho > c.r1 + pad) return false;
+    if (c.p1 - c.p0 >= 2 * Math.PI - 1e-6) return true;
+    const phi = Math.atan2(ex * c.dx + ez * c.dz, ex * c.bx + ez * c.bz), m = pad / Math.max(rho, 1e-3);
+    return phi >= c.p0 - m && phi <= c.p1 + m;
+  }
+  const covers = (c, x, z, pad = 0) => c.disc ? Math.hypot(x - c.cx, z - c.cz) <= c.r + pad : c.arc ? inArc(c, x, z, pad) : inBox(c, x, z, pad);
   function surfaceAt(g, x, z, y) {
     let best = sampleGrid(g, x, z), plat = null;
     for (const c of nearAll(g, x, z)) {
@@ -967,6 +980,19 @@
         mesh.castShadow = mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
         groups.arch.add(mesh);
       }
+      // A1: the arrival's procedural architecture and cliff curtain (abzu-arrival.js): one buffer per surface slot, UVs
+      // in metres, neutral placeholder colours (the textures to come replace them slot by slot)
+      let tris = 0;
+      for (const [key, g] of ARRIVAL.build(T)) {
+        const spec = ARRIVAL.MATS[key];
+        // the palette is sRGB: the game runs with colour management off (three-compat.js), so convert as r3-hall-dressing does
+        const col = new T.Color(spec.color); if (!T.ColorManagement || !T.ColorManagement.enabled) col.convertSRGBToLinear();
+        const mat = lambert(col, spec.name);                        // ABZU_A1_Paving, ABZU_A1_RetainingWall …
+        const mesh = new T.Mesh(keepG(g), mat); mesh.name = 'ABZU_' + spec.name; mesh.userData.surface = key;
+        mesh.castShadow = mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
+        groups.arch.add(mesh); tris += g.index.count / 3;
+      }
+      stats.arrival = { meshes: ARRIVAL.MATS ? groups.arch.children.filter(m => m.userData.surface).length : 0, tris };
       stats.archMs = Math.round(performance.now() - t0);
     }
     function merge(list) {
@@ -1187,7 +1213,7 @@
         return { y: t, ceiling: ceilingAt(x, z, y ?? t) };
       },
       cameraBoxesAt(x, z, feet, reach = 9, out = []) {
-        if (!cameraBoxes || cameraBoxes.count !== PLAN.colliders.length) { cameraBoxes = PLAN.colliders.filter(c => c.cam).map(cameraBox); cameraBoxes.count = PLAN.colliders.length; }
+        if (!cameraBoxes || cameraBoxes.count !== PLAN.colliders.length) { cameraBoxes = PLAN.colliders.filter(c => c.cam && !c.arc).map(cameraBox); cameraBoxes.count = PLAN.colliders.length; }
         if (cameraIndex) cameraIndex(cameraBoxes, x + stageOrigin.x, z + stageOrigin.z, reach, out);
         else for (const b of cameraBoxes) if (Math.abs(b.cx - x - stageOrigin.x) < reach + 40 && Math.abs(b.cz - z - stageOrigin.z) < reach + 40) out.push(b);
         return out;
@@ -1318,6 +1344,10 @@
   // of the regions are the package's (abzu-layout.json name_ar).
   const NAMES = [
     ['A1_ArrivalGate', 'A1', REGIONS.A1.ar, 'Arrival mooring and gate'],
+    ['A1_CirclePlatform', 'A1C', 'مرسى الوصول: المنصة الدائرية', 'Arrival mooring: the circular platform'],
+    ['A1_SideTerraces', 'A1S', 'مرسى الوصول: المدرجات الجانبية', 'Arrival mooring: the side terraces'],
+    ['A1_HarbourTerrace', 'A1H', 'مرسى الوصول: مصطبة الميناء', 'Arrival mooring: the harbour terrace'],
+    ['A1_Quay', 'A1Q', 'مرسى الوصول: الرصيف والمرسى', 'Arrival mooring: the quay and the pier'],
     ['A2_SacredLake', 'A2', 'البحيرة المقدسة', 'The sacred lake'],
     ['A3_PalmBeach', 'A3', REGIONS.A3.ar, 'Palm beach'],
     ['A4_SacredIsland', 'A4', REGIONS.A4.ar, 'The sacred island'],

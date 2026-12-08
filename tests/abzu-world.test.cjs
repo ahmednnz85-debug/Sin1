@@ -78,6 +78,58 @@ test('spawns on free floor; six moorings with clear berths', async () => {
   }
 });
 
+// A1, the arrival mooring (abzu-arrival.js): one walk joins every level of the composition; the moat and the culverts
+// are closed to walking and to the boat; the geometry carries normals and UVs on every surface slot
+test('A1: every level is joined on foot from the gate, the moat stays water', async () => {
+  const g = await grid(), R = require('../abzu-arrival.js'), S = A.PLAN.spawns;
+  const sp = S.A1, id = (i, j, f) => i + ',' + j + ',' + Math.round(f * 2);
+  const f0 = A.surfaceAt(g, Math.round(sp[0]), Math.round(sp[2]), sp[1] + .3).y, q = [[Math.round(sp[0]), Math.round(sp[2]), f0]], seen = new Map([[id(...q[0]), q[0]]]);
+  while (q.length) {
+    const [i, j, f] = q.pop();
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      let px = i, pz = j, pf = f, ok = true;
+      for (let s = 1; s <= 6 && ok; s++) { const qx = i + di * s / 6, qz = j + dj * s / 6; if (A.blocked(g, qx, qz, px, pz, pf)) ok = false; else { pf = A.surfaceAt(g, qx, qz, pf).y; px = qx; pz = qz; } }
+      if (!ok) continue;
+      const k = id(i + di, j + dj, pf); if (!seen.has(k)) { seen.set(k, [i + di, j + dj, pf]); q.push([i + di, j + dj, pf]); }
+    }
+  }
+  const at = (u, v, y) => { const [x, z] = R.W(u, v); return [...seen.values()].some(([i, j, f]) => Math.hypot(i - x, j - z) < 1.6 && Math.abs(f - y) < .05); };
+  const L = R.LV;
+  const levels = { 'gate plaza': [0, 5, L.gate], causeway: [0, 20, L.gate], 'ring terrace': [-26, R.VC, L.ring], 'ring terrace (right)': [26, R.VC, L.ring],
+    platform: [0, R.VC, L.circle], 'bridge': [-33, R.VC, L.circle], 'promenade': [-44, R.VC - 6, L.circle], 'side walkway': [55, R.VC, L.tier],
+    'rear landing': [0, 96, L.tier], 'harbour terrace': [-30, 112, L.harbour], 'stair landing': [-23, 126.4, R.STAIR.midY], quay: [0, 128, L.quay],
+    'pier deck': [0, R.PIER.root + 9, L.deck] };
+  for (const [name, [u, v, y]] of Object.entries(levels)) assert.ok(at(u, v, y), name + ' reached on foot');
+  for (const k of ['A1C', 'A1H', 'A1Q', 'A1S']) { const p = S[k], y = A.surfaceAt(g, p[0], p[2], p[1] + .3).y; assert.ok(seen.has(id(Math.round(p[0]), Math.round(p[2]), A.surfaceAt(g, Math.round(p[0]), Math.round(p[2]), y + .3).y)), k); }
+  // nothing above the harbour terrace (no parapet or cheek top to walk on)
+  assert.ok([...seen.values()].every(([, , f]) => f <= L.harbour + .01));
+  // the moat, the culverts and the basin under the quay: water to Sîn, too shallow for the boat
+  for (const [u, v] of [[-12, 33], [-35, R.VC + 8], [-15, 100], [22, 115], [-22, 120], [30, 127]]) {
+    const [x, z] = R.W(u, v), under = v > R.HB.v0;                  // under the harbour terrace (culverts) and the shelf
+    if (!under) assert.equal(A.blocked(g, x, z, x, z, A.sampleGrid(g, x, z)), 'water', 'moat ' + u + ',' + v);
+    assert.equal(A.boatClear(g, x, z, R.THETA), false, 'boat ' + u + ',' + v);
+  }
+  // the gate: the machine's frame on the plaza, Sîn's spawn before the ring, facing the platform
+  assert.equal(A.GATE_FRAME[1], L.gate);
+  assert.ok(Math.abs(A.surfaceAt(g, sp[0], sp[2], L.gate + .3).y - L.gate) < 1e-6);
+});
+
+test('A1: procedural geometry, every surface slot with normals and UVs (metres), within the mobile budget', async () => {
+  const T = await import('../vendor/three/build/three.module.js'), R = require('../abzu-arrival.js');
+  const parts = R.build(T);
+  assert.deepEqual([...parts.keys()].sort(), Object.keys(R.MATS).sort());
+  let tris = 0;
+  for (const [key, geo] of parts) {
+    for (const a of ['position', 'normal', 'uv']) assert.ok(geo.attributes[a] && geo.attributes[a].array.every(Number.isFinite), key + ' ' + a);
+    assert.equal(geo.attributes.uv.count, geo.attributes.position.count, key);
+    tris += geo.index.count / 3;
+  }
+  assert.ok(tris < 60000, 'A1 triangles ' + tris);
+  // the colliders: oriented boxes, discs and annular sectors with finite spans
+  for (const c of R.PLAN.colliders) assert.ok(Number.isFinite(c.y0) && Number.isFinite(c.y1) && c.y1 > c.y0, c.tag);
+  assert.ok(R.PLAN.colliders.some(c => c.arc) && R.PLAN.flights.length >= 11 && R.PLAN.falls.length >= 10);
+});
+
 test('the temple: L0 hall on the slab, the guardian arena at +18 under it, its flights to the upper landing', async () => {
   const g = await grid(), S = A.PLAN.spawns;
   assert.equal(A.surfaceAt(g, S.HALL[0], S.HALL[2], 30.3).y, 30);
@@ -142,6 +194,7 @@ test('wiring: the chapter after Ganzir, its loader and «continue»', () => {
   const tags = [...html.matchAll(/data-src="([^"?]+)/g)].map(m => m[1]);
   const at = f => tags.indexOf(f);
   assert.ok(at('abzu-layout.js') >= 0 && at('abzu-layout.js') < at('abzu-world.js'));
+  assert.ok(at('abzu-arrival.js') >= 0 && at('abzu-arrival.js') < at('abzu-world.js'), 'abzu-arrival.js loads before abzu-world.js');
   assert.ok(at('abzu-world.js') > at('irkalla-boat-runtime.js') && at('abzu-world.js') > at('irkalla-water.js') && at('abzu-world.js') > at('irkalla-world.js'));
   assert.match(html, /const abzuCheckpoint=/);
   assert.match(html, /resumeAt=abzuCheckpoint\(\)\?'abzu':ganzirCheckpoint\(\)\?'irkalla':null/);
@@ -157,4 +210,5 @@ test('wiring: the chapter after Ganzir, its loader and «continue»', () => {
   assert.match(zone, /if \(chapter === 'abzu'\) return mountAbzu/);
   // nothing in the game reaches the developer hub
   assert.ok(!/SinDevHub/.test(read('abzu-world.js')));
+  assert.ok(!/SinDevHub/.test(read('abzu-arrival.js')));
 });
