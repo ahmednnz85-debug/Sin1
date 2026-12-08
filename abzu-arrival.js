@@ -1,0 +1,978 @@
+/* ABZU · A1, the arrival mooring — re-engineered architecture and terrain (procedural, parametric).
+   ---------------------------------------------------------------------------------------------------------------
+   One axis runs from the Ganzir transit gate (south-west, against the canyon wall) to the lake (north-east). The
+   levels climb along it as in the reference composition, all of them standing out of one sheet of water (the lake,
+   Y = 0, carried into a moat round the whole complex):
+
+     water 0 ── gate plaza +4.5 ── arched causeway +4.5 ── flight ── ring terrace +7.5 ── flight ── circular
+     platform +10.5 ── flight ── rear landing +13.5 (over the moat) ── flight ── harbour terrace +16.5 ── imperial
+     water stair (two flights a side) ── quay +2 ── steps ── pier, the boat's deck +0.5 (mooring M1)
+
+   Beside the platform: arched bridges at +10.5 cross the moat to two crescent side terraces (promenade +10.5,
+   seven stepped tiers to +13.5, an upper walkway against the cliff), whose flights reach the harbour terrace: every
+   level is joined on foot. The moat reaches the lake through two vaulted culverts under the harbour terrace and the
+   water stair. Waterfalls leave spout niches in the ring wall, the side terraces, the harbour wall and the cliffs.
+
+   Terrain: the bowl inside the cliff line is carved to the moat bed; a parametric cliff curtain (strata, joints,
+   buttresses, flattened relief panels) stands on that line, a rim and ridge rise behind it into the existing
+   mountains, and the basin in front of the water stair is added to the lake.
+
+   Frame: G is the gate ring's centre; +v runs along the axis (yaw THETA), +u to its right. Every element is
+   placed in (u, v) and converted with W(u, v); collision is written in the stage's own format (abzu-world.js:
+   oriented boxes, discs, ramps, and annular sectors `arc`). Geometry carries normals and UVs in metres (walls:
+   along × height; floors: the axis frame; reveals: girth × depth; the cliff: girth × height), one buffer per
+   surface slot, ready for the textures to come. Placeholder colours only; nothing decorative is built: sockets
+   (braziers, banners, the lamassu panels, tents, planters, bollards) are exported as data for the later assets.
+
+   Classic script, no dependency: the plan is pure data (node tests read it); geometry is built by build(T). */
+(function (root) {
+  'use strict';
+  const TAU = Math.PI * 2, DEG = Math.PI / 180;
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  function hash(i, j) { let h = (i * 374761393 + j * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+  function vnoise(x, z) {
+    const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
+    return lerp(lerp(hash(i, j), hash(i + 1, j), u), lerp(hash(i, j + 1), hash(i + 1, j + 1), u), v);
+  }
+  function fbm(x, z, oct = 4) { let a = 0, s = .5, f = 1; for (let o = 0; o < oct; o++) { a += s * vnoise(x * f + o * 17.3, z * f - o * 9.1); s *= .5; f *= 2.03; } return a / (1 - Math.pow(.5, oct)); }
+  function ridged(x, z) { let a = 0, s = .5, f = 1; for (let o = 0; o < 4; o++) { a += s * (1 - Math.abs(vnoise(x * f + 3.1 * o, z * f + 7.7 * o) * 2 - 1)); s *= .5; f *= 2.1; } return a / .9375; }
+
+  // ============================================================================ the frame and the levels
+  const THETA = 130 * DEG, G = Object.freeze([-234.5, 417.3]);
+  const D = [Math.sin(THETA), Math.cos(THETA)], R = [-Math.cos(THETA), Math.sin(THETA)];
+  const W = (u, v) => [G[0] + u * R[0] + v * D[0], G[1] + u * R[1] + v * D[1]];
+  const UV = (x, z) => { const dx = x - G[0], dz = z - G[1]; return [dx * R[0] + dz * R[1], dx * D[0] + dz * D[1]]; };
+  const YAW = lam => THETA - lam;                       // the world yaw of a local direction (λ 0 = +v, π/2 = +u)
+  const NW = (nu, nv) => [nu * R[0] + nv * D[0], nu * R[1] + nv * D[1]];   // a local direction in the world
+  const LV = Object.freeze({ water: 0, bed: -.75, base: -1.5, sea: -4.0, deck: .5, quay: 2.0, gate: 4.5, ring: 7.5, circle: 10.5, tier: 13.5, harbour: 16.5 });
+  // the circular platform: its centre on the axis, the top disc, the ring terrace, the moat, the side terraces
+  const VC = 64.4, CIR = Object.freeze({ top: 23, ring: 29, moat: 41, promenade: 47, tiers: 53, walk: 57.5, cliff: 59.5 });
+  const C = W(0, VC);
+  const pol = (sg, rho, phi) => [sg * rho * Math.cos(phi), VC + rho * Math.sin(phi)];
+  const PAR = Object.freeze({ h: 1.0, t: .55, cap: .14 });        // parapets: height, thickness, coping
+  const RISER = .2, TREAD = .36;
+  const SIDE = Object.freeze({ front: -56 * DEG, back: 36 * DEG, walkBack: 40 * DEG, tierFront: -50 * DEG, tierBack: 30 * DEG, tiers: 7 });
+  // the harbour terrace and the water stair
+  const HB = Object.freeze({ v0: 104.2, v1: 124, half: 48, shelf: 129.5, quayHalf: 8.5, quayV: 132, culvert: 22, culvertW: 7, spout: 13.5 });
+  const STAIR = Object.freeze({ top: [37.5, 41.5], mid: [21.5, 24.5], low: 8.5, midY: LV.harbour - (LV.harbour - LV.quay) / 2, width: 4.8 });
+  const PIER = Object.freeze({ root: HB.quayV + 8 * TREAD, length: 18, width: 6 });
+
+  // ============================================================================ collision (abzu-world.js format)
+  function obbW(cx, cz, hx, hz, yaw, y0, y1, tag, opt) {
+    return Object.assign({ cx, cz, hx, hz, yaw, c: Math.cos(yaw), s: Math.sin(yaw), y0, y1, tag, cam: false, ceiling: false }, opt || {});
+  }
+  // a box in the axis frame: centre (u, v), half extents across (hw) and along (hd) the local direction λ
+  const obbL = (u, v, hw, hd, lam, y0, y1, tag, opt) => { const [cx, cz] = W(u, v); return obbW(cx, cz, hw, hd, YAW(lam), y0, y1, tag, opt); };
+  const rectL = (u0, v0, u1, v1, y0, y1, tag, opt) => obbL((u0 + u1) / 2, (v0 + v1) / 2, Math.abs(u1 - u0) / 2, Math.abs(v1 - v0) / 2, 0, y0, y1, tag, opt);
+  // an annular sector round the platform's centre: σ the side, φ from +σu toward +v; flat top or a radial ramp
+  const arcL = (sg, r0, r1, p0, p1, y0, y1, tag, opt) => Object.assign({ arc: true, cx: C[0], cz: C[1], r0, r1, p0, p1,
+    bx: sg * R[0], bz: sg * R[1], dx: D[0], dz: D[1], y0, y1, tag, cam: false }, opt || {});
+
+  // ============================================================================ the plan
+  function plan() {
+    const colliders = [], walks = [], flights = [], falls = [], sockets = [], ops = [], skins = [];
+    const col = c => { colliders.push(c); return c; };
+    const op = f => ops.push(f);
+    const sock = (id, kind, u, v, y, extra) => { const [x, z] = W(u, v); sockets.push(Object.assign({ id, kind, x: +x.toFixed(3), y, z: +z.toFixed(3), u, v }, extra || {})); };
+    const ang = (rho, hw) => Math.asin(clamp(hw / rho, -1, 1));
+
+    // ---------------------------------------------------------------- parapets (a coped wall and its box)
+    // along the edge (u0, v0) → (u1, v1) of the floor that holds the point `inside`: the wall stands on that floor
+    function parapetLine(u0, v0, u1, v1, floor, inside, opt = {}) {
+      const len = Math.hypot(u1 - u0, v1 - v0); if (len < .3) return;
+      const lam = Math.atan2(u1 - u0, v1 - v0), nu = Math.cos(lam), nv = -Math.sin(lam);   // right of the run
+      const t = opt.t || PAR.t, h = opt.h || PAR.h;
+      // unflipped, the wall's body lies behind its face (toward −n); the floor must be on that side
+      const back = (inside[0] - (u0 + u1) / 2) * nu + (inside[1] - (v0 + v1) / 2) * nv < 0;
+      op(M => M.parapet(lineL(u0, v0, u1, v1), floor, floor + h, t, { flip: !back }));
+      const sgn = back ? -1 : 1;
+      col(obbL((u0 + u1) / 2 + sgn * nu * t / 2, (v0 + v1) / 2 + sgn * nv * t / 2, t / 2, len / 2, lam, floor - .2, floor + h + PAR.cap, 'parapet', { cam: len > 1.5 }));
+    }
+    // a sloped end wall (a cheek) along (u0, v0) → (u1, v1), its body toward `toward`, its top from top0 to top1
+    function cheekLine(u0, v0, u1, v1, toward, t, y0, top0, top1) {
+      const len = Math.hypot(u1 - u0, v1 - v0), lam = Math.atan2(u1 - u0, v1 - v0), nu = Math.cos(lam), nv = -Math.sin(lam);
+      const back = (toward[0] - (u0 + u1) / 2) * nu + (toward[1] - (v0 + v1) / 2) * nv < 0, sgn = back ? -1 : 1;
+      op(M => M.wall({ path: lineL(u0, v0, u1, v1), y0, y1: q => lerp(top0, top1, q / len), t, mat: 'trim', faces: { front: 1, back: 1, top: 1, ends: 1 }, flip: !back }));
+      col(obbL((u0 + u1) / 2 + sgn * nu * t / 2, (v0 + v1) / 2 + sgn * nv * t / 2, t / 2, len / 2, lam, y0, Math.max(top0, top1), 'tier cheek', { ramp: [top0, top1], cam: true }));
+    }
+    // along an arc of the platform (σ, ρ the face, toward `facing` 'out' | 'in'), from φ0 to φ1
+    function parapetArc(sg, rho, p0, p1, floor, facing = 'out', opt = {}) {
+      if (p1 - p0 < 1e-3) return;
+      const t = opt.t || PAR.t, h = opt.h || PAR.h, mid = facing === 'out' ? rho - t / 2 : rho + t / 2;
+      op(M => M.parapet(arcPath(sg, rho, p0, p1, facing), floor, floor + h, t, opt));
+      const n = Math.max(1, Math.ceil((p1 - p0) * mid / 3));
+      for (let k = 0; k < n; k++) {
+        const a = p0 + (p1 - p0) * k / n, b = p0 + (p1 - p0) * (k + 1) / n, [pu, pv] = pol(sg, mid, (a + b) / 2);
+        const chord = 2 * mid * Math.sin((b - a) / 2) + .12, tang = Math.atan2(-sg * Math.sin((a + b) / 2) * sg, Math.cos((a + b) / 2));
+        col(obbL(pu, pv, t / 2, chord / 2, Math.atan2(-sg * Math.sin((a + b) / 2), Math.cos((a + b) / 2)) + 0 * tang, floor - .2, floor + h + PAR.cap, 'parapet', { cam: chord > 1.5 }));
+      }
+    }
+    // camera / solid skin along a curved retaining face (its top is the floor beside it: harmless to walkers there)
+    function skinArc(sg, rho, p0, p1, y0, y1, facing = 'out', thick = 1.2) {
+      const mid = facing === 'out' ? rho - thick / 2 : rho + thick / 2, n = Math.max(1, Math.ceil((p1 - p0) * rho / 4));
+      for (let k = 0; k < n; k++) {
+        const a = p0 + (p1 - p0) * k / n, b = p0 + (p1 - p0) * (k + 1) / n, [pu, pv] = pol(sg, mid, (a + b) / 2);
+        const chord = 2 * mid * Math.sin((b - a) / 2);
+        skins.push(col(obbL(pu, pv, thick / 2, chord / 2, Math.atan2(-sg * Math.sin((a + b) / 2), Math.cos((a + b) / 2)), y0, y1, 'retaining', { cam: true })));
+      }
+    }
+    // a flight from the low end (u, v) up along λ: risers ≈ .2 m, treads .36 m; ramp, cheeks, mesh
+    function flight(id, u, v, lam, width, y0, y1, opt = {}) {
+      const n = Math.max(1, Math.round((y1 - y0) / RISER)), run = n * TREAD, du = Math.sin(lam), dv = Math.cos(lam);
+      const cu = u + du * run / 2, cv = v + dv * run / 2, base = opt.base ?? y0 - 1;
+      const ramp = col(obbL(cu, cv, width / 2, run / 2, lam, base, y1, 'stairs', { ramp: [y0, y1] }));
+      const [lx, lz] = W(u, v), [hx, hz] = W(u + du * run, v + dv * run);
+      flights.push({ id, low: [lx, lz, y0], high: [hx, hz, y1], width, yaw: YAW(lam) });
+      const cheek = opt.cheeks ?? [1, 1], ct = opt.cheekT || .7, ch = opt.cheekH ?? .85, cbase = opt.cheekBase ?? base;
+      // the cheeks may start part-way up (cf, a whole number of treads): below it the flight's sides stay open to the
+      // terrace it rises from
+      const cf = Math.round((opt.cheekFrom || 0) / TREAD) * TREAD, clen = run - cf, yAt = a => y0 + (y1 - y0) * a / run;
+      [-1, 1].forEach((s, k) => {
+        if (!cheek[k]) return;
+        const mu = u + du * (cf + clen / 2), mv = v + dv * (cf + clen / 2);
+        const ou = mu + Math.cos(lam) * s * (width / 2 + ct / 2), ov = mv - Math.sin(lam) * s * (width / 2 + ct / 2);
+        col(obbL(ou, ov, ct / 2, clen / 2, lam, cbase, y1 + ch, 'stair cheek', { ramp: [yAt(cf) + ch, y1 + ch] }));
+      });
+      op(M => M.flight({ u, v, lam, width, y0, y1, n, run, base, cheeks: cheek, ct, ch, cbase, cf, front: opt.front, mat: opt.mat }));
+      return { end: [u + du * run, v + dv * run], run };
+    }
+    const walk = (u0, v0, u1, v1) => walks.push(rectL(u0, v0, u1, v1, 0, 0, 'walk'));
+
+    // ---------------------------------------------------------------- L0: the gate plaza (+4.5) against the cliff
+    const GP = { u: 16, v0: -17.5, v1: 12 };
+    col(rectL(-GP.u, GP.v0, GP.u, GP.v1, LV.base, LV.gate, 'gate plaza', { cam: true }));
+    op(M => {
+      M.wall({ path: lineL(GP.u, GP.v1, -GP.u, GP.v1), y0: LV.base, y1: LV.gate, t: 2, mat: 'wall', faces: { front: 1, ends: 0 },
+        openings: [-11.5, 11.5].map(s => ({ s: GP.u + s, w: 1.6, sill: 1.6, spring: 2.6, depth: 1.1 })) });
+      for (const sg of [-1, 1]) M.wall({ path: lineL(sg * GP.u, sg > 0 ? GP.v0 : GP.v1, sg * GP.u, sg > 0 ? GP.v1 : GP.v0), y0: LV.base, y1: LV.gate, t: 2, mat: 'wall', faces: { front: 1, ends: 0 } });
+      M.coping(lineL(GP.u, GP.v1, -GP.u, GP.v1), LV.gate);
+      M.floorPoly('paving', [[-GP.u, GP.v0], [GP.u, GP.v0], [GP.u, GP.v1], [-GP.u, GP.v1]], LV.gate, [[0, -.58, 7.2]]);
+      M.floorDisc('inlay', 0, -.58, 0, 7.2, LV.gate + .005, 64);
+    });
+    for (const sg of [-1, 1]) {
+      parapetLine(sg * GP.u, GP.v0 + 3, sg * GP.u, GP.v1, LV.gate, [0, 0]);
+      parapetLine(sg * GP.u, GP.v1, sg * 7.15, GP.v1, LV.gate, [sg * 11, GP.v1 - 3]);
+    }
+    // the two gate pylons beside the ring (structure: plinth, battered shaft, cornice)
+    for (const sg of [-1, 1]) {
+      col(obbL(sg * 8.6, 1.2, 1.45, 1.45, 0, LV.gate, LV.gate + 9.6, 'pylon', { cam: true }));
+      op(M => M.pylon(sg * 8.6, 1.2, LV.gate, 9.6, 2.6));
+      sock('A1-gate-brazier-' + (sg < 0 ? 'L' : 'R'), 'brazier', sg * 8.6, 1.2, LV.gate + 9.6 + .55);
+    }
+    for (const [k, [u, v]] of [[-13.5, 9.5], [13.5, 9.5], [-13.5, -12], [13.5, -12]].entries()) sock('A1-plaza-brazier-' + k, 'brazier', u, v, LV.gate, { plinth: 1.2 });
+    for (const sg of [-1, 1]) sock('A1-causeway-banner-' + (sg < 0 ? 'L' : 'R'), 'banner', sg * 9.2, 11.2, LV.gate);
+
+    // ---------------------------------------------------------------- the causeway (+4.5): three arches over the front pools
+    const CW = { v0: GP.v1, v1: 30, half: 7 };
+    col(rectL(-CW.half, CW.v0, CW.half, CW.v1, LV.gate - 1.3, LV.gate, 'causeway', { cam: true }));
+    op(M => {
+      const arches = [3.5, 9, 14.5].map(s => ({ s, w: 4, sill: LV.base - 1, spring: 1.4, arch: 'round' }));
+      M.wall({ path: lineL(CW.half, CW.v0, CW.half, CW.v1), y0: LV.base, y1: LV.gate, t: 2 * CW.half, mat: 'wall', revealMat: 'arch',
+        faces: { front: 1, back: 1, top: 0, ends: 0 }, openings: arches, voussoir: .55 });
+      M.floorPoly('paving', [[-CW.half, CW.v0], [CW.half, CW.v0], [CW.half, CW.v1], [-CW.half, CW.v1]], LV.gate);
+      M.floorPoly('inlay', [[-2, CW.v0], [2, CW.v0], [2, CW.v1], [-2, CW.v1]], LV.gate + .005);
+    });
+    for (const sg of [-1, 1]) parapetLine(sg * CW.half, CW.v0, sg * CW.half, CW.v1, LV.gate, [0, (CW.v0 + CW.v1) / 2]);
+
+    // ---------------------------------------------------------------- F1 (+4.5 → +7.5), the ring landing, F2 (+7.5 → +10.5)
+    const FW = 12.9;
+    const f1 = flight('A1 F1', 0, CW.v1, 0, FW, LV.gate, LV.ring, { base: LV.base, front: false });
+    const LAND = { v0: f1.end[1], v1: f1.end[1] + 1.25 };
+    col(rectL(-FW / 2 - .7, LAND.v0 - .1, FW / 2 + .7, LAND.v1 + .3, LV.base, LV.ring, 'ring landing'));
+    op(M => M.floorPoly('paving', [[-FW / 2, LAND.v0], [FW / 2, LAND.v0], [FW / 2, LAND.v1 + .3], [-FW / 2, LAND.v1 + .3]], LV.ring));
+    flight('A1 F2', 0, LAND.v1, 0, FW, LV.ring, LV.circle, { base: LV.ring - .2, cheekBase: LV.ring - .2, cheekFrom: 5 * TREAD });
+
+    // ---------------------------------------------------------------- the ring terrace (+7.5) and its retaining wall
+    // the outer wall (ρ 29) faces the moat; four spout niches pour into it; the parapet opens at the landing and at the
+    // bridge piers; the rear flight's mass closes the ring behind the platform (a horseshoe walk)
+    col(arcL(1, CIR.top - .05, CIR.ring, -Math.PI, Math.PI, LV.base, LV.ring, 'ring terrace'));
+    const gapF = ang(CIR.ring, FW / 2 + 2.6), gapB = ang(CIR.ring, 9.2), gapBr = ang(CIR.ring, 4.1);
+    op(M => {
+      M.wall({ path: arcPath(1, CIR.ring, -Math.PI / 2 - Math.PI, Math.PI / 2, 'out'), y0: LV.base, y1: LV.ring, t: 1.6, mat: 'wall', faces: { front: 1, ends: 0 },
+        openings: [-35, 35, 145, 215].map(a => ({ s: CIR.ring * (a + 270) * DEG % (CIR.ring * TAU), w: 1.5, sill: 2.4, spring: 3.3, depth: 1.2 })) });
+      M.copingArc(1, CIR.ring, -Math.PI, Math.PI, LV.ring, 'out');
+      M.floorArc('paving', 1, CIR.top, CIR.ring, -Math.PI, Math.PI, LV.ring);
+    });
+    skinArc(1, CIR.ring, -Math.PI, Math.PI, LV.base, LV.ring);
+    for (const sg of [-1, 1]) {
+      parapetArc(sg, CIR.ring, -Math.PI / 2 + gapF, -gapBr, LV.ring, 'out');
+      parapetArc(sg, CIR.ring, gapBr, Math.PI / 2 - gapB, LV.ring, 'out');
+      for (const a of [-35, 35]) {
+        const [fu, fv] = pol(sg, CIR.ring + .9, a * DEG), [x, z] = W(fu, fv);
+        falls.push({ x, z, yaw: YAW(Math.atan2(sg * Math.cos(a * DEG), Math.sin(a * DEG))), width: 1.1, top: 2.55, bottom: LV.water, id: 'A1 ring spout' });
+      }
+      for (const a of [-60, -20, 20, 60]) { const [pu, pv] = pol(sg, CIR.ring - 2.6, a * DEG); sock('A1-ring-planter-' + (sg < 0 ? 'L' : 'R') + a, 'planter', pu, pv, LV.ring); }
+    }
+
+    // ---------------------------------------------------------------- the circular platform (+10.5)
+    col(Object.assign({ disc: true, cx: C[0], cz: C[1], r: CIR.top, y0: LV.base, y1: LV.circle, tag: 'circle', cam: false }));
+    const cF = ang(CIR.top, FW / 2 + .75), cB = ang(CIR.top, 5.75), cS = ang(CIR.top, 3.1);
+    op(M => {
+      M.wall({ path: arcPath(1, CIR.top, -Math.PI / 2 - Math.PI, Math.PI / 2, 'out'), y0: LV.ring - .3, y1: LV.circle, t: 1.2, mat: 'wall', faces: { front: 1, ends: 0 } });
+      M.copingArc(1, CIR.top, -Math.PI, Math.PI, LV.circle, 'out');
+      M.floorDisc('inlay', 0, VC, 0, 8.6, LV.circle, 96);
+      M.floorDisc('trim', 0, VC, 8.6, 9.6, LV.circle, 96);
+      M.floorDisc('paving', 0, VC, 9.6, 18.2, LV.circle, 96);
+      M.floorDisc('inlay', 0, VC, 18.2, 19.6, LV.circle, 96);
+      M.floorDisc('paving', 0, VC, 19.6, CIR.top, LV.circle, 96);
+    });
+    skinArc(1, CIR.top, -Math.PI, Math.PI, LV.ring - .3, LV.circle);
+    for (const sg of [-1, 1]) {
+      parapetArc(sg, CIR.top, -Math.PI / 2 + cF, -cS, LV.circle, 'out');
+      parapetArc(sg, CIR.top, cS, Math.PI / 2 - cB, LV.circle, 'out');
+    }
+    for (let k = 0; k < 12; k++) {                         // the rim braziers of the reference, as sockets
+      const a = -Math.PI / 2 + (k + .5) * TAU / 12, [pu, pv] = pol(1, CIR.top - 1.6, a);
+      sock('A1-circle-brazier-' + k, 'brazier', pu, pv, LV.circle, { plinth: .9 });
+    }
+    sock('A1-circle-medallion', 'mosaic', 0, VC, LV.circle, { radius: 9.6 });
+
+    // ---------------------------------------------------------------- the side bridges (+10.5) over the ring walk and the moat
+    for (const sg of [-1, 1]) {
+      const lam = sg * Math.PI / 2;                                   // along ±u
+      col(obbL(sg * (CIR.top + CIR.moat) / 2, VC, 3, (CIR.moat - CIR.top) / 2 + .2, lam, LV.circle - .9, LV.circle, 'bridge', { cam: true, ceiling: true }));
+      col(obbL(sg * (CIR.ring - .1), VC, 4, 1.05, lam, LV.ring - .2, LV.circle - .85, 'bridge pier', { cam: true }));
+      op(M => {
+        const s0 = CIR.ring - 1.1, len = CIR.moat - s0;
+        M.wall({ path: lineL(sg * s0, VC - sg * 3, sg * CIR.moat, VC - sg * 3), y0: LV.base, y1: LV.circle, t: 6, mat: 'wall', revealMat: 'arch',
+          faces: { front: 1, back: 1, top: 0, ends: 0 }, voussoir: .5,
+          openings: [2.1 + 2.2, 2.1 + 4.4 + 1.2 + 2.2].map(s => ({ s, w: 4.4, sill: LV.base - 1, spring: 5.4, arch: 'round' })).filter(o => o.s + o.w / 2 < len - .6) });
+        // the lintel span over the ring walk: a flat soffit at +9.6
+        M.slab(sg * CIR.top, VC - 3, sg * s0, VC + 3, LV.circle - .9, LV.circle, 'wall', 'trim');
+        M.floorPoly('paving', [[sg * CIR.top, VC - 3], [sg * CIR.moat, VC - 3], [sg * CIR.moat, VC + 3], [sg * CIR.top, VC + 3]].map(p => p), LV.circle);
+      });
+      parapetLine(sg * (CIR.top + .2), VC - 3, sg * CIR.moat, VC - 3, LV.circle, [sg * 32, VC]);
+      parapetLine(sg * (CIR.top + .2), VC + 3, sg * CIR.moat, VC + 3, LV.circle, [sg * 32, VC]);
+    }
+
+    // ---------------------------------------------------------------- R1 (+10.5 → +13.5), the rear landing over the moat, R2 (→ +16.5)
+    const RW = 10, L3 = { v0: VC + CIR.top + 15 * TREAD, v1: 0, half: 9 };
+    flight('A1 R1', 0, VC + CIR.top, 0, RW, LV.circle, LV.tier, { base: LV.ring - .2, cheekBase: LV.ring - .2 });
+    L3.v1 = L3.v0 + 6.2;
+    col(rectL(-L3.half, L3.v0 - .1, L3.half, L3.v1, LV.base, LV.tier, 'rear landing', { cam: true }));
+    flight('A1 R2', 0, L3.v1, 0, RW, LV.tier, LV.harbour, { base: LV.tier - .2, cheekBase: LV.tier - .2 });
+    op(M => {
+      const len = HB.v0 - L3.v0;
+      for (const sg of [-1, 1]) M.wall({ path: lineL(sg * L3.half, sg > 0 ? L3.v0 : HB.v0, sg * L3.half, sg > 0 ? HB.v0 : L3.v0), y0: LV.base, y1: LV.tier, t: 2 * L3.half, mat: 'wall', revealMat: 'arch',
+        faces: { front: 1, back: 0, top: 0, ends: 0 }, voussoir: .6,
+        openings: [{ s: sg > 0 ? len / 2 + .4 : len / 2 - .4, w: 7.6, sill: LV.base - 1, spring: 2.6, arch: 'round', depth: 2 * L3.half }] });
+      M.floorPoly('paving', [[-L3.half, L3.v0], [L3.half, L3.v0], [L3.half, L3.v1], [-L3.half, L3.v1]], LV.tier);
+    });
+    for (const sg of [-1, 1]) {
+      parapetLine(sg * L3.half, L3.v0, sg * L3.half, L3.v1, LV.tier, [0, (L3.v0 + L3.v1) / 2]);
+      col(obbL(sg * 7.4, (L3.v0 + L3.v1) / 2, 1.3, 1.3, 0, LV.tier, LV.tier + 11, 'pylon', { cam: true }));
+      op(M => M.pylon(sg * 7.4, (L3.v0 + L3.v1) / 2, LV.tier, 11, 2.4));
+      sock('A1-rear-brazier-' + (sg < 0 ? 'L' : 'R'), 'brazier', sg * 7.4, (L3.v0 + L3.v1) / 2, LV.tier + 11 + .55);
+    }
+
+    // ---------------------------------------------------------------- the harbour terrace (+16.5)
+    // front wall over the moat: two culverts (through to the sea face) and two great spouts; the sea face carries the
+    // imperial water stair; the ends abut the cliffs
+    col(rectL(-HB.half, HB.v0, HB.half, HB.v1, LV.sea, LV.harbour, 'harbour terrace', { cam: true }));
+    op(M => {
+      const L = 2 * HB.half;
+      M.wall({ path: lineL(-HB.half, HB.v0, HB.half, HB.v0), y0: LV.sea, y1: LV.harbour, t: HB.v1 - HB.v0, mat: 'wall', revealMat: 'arch', faces: { front: 1, back: 1, top: 0, ends: 1 }, voussoir: .7,
+        openings: [
+          ...[-1, 1].map(sg => ({ s: HB.half + sg * HB.culvert, w: HB.culvertW, sill: LV.sea - 1, spring: 1.6, arch: 'round' })),
+          ...[-1, 1].map(sg => ({ s: HB.half + sg * HB.spout, w: 1.8, sill: 12.3, spring: 13.4, depth: 1.4 }))] , L });
+      M.coping(lineL(-HB.half, HB.v0, HB.half, HB.v0), LV.harbour);
+      M.floorPoly('paving', [[-HB.half, HB.v0], [HB.half, HB.v0], [HB.half, HB.v1], [-HB.half, HB.v1]], LV.harbour);
+      M.floorPoly('inlay', [[-3.5, HB.v0], [3.5, HB.v0], [3.5, HB.v1], [-3.5, HB.v1]], LV.harbour + .005);
+    });
+    for (const sg of [-1, 1]) {
+      const [x, z] = W(sg * HB.spout, HB.v0 - .35);
+      falls.push({ x, z, yaw: YAW(Math.PI), width: 1.7, top: 12.45, bottom: LV.water, id: 'A1 harbour spout' });
+      // front parapet: R2's opening, the side flights' openings; sea parapet: the stair heads
+      const onTerrace = [sg * 20, (HB.v0 + HB.v1) / 2];
+      parapetLine(sg * 5.75, HB.v0, sg * 40.75, HB.v0, LV.harbour, onTerrace);
+      parapetLine(sg * 46.25, HB.v0, sg * HB.half, HB.v0, LV.harbour, onTerrace);
+      parapetLine(sg * HB.half, HB.v1, sg * STAIR.top[1], HB.v1, LV.harbour, onTerrace);
+      parapetLine(sg * STAIR.top[0], HB.v1, sg * .001, HB.v1, LV.harbour, onTerrace);
+      for (const v of [HB.v0 + 5.5, HB.v1 - 5.5]) {
+        col(obbL(sg * 12, v, 1.45, 1.45, 0, LV.harbour, LV.harbour + 12, 'pylon', { cam: true }));
+        op(M => M.pylon(sg * 12, v, LV.harbour, 12, 2.6));
+        sock('A1-harbour-brazier-' + (sg < 0 ? 'L' : 'R') + Math.round(v), 'brazier', sg * 12, v, LV.harbour + 12 + .55);
+      }
+      for (const v of [HB.v0 + 3, HB.v0 + 9.6, HB.v1 - 9.6, HB.v1 - 3]) sock('A1-way-brazier-' + (sg < 0 ? 'L' : 'R') + Math.round(v), 'brazier', sg * 5, v, LV.harbour, { plinth: .9 });
+      sock('A1-harbour-tents-' + (sg < 0 ? 'L' : 'R'), 'market', sg * 30, (HB.v0 + HB.v1) / 2, LV.harbour, { area: [16, 14] });
+    }
+    sock('A1-processional-way', 'inlay', 0, (HB.v0 + HB.v1) / 2, LV.harbour, { width: 7, length: HB.v1 - HB.v0 });
+
+    // ---------------------------------------------------------------- the imperial water stair, the quay (+2) and the pier
+    // shelf in front of the sea wall (v 124 … 129.5): from each stair head (+16.5) a flight down toward the axis, a landing
+    // over the culvert's outlet (+9.25), a second flight to the quay
+    const SV = (HB.v1 + HB.shelf - .7) / 2, SWd = HB.shelf - .7 - HB.v1;     // the treads' centre line and width (the outer cheek beyond)
+    for (const sg of [-1, 1]) {
+      const lam = sg * Math.PI / 2;
+      col(obbL(sg * (STAIR.top[0] + STAIR.top[1]) / 2, (HB.v1 + HB.shelf) / 2, (HB.shelf - HB.v1) / 2, (STAIR.top[1] - STAIR.top[0]) / 2 + .05, lam, LV.sea, LV.harbour, 'stair head'));
+      col(obbL(sg * (STAIR.mid[0] + STAIR.mid[1]) / 2, (HB.v1 + HB.shelf) / 2, (HB.shelf - HB.v1) / 2, (STAIR.mid[1] - STAIR.mid[0]) / 2 + .05, lam, LV.sea, STAIR.midY, 'stair landing'));
+      flight('A1 water stair ' + (sg < 0 ? 'L' : 'R') + ' upper', sg * STAIR.mid[1], SV, lam, SWd, STAIR.midY, LV.harbour, { base: LV.sea, cheeks: sg > 0 ? [1, 0] : [0, 1], cheekBase: LV.sea });
+      flight('A1 water stair ' + (sg < 0 ? 'L' : 'R') + ' lower', sg * STAIR.low, SV, lam, SWd, LV.quay, STAIR.midY, { base: LV.sea, cheeks: sg > 0 ? [1, 0] : [0, 1], cheekBase: LV.sea });
+      const head = [sg * (STAIR.top[0] + STAIR.top[1]) / 2, (HB.v1 + HB.shelf) / 2], mid = [sg * (STAIR.mid[0] + STAIR.mid[1]) / 2, (HB.v1 + HB.shelf) / 2];
+      parapetLine(sg * STAIR.top[0], HB.shelf, sg * STAIR.top[1], HB.shelf, LV.harbour, head);
+      parapetLine(sg * STAIR.top[1], HB.shelf, sg * STAIR.top[1], HB.v1, LV.harbour, head);
+      parapetLine(sg * STAIR.mid[0], HB.shelf, sg * STAIR.mid[1], HB.shelf, STAIR.midY, mid);
+      walk(sg * 8, HB.v1 - .2, sg * (STAIR.top[1] + .2), HB.shelf + .2);
+    }
+    op(M => {
+      // the shelf's sea face: its top follows the flights (the cheeks stand on it); arches over the culvert outlets
+      const s0 = -STAIR.top[1], prof = s => {
+        const u = Math.abs(s + s0);
+        if (u >= STAIR.top[0]) return LV.harbour; if (u >= STAIR.mid[1]) return lerp(STAIR.midY, LV.harbour, (u - STAIR.mid[1]) / (STAIR.top[0] - STAIR.mid[1]));
+        if (u >= STAIR.mid[0]) return STAIR.midY; if (u >= STAIR.low) return lerp(LV.quay, STAIR.midY, (u - STAIR.low) / (STAIR.mid[0] - STAIR.low)); return LV.quay;
+      };
+      const L = 2 * STAIR.top[1], br = [STAIR.top[1] - STAIR.top[0], STAIR.top[1] - STAIR.mid[1], STAIR.top[1] - STAIR.mid[0], STAIR.top[1] - STAIR.low, STAIR.top[1] + STAIR.low, STAIR.top[1] + STAIR.mid[0], STAIR.top[1] + STAIR.mid[1], STAIR.top[1] + STAIR.top[0]];
+      M.wall({ path: lineL(STAIR.top[1], HB.shelf, -STAIR.top[1], HB.shelf), y0: LV.sea, y1: prof, breaks: br, t: HB.shelf - HB.v1, mat: 'wall', revealMat: 'arch', faces: { front: 1, ends: 1 }, voussoir: .6,
+        openings: [-1, 1].map(sg => ({ s: STAIR.top[1] + sg * HB.culvert, w: HB.culvertW, sill: LV.sea - 1, spring: 1.6, arch: 'round', depth: HB.shelf - HB.v1 })) });
+      for (const sg of [-1, 1]) {
+        M.floorPoly('paving', [[sg * STAIR.top[0], HB.v1], [sg * STAIR.top[1], HB.v1], [sg * STAIR.top[1], HB.shelf], [sg * STAIR.top[0], HB.shelf]], LV.harbour);
+        M.floorPoly('paving', [[sg * STAIR.mid[0], HB.v1], [sg * STAIR.mid[1], HB.v1], [sg * STAIR.mid[1], HB.shelf], [sg * STAIR.mid[0], HB.shelf]], STAIR.midY);
+      }
+      // the quay: a block in front of the shelf, its curb on the water
+      M.wall({ path: lineL(HB.quayHalf, HB.quayV, -HB.quayHalf, HB.quayV), y0: LV.sea, y1: LV.quay, t: HB.quayV - HB.v1, mat: 'wall', faces: { front: 1, ends: 1 } });
+      M.floorPoly('paving', [[-HB.quayHalf, HB.v1], [HB.quayHalf, HB.v1], [HB.quayHalf, HB.quayV], [-HB.quayHalf, HB.quayV]], LV.quay);
+      M.coping(lineL(HB.quayHalf, HB.quayV, -HB.quayHalf, HB.quayV), LV.quay);
+    });
+    col(rectL(-HB.quayHalf, HB.v1 - .1, HB.quayHalf, HB.quayV, LV.sea, LV.quay, 'quay', { cam: true }));
+    walk(-HB.quayHalf, HB.v1 - .2, HB.quayHalf, HB.quayV + .2);
+    for (const sg of [-1, 1]) for (const u of [4.8, 7.6]) sock('A1-bollard-' + (sg < 0 ? 'L' : 'R') + u, 'bollard', sg * u, HB.quayV - .5, LV.quay);
+    // the steps down to the deck (.5): the pier itself is the stage's mooring M1 (its deck, berth and basin)
+    flight('A1 pier steps', 0, PIER.root, Math.PI, 4, LV.deck, LV.quay, { base: LV.sea, cheekBase: LV.sea, front: true, cheekH: .6 });
+    walk(-2.4, HB.quayV - .2, 2.4, PIER.root + .3);
+    sock('A1-ship', 'ship', -4.1, PIER.root + PIER.length - 4.5, 0, { yaw: THETA });
+
+    // ---------------------------------------------------------------- the side terraces (crescents round the platform)
+    // promenade +10.5 (ρ 41 … 47) behind the moat wall, seven tiers to +13.5 (ρ 47 … 53), the upper walkway +13.5 against
+    // the cliff (ρ 53 … 57.5); its flight rises to the harbour terrace's corner
+    for (const sg of [-1, 1]) {
+      const S = SIDE, gBr = ang(CIR.moat, 3.1);
+      col(arcL(sg, CIR.moat, CIR.promenade + .05, S.front, S.back, LV.base, LV.circle, 'promenade'));
+      col(arcL(sg, CIR.promenade, CIR.tiers + .05, S.front, S.tierFront, LV.base, LV.circle, 'promenade end'));
+      col(arcL(sg, CIR.promenade, CIR.tiers + .05, S.tierBack, S.back, LV.base, LV.circle, 'promenade end'));
+      const th = (LV.tier - LV.circle) / S.tiers, td = (CIR.tiers - CIR.promenade) / S.tiers;
+      for (let k = 0; k < S.tiers; k++) col(arcL(sg, CIR.promenade + k * td, CIR.promenade + (k + 1) * td + .02, S.tierFront, S.tierBack, LV.base, LV.circle + (k + 1) * th, 'tier'));
+      // the tier block's ends: sloped cheeks (nothing to drop from onto the promenade's ends)
+      for (const [phi, side] of [[S.tierFront, -1], [S.tierBack, 1]]) {
+        const a = pol(sg, CIR.promenade - .3, phi), b = pol(sg, CIR.tiers, phi);
+        cheekLine(a[0], a[1], b[0], b[1], pol(sg, (CIR.promenade + CIR.tiers) / 2, phi + side * .05), .6, LV.circle - .3, LV.circle + .9, LV.tier + .9);
+      }
+      col(arcL(sg, CIR.tiers, CIR.walk, S.front, S.walkBack, LV.base, LV.tier, 'side walkway'));
+      skinArc(sg, CIR.moat, S.front, S.back, LV.base, LV.circle, 'in');
+      op(M => {
+        M.wall({ path: arcPath(sg, CIR.moat, S.front, S.back, 'in'), y0: LV.base, y1: LV.circle, t: 2.2, mat: 'wall', faces: { front: 1, ends: 0 },
+          openings: [-30, 16].map(a => ({ s: CIR.moat * ((a * DEG) - S.front), w: 1.7, sill: 6.4, spring: 7.4, depth: 1.3 })) });
+        M.copingArc(sg, CIR.moat, S.front, S.back, LV.circle, 'in');
+        M.floorArc('paving', sg, CIR.moat, CIR.promenade, S.front, S.back, LV.circle);
+        M.floorArc('paving', sg, CIR.promenade, CIR.tiers, S.front, S.tierFront, LV.circle);
+        M.floorArc('paving', sg, CIR.promenade, CIR.tiers, S.tierBack, S.back, LV.circle);
+        M.tiers(sg, CIR.promenade, CIR.tiers, S.tierFront, S.tierBack, LV.circle, LV.tier, S.tiers);
+        M.floorArc('paving', sg, CIR.tiers, CIR.walk + .8, S.front, S.walkBack, LV.tier);
+        // the walkway's retaining faces where it overhangs the promenade's ends (+10.5 → +13.5)
+        M.wall({ path: arcPath(sg, CIR.tiers, S.front, S.tierFront, 'in'), y0: LV.circle - .2, y1: LV.tier, t: 1, mat: 'wall', faces: { front: 1, ends: 0 } });
+        M.wall({ path: arcPath(sg, CIR.tiers, S.tierBack, S.walkBack, 'in'), y0: LV.circle - .2, y1: LV.tier, t: 1, mat: 'wall', faces: { front: 1, ends: 0 } });
+        // the crescent's ends over the water: radial retaining faces (front and back)
+        M.radialEnd(sg, CIR.moat, CIR.tiers, S.front, LV.base, LV.circle, -1);
+        M.radialEnd(sg, CIR.tiers, CIR.cliff + 1.5, S.front, LV.base, LV.tier, -1);
+        M.radialEnd(sg, CIR.moat, CIR.tiers, S.back, LV.base, LV.circle, 1);
+        M.radialEnd(sg, CIR.tiers, CIR.cliff + 1.5, S.walkBack, LV.base, LV.tier, 1);
+      });
+      skinArc(sg, CIR.tiers, S.front, S.tierFront, LV.circle - .2, LV.tier, 'in', .8);
+      skinArc(sg, CIR.tiers, S.tierBack, S.walkBack, LV.circle - .2, LV.tier, 'in', .8);
+      parapetArc(sg, CIR.moat, S.front + ang(CIR.moat, .3), -gBr, LV.circle, 'in');
+      parapetArc(sg, CIR.moat, gBr, S.back - ang(CIR.moat, .3), LV.circle, 'in');
+      // the crescent's ends: parapets along the radial edges (front: promenade, walkway; back: promenade)
+      radialParapet(sg, CIR.moat, CIR.tiers, S.front, LV.circle, 1);
+      radialParapet(sg, CIR.tiers, CIR.walk, S.front, LV.tier, 1);
+      radialParapet(sg, CIR.moat, CIR.promenade - .2, S.back, LV.circle, -1);
+      // the walkway's inner edge over the promenade's ends (+13.5 over +10.5)
+      parapetArc(sg, CIR.tiers, S.front + ang(CIR.tiers, .6), S.tierFront, LV.tier, 'in');
+      parapetArc(sg, CIR.tiers, S.tierBack, S.walkBack - ang(CIR.tiers, .3), LV.tier, 'in');
+      for (const a of [-30, 16]) {
+        const [fu, fv] = pol(sg, CIR.moat - .9, a * DEG), [x, z] = W(fu, fv);
+        falls.push({ x, z, yaw: YAW(Math.atan2(-sg * Math.cos(a * DEG), -Math.sin(a * DEG))), width: 1.3, top: 6.5, bottom: LV.water, id: 'A1 side spout' });
+      }
+      for (const a of [-40, -20, 0, 20]) { const [pu, pv] = pol(sg, CIR.moat + 1.6, a * DEG); sock('A1-side-planter-' + (sg < 0 ? 'L' : 'R') + a, 'planter', pu, pv, LV.circle); }
+      // the side flight (+13.5 → +16.5) to the harbour terrace's corner, its outer flank closed to the cliff
+      flight('A1 side flight ' + (sg < 0 ? 'L' : 'R'), sg * 43.5, HB.v0 - 15 * TREAD, 0, 4, LV.tier, LV.harbour, { base: LV.base, cheekBase: LV.base });
+      col(obbL(sg * 47.9, HB.v0 - 4.2, 1.8, 4.2, 0, LV.base, LV.harbour, 'corner bastion', { cam: true }));
+      op(M => M.slab(sg * 46.2, HB.v0 - 8.4, sg * 49.6, HB.v0, LV.base, LV.harbour, 'wall', 'paving'));
+      // the crescent's back: below the walkway end, a retaining wall to the moat lobe
+      const b0 = pol(sg, CIR.moat, S.back), b1 = [sg * 41.5, HB.v0 - 15 * TREAD];
+      op(M => M.wall({ path: lineL(b0[0], b0[1], b1[0], b1[1]), y0: LV.base, y1: LV.circle, t: 2, mat: 'wall', faces: { front: 1, ends: 0 }, flip: sg > 0 }));
+    }
+    function radialParapet(sg, r0, r1, phi, floor, side) {     // side: the crescent lies at φ + side · …
+      const a = pol(sg, r0, phi), b = pol(sg, r1, phi);
+      parapetLine(a[0], a[1], b[0], b[1], floor, pol(sg, (r0 + r1) / 2, phi + side * .05));
+    }
+
+    // ---------------------------------------------------------------- the waterfalls from the cliffs (sockets of the curtain)
+    // placed on the curtain below; the reliefs' panels too (two great flattened faces flanking the platform)
+    const reliefs = [
+      { id: 'A1-lamassu-L', side: -1, v: 34, width: 20, y0: 12, y1: 33 },
+      { id: 'A1-lamassu-R', side: 1, v: 44, width: 22, y0: 13, y1: 35 }];
+    const cliffFalls = [{ side: 1, v: 1.5, width: 3.4 }, { side: -1, v: 15, width: 2.8 }, { side: -1, v: -13.5, width: 2.4 }, { side: 1, v: 84, width: 2.2 }];
+
+    // ---------------------------------------------------------------- the transit gate, the mooring, spawns
+    const machine = W(0, -.58), ring = W(0, 0);
+    const gate = { ring, machine, top: LV.gate, face: THETA, yaw: THETA - Math.PI, frame: (([x, z]) => [x, LV.gate, z])(W(0, 10)) };   // frame: [x, y, z]
+    col(Object.assign({ disc: true, cx: machine[0], cz: machine[1], r: 4.6, y0: LV.gate - 1.2, y1: LV.gate + .4, tag: 'gate dais', cam: false }));
+    col(obbW(machine[0], machine[1], 4.37, 1.48, gate.yaw, LV.gate + .4, LV.gate + 8.4, 'transit gate', { cam: true }));
+    const shore = W(0, PIER.root), tip = W(0, PIER.root + PIER.length), approach = W(0, PIER.root + PIER.length + 6.2), anchor = W(0, (HB.v1 + HB.quayV) / 2);
+    const dock = { id: 'M1', area: 'A1', anchor, shore, tip, approach, length: PIER.length, width: PIER.width, yaw: THETA };
+    const at = (u, v, y, face) => { const [x, z] = W(u, v); return [x, y, z, face]; };
+    const spawns = {
+      A1: at(0, 5.4, LV.gate, THETA),
+      A1C: at(0, VC - 12, LV.circle, THETA),
+      A1H: at(0, HB.v0 + 4, LV.harbour, THETA),
+      A1Q: at(0, (HB.v1 + HB.quayV) / 2 + .6, LV.quay, THETA),
+      A1S: at(26, VC - 30, LV.circle, THETA + 40 * DEG)
+    };
+    spawns.A1S = (() => { const [pu, pv] = pol(1, (CIR.moat + CIR.promenade) / 2, -30 * DEG); return at(pu, pv, LV.circle, YAW(-Math.PI / 2 + 0 * DEG) + 0); })();
+    const landing = at(0, (HB.v1 + HB.quayV) / 2, LV.quay, THETA);
+    // the axis route (the region's walk line): gate, platform, harbour terrace, quay
+    const route = [[0, 5.4, LV.gate], [0, VC, LV.circle], [0, HB.v0 + 4, LV.harbour], [0, (HB.v1 + HB.quayV) / 2, LV.quay]].map(([u, v, y]) => [...W(u, v), y]);
+
+    return { colliders, walks, flights, falls, sockets, ops, skins, reliefs, cliffFalls, gate, dock, spawns, landing, route };
+  }
+
+  // ============================================================================ paths for the wall generator (world)
+  // path: { L, at(s) → [x, z], n(s) → [nx, nz] (the front face's outward normal), t(s) → tangent, curved }
+  function lineL(u0, v0, u1, v1) {
+    const a = W(u0, v0), b = W(u1, v1), L = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / L, tz = (b[1] - a[1]) / L;
+    // the front normal: right of the run (looking along it), i.e. (−tz, tx) in x–z
+    return { L, curved: false, at: s => [a[0] + tx * s, a[1] + tz * s], n: () => [-tz, tx], t: () => [tx, tz] };
+  }
+  // an arc of the platform's circles: σ the side, ρ the face radius, φ0 → φ1; facing 'out' (normal away from C) or 'in'
+  function arcPath(sg, rho, p0, p1, facing) {
+    const L = rho * (p1 - p0), out = facing === 'out' ? 1 : -1;
+    const local = s => { const p = p0 + s / rho; return [sg * Math.cos(p), Math.sin(p)]; };
+    return { L, curved: true, rho, at: s => { const [cu, cv] = local(s); return W(cu * rho, VC + cv * rho); },
+      n: s => { const [cu, cv] = local(s); return NW(cu * out, cv * out); },
+      t: s => { const p = p0 + s / rho; return NW(-sg * Math.sin(p), Math.cos(p)); } };
+  }
+
+  // ============================================================================ the cliff line and the terrain
+  // the curtain's face line in the axis frame (right side; the left side mirrors it with its own noise), from the
+  // lake flank round the back to the other lake flank; its crest height by position
+  const RIGHT = [[0, -18.6], [9, -18.6], [17, -17.6], [22.5, -14.8], [26, -9.5], [27.6, -2], [28.3, 6], [29.6, 12.4],
+    ...[-52, -42, -30, -15, 0, 15, 28].map(a => pol(1, CIR.cliff, a * DEG)),
+    [51.2, 98.5], [50.4, 104], [50.1, 112], [50.1, 120], [50.3, 124.2], [49.6, 131], [47.8, 139], [46, 147], [44.8, 154], [49, 159.5], [57, 162]];
+  const SEA = 124.3;                                     // the sea wall line: the bowl closes here
+  function catmull(pts, step) {
+    const out = [];
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      const n = Math.max(1, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / step));
+      for (let k = 0; k < n; k++) {
+        const t = k / n, t2 = t * t, t3 = t2 * t;
+        out.push([0, 1].map(c => .5 * ((2 * p1[c]) + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3)));
+      }
+    }
+    out.push(pts[pts.length - 1]);
+    return out;
+  }
+  const crestOf = (v, side) => {
+    const base = v < -8 ? 54 : v < 20 ? lerp(54, 47, (v + 8) / 28) : v < 64 ? lerp(47, 44, (v - 20) / 44) : v < 104 ? lerp(44, 38, (v - 64) / 40)
+      : v < SEA ? lerp(38, 33, (v - 104) / 20) : v < 160 ? lerp(33, 17, (v - SEA) / 36) : 14;
+    return base + (side < 0 ? 2.5 : 0);
+  };
+  function curtainLine() {
+    const right = catmull(RIGHT, 1.2), left = right.map(([u, v]) => [-u, v]).reverse();
+    const pts = [...left, ...right.slice(1)];
+    // arc length, normals (out of the bowl = into the rock), crest height with noise, notches at the cliff falls
+    const line = [];
+    let s = 0;
+    for (let i = 0; i < pts.length; i++) {
+      if (i) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], tu = b[0] - a[0], tv = b[1] - a[1], tl = Math.hypot(tu, tv) || 1;
+      // walking the line left flank → back → right flank the rock lies to the right of the run: n = (tv, −tu)
+      const [u, v] = pts[i], side = u < 0 ? -1 : 1;
+      const noise = (fbm(s / 23 + (side < 0 ? 40 : 0), 3.7) - .5) * 11 + (ridged(s / 9, 1.3) - .5) * 3;
+      line.push({ u, v, s, nu: tv / tl, nv: -tu / tl, side, top: crestOf(v, side) + noise });
+    }
+    // the ends sink into the shore (no open edge of the curtain shows)
+    const S = s;
+    for (const L of line) L.top = lerp(2.5, L.top, sstep(0, 10, Math.min(L.s, S - L.s)));
+    for (const L of line) { const [x, z] = W(L.u, L.v), [nx, nz] = NW(L.nu, L.nv); Object.assign(L, { x, z, nx, nz }); }
+    return line;
+  }
+  const LINE = curtainLine();
+  // the bowl (A1's zone: walkable mask, carving): the curtain from the sea line round the back to the sea line
+  const BOWL_LOCAL = (() => { const inner = LINE.filter(p => p.v <= SEA); return [...inner.map(p => [p.u, p.v]), [inner[inner.length - 1].u, SEA], [inner[0].u, SEA]]; })();
+  const BOWL = BOWL_LOCAL.map(([u, v]) => W(u, v));
+  // the basin before the water stair, added to the lake: from the sea line between the two lake flanks
+  const BASIN_LOCAL = (() => {
+    const L = LINE.filter(p => p.u < 0 && p.v >= SEA - .5 && p.v <= 156).map(p => [p.u + .6, p.v]).sort((a, b) => a[1] - b[1]);
+    const Rt = LINE.filter(p => p.u > 0 && p.v >= SEA - .5 && p.v <= 156).map(p => [p.u - .6, p.v]).sort((a, b) => b[1] - a[1]);
+    return [[L[0][0], SEA], ...L, [L[L.length - 1][0], 157.5], [Rt[0][0], 157.5], ...Rt, [Rt[Rt.length - 1][0], SEA]];
+  })();
+  const BASIN = BASIN_LOCAL.map(([u, v]) => W(u, v));
+
+  function inPoly(poly, x, z) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [ax, az] = poly[j], [bx, bz] = poly[i];
+      if ((az > z) !== (bz > z) && x < ax + (z - az) / (bz - az) * (bx - ax)) inside = !inside;
+    }
+    return inside;
+  }
+  // the nearest point of the curtain line: distance, crest height, arc length (a 4 m bucket index over the line)
+  const BUCKET = 6, buckets = new Map();
+  for (let i = 0; i + 1 < LINE.length; i++) {
+    const a = LINE[i], b = LINE[i + 1];
+    for (let bx = Math.floor((Math.min(a.x, b.x) - 60) / BUCKET); bx <= Math.floor((Math.max(a.x, b.x) + 60) / BUCKET); bx++) {
+      for (let bz = Math.floor((Math.min(a.z, b.z) - 60) / BUCKET); bz <= Math.floor((Math.max(a.z, b.z) + 60) / BUCKET); bz++) {
+        const k = bx * 65536 + bz; let l = buckets.get(k); if (!l) buckets.set(k, l = []); l.push(i);
+      }
+    }
+  }
+  function nearestLine(x, z, far = false) {
+    const list = far ? null : buckets.get(Math.floor(x / BUCKET) * 65536 + Math.floor(z / BUCKET));
+    let best = Infinity, top = 0, s = 0, side = 1, k = 0;
+    const visit = i => {
+      const a = LINE[i], b = LINE[i + 1], ex = b.x - a.x, ez = b.z - a.z;
+      const t = clamp(((x - a.x) * ex + (z - a.z) * ez) / (ex * ex + ez * ez || 1), 0, 1), d = Math.hypot(x - a.x - ex * t, z - a.z - ez * t);
+      if (d < best) { best = d; top = lerp(a.top, b.top, t); s = lerp(a.s, b.s, t); side = a.side; k = i + t; }
+    };
+    if (list) list.forEach(visit); else for (let i = 0; i + 1 < LINE.length; i++) visit(i);
+    return { d: best, top, s, side, k };
+  }
+  // the crest is lowered at the cliff falls (a notch) and around nothing else
+  function fallNotch(s) { let n = 0; for (const f of CLIFF_FALLS) n = Math.max(n, 4.5 * (1 - sstep(f.width * .6, f.width * 2.2, Math.abs(s - f.s)))); return n; }
+  let CLIFF_FALLS = [];
+
+  // terrain carving over the stage's 2 m grid (called by abzu-world.js buildGrid, after the lake is carved):
+  //   inside the bowl: the moat bed; behind the curtain: low for 3.5 m (hidden), then the crest, a craggy rim and a
+  //   ridge that blends into the relief; nodes of other regions and of the lake are left alone; `away(x, z)` gives the
+  //   distance to the nearest other walkable region (the rim falls back to the relief near it)
+  function carve(g, opt) {
+    const { h, paint, reserved, zone, nx, nz, minX, minZ, cell } = g, { PAINT, ZONE, A1, away } = opt;
+    const [bx0, bx1, bz0, bz1] = LINE.reduce((b, p) => [Math.min(b[0], p.x), Math.max(b[1], p.x), Math.min(b[2], p.z), Math.max(b[3], p.z)], [Infinity, -Infinity, Infinity, -Infinity]);
+    const M = 70, i0 = Math.max(0, Math.floor((bx0 - M - minX) / cell)), i1 = Math.min(nx - 1, Math.ceil((bx1 + M - minX) / cell));
+    const j0 = Math.max(0, Math.floor((bz0 - M - minZ) / cell)), j1 = Math.min(nz - 1, Math.ceil((bz1 + M - minZ) / cell));
+    let changed = 0;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const k = j * nx + i, x = minX + i * cell, z = minZ + j * cell, zn = zone[k];
+      if (zn === A1) {                                    // the bowl: the moat bed (a gentle variation under the water)
+        const [u, v] = UV(x, z);
+        h[k] = LV.bed - .2 * fbm(u / 7, v / 7, 2); paint[k] = PAINT.mud; reserved[k] = 1; changed++;
+        continue;
+      }
+      if (zn === ZONE.water) {                            // the basin: the ground under the shelf, the quay and the pier steps
+        const [u, v] = UV(x, z), au = Math.abs(u);
+        if (v > SEA - 1 && ((v < HB.shelf + .6 && au < STAIR.top[1] + 1) || (v < HB.quayV + .6 && au < HB.quayHalf + .6) || (v < PIER.root && au < 2.7))) {
+          h[k] = Math.max(h[k], LV.bed); paint[k] = PAINT.mud; reserved[k] = 1; changed++;
+        }
+        continue;
+      }
+      if (zn !== ZONE.barrier) continue;                  // the other regions
+      const near = nearestLine(x, z);
+      if (near.d > M) continue;
+      const e = near.d, top = near.top - fallNotch(near.s);
+      let y;
+      if (e < 3.5) y = LV.bed;
+      else if (e < 5.5) y = lerp(LV.bed, top - .4, (e - 3.5) / 2);
+      else {
+        const crag = (ridged(x / 13, z / 13) - .45) * 7, crest = (7 + 9 * ridged(x / 31 + 5, z / 31)) * sstep(6, 18, e) * (1 - sstep(24, 60, e));
+        y = top - .4 + Math.max(0, crag) * sstep(5.5, 9, e) + crest;
+        const keep = 1 - sstep(30, M, e), off = away ? sstep(6, 34, away(x, z)) : 1;   // back to the relief far out and near the other regions
+        y = Math.max(h[k], lerp(h[k], y, keep * off));
+        if (e < 8) y = Math.max(y, top - .4);
+      }
+      h[k] = y; paint[k] = PAINT.rock; reserved[k] = 1; changed++;
+    }
+    return changed;
+  }
+
+  // ============================================================================ geometry (needs THREE)
+  // placeholder colours (sRGB): neutral stone, the cliff near the terrain's rock; one slot per surface for the textures to come
+  const MATS = Object.freeze({
+    paving: { color: 0xa89a82, name: 'A1_Paving' }, inlay: { color: 0x8a8271, name: 'A1_PavingInlay' }, wall: { color: 0x9c8d75, name: 'A1_RetainingWall' },
+    trim: { color: 0xb3a68e, name: 'A1_Trim' }, parapet: { color: 0xa29580, name: 'A1_Parapet' }, tread: { color: 0xaea18a, name: 'A1_StairTread' },
+    riser: { color: 0x8a7e6b, name: 'A1_StairRiser' }, arch: { color: 0x7a7062, name: 'A1_ArchIntrados' }, pylon: { color: 0x9e8f77, name: 'A1_Pylon' },
+    cliff: { color: 0x7b7266, name: 'A1_Cliff' }, cliffTop: { color: 0x70695e, name: 'A1_CliffCrest' }, relief: { color: 0x857b6c, name: 'A1_ReliefPanel' }
+  });
+  function Mesher(T) {
+    const parts = new Map();
+    const P = mat => { let p = parts.get(mat); if (!p) parts.set(mat, p = { pos: [], nor: [], uv: [], idx: [] }); return p; };
+    const vtx = (p, x, y, z, n, u, w) => { p.pos.push(x, y, z); p.nor.push(n[0], n[1], n[2]); p.uv.push(u, w); return p.pos.length / 3 - 1; };
+    // a triangle wound to face its hint normal (three.js: counter-clockwise from the front)
+    function tri(p, a, b, c, hint) {
+      const A = p.pos, ax = A[a * 3], ay = A[a * 3 + 1], az = A[a * 3 + 2];
+      const ux = A[b * 3] - ax, uy = A[b * 3 + 1] - ay, uz = A[b * 3 + 2] - az, vx = A[c * 3] - ax, vy = A[c * 3 + 1] - ay, vz = A[c * 3 + 2] - az;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      if (nx * nx + ny * ny + nz * nz < 1e-12) return;
+      if (nx * hint[0] + ny * hint[1] + nz * hint[2] < 0) p.idx.push(a, c, b); else p.idx.push(a, b, c);
+    }
+    const quad = (p, a, b, c, d, hint) => { tri(p, a, b, c, hint); tri(p, a, c, d, hint); };
+    const flatQuad = (mat, pts, uvs) => {                  // four world points [x, y, z]; normal from the first three
+      const p = P(mat), [a, b, c] = pts, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      let n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; const l = Math.hypot(...n) || 1; n = n.map(q => q / l);
+      const ids = pts.map((q, k) => vtx(p, q[0], q[1], q[2], n, uvs[k][0], uvs[k][1]));
+      p.idx.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]);
+    };
+    const triangulate = (contour, holes = []) => T.ShapeUtils.triangulateShape(contour.map(q => new T.Vector2(q[0], q[1])), holes.map(h => h.map(q => new T.Vector2(q[0], q[1]))));
+    // the outline of an opening in (s, y): up the left jamb, over the head (round / flat), down the right jamb
+    function outline(o, y0) {
+      const l = o.s - o.w / 2, r = o.s + o.w / 2, sill = Math.max(o.sill, y0), pts = [];
+      pts.push({ s: l, y: sill, c: true }, { s: l, y: o.spring, c: o.arch !== 'round' });
+      if (o.arch === 'round') { const n = Math.max(8, Math.round(o.w * 3)); for (let k = 1; k < n; k++) { const a = Math.PI - Math.PI * k / n; pts.push({ s: o.s + Math.cos(a) * o.w / 2, y: o.spring + Math.sin(a) * o.w / 2 }); } }
+      pts.push({ s: r, y: o.spring, c: o.arch !== 'round' }, { s: r, y: sill, c: true });
+      return pts;
+    }
+    const headOf = o => o.spring + (o.arch === 'round' ? o.w / 2 : 0);
+    // ---------------------------------------------------------------- the wall: front face, back face, top, ends, openings
+    function wall(spec) {
+      const { path, y0, t, mat, revealMat = mat } = spec, L = spec.L && !path.curved ? Math.min(spec.L, path.L) : path.L;
+      const faces = Object.assign({ front: 1, back: 0, top: 1, ends: 1 }, spec.faces || {});
+      const top = typeof spec.y1 === 'function' ? spec.y1 : () => spec.y1;
+      const openings = (spec.openings || []).filter(o => o.s - o.w / 2 > .05 && o.s + o.w / 2 < L - .05).sort((a, b) => a.s - b.s);
+      const flip = spec.flip ? -1 : 1, nrm = s => { const n = path.n(s); return [n[0] * flip, n[1] * flip]; };
+      // a point of the wall: s along, y up, depth d behind the front face (toward the back)
+      const at = (s, y, d) => { const [x, z] = path.at(s), [nx, nz] = nrm(s); return [x - nx * d, y, z - nz * d]; };
+      const dsMax = path.curved ? Math.max(.8, Math.min(1.6, path.rho * .06)) : Infinity;
+      // spans: openings (with a margin) and the solid runs between; columns along each span
+      const spans = []; let s0 = 0;
+      for (const o of openings) {
+        const a = Math.max(s0, o.s - o.w / 2 - .5), b = Math.min(L, o.s + o.w / 2 + .5);
+        if (a > s0 + 1e-3) spans.push({ a: s0, b: a }); spans.push({ a, b, o }); s0 = b;
+      }
+      if (s0 < L - 1e-3) spans.push({ a: s0, b: L });
+      const breaks = (spec.breaks || []).filter(b => b > 0 && b < L);
+      const cols = (a, b) => { const n = Math.max(1, Math.ceil((b - a) / dsMax)), out = []; for (let k = 0; k <= n; k++) out.push(a + (b - a) * k / n); for (const q of breaks) if (q > a && q < b) out.push(q); return [...new Set(out)].sort((p, q) => p - q); };
+      const allCols = [];
+      for (const sp of spans) for (const s of cols(sp.a, sp.b)) if (!allCols.length || s > allCols[allCols.length - 1] + 1e-6) allCols.push(s);
+      const side = (d, sign) => {                          // one face (d = 0 front, d = t back): its spans
+        const p = P(mat);
+        for (const sp of spans) {
+          const cs = cols(sp.a, sp.b);
+          if (!sp.o) {
+            for (let k = 0; k + 1 < cs.length; k++) {
+              const a = cs[k], b = cs[k + 1], na = nrm(a), nb = nrm(b);
+              const ids = [[a, y0], [b, y0], [b, top(b)], [a, top(a)]].map(([s, y]) => { const n = s === a ? na : nb; return vtx(p, ...at(s, y, d), [n[0] * sign, 0, n[1] * sign], s, y); });
+              const hn = nrm((a + b) / 2); quad(p, ...ids, [hn[0] * sign, 0, hn[1] * sign]);
+            }
+            continue;
+          }
+          const o = sp.o, ol = outline(o, y0), through = (o.depth ?? t) >= t - 1e-6;
+          if (d > 0 && !through) {                         // the back face behind a niche is whole
+            const ids = []; const ring = [[sp.a, y0], [sp.b, y0], ...cs.slice().reverse().map(s => [s, top(s)])];
+            const tris = triangulate(ring);
+            for (const [s, y] of ring) { const n = nrm(s); ids.push(vtx(p, ...at(s, y, d), [n[0] * sign, 0, n[1] * sign], s, y)); }
+            const hn = nrm((sp.a + sp.b) / 2);
+            for (const f of tris) tri(p, ids[f[0]], ids[f[1]], ids[f[2]], [hn[0] * sign, 0, hn[1] * sign]);
+            continue;
+          }
+          const notch = o.sill <= y0 + 1e-3;
+          let contour, holes = [];
+          const topRun = cs.slice().reverse().map(s => [s, top(s)]);
+          if (notch) contour = [[sp.a, y0], ...ol.map(q => [q.s, q.y]), [sp.b, y0], ...topRun];
+          else { contour = [[sp.a, y0], [sp.b, y0], ...topRun]; holes = [ol.map(q => [q.s, q.y])]; }
+          const flat = [...contour, ...holes.flat()], tris = triangulate(contour, holes), ids = flat.map(([s, y]) => { const n = nrm(s); return vtx(p, ...at(s, y, d), [n[0] * sign, 0, n[1] * sign], s, y); });
+          const hn = nrm(o.s);
+          for (const f of tris) tri(p, ids[f[0]], ids[f[1]], ids[f[2]], [hn[0] * sign, 0, hn[1] * sign]);
+        }
+      };
+      if (faces.front) side(0, 1);
+      if (faces.back) side(t, -1);
+      // reveals (intrados, jambs) and the niche backs
+      for (const o of openings) {
+        const ol = outline(o, y0), depth = Math.min(o.depth ?? t, t), p = P(revealMat), notch = o.sill <= y0 + 1e-3;
+        const loop = notch ? ol : [...ol, ol[0]];
+        let girth = 0;
+        const normals = loop.map((q, i) => {                 // the 2D inward normal at each point (corners: per segment)
+          const a = loop[Math.max(0, i - 1)], b = loop[Math.min(loop.length - 1, i + 1)], ds = b.s - a.s, dy = b.y - a.y, l = Math.hypot(ds, dy) || 1;
+          return [dy / l, -ds / l];
+        });
+        for (let i = 0; i + 1 < loop.length; i++) {
+          const a = loop[i], b = loop[i + 1], seg = Math.hypot(b.s - a.s, b.y - a.y);
+          const ds = b.s - a.s, dy = b.y - a.y, sn = [dy / (seg || 1), -ds / (seg || 1)];
+          const na = a.c ? sn : normals[i], nb = b.c ? sn : normals[i + 1];
+          const n3 = (q, n) => { const [tx, tz] = path.t(q.s); return [tx * n[0], n[1], tz * n[0]]; };
+          const ids = [[a, 0, na, girth], [b, 0, nb, girth + seg], [b, depth, nb, girth + seg], [a, depth, na, girth]].map(([q, d, n, g]) => vtx(p, ...at(q.s, q.y, d), n3(q, n), g, d));
+          const hn = n3({ s: (a.s + b.s) / 2 }, sn);
+          quad(p, ...ids, hn);
+          girth += seg;
+        }
+        if (depth < t - 1e-6) {                            // the niche's back
+          const ring = notch ? [...ol.map(q => [q.s, q.y])] : ol.map(q => [q.s, q.y]);
+          const tris = triangulate(ring), pb = P(revealMat), n = nrm(o.s), ids = ring.map(([s, y]) => vtx(pb, ...at(s, y, depth), [n[0], 0, n[1]], s, y));
+          for (const f of tris) tri(pb, ids[f[0]], ids[f[1]], ids[f[2]], [n[0], 0, n[1]]);
+        }
+        if (spec.voussoir && o.arch === 'round') {        // a raised arch ring on each open face
+          for (const d of (o.depth ?? t) >= t - 1e-6 && faces.back ? [0, t] : [0]) archRing(o, d, d === 0 ? 1 : -1, spec.voussoir);
+        }
+      }
+      function archRing(o, d, sign, width) {
+        const p = P('trim'), n = 18, rIn = o.w / 2, rOut = o.w / 2 + width, proj = .12 * sign;
+        const ids = [];
+        for (let k = 0; k <= n; k++) {
+          const a = Math.PI - Math.PI * k / n, nn = nrm(o.s);
+          for (const r of [rIn, rOut]) ids.push(vtx(p, ...at(o.s + Math.cos(a) * r, o.spring + Math.sin(a) * r, d - proj), [nn[0] * sign, 0, nn[1] * sign], o.s + Math.cos(a) * r, o.spring + Math.sin(a) * r));
+        }
+        const nn = nrm(o.s);
+        for (let k = 0; k < n; k++) quad(p, ids[k * 2], ids[k * 2 + 1], ids[k * 2 + 3], ids[k * 2 + 2], [nn[0] * sign, 0, nn[1] * sign]);
+        // the ring's outer edge (its thickness)
+        for (let k = 0; k < n; k++) {
+          const a = Math.PI - Math.PI * k / n, b = Math.PI - Math.PI * (k + 1) / n;
+          const q = [[a, d], [b, d], [b, d - proj], [a, d - proj]].map(([an, dd]) => at(o.s + Math.cos(an) * rOut, o.spring + Math.sin(an) * rOut, dd));
+          flatQuad('trim', q, [[0, 0], [1, 0], [1, .12], [0, .12]]);
+        }
+      }
+      if (faces.top) {                                     // the top strip (s along, depth across)
+        const p = P(spec.topMat || mat);
+        for (let k = 0; k + 1 < allCols.length; k++) {
+          const a = allCols[k], b = allCols[k + 1];
+          const ids = [[a, 0], [b, 0], [b, t], [a, t]].map(([s, d]) => vtx(p, ...at(s, top(s), d), [0, 1, 0], s, d));
+          quad(p, ...ids, [0, 1, 0]);
+        }
+      }
+      if (faces.ends) for (const [s, sg] of [[0, -1], [L, 1]]) {
+        const [tx, tz] = path.t(s), y1 = top(s);
+        flatQuad(mat, sg < 0 ? [at(s, y0, t), at(s, y0, 0), at(s, y1, 0), at(s, y1, t)] : [at(s, y0, 0), at(s, y0, t), at(s, y1, t), at(s, y1, 0)],
+          sg < 0 ? [[t, y0], [0, y0], [0, y1], [t, y1]] : [[0, y0], [t, y0], [t, y1], [0, y1]]);
+        void tx; void tz;
+      }
+    }
+    // a coping band on a wall's top edge (projecting .1 m over the front face)
+    function coping(path, y, opt = {}) {
+      wall({ path: offsetPath(path, -.12), y0: y - .28, y1: y + .02, t: opt.t || .62, mat: 'trim', faces: { front: 1, top: 1, ends: 1 } });
+    }
+    function copingArc(sg, rho, p0, p1, y, facing) { coping(arcPath(sg, rho, p0 - (facing === 'out' ? 0 : 0), p1, facing), y); }
+    // a parapet: a wall of thickness t, its coping on top
+    function parapet(path, y0, y1, t, opt = {}) {
+      const flip = opt.flip ? -1 : 1, pth = flip < 0 ? flipPath(path) : path;
+      wall({ path: pth, y0, y1, t, mat: 'parapet', faces: { front: 1, back: 1, top: 0, ends: 1 } });
+      wall({ path: offsetPath(pth, -.07), y0: y1, y1: y1 + PAR.cap, t: t + .14, mat: 'trim', faces: { front: 1, back: 1, top: 1, ends: 1 } });
+    }
+    // floors: polygons in the axis frame (u, v), annular sectors, discs; UVs: the axis frame in metres
+    function floorPoly(mat, poly, y, holes = []) {
+      const p = P(mat), tris = triangulate(poly, []);
+      const ids = poly.map(([u, v]) => { const [x, z] = W(u, v); return vtx(p, x, y, z, [0, 1, 0], u, v); });
+      for (const f of tris) tri(p, ids[f[0]], ids[f[1]], ids[f[2]], [0, 1, 0]);
+      void holes;
+    }
+    function floorArc(mat, sg, r0, r1, p0, p1, y) {
+      const p = P(mat), n = Math.max(2, Math.ceil((p1 - p0) * r1 / 1.4)), m = Math.max(1, Math.ceil((r1 - r0) / 3)), ids = [];
+      for (let a = 0; a <= n; a++) for (let b = 0; b <= m; b++) {
+        const [u, v] = pol(sg, lerp(r0, r1, b / m), lerp(p0, p1, a / n)), [x, z] = W(u, v);
+        ids.push(vtx(p, x, y, z, [0, 1, 0], u, v));
+      }
+      for (let a = 0; a < n; a++) for (let b = 0; b < m; b++) { const q = a * (m + 1) + b; quad(p, ids[q], ids[q + m + 1], ids[q + m + 2], ids[q + 1], [0, 1, 0]); }
+    }
+    function floorDisc(mat, cu, cv, r0, r1, y, seg = 64) {
+      const p = P(mat), ids = [];
+      for (let a = 0; a <= seg; a++) for (const r of [r0, r1]) {
+        const an = a / seg * TAU, u = cu + Math.cos(an) * r, v = cv + Math.sin(an) * r, [x, z] = W(u, v);
+        ids.push(vtx(p, x, y, z, [0, 1, 0], u, v));
+      }
+      for (let a = 0; a < seg; a++) { const q = a * 2; if (r0 < 1e-3) tri(p, ids[q], ids[q + 1], ids[q + 3], [0, 1, 0]); else quad(p, ids[q], ids[q + 1], ids[q + 3], ids[q + 2], [0, 1, 0]); }
+    }
+    // a box in the axis frame (u0 … u1, v0 … v1, y0 … y1): its sides (wall) and top
+    function slab(u0, v0, u1, v1, y0, y1, mat, topMat) {
+      const a = Math.min(u0, u1), b = Math.max(u0, u1), c = Math.min(v0, v1), d = Math.max(v0, v1);
+      const corners = [[a, c], [b, c], [b, d], [a, d]];
+      for (let k = 0; k < 4; k++) {
+        const [pu, pv] = corners[k], [qu, qv] = corners[(k + 1) % 4], P0 = W(pu, pv), P1 = W(qu, qv), len = Math.hypot(qu - pu, qv - pv);
+        flatQuad(mat, [[P0[0], y0, P0[1]], [P1[0], y0, P1[1]], [P1[0], y1, P1[1]], [P0[0], y1, P0[1]]], [[0, y0], [len, y0], [len, y1], [0, y1]]);
+      }
+      floorPoly(topMat || mat, corners, y1);
+      // the underside (visible under spans)
+      const q = corners.map(([u, v]) => { const [x, z] = W(u, v); return [x, y0, z]; });
+      flatQuad(mat, [q[0], q[3], q[2], q[1]], [[a, c], [a, d], [b, d], [b, c]]);
+    }
+    // a pylon: plinth, battered shaft, cornice, cap (square, centred at u, v)
+    function pylon(u, v, y0, h, w) {
+      const box = (hw, ya, yb, mat, taper = 0) => {
+        const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+        for (let k = 0; k < 4; k++) {
+          const [a1, b1] = c[k], [a2, b2] = c[(k + 1) % 4], hb = hw, ht = hw - taper;
+          const pts = [[a1 * hb, b1 * hb, ya], [a2 * hb, b2 * hb, ya], [a2 * ht, b2 * ht, yb], [a1 * ht, b1 * ht, yb]].map(([du, dv, y]) => { const [x, z] = W(u + du, v + dv); return [x, y, z]; });
+          flatQuad(mat, pts, [[0, ya], [2 * hb, ya], [2 * hb, yb], [0, yb]]);
+        }
+        floorPoly(mat, c.map(([a, b]) => [u + a * (hw - taper), v + b * (hw - taper)]), yb);
+      };
+      box(w / 2 + .35, y0, y0 + .9, 'trim');
+      box(w / 2, y0 + .9, y0 + h - 1.0, 'pylon', .14);
+      box(w / 2 + .18, y0 + h - 1.0, y0 + h - .55, 'trim');
+      box(w / 2 + .02, y0 + h - .55, y0 + h, 'pylon');
+    }
+    // a straight flight: treads, risers, cheeks (sloped walls to the base), the front below the first tread
+    function flightMesh(f) {
+      const du = Math.sin(f.lam), dv = Math.cos(f.lam), cu = Math.cos(f.lam), cv = -Math.sin(f.lam), riser = (f.y1 - f.y0) / f.n;
+      const pt = (a, b, y) => { const [x, z] = W(f.u + du * a + cu * b, f.v + dv * a + cv * b); return [x, y, z]; };
+      const hw = f.width / 2;
+      for (let i = 0; i < f.n; i++) {
+        const a = i * TREAD, b = (i + 1) * TREAD, y = f.y0 + riser * (i + 1), yl = f.y0 + riser * i;
+        flatQuad('riser', [pt(a, hw, yl), pt(a, -hw, yl), pt(a, -hw, y), pt(a, hw, y)], [[0, yl], [f.width, yl], [f.width, y], [0, y]]);
+        flatQuad('tread', [pt(a, -hw, y), pt(a, hw, y), pt(b, hw, y), pt(b, -hw, y)], [[-hw, a], [hw, a], [hw, b], [-hw, b]]);
+      }
+      if (f.front) flatQuad('wall', [pt(0, hw, f.base), pt(0, -hw, f.base), pt(0, -hw, f.y0), pt(0, hw, f.y0)], [[0, f.base], [f.width, f.base], [f.width, f.y0], [0, f.y0]]);
+      [-1, 1].forEach((s, k) => {
+        const open = f.cheeks[k] ? Math.round((f.cf || 0) / TREAD) : f.n;
+        if (open) {                                       // an open side: the stepped profile, down to the base
+          for (let i = 0; i < open; i++) {
+            const a = i * TREAD, b = (i + 1) * TREAD, y = f.y0 + riser * (i + 1), q = s * hw;
+            flatQuad('wall', s > 0 ? [pt(a, q, f.base), pt(b, q, f.base), pt(b, q, y), pt(a, q, y)] : [pt(b, q, f.base), pt(a, q, f.base), pt(a, q, y), pt(b, q, y)],
+              [[a, f.base], [b, f.base], [b, y], [a, y]]);
+          }
+          if (!f.cheeks[k]) return;
+        }
+        const inner = s * hw, outer = s * (hw + f.ct), slope = a => f.y0 + f.ch + (f.y1 - f.y0) * a / f.run, a0 = f.cf || 0;
+        // outer and inner faces of the cheek, its sloped top, its two ends
+        const face = (b, sign) => flatQuad('trim', sign * s > 0 ? [pt(a0, b, f.cbase), pt(f.run, b, f.cbase), pt(f.run, b, slope(f.run)), pt(a0, b, slope(a0))]
+          : [pt(f.run, b, f.cbase), pt(a0, b, f.cbase), pt(a0, b, slope(a0)), pt(f.run, b, slope(f.run))], [[a0, f.cbase], [f.run, f.cbase], [f.run, slope(f.run)], [a0, slope(a0)]]);
+        face(outer, 1); face(inner, -1);
+        flatQuad('trim', s > 0 ? [pt(a0, inner, slope(a0)), pt(a0, outer, slope(a0)), pt(f.run, outer, slope(f.run)), pt(f.run, inner, slope(f.run))]
+          : [pt(a0, outer, slope(a0)), pt(a0, inner, slope(a0)), pt(f.run, inner, slope(f.run)), pt(f.run, outer, slope(f.run))], [[0, a0], [f.ct, a0], [f.ct, f.run], [0, f.run]]);
+        flatQuad('trim', s > 0 ? [pt(a0, outer, f.cbase), pt(a0, inner, f.cbase), pt(a0, inner, slope(a0)), pt(a0, outer, slope(a0))] : [pt(a0, inner, f.cbase), pt(a0, outer, f.cbase), pt(a0, outer, slope(a0)), pt(a0, inner, slope(a0))],
+          [[0, f.cbase], [f.ct, f.cbase], [f.ct, slope(a0)], [0, slope(a0)]]);
+        flatQuad('trim', s > 0 ? [pt(f.run, inner, f.cbase), pt(f.run, outer, f.cbase), pt(f.run, outer, slope(f.run)), pt(f.run, inner, slope(f.run))] : [pt(f.run, outer, f.cbase), pt(f.run, inner, f.cbase), pt(f.run, inner, slope(f.run)), pt(f.run, outer, slope(f.run))],
+          [[0, f.cbase], [f.ct, f.cbase], [f.ct, slope(f.run)], [0, slope(f.run)]]);
+      });
+    }
+    // seven tiers round the platform (arc risers facing the centre, arc treads), their end faces
+    function tiers(sg, r0, r1, p0, p1, y0, y1, n) {
+      const th = (y1 - y0) / n, td = (r1 - r0) / n;
+      for (let k = 0; k < n; k++) {
+        const rk = r0 + k * td, yk = y0 + k * th;
+        wall({ path: arcPath(sg, rk, p0, p1, 'in'), y0: yk - .02, y1: yk + th, t: .3, mat: 'riser', faces: { front: 1, top: 0, ends: 0 } });
+        floorArcMat('tread', sg, rk, rk + td, p0, p1, yk + th);
+      }
+      for (const [phi, side] of [[p0, -1], [p1, 1]]) radialEnd(sg, r0, r1, phi, y0 - .1, null, side, k => y0 + Math.min(n, Math.floor(k) + 1) * th, td);
+    }
+    const floorArcMat = (mat, sg, r0, r1, p0, p1, y) => floorArc(mat, sg, r0, r1, p0, p1, y);
+    // a radial retaining face at angle φ from ρ0 to ρ1 (side: −1 front end, +1 back end), down to y0; stepped tops
+    function radialEnd(sg, r0, r1, phi, y0, y1, side, stepTop, td) {
+      const [au, av] = pol(sg, r0, phi), [bu, bv] = pol(sg, r1, phi);
+      const n = stepTop ? Math.round((r1 - r0) / td) : 1;
+      for (let k = 0; k < n; k++) {
+        const ra = lerp(r0, r1, k / n), rb = lerp(r0, r1, (k + 1) / n), top = stepTop ? stepTop(k) : y1;
+        const [pu, pv] = pol(sg, ra, phi), [qu, qv] = pol(sg, rb, phi), A = W(pu, pv), B = W(qu, qv);
+        const quadPts = [[A[0], y0, A[1]], [B[0], y0, B[1]], [B[0], top, B[1]], [A[0], top, A[1]]];
+        // the face looks along the tangent away from the crescent: decide the winding from the tangent at φ
+        const [tx, tz] = NW(-sg * Math.sin(phi) * side, Math.cos(phi) * side);
+        const ux = B[0] - A[0], uz = B[1] - A[1], cross = -(uz * 1) * 0 + 0, nrmX = -uz, nrmZ = ux;   // normal of A→B, up: (−uz, ux) or opposite
+        const ok = nrmX * tx + nrmZ * tz > 0;
+        flatQuad('wall', ok ? quadPts : [quadPts[1], quadPts[0], quadPts[3], quadPts[2]], [[ra, y0], [rb, y0], [rb, top], [ra, top]]);
+        void cross;
+      }
+      void au; void av; void bu; void bv;
+    }
+    function offsetPath(path, d) {                         // the same path moved d along its front normal
+      return { L: path.L, curved: path.curved, rho: path.rho, t: path.t, n: path.n, at: s => { const [x, z] = path.at(s), [nx, nz] = path.n(s); return [x + nx * d, z + nz * d]; } };
+    }
+    function flipPath(path) {                              // reversed: s runs the other way, the normal turns round
+      return { L: path.L, curved: path.curved, rho: path.rho, at: s => path.at(path.L - s), n: s => { const [nx, nz] = path.n(path.L - s); return [-nx, -nz]; }, t: s => { const [tx, tz] = path.t(path.L - s); return [-tx, -tz]; } };
+    }
+    // ---------------------------------------------------------------- the cliff curtain
+    function curtain(line, reliefs, falls) {
+      const p = P('cliff'), pr = P('relief'), pt = P('cliffTop');
+      const rows = 34, cols = line.length, base = LV.base - 1.5;
+      // the relief panels: flattened, recessed rectangles (girth s, height y) on the curtain
+      const panels = reliefs.map(r => {
+        const pts = line.filter(q => q.side === r.side), near = pts.reduce((a, q) => Math.abs(q.v - r.v) < Math.abs(a.v - r.v) ? q : a, pts[0]);
+        return Object.assign({ s0: near.s - r.width / 2, s1: near.s + r.width / 2 }, r);
+      });
+      const panelAt = (s, y) => panels.find(q => s >= q.s0 && s <= q.s1 && y >= q.y0 && y <= q.y1);
+      const frameAt = (s, y) => panels.find(q => s >= q.s0 - 1.6 && s <= q.s1 + 1.6 && y >= q.y0 - 1.6 && y <= q.y1 + 1.6);
+      // displacement toward the bowl (≥ 0): strata ledges, joints, buttresses; the face leans back with height
+      const disp = (q, y) => {
+        const s = q.s, layer = 3.4 + 2.2 * vnoise(s / 40, 7.7), ph = vnoise(s / 17, 3.3) * 2.2, f = ((y + ph) / layer) % 1, t = f < 0 ? f + 1 : f;
+        const strata = .75 * (t < .82 ? t / .82 : (1 - t) / .18), joint = .55 * Math.pow(Math.abs(Math.sin(s / 2.9 + 2.4 * vnoise(s / 11, y / 17))), 4);
+        const butt = 1.3 * fbm(s / 21 + 3, y / 26 + 1, 3);
+        let d = Math.max(0, strata + butt - joint - .25);
+        if (frameAt(s, y)) d = panelAt(s, y) ? 1.0 : Math.max(d, 1.9);
+        return d;
+      };
+      const batter = (y, top) => .055 * Math.max(0, y) + 1.4 * sstep(top - 4, top, y);
+      const ids = [], tops = [];
+      for (let i = 0; i < cols; i++) {
+        const q = line[i], top = q.top - fallNotch(q.s);
+        tops.push(top);
+        for (let r = 0; r <= rows; r++) {
+          const y = lerp(base, top, r / rows), dd = batter(y, top) - disp(q, y);
+          ids.push([q.x + q.nx * dd, y, q.z + q.nz * dd, q.s, y]);
+        }
+      }
+      // normals from the grid (central differences), then one buffer per slot
+      const V = (i, r) => ids[i * (rows + 1) + r];
+      const normal = (i, r) => {
+        const a = V(Math.max(0, i - 1), r), b = V(Math.min(cols - 1, i + 1), r), c = V(i, Math.max(0, r - 1)), d = V(i, Math.min(rows, r + 1));
+        const tx = b[0] - a[0], ty = b[1] - a[1], tz = b[2] - a[2], ux = d[0] - c[0], uy = d[1] - c[1], uz = d[2] - c[2];
+        let n = [ty * uz - tz * uy, tz * ux - tx * uz, tx * uy - ty * ux]; const l = Math.hypot(...n) || 1; n = n.map(v => v / l);
+        const q = line[i]; if (n[0] * -q.nx + n[2] * -q.nz < 0) n = n.map(v => -v);       // toward the bowl
+        return n;
+      };
+      const index = new Map();
+      const vid = (part, i, r) => { const key = (part === pr ? 'r' : 'c') + i * 1000 + r; let k = index.get(key); if (k === undefined) { const v = V(i, r); k = vtx(part, v[0], v[1], v[2], normal(i, r), v[3], v[4]); index.set(key, k); } return k; };
+      for (let i = 0; i + 1 < cols; i++) for (let r = 0; r < rows; r++) {
+        const sMid = (line[i].s + line[i + 1].s) / 2, yMid = (V(i, r)[1] + V(i, r + 1)[1]) / 2, part = panelAt(sMid, yMid) ? pr : p;
+        const hint = [-line[i].nx, 0, -line[i].nz];
+        quad(part, vid(part, i, r), vid(part, i + 1, r), vid(part, i + 1, r + 1), vid(part, i, r + 1), hint);
+      }
+      // the crest lip: back from the top row over the rim's transition, then tucked under the terrain
+      const lipIds = [];
+      for (let i = 0; i < cols; i++) {
+        const q = line[i], top = tops[i], v0 = V(i, rows), back = 7.2;
+        for (const [d, y] of [[0, top], [3.2, top + .35 + .5 * vnoise(q.s / 5, 1)], [back, top - 1.4]]) {
+          const x = d ? q.x + q.nx * (batter(top, top) + d) : v0[0], z = d ? q.z + q.nz * (batter(top, top) + d) : v0[2];
+          lipIds.push(vtx(pt, x, y, z, [0, 1, 0], q.s, d));
+        }
+      }
+      for (let i = 0; i + 1 < cols; i++) for (let k = 0; k < 2; k++) quad(pt, lipIds[i * 3 + k], lipIds[(i + 1) * 3 + k], lipIds[(i + 1) * 3 + k + 1], lipIds[i * 3 + k + 1], [0, 1, 0]);
+      void falls;
+    }
+    function build() {
+      const out = new Map();
+      for (const [mat, q] of parts) {
+        if (!q.idx.length) continue;
+        const g = new T.BufferGeometry();
+        g.setAttribute('position', new T.Float32BufferAttribute(q.pos, 3));
+        g.setAttribute('normal', new T.Float32BufferAttribute(q.nor, 3));
+        g.setAttribute('uv', new T.Float32BufferAttribute(q.uv, 2));
+        g.setIndex(q.pos.length / 3 > 65535 ? new T.Uint32BufferAttribute(q.idx, 1) : new T.Uint16BufferAttribute(q.idx, 1));
+        g.computeBoundingBox(); g.computeBoundingSphere();
+        out.set(mat, g);
+      }
+      return out;
+    }
+    return { wall, coping, copingArc, parapet, floorPoly, floorArc, floorDisc, slab, pylon, flight: flightMesh, tiers, radialEnd, curtain, build, parts };
+  }
+
+  // ============================================================================ the design, assembled
+  const PLAN = plan();
+  // the cliff falls and the relief panels sit on the curtain line (their arc length on it)
+  CLIFF_FALLS = PLAN.cliffFalls.map(f => {
+    const pts = LINE.filter(q => q.side === f.side), q = pts.reduce((a, b) => Math.abs(b.v - f.v) < Math.abs(a.v - f.v) ? b : a, pts[0]);
+    return Object.assign({ s: q.s, q }, f);
+  });
+  for (const f of CLIFF_FALLS) {
+    const q = f.q, top = q.top - 4.5, x = q.x - q.nx * 2.6, z = q.z - q.nz * 2.6;
+    PLAN.falls.push({ x, z, yaw: Math.atan2(-q.nx, -q.nz), width: f.width, top, bottom: LV.water, id: 'A1 cliff fall' });
+  }
+  for (const r of PLAN.reliefs) {
+    const pts = LINE.filter(q => q.side === r.side), q = pts.reduce((a, b) => Math.abs(b.v - r.v) < Math.abs(a.v - r.v) ? b : a, pts[0]);
+    PLAN.sockets.push({ id: r.id, kind: 'relief', x: +(q.x - q.nx * 1).toFixed(3), y: (r.y0 + r.y1) / 2, z: +(q.z - q.nz * 1).toFixed(3), yaw: Math.atan2(-q.nx, -q.nz), width: r.width, height: r.y1 - r.y0 });
+  }
+  // camera skin along the curtain: boxes from the face (1 m into the bowl) 5 m into the rock
+  for (let i = 0; i + 1 < LINE.length; i += 4) {
+    const a = LINE[i], b = LINE[Math.min(LINE.length - 1, i + 4)], len = Math.hypot(b.x - a.x, b.z - a.z);
+    if (len < .5) continue;
+    const nx = (a.nx + b.nx) / 2, nz = (a.nz + b.nz) / 2, mx = (a.x + b.x) / 2 + nx * 1.5, mz = (a.z + b.z) / 2 + nz * 1.5;
+    PLAN.colliders.push(obbW(mx, mz, 2.5, len / 2 + .3, Math.atan2(b.x - a.x, b.z - a.z), LV.base - 2, Math.min(a.top, b.top) - 1, 'cliff', { cam: true }));
+  }
+
+  function build(T) {
+    const M = Mesher(T);
+    for (const f of PLAN.ops) f(M);
+    M.curtain(LINE, PLAN.reliefs, CLIFF_FALLS);
+    return M.build();
+  }
+
+  const api = { THETA, G, D, R, W, UV, YAW, LV, VC, CIR, HB, PIER, STAIR, MATS, PLAN, LINE, BOWL, BOWL_LOCAL, BASIN, BASIN_LOCAL, SEA, inPoly, carve, build, nearestLine };
+  root.SinAbzuArrival = api;
+  if (typeof module === 'object' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
