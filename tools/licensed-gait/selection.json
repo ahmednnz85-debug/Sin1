@@ -1,0 +1,74 @@
+{
+  "SinGait_Walk_F": {
+    "file": "Heavyset_FW.bvh",
+    "kind": "FW",
+    "frames": [
+      783,
+      861
+    ],
+    "seconds": 1.3,
+    "speed": 0.988,
+    "cross": 0.119,
+    "seam": 0.077,
+    "yaw": 0.272,
+    "yawrange": 0.113,
+    "score": 0.229
+  },
+  "SinGait_Walk_B": {
+    "file": "Proud_BW.bvh",
+    "kind": "BW",
+    "frames": [
+      715,
+      788
+    ],
+    "seconds": 1.2166666666666666,
+    "speed": 0.706,
+    "cross": 0.194,
+    "seam": 0.065,
+    "yaw": 0.082,
+    "yawrange": 0.083,
+    "score": 0.211
+  },
+  "SinGait_Walk_L": {
+    "kind": "HOLD_L",
+    "file": "fast_sidestep.bvh",
+    "frames": [
+      864,
+      944
+    ],
+    "seconds": 0.6666666666666666,
+    "speed": 0.82,
+    "seam": 0.214,
+    "yawrange": 0.041,
+    "score": 0.441
+  },
+  "SinGait_Walk_R": {
+    "kind": "HOLD_R",
+    "file": "fast_sidestep.bvh",
+    "frames": [
+      2096,
+      2176
+    ],
+    "seconds": 0.6666666666666666,
+    "speed": 0.77,
+    "seam": 0.239,
+    "yawrange": 0.077,
+    "score": 0.481
+  },
+  "SinGait_Run_F": {
+    "file": "sprint_full_room_000.bvh",
+    "kind": "SPRINT",
+    "frames": [
+      47,
+      115
+    ],
+    "seconds": 0.5666666666666667,
+    "speed": 5.585,
+    "yawrange": 0.14,
+    "seam": 0.267,
+    "score": 0.5,
+    "floor": -0.033979552717457874,
+    "lean": 3.0609906393545496,
+    "thoraxLeanDegrees": 8
+  }
+}

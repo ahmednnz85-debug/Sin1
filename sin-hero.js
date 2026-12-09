@@ -57,6 +57,10 @@
   // pace for the cautious backpedal, and a heavier sprint. Never scale root travel without scaling step time.
   const PLAYER_GAIT = { walk: 1.13, wR: 1.14, wB: 1.18, wL: 1.14, run: 0.94 };
   const DIR_KEYS = ['walk', 'wR', 'wB', 'wL'];
+  const LICENSED_GAIT = Object.freeze({
+    walk: 'SinGait_Walk_F', wB: 'SinGait_Walk_B',
+    wL: 'SinGait_Walk_L', wR: 'SinGait_Walk_R', run: 'SinGait_Run_F'
+  });
   // Run start / stop: the sprint clip's cadence ramps (stride length kept, so the feet stay planted) instead of the root
   // jumping to 9.4 m/s inside a 0.22 s crossfade (~4 g). Start: from `from` x to full rate over `up` s (0 -> 9.4 m/s in
   // ~0.6 s, a hard GoW-style launch); release: the stride slows to `down` x over `brake` s before the phase-matched walk
@@ -427,6 +431,48 @@
     if (pos) tracks.push(new T.VectorKeyframeTrack('pelvis.position', times, pos));
     return new T.AnimationClip(name, clip.duration, tracks);
   }
+  function licensedGaitClips(animations, model) {
+    const bones = new Set();
+    model.traverse(o => { if (o.isBone) bones.add(o.name); });
+    const required = ['pelvis', 'thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'];
+    // This hero's pelvis bind frame is not Y-up. Validate allowed bob in model space,
+    // not by rejecting a fixed local component (which would discard correct Z-local bob).
+    model.updateMatrixWorld(true);
+    const pelvisParent = model.getObjectByName('pelvis')?.parent;
+    const pelvisDirection = pelvisParent && new T.Matrix3().setFromMatrix4(
+      new T.Matrix4().copy(model.matrixWorld).invert().multiply(pelvisParent.matrixWorld)
+    );
+    const step = new T.Vector3();
+    const result = {};
+    for (const [role, name] of Object.entries(LICENSED_GAIT)) {
+      const matches = animations.filter(c => c.name === name);
+      if (matches.length !== 1) continue;
+      const clip = matches[0], keyed = new Set();
+      if (!(clip.duration >= .45 && clip.duration <= 3.2) || clip.tracks.length > bones.size + 1) continue;
+      const tracks = [];
+      for (const t of clip.tracks) {
+        const n = nodeOf(t.name);
+        if (!bones.has(n) || n === 'root' || /^(?:weapon_r|(?:index|middle|ring|pinky|thumb)_)/.test(n)) continue;
+        const allowPosition = t.name === 'pelvis.position';
+        if (!allowPosition && t.name !== n + '.quaternion') continue;
+        // Protect the character controller's world travel: a captured clip may key only vertical pelvis bob.
+        if (allowPosition) {
+          let inPlace = !!pelvisDirection;
+          for (let i = 3; inPlace && i < t.values.length; i += 3) {
+            step.set(t.values[i]-t.values[0],t.values[i+1]-t.values[1],t.values[i+2]-t.values[2]).applyMatrix3(pelvisDirection);
+            inPlace = Math.hypot(step.x,step.z) < 1e-4;
+          }
+          if (!inPlace) continue;
+        }
+        if (t.times.length < 2 || t.times.length > 360 || !t.times.every(Number.isFinite) || !t.values.every(Number.isFinite)) continue;
+        if (t.times[0] < -.01 || t.times[t.times.length - 1] > clip.duration + .01) continue;
+        if (!allowPosition) keyed.add(n);
+        tracks.push(t);
+      }
+      if (required.every(n => keyed.has(n))) result[role] = new T.AnimationClip(name, clip.duration, tracks, clip.blendMode);
+    }
+    return result;
+  }
   function buildLibrary(gltf) {
     const byName = new Map(gltf.animations.map(c => [c.name, c]));
     for (const [name, [a, b]] of Object.entries(MIX_TRIM)) for (const n of [name, name + '_RM']) {
@@ -446,6 +492,13 @@
     }
     for (const [k, n] of Object.entries(AXE2_CLIPS)) if (byName.has(n)) selected[k] = n;
     const model = gltf.scene;
+    const licensed = licensedGaitClips(gltf.animations, model);
+    // Keep the legacy measurements for jumps only; this pack does not change jump physics.
+    const priorRun = licensed.run ? byName.get(CLIPS.run).clone() : null;
+    if (priorRun) closeLoop(priorRun, 0.06);
+    lib._priorGait = { walk: licensed.walk ? byName.get(CLIPS.walk) : null, run: priorRun };
+    lib.licensedGait = Object.freeze(Object.fromEntries(Object.entries(licensed).map(([k, c]) => [k, c.name])));
+    for (const k of ['walk','run']) if (licensed[k]) { byName.set(licensed[k].name, licensed[k]); selected[k] = licensed[k].name; }
     const pelvisParent = model.getObjectByName('pelvis')?.parent;
     model.updateMatrixWorld(true);
     const pelvisBasis = pelvisParent && new T.Matrix3().setFromMatrix4(
@@ -468,6 +521,7 @@
       lib[k] = new T.AnimationClip(c.name, c.duration, tracks, c.blendMode);
     }
     for (const [key, D] of Object.entries(DIR_WALK)) {
+      if (licensed[key]) { lib[key] = licensed[key]; continue; }
       if (D.mirror) {
         try { if (lib[D.mirror]) { lib[key] = mirrorClip(model, lib[D.mirror], D.name); continue; } }
         catch (e) { console.warn('[SinHero] mirror ' + D.name + ' failed, using ' + D.clip, e); }
@@ -488,7 +542,7 @@
     }
     lib.dirWalk = DIR_KEYS.every(k => lib[k]);
     lib.run = lib.run.clone();
-    closeLoop(lib.run, 0.06);   // the authored last frame does not meet the first one; blend only the final 60 ms
+    if (!licensed.run) closeLoop(lib.run, 0.06);   // legacy sprint has a seam; licensed cycles are closed by the bake
     if (lib.fistGuard) closeLoop(lib.fistGuard, 0.25);   // the boxer's guard: 1 s breathing hold, seam blended
     // Drop every other clip: one hero, one set of clips in memory.
     // the standing reference for the floor and the foot heights (sole heights decide walk-lock contact): the neutral
@@ -780,7 +834,7 @@
     // Directional walk clip: stride vector (travel of the body per gait cycle, model x = left, z = forward, metres),
     // gait cycle and the phase origin (left-foot touchdown), from the planted balls of the feet (stance = within 12 mm of
     // the foot's lowest point; the body travels opposite to the planted foot's motion).
-    function stride(clip) {
+    function stride(clip, singleAuthoredCycle = false) {
       const hz = 240, rows = sample(clip, 0, clip.duration, hz), dt = clip.duration / (rows.length - 1);
       const vx = [], vz = [], stL = [];
       for (const k of [0, 1]) {
@@ -804,7 +858,8 @@
       const longest = Math.max(0, ...stL.map(w => w[1] - w[0]));
       const touch = stL.filter(w => w[1] - w[0] >= 0.45 * longest).map(w => ((w[0] % clip.duration) + clip.duration) % clip.duration).sort((a, b) => a - b);
       const gaps = []; for (let i = 1; i < touch.length; i++) gaps.push(touch[i] - touch[i - 1]);
-      const cycles = gaps.length ? Math.max(1, Math.round(clip.duration / median(gaps))) : 1, cycle = clip.duration / cycles;
+      // The licensed takes are trimmed to one stride; intermittent toe grazes are not extra cycles.
+      const cycles = !singleAuthoredCycle && gaps.length ? Math.max(1, Math.round(clip.duration / median(gaps))) : 1, cycle = clip.duration / cycles;
       const first = touch[0] ?? 0;
       const x = median(vx) * hs * cycle, z = median(vz) * hs * cycle, len = Math.hypot(x, z), ux = x / (len || 1), uz = z / (len || 1);
       // speed profile over the gait phase: the planted foot's travel along the stride (the in-place clips carry the body
@@ -832,10 +887,15 @@
     }
     const out = {
       walk: gait(lib.walk), run: gait(lib.run),
-      dir: lib.dirWalk ? Object.fromEntries(DIR_KEYS.map(k => { const g = stride(lib[k]), r = DIR_WALK[k]?.rate || 1; g.cycle /= r; g.speed *= r; return [k, g]; })) : null,
+      dir: lib.dirWalk ? Object.fromEntries(DIR_KEYS.map(k => { const authored = lib.licensedGait[k] || (k === 'wL' && lib.licensedGait.wR), g = stride(lib[k], !!authored), r = authored ? 1 : DIR_WALK[k]?.rate || 1; g.cycle /= r; g.speed *= r; return [k, g]; })) : null,
       root: { dodge: rootCurve(lib.dodge, DODGE.from, DODGE.to), dodgeM: rootCurve(lib.dodgeM, DODGE.from, DODGE.to),
               stagger: rootCurve(lib.stagger, 0, STAGGER.to), knock: rootCurve(lib.knock, 0, lib.knock.duration - 1e-3) }
     };
+    out.priorGait = {
+      walk: lib._priorGait.walk ? gait(lib._priorGait.walk).speed : out.walk.speed,
+      run: lib._priorGait.run ? gait(lib._priorGait.run).speed : out.run.speed
+    };
+    delete lib._priorGait;
     mx.stopAllAction(); mx.uncacheRoot(model);
     for (const [o, p, q, sc] of saved) { o.position.copy(p); o.quaternion.copy(q); o.scale.copy(sc); }
     model.updateMatrixWorld(true);
@@ -1473,9 +1533,17 @@
     // ================================================================== controllers' state
     const weapon = { state: 'Holstered', t: 0, queued: null, seat: 'back', canThrow: false };
     const V = { walk: motion.walk.speed, run: motion.run.speed };       // authored m/s, also used by jump and external movers
+    // The measured stance speed drives both the motor and the clip clock. Budget a moderate
+    // cadence change only; do not force different recordings back to the old 8.85 m/s sprint.
+    const desiredGait = { walk: 1.13, wB: .85, wL: 1.03, wR: 1.03, run: 6.10 };
+    const gaitRates = Object.fromEntries([...DIR_KEYS, 'run'].map(k => {
+      if (!lib.licensedGait[k]) return [k, PLAYER_GAIT[k]];
+      const native = k === 'run' ? V.run : motion.dir?.[k]?.speed ?? V.walk;
+      return [k, native > .25 ? clamp(desiredGait[k] / native, .95, 1.22) : 1];
+    }));
     const playerSpeeds = () => ({
-      walk: (DW?.walk.speed ?? V.walk) * PLAYER_GAIT.walk,
-      run: V.run * PLAYER_GAIT.run
+      walk: (DW?.walk.speed ?? V.walk) * gaitRates.walk,
+      run: V.run * gaitRates.run
     });
     const G = { walk: motion.walk, run: motion.run };
     const LOCO_KEYS = ['idle', 'cidle', 'walk', 'run'];
@@ -1517,11 +1585,11 @@
       let c = 0, x = 0, z = 0, v = 0;
       for (const k of DIR_KEYS) {
         const w = dirW[k]; if (!w) continue;
-        const rate = playerPace ? PLAYER_GAIT[k] : 1;
+        const rate = playerPace ? gaitRates[k] : 1;
         c += w * DW[k].cycle / rate;
         x += w * DW[k].x; z += w * DW[k].z; v += w * DW[k].speed * rate;
       }
-      if (!c) return DW.walk.cycle / (playerPace ? PLAYER_GAIT.walk : 1);
+      if (!c) return DW.walk.cycle / (playerPace ? gaitRates.walk : 1);
       const blended = Math.hypot(x, z) / c;
       return c / clamp(blended > 1e-6 ? v / blended : 1, 1, DIR_PACE_MAX);
     };
@@ -2804,12 +2872,12 @@
         if (n === 'jump') {
           if (!jump && !action.cur && !ctx.paced && hasDir && S.jumpLeap) {
             S.jumpLeap.time = LEAP.from;
-            jump = { phase: 'leap', speed: wantsRun ? V.run * loco.runRate : LEAP.walkSpeed, vx: inDir.x, vz: inDir.z, vy: 0, landed: false };
+            jump = { phase: 'leap', speed: wantsRun ? motion.priorGait.run * loco.runRate : LEAP.walkSpeed, vx: inDir.x, vz: inDir.z, vy: 0, landed: false };
             beginAction({ kind: 'jump', st: S.jumpLeap }, LEAP.blendIn);
           } else if (!jump && !action.cur && !ctx.paced && ctx.ground && S.jumpStart && S.jumpAir && S.jumpLand &&
             Math.abs(root.position.y - ctx.ground(root.position.x, root.position.z, root.position.y)) <= .18) {
             S.jumpStart.time = JUMP.entry;
-            jump = { phase: 'prepare', speed: hasDir ? (wantsRun ? V.run : V.walk) : 0,
+            jump = { phase: 'prepare', speed: hasDir ? (wantsRun ? motion.priorGait.run : motion.priorGait.walk) : 0,
               vx: inDir.x, vz: inDir.z, vy: 0 };
             beginAction({ kind: 'jump', st: S.jumpStart }, .07);
           } else used = false;
@@ -3034,8 +3102,8 @@
       // Authored/cinematic pacing, interaction, stairs, existing jumps and action-owned motion retain their timings.
       const playerPace = !ctx.paced && !owned && !pushing && !jump && !blocking && !charging
         && lockYaw === null && cap >= V.run;
-      const walkRate = playerPace ? PLAYER_GAIT.walk : 1;
-      const sprintRate = playerPace ? PLAYER_GAIT.run : 1;
+      const walkRate = playerPace ? gaitRates.walk : 1;
+      const sprintRate = playerPace ? gaitRates.run : 1;
       const idleKey = (weapon.seat === 'hand' || weapon.state === 'Equipping') ? 'cidle' : 'idle';
       if (ctx.paced) {
         // an outside module moves the root (door approach, hall entrance): walk blended by the measured ground speed
@@ -3293,7 +3361,7 @@
           speed: +loco.speed.toFixed(3), target: loco.target, gait: loco.target === 'run' ? 2 : loco.target === 'walk' ? 1 : 0, locoClip: loco.target,
           locoWeights: Object.fromEntries(LOCO_KEYS.map(k => [k, +loco.w[k].toFixed(3)])), clipTimes, clipDur,
           speeds: playerSpeeds(), authoredSpeeds: { ...V },
-          gaitRates: { walk: PLAYER_GAIT.walk, run: PLAYER_GAIT.run }, sprintSupportWindows: G.run.support, cycle: { walk: +G.walk.cycle.toFixed(3), run: +G.run.cycle.toFixed(3) },
+          gaitRates: { walk: gaitRates.walk, run: gaitRates.run }, licensedGait: lib.licensedGait, sprintSupportWindows: G.run.support, cycle: { walk: +G.walk.cycle.toFixed(3), run: +G.run.cycle.toFixed(3) },
           combat: hero.combat.state(), action: action.cur ? action.cur.kind : null, actionWeight: action.cur ? +action.cur.w.toFixed(3) : 0, fading: action.fading.length,
           attackTime: combat.act ? +combat.act.st.time.toFixed(3) : null, queued: combat.act ? combat.act.queued : null,
           push: pushState(), offHand: +grip.w.toFixed(2), weights: w, activeActions: anim.activeActions(), totalActions: anim.totalActions(), listeners: events.count(), ik: ik.state()

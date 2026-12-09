@@ -58,6 +58,12 @@ const r1 = v => Number.isFinite(v) ? +v.toFixed(1) : null, r2 = v => Number.isFi
   await page.waitForFunction('window.__sinDev && (window.__sinDev.ready || window.__sinDev.error)', null, { timeout: 900000, polling: 1000 });
   const devErr = await page.evaluate(() => window.__sinDev.error || null);
   if (devErr) throw new Error('dev entry failed: ' + devErr);
+  const gait = await page.evaluate(() => window.__sinHero?.()?.debug().licensedGait || {});
+  if (opt('require-licensed','0')==='1' && !['walk','wR','wB','wL','run'].every(k=>gait[k])) {
+    throw new Error('licensed gait roles not loaded: ' + JSON.stringify(gait));
+  }
+  for (const [dir, k] of Object.entries({F:'walk',R:'wR',B:'wB',L:'wL'})) if(gait[k]) CLIP[dir]=gait[k];
+  const sprintClip = gait.run || 'sprint_loop_quaternius';
   await page.waitForTimeout(2500);
   const cdp = await ctx.newCDPSession(page);
   const touches = new Map();
@@ -114,7 +120,7 @@ const r1 = v => Number.isFinite(v) ? +v.toFixed(1) : null, r2 = v => Number.isFi
     const W = {}; for (const f of st) for (const it of f.clips.split(' ')) { if (!it) continue; const i = it.lastIndexOf(':'); W[it.slice(0, i)] = (W[it.slice(0, i)] || 0) + +it.slice(i + 1) / st.length; }
     const exp = (opts.expect || EXPECT[d.n]).map(k => CLIP[k]);
     const expW = exp.reduce((s, n) => s + (W[n] || 0), 0);
-    const clipOk = opts.run ? (W.sprint_loop_quaternius || 0) > 0.9 : exp.length === 1 ? expW > 0.85 : expW > 0.9 && exp.every(n => (W[n] || 0) > 0.2);
+    const clipOk = opts.run ? (W[sprintClip] || 0) > 0.9 : exp.length === 1 ? expW > 0.85 : expW > 0.9 && exp.every(n => (W[n] || 0) > 0.2);
     // planted foot slide: of the balls within 2.5 cm of their lowest height in this run (both frames), the slower one
     // carries the weight (a swing foot skimming low is not the support foot)
     const slide = [];
@@ -133,7 +139,7 @@ const r1 = v => Number.isFinite(v) ? +v.toFixed(1) : null, r2 = v => Number.isFi
       camAtPress: r1(camAtPress), basis: r1(basis), expectedHeading: r1(expIn),
       inputHeadingErrMax: r1(Math.max(0, ...inErr)), moveErrMean: r1(errs.reduce((s, x) => s + x, 0) / (errs.length || 1)), moveErrMax: r1(Math.max(0, ...errs)),
       bodyYawFinal: r1(st.at(-1)?.bodyYaw), bodyVsCamMax: r1(Math.max(0, ...bodyCam)), bodyDrift: r1(unwrapSpan('bodyYaw')), camDrift: r1(unwrapSpan('camYaw')),
-      speed: r2(speed), clips: Object.fromEntries(Object.entries(W).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => [k, r2(v)])), expectedClips: opts.run ? ['sprint_loop_quaternius'] : exp,
+      speed: r2(speed), clips: Object.fromEntries(Object.entries(W).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => [k, r2(v)])), expectedClips: opts.run ? [sprintClip] : exp,
       footSlideMedian: r2(median(slide)), footSlideP90: r2(pct(slide, 0.9)), blocked
     };
     const okHead = res.moveErrMax <= 5 && res.inputHeadingErrMax <= 2;
