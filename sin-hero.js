@@ -738,8 +738,29 @@
         }
         good[b] = ok ? 1 : 0;
       }
-      return { speed: median(speeds) * hs, units: median(speeds), cycle, cycles, ph0, start: ((mid - ph0) / cycle + 1) % 1,
-        contactL: ph0, contactR: R.length ? R[0][0] : ph0 + cycle / 2, stopOk: good };
+      const stanceSpeed = median(speeds);
+      // The minimum-height event above measures speed and touchdown; it is narrower than full support.
+      // Continue through the grounded roll only while the ball sweeps backward at the measured root pace.
+      // This rejects the near-floor swing on approach (its velocity is still forward in world space).
+      const support = footMin.map((lo, side) => {
+        const spans = [], y = 2 + side * 3, z = y + 1;
+        let first = -1, last = -1;
+        for (let i = 1; i < rows.length - 1; i++) {
+          const rate = -(rows[i + 1][z] - rows[i - 1][z]) / (2 * dt);
+          const close = rows[i][y] < lo + .052 / hs;
+          if (close && Math.abs(rate - stanceSpeed) < stanceSpeed * .15) {
+            if (first < 0) first = i;
+            last = i;
+          }
+          if (first >= 0 && (!close || i - last > Math.ceil(.018 / dt) || i === rows.length - 2)) {
+            if (rows[last][0] - rows[first][0] > .036) spans.push([rows[first][0], rows[last][0]]);
+            first = last = -1;
+          }
+        }
+        return spans;
+      });
+      return { speed: stanceSpeed * hs, units: stanceSpeed, cycle, cycles, ph0, start: ((mid - ph0) / cycle + 1) % 1,
+        contactL: ph0, contactR: R.length ? R[0][0] : ph0 + cycle / 2, support, stopOk: good };
     }
     // root motion of an in-place clip: the support point (lowest of heels / balls, within 2 cm of its floor) stays put
     function rootCurve(clip, t0, t1) {
@@ -1027,12 +1048,43 @@
         if (goal[i].distanceToSquared(v3) > 4e-6) solveTo(legs[i], goal[i]);
       }
     }
+    const runPins = [0, 1].map(() => ({ window: null, x: 0, z: 0, w: 0, valid: false }));
+    // Only the measured supporting ball is stabilized. Sprint still has its own real flight and foot roll;
+    // there is no pelvis drop, vertical floor snap, or new contact inferred from a grazing swing heel.
+    function sprintSupport(root, ground, windows, clock) {
+      for (let i = 0; i < 2; i++) {
+        const pin = runPins[i];
+        const span = windows?.[i].find(([a, b]) => clock >= a && clock < b - .007);
+        pin.w = 0;
+        if (!span) { pin.window = null; pin.valid = false; continue; }
+        const leg = legs[i], foot = leg.ball.getWorldPosition(ball[i]);
+        const base = root.position.y, h = ground(foot.x, foot.z, base + .5);
+        const nearGround = Number.isFinite(h) && Math.abs(h - base) < .055
+          && Math.abs(foot.y - h - flatW.ball) < .060;
+        if (span !== pin.window) {
+          pin.window = span; pin.valid = nearGround && clock - span[0] < .034;
+          pin.x = foot.x; pin.z = foot.z;
+        }
+        if (!nearGround) pin.valid = false;
+        if (!pin.valid) continue;
+        const w = sstep((clock - span[0]) / .018) * sstep((span[1] - clock - .007) / .022);
+        let dx = pin.x - foot.x, dz = pin.z - foot.z, d = Math.hypot(dx, dz);
+        if (d > .11) { pin.valid = false; continue; }
+        const mix = w * Math.min(1, .055 / Math.max(d, 1e-6));
+        leg.foot.getWorldPosition(goal[i]);
+        goal[i].x += dx * mix; goal[i].z += dz * mix;
+        // Reject an unreachable lock instead of letting the solver alter the boot's vertical path.
+        leg.thigh.getWorldPosition(v1); leg.calf.getWorldPosition(v2); leg.foot.getWorldPosition(v3);
+        if (goal[i].distanceTo(v1) > v1.distanceTo(v2) + v2.distanceTo(v3) - .004) continue;
+        if (d * mix > .002) { solveTo(leg, goal[i]); pin.w = mix; }
+      }
+    }
     function setFlat(f) {
       flat.ball = f.ball; flat.ankle = f.ankle;
       // walk lock / floor contact: the lower of the two idle feet is the floor (the idle stance is not symmetric)
       flatW.ball = Math.min(f.ball, f.ballR ?? f.ball); flatW.ankle = Math.min(f.ankle, f.ankleR ?? f.ankle);
     }
-    return { apply, setFlat, state: () => ({ pelvisOff, footOff: footOff.slice(), pins: pins.map(p => +p.w.toFixed(2)) }) };
+    return { apply, setFlat, sprintSupport, state: () => ({ pelvisOff, footOff: footOff.slice(), pins: pins.map(p => +p.w.toFixed(2)), sprintPins: runPins.map(p => +p.w.toFixed(2)) }) };
   }
 
   // ================================================================== InputController
@@ -3159,6 +3211,11 @@
       const riseLock = combat.react && S.rise && combat.react.st === S.rise && combat.react.st.time > 0.35 ? RISE_LIFT : 0;
       const blendFloor = action.fading.length && (combat.act || combat.dodge || !owned) && (!action.cur || action.cur.w < 1) ? BLEND_FLOOR : 0;   // attack / dodge cross-fades and their fade back to idle
       if (ctx.ik !== false) ik.apply(root, ctx.ground, dt0, !owned || !!combat.react, footMode, dirLift || riseLock || blendFloor); else ik.apply(root, null, dt0, false, 'move');
+      // Preserve run/turn/brake steering and the authored gait; only solve a steady grounded sprint stance.
+      const sprintContact = ctx.ik !== false && !!ctx.ground && playerPace && wantsRun && loco.run
+        && loco.w.run > .98 && loco.runRate > .97 && !action.fading.length && !combat.react
+        && Math.abs(wrapA(desiredYaw - facing)) < .12 && loco.mx * inDir.x + loco.mz * inDir.z > V.run * .75;
+      ik.sprintSupport(root, ctx.ground, sprintContact ? G.run.support : null, S.run.time);
       lowerBody();   // axe-1.2: after the floor IK, so its pelvis / foot pass does not undo the dip and the step
       offHandGrip(dt0);
       if (combat.act && dt > 0) { updateAxeSamples(false); sweepHits(combat.act); }
@@ -3236,7 +3293,7 @@
           speed: +loco.speed.toFixed(3), target: loco.target, gait: loco.target === 'run' ? 2 : loco.target === 'walk' ? 1 : 0, locoClip: loco.target,
           locoWeights: Object.fromEntries(LOCO_KEYS.map(k => [k, +loco.w[k].toFixed(3)])), clipTimes, clipDur,
           speeds: playerSpeeds(), authoredSpeeds: { ...V },
-          gaitRates: { walk: PLAYER_GAIT.walk, run: PLAYER_GAIT.run }, cycle: { walk: +G.walk.cycle.toFixed(3), run: +G.run.cycle.toFixed(3) },
+          gaitRates: { walk: PLAYER_GAIT.walk, run: PLAYER_GAIT.run }, sprintSupportWindows: G.run.support, cycle: { walk: +G.walk.cycle.toFixed(3), run: +G.run.cycle.toFixed(3) },
           combat: hero.combat.state(), action: action.cur ? action.cur.kind : null, actionWeight: action.cur ? +action.cur.w.toFixed(3) : 0, fading: action.fading.length,
           attackTime: combat.act ? +combat.act.st.time.toFixed(3) : null, queued: combat.act ? combat.act.queued : null,
           push: pushState(), offHand: +grip.w.toFixed(2), weights: w, activeActions: anim.activeActions(), totalActions: anim.totalActions(), listeners: events.count(), ik: ik.state()
