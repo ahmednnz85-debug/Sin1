@@ -55,7 +55,14 @@
   const DIR_WALK = { wB: { clip: 'Loco_Walk_B', rate: 1.55 }, wR: { clip: 'Loco_Walk_R' }, wL: { mirror: 'wR', name: 'Loco_Walk_L_mirror', clip: 'km_walk_left', loop: [0, 3.2], seam: 0.25 } };
   // Free-play cadence only: small step-frequency corrections to the tuned forward and side loops, a little more
   // pace for the cautious backpedal, and a heavier sprint. Never scale root travel without scaling step time.
-  const PLAYER_GAIT = { walk: 1.13, wR: 1.14, wB: 1.18, wL: 1.14, run: 0.94 };
+  // Reviewed free-travel targets (m/s), not clip rates. Keep every original clip;
+  // solve the playback multiplier from its measured native stride speed.
+  const PLAYER_PACE_MPS = { walk: 1.13, wB: .85, wL: 1.03, wR: 1.03, run: 6.10 };
+  const PLAYER_GAIT_FALLBACK = { walk: 1.13, wR: 1.14, wB: 1.18, wL: 1.14, run: .94 };
+  function playerGaitRate(key, nativeSpeed) {
+    if (!Number.isFinite(nativeSpeed) || nativeSpeed < .25) return PLAYER_GAIT_FALLBACK[key];
+    return T.MathUtils.clamp(PLAYER_PACE_MPS[key] / nativeSpeed, .55, 1.45);
+  }
   const DIR_KEYS = ['walk', 'wR', 'wB', 'wL'];
   // Run start / stop: the sprint clip's cadence ramps (stride length kept, so the feet stay planted) instead of the root
   // jumping to 9.4 m/s inside a 0.22 s crossfade (~4 g). Start: from `from` x to full rate over `up` s (0 -> 9.4 m/s in
@@ -1421,9 +1428,12 @@
     // ================================================================== controllers' state
     const weapon = { state: 'Holstered', t: 0, queued: null, seat: 'back', canThrow: false };
     const V = { walk: motion.walk.speed, run: motion.run.speed };       // authored m/s, also used by jump and external movers
+    const gaitRates = Object.fromEntries([...DIR_KEYS, 'run'].map(key => [
+      key, playerGaitRate(key, key === 'run' ? V.run : motion.dir?.[key]?.speed ?? V.walk)
+    ]));
     const playerSpeeds = () => ({
-      walk: (DW?.walk.speed ?? V.walk) * PLAYER_GAIT.walk,
-      run: V.run * PLAYER_GAIT.run
+      walk: (DW?.walk.speed ?? V.walk) * gaitRates.walk,
+      run: V.run * gaitRates.run
     });
     const G = { walk: motion.walk, run: motion.run };
     const LOCO_KEYS = ['idle', 'cidle', 'walk', 'run'];
@@ -1465,11 +1475,11 @@
       let c = 0, x = 0, z = 0, v = 0;
       for (const k of DIR_KEYS) {
         const w = dirW[k]; if (!w) continue;
-        const rate = playerPace ? PLAYER_GAIT[k] : 1;
+        const rate = playerPace ? gaitRates[k] : 1;
         c += w * DW[k].cycle / rate;
         x += w * DW[k].x; z += w * DW[k].z; v += w * DW[k].speed * rate;
       }
-      if (!c) return DW.walk.cycle / (playerPace ? PLAYER_GAIT.walk : 1);
+      if (!c) return DW.walk.cycle / (playerPace ? gaitRates.walk : 1);
       const blended = Math.hypot(x, z) / c;
       return c / clamp(blended > 1e-6 ? v / blended : 1, 1, DIR_PACE_MAX);
     };
@@ -2982,8 +2992,8 @@
       // Authored/cinematic pacing, interaction, stairs, existing jumps and action-owned motion retain their timings.
       const playerPace = !ctx.paced && !owned && !pushing && !jump && !blocking && !charging
         && lockYaw === null && cap >= V.run;
-      const walkRate = playerPace ? PLAYER_GAIT.walk : 1;
-      const sprintRate = playerPace ? PLAYER_GAIT.run : 1;
+      const walkRate = playerPace ? gaitRates.walk : 1;
+      const sprintRate = playerPace ? gaitRates.run : 1;
       const idleKey = (weapon.seat === 'hand' || weapon.state === 'Equipping') ? 'cidle' : 'idle';
       if (ctx.paced) {
         // an outside module moves the root (door approach, hall entrance): walk blended by the measured ground speed
@@ -3236,7 +3246,7 @@
           speed: +loco.speed.toFixed(3), target: loco.target, gait: loco.target === 'run' ? 2 : loco.target === 'walk' ? 1 : 0, locoClip: loco.target,
           locoWeights: Object.fromEntries(LOCO_KEYS.map(k => [k, +loco.w[k].toFixed(3)])), clipTimes, clipDur,
           speeds: playerSpeeds(), authoredSpeeds: { ...V },
-          gaitRates: { walk: PLAYER_GAIT.walk, run: PLAYER_GAIT.run }, cycle: { walk: +G.walk.cycle.toFixed(3), run: +G.run.cycle.toFixed(3) },
+          gaitRates: { ...gaitRates }, cycle: { walk: +G.walk.cycle.toFixed(3), run: +G.run.cycle.toFixed(3) },
           combat: hero.combat.state(), action: action.cur ? action.cur.kind : null, actionWeight: action.cur ? +action.cur.w.toFixed(3) : 0, fading: action.fading.length,
           attackTime: combat.act ? +combat.act.st.time.toFixed(3) : null, queued: combat.act ? combat.act.queued : null,
           push: pushState(), offHand: +grip.w.toFixed(2), weights: w, activeActions: anim.activeActions(), totalActions: anim.totalActions(), listeners: events.count(), ik: ik.state()
