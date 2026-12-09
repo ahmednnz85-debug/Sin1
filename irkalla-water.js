@@ -258,6 +258,11 @@
         mirror = mirror * 0.5 + (texture2D(uRefl, clamp(ruv + st, 0.002, 0.998)).rgb + texture2D(uRefl, clamp(ruv - st * 0.7, 0.002, 0.998)).rgb) * 0.25;
       #endif
       vec3 refl = mix(env, mirror, uReflOn * inR);
+      #ifdef WATER_ABZU
+        // Roll off only bright reflection energy, preserving hue and shadow detail.
+        float peak = max(max(refl.r, refl.g), refl.b);
+        refl /= 1.0 + max(0.0, peak - 0.65) * 1.05;
+      #endif
       // the canyon's warm light in the reflection (copper sky, sunlit rock)
       refl *= mix(vec3(1.0), uGold * (1.0 / max(max(uGold.r, uGold.g), 1e-3)), 0.12);
 
@@ -271,12 +276,25 @@
       // light passing through a wave toward the eye: a faint golden lift on the sun side
       float back = pow(clamp(dot(-V, uSunDir), 0.0, 1.0), 4.0) * clamp(length(slope) * 6.0, 0.0, 1.0);
       vec3 bodyRad = body * lit + uGold * uSunColor * back * 0.06;
+      #ifdef WATER_ABZU
+        vec3 transmittance = exp(-vec3(0.52, 0.16, 0.09) * path);
+        bodyRad *= mix(vec3(0.86, 1.05, 1.10), vec3(1.04), transmittance);
+        vec3 cove = mix(uShallow, uMid, smoothstep(.08,1.05,depth));
+        bodyRad = mix(bodyRad, cove * lit, (1.0 - smoothstep(1.05,3.3,depth)) * .64);
+        op = 1.0 - exp(-1.14 * path);
+        F *= mix(.62, .91, smoothstep(.18,2.4,depth));
+      #endif
       vec3 H = normalize(uSunDir + V);
       float NdH = clamp(dot(N, H), 0.0, 1.0);
       // the sun's path: sharp glints and a broad golden lobe broken by the swell into streaks
       float sparkle = smoothstep(0.35, 0.85, texture2D(uRipple, p / 3.1 + uTime * vec2(0.021, 0.013)).b);
       float spec = (pow(NdH, 1600.0) * 16.0 + pow(NdH, 180.0) * 0.5 + pow(NdH, 48.0) * 0.18 * sparkle * smoothstep(0.0, 0.35, far + 0.15))
         * step(0.0, uSunDir.y) * uGlint * (1.0 - 0.6 * foam);
+      #ifdef WATER_ABZU
+        // Subpixel sun highlights cause white flashing during camera movement.
+        spec = (pow(NdH, 220.0) * 0.32 + pow(NdH, 70.0) * 0.13 + pow(NdH, 32.0) * 0.08 * sparkle)
+          * step(0.0, uSunDir.y) * uGlint * (1.0 - 0.6 * foam);
+      #endif
       vec3 glint = uSunColor * mix(vec3(1.0), uGold * 1.9, 0.5) * spec;
 
       vec3 col = bodyRad * op * (1.0 - F) + refl * F + glint;
@@ -379,7 +397,7 @@
 
   // ------------------------------------------------------------------ water controller
   function create(T, opts) {
-    const { renderer, rootNode } = opts;
+    const { renderer, rootNode, palette } = opts;
     const gfx = root.SinGfx?.status?.() || {};
     const mobile = root.SinDevice?.isMobile ? root.SinDevice.isMobile(navigator) : /iPhone|iPad|Android/i.test(navigator.userAgent || '');
     const tier = gfx.tier || (mobile ? 'medium' : 'high');
@@ -414,7 +432,7 @@
     const material = new T.ShaderMaterial({
       name: 'IRK_HuburWater', uniforms: T.UniformsUtils.merge([T.UniformsLib.fog, {}]),
       vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, fog: true, premultipliedAlpha: true,
-      defines: low ? { WATER_LOW: '' } : {}
+      defines: { ...(low ? { WATER_LOW: '' } : {}), ...(palette === 'abzu' ? { WATER_ABZU: '' } : {}) }
     });
     Object.assign(material.uniforms, uniforms);         // shared objects: the controller writes them directly
     const mesh = new T.Mesh(polarGrid(T, low ? 96 : 128, low ? 1.075 : 1.058, 4200), material);

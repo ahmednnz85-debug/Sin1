@@ -1480,7 +1480,10 @@ function __sinUpdateTexDiag(){
     var cl=__sinFindMap(scene,'ceiling')||__sinFindMap(scene,'ceiling-chunks');
     var bk=__sinFindMap(scene,'back-relief');
     // Chunk holder is named 'floor-chunks'; tiles keep name 'floor'.
-    var line='sky '+__sinTexSnap(map,R)+' red '+__sinTexSnap(red,R)+' b='+(blend!=null?Number(blend).toFixed(2):'?')+' far='+far
+    var abzuSky=window.SinAbzu?.active?.stats?.sky;
+    var line=(abzuSky
+      ? 'sky Abzu '+abzuSky.state+' '+abzuSky.source+' '+__sinTexSnap(scene.background,R)
+      : 'sky '+__sinTexSnap(map,R)+' red '+__sinTexSnap(red,R)+' b='+(blend!=null?Number(blend).toFixed(2):'?'))+' far='+far
       +' | fl '+__sinTexSnap(fl,R)+' cl '+__sinTexSnap(cl,R)+' bk '+__sinTexSnap(bk,R);
     if(window.__sinSetTexDiag)window.__sinSetTexDiag(line);
   }catch(e){}

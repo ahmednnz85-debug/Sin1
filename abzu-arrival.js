@@ -70,6 +70,9 @@
   const BAND = Object.freeze({ frieze: 0, frieze_gilt: 1, frieze_double: 2, frieze_small: 3, palmette: 4, lozenge: 5, narrow: 6, arc: 7, pilaster: 8, medallion: 9 });
   const TILE = Object.freeze({ paving: 4, ashlar: 2.6, cobble: 2.8, wet: 3.6, masonry: 3.8, carved: 2.4, tread: 1, riser: 1, coping: 1.2, pilaster: 1 });
   const COURSES = 8, BAND_ASPECT = 4, PILASTER_ASPECT = 2.17;    // steps per course layer; band 1024 × 256; the panel h / w
+  // The photographed atlas has a dark nosing baked into each 64 px course.
+  // Use the lit stone portion rather than drawing a second black lip over the real geometry.
+  const courseUv = (i, t, tread) => (i + (tread ? .16 + .68 * t : .05 + .39 * t)) / COURSES;
   // the stone of each surface slot (a primitive may name another)
   const SLOT_STONE = Object.freeze({ paving: 'paving', inlay: 'paving', medallion: 'paving', wall: 'ashlar', trim: 'coping', parapet: 'ashlar',
     tread: 'tread', riser: 'riser', arch: 'masonry', pylon: 'ashlar', cliff: 'paving', cliffTop: 'paving', relief: 'paving' });
@@ -90,6 +93,42 @@
   // an annular sector round the platform's centre: σ the side, φ from +σu toward +v; flat top or a radial ramp
   const arcL = (sg, r0, r1, p0, p1, y0, y1, tag, opt) => Object.assign({ arc: true, cx: C[0], cz: C[1], r0, r1, p0, p1,
     bx: sg * R[0], bz: sg * R[1], dx: D[0], dz: D[1], y0, y1, tag, cam: false }, opt || {});
+
+  // Lay the same atlas direction on the floor and unfold it over every nosing.
+  const axialRunner = (band, hw, v0, y0) => ({ band, hw, v0, y0, period: BAND_ASPECT * 2 * hw });
+  const runnerClad = (run, lateral, along, height, stone) => [
+    (along - run.v0 + height - run.y0) / run.period, (lateral + run.hw) / (2 * run.hw), BAND[run.band], stone
+  ];
+  const runnerFloor = (M, hw, v0, v1, y, run, margin = 'paving') => {
+    for (const [l0, l1, band] of [[-hw, -run.hw, false], [-run.hw, run.hw, true], [run.hw, hw, false]]) {
+      const coords = (u, v) => [u, v, band ? runnerClad(run, u, v, y, STONE[margin]) : [0, -1, 0, STONE[margin]]];
+      M.floorPoly(band ? 'inlay' : 'paving', [[l0, v0], [l1, v0], [l1, v1], [l0, v1]], y, [], coords);
+    }
+  };
+  // Fill only the small crescent between the circular platform's exact 96-segment
+  // mesh rim and the straight stair throat. Do not cover the mosaic or add a collider.
+  function rimStairJoint(M, hw, v, y, side, run) {
+    const rim = Array.from({ length: 13 }, (_, k) => {
+      const a = (side > 0 ? 24 + 6 - k : 72 - 6 + k) * TAU / 96;
+      return [Math.cos(a) * CIR.top, VC + Math.sin(a) * CIR.top];
+    });
+    for (let i = 0; i + 1 < rim.length; i++) {
+      const [u0, v0] = rim[i], [u1, v1] = rim[i + 1];
+      const rv = u => lerp(v0, v1, (u - u0) / (u1 - u0));
+      for (const [lo, hi, band] of [[-hw, -run.hw, false], [-run.hw, run.hw, true], [run.hw, hw, false]]) {
+        let l = Math.max(lo, u0), r = Math.min(hi, u1);
+        if (r - l < 1e-4) continue;
+        const dl = side * (v - rv(l)), dr = side * (v - rv(r));
+        if (dl <= 1e-5 && dr <= 1e-5) continue;
+        if (dl < 0) l = lerp(l, r, dl / (dl - dr));
+        else if (dr < 0) r = lerp(l, r, dl / (dl - dr));
+        const poly = [[l, v], [r, v], ...[[r, rv(r)], [l, rv(l)]].filter(([, z]) => Math.abs(z - v) > 1e-6)];
+        if (poly.length >= 3) M.floorPoly(band ? 'inlay' : 'paving', poly, y, [], (u, z) => [
+          u, z, band ? runnerClad(run, u, z, y, STONE.paving) : [0, -1, 0, STONE.paving]
+        ]);
+      }
+    }
+  }
 
   // ============================================================================ the plan
   function plan() {
@@ -177,11 +216,14 @@
     // a channel between two low cheeks), the water over it and off its lip in a parabola to the water (fall.path)
     function spout(id, fu, fv, lam, w, sill, depth, reach = .8, v0 = 1.2) {
       const yaw = YAW(lam), [x0, z0] = W(fu, fv), F = [Math.sin(yaw), Math.cos(yaw)], top = sill + .06;
-      op(M => M.spout(x0, z0, yaw, w, top, reach, Math.min(depth, .6)));
+      const inlet = Math.min(depth - .10, 1.02);
+      op(M => M.spout(x0, z0, yaw, w, top, reach, inlet));
       const path = [], at = (f, y, ww) => path.push([+(x0 + F[0] * f).toFixed(3), +y.toFixed(3), +(z0 + F[1] * f).toFixed(3), +ww.toFixed(3)]);
       const ww = w - .3, g = 9.8, tHit = Math.sqrt(2 * (top + .04 - LV.water) / g);
-      at(-Math.min(depth, .6) + .08, top + .04, ww * .92);
-      for (let k = 0; k <= 14; k++) { const t = tHit * Math.pow(k / 14, 1.35); at(reach + v0 * t, top + .04 - g * t * t / 2, ww * (1 + .22 * k / 14)); }
+      at(-inlet + .08, top + .018, ww * .84);
+      at(-.22, top + .032, ww * .93);
+      at(reach * .55, top + .04, ww * .98);
+      for (let k = 0; k <= 14; k++) { const t = tHit * Math.pow(k / 14, 1.35); at(reach + v0 * t, top + .04 - g * t * t / 2, ww * (1 + .22 * (k / 14) ** 1.7)); }
       const [lx, lz] = W(fu + Math.sin(lam) * reach, fv + Math.cos(lam) * reach);
       falls.push({ x: lx, z: lz, yaw, width: ww, top: top + .04, bottom: LV.water, id, path });
     }
@@ -237,24 +279,24 @@
 
     // ---------------------------------------------------------------- the causeway (+4.5): three arches over the front pools
     const CW = { v0: GP.v1, v1: 30, half: 7 };
+    const frontRunner = axialRunner('palmette', 2, CW.v0, LV.gate);
     col(rectL(-CW.half, CW.v0, CW.half, CW.v1, LV.gate - 1.3, LV.gate, 'causeway', { cam: true }));
     op(M => {
       const arches = [3.5, 9, 14.5].map(s => ({ s, w: 4, sill: LV.base - 1, spring: 1.4, arch: 'round' }));
       M.wall({ path: lineL(CW.half, CW.v0, CW.half, CW.v1), y0: LV.base, y1: LV.gate, t: 2 * CW.half, mat: 'wall', revealMat: 'arch',
         faces: { front: 1, back: 1, top: 0, ends: 0 }, openings: arches, voussoir: .55 });
-      // the paving either side of the palmette runner (no paving under it: no coplanar layers)
-      for (const sg of [-1, 1]) M.floorPoly('paving', [[sg * 2, CW.v0], [sg * CW.half, CW.v0], [sg * CW.half, CW.v1], [sg * 2, CW.v1]], LV.gate);
-      M.floorPoly('inlay', [[-2, CW.v0], [2, CW.v0], [2, CW.v1], [-2, CW.v1]], LV.gate, [], strip('palmette', 0, 2, CW.v0, CW.v1 - CW.v0));
+      runnerFloor(M, CW.half, CW.v0, CW.v1, LV.gate, frontRunner);
     });
     for (const sg of [-1, 1]) parapetLine(sg * CW.half, CW.v0, sg * CW.half, CW.v1, LV.gate, [0, (CW.v0 + CW.v1) / 2]);
 
     // ---------------------------------------------------------------- F1 (+4.5 → +7.5), the ring landing, F2 (+7.5 → +10.5)
     const FW = 12.9;
-    const f1 = flight('A1 F1', 0, CW.v1, 0, FW, LV.gate, LV.ring, { base: LV.base, front: false, runner: { band: 'palmette', hw: 2 } });
+    const f1 = flight('A1 F1', 0, CW.v1, 0, FW, LV.gate, LV.ring, { base: LV.base, front: false, runner: frontRunner });
     const LAND = { v0: f1.end[1], v1: f1.end[1] + 1.25 };
     col(rectL(-FW / 2 - .7, LAND.v0 - .1, FW / 2 + .7, LAND.v1 + .3, LV.base, LV.ring, 'ring landing'));
-    op(M => M.floorPoly('paving', [[-FW / 2, LAND.v0], [FW / 2, LAND.v0], [FW / 2, LAND.v1 + .3], [-FW / 2, LAND.v1 + .3]], LV.ring));
-    flight('A1 F2', 0, LAND.v1, 0, FW, LV.ring, LV.circle, { base: LV.ring - .2, cheekBase: LV.ring - .2, cheekFrom: 5 * TREAD, runner: { band: 'palmette', hw: 2 } });
+    op(M => runnerFloor(M, FW / 2, LAND.v0, LAND.v1, LV.ring, frontRunner));
+    const f2 = flight('A1 F2', 0, LAND.v1, 0, FW, LV.ring, LV.circle, { base: LV.ring - .2, cheekBase: LV.ring - .2, cheekFrom: 5 * TREAD, runner: frontRunner });
+    op(M => rimStairJoint(M, FW / 2, f2.end[1], LV.circle, -1, frontRunner));
 
     // ---------------------------------------------------------------- the ring terrace (+7.5) and its retaining wall
     // the outer wall (ρ 29) faces the moat; four spout niches pour into it; the parapet opens at the landing and at the
@@ -262,16 +304,16 @@
     col(arcL(1, CIR.top - .05, CIR.ring, -Math.PI, Math.PI, LV.base, LV.ring, 'ring terrace'));
     const gapF = ang(CIR.ring, FW / 2 + 2.6), gapB = ang(CIR.ring, 9.2), gapBr = ang(CIR.ring, 4.1);
     op(M => {
-      M.wall({ path: arcPath(1, CIR.ring, -Math.PI / 2 - Math.PI, Math.PI / 2, 'out'), y0: LV.base, y1: LV.ring, t: 1.6, mat: 'wall', faces: { front: 1, ends: 0 }, band: { layer: 'frieze_gilt', h: 1.2, off: .4 },
-        openings: [-35, 35, 145, 215].map(a => ({ s: CIR.ring * (a + 270) * DEG % (CIR.ring * TAU), w: 1.5, sill: 2.4, spring: 3.3, depth: 1.2 })) });
-      M.copingArc(1, CIR.ring, -Math.PI, Math.PI, LV.ring, 'out');
+      M.wall({ path: arcPath(1, CIR.ring, -Math.PI / 2 - Math.PI, Math.PI / 2, 'out'), y0: LV.base, y1: LV.ring, t: 1.6, mat: 'wall', revealMat: 'arch', voussoir: .32, faces: { front: 1, ends: 0 }, band: { layer: 'frieze_gilt', h: 1.2, off: .4 },
+        openings: [-35, 35, 145, 215].map(a => ({ s: CIR.ring * (a + 270) * DEG % (CIR.ring * TAU), w: 2.2, sill: 2.4, spring: 3.34, depth: 1.25, arch: 'round' })) });
+      for (const [a,b] of [[-Math.PI,-Math.PI/2-gapF],[-Math.PI/2+gapF,Math.PI/2-gapB],[Math.PI/2+gapB,Math.PI]]) M.copingArc(1, CIR.ring, a, b, LV.ring, 'out');
       M.floorArc('paving', 1, CIR.top, CIR.ring, -Math.PI, Math.PI, LV.ring, polar('paving', (CIR.top + CIR.ring) / 2, true));
     });
     skinArc(1, CIR.ring, -Math.PI, Math.PI, LV.base, LV.ring);
     for (const sg of [-1, 1]) {
       parapetArc(sg, CIR.ring, -Math.PI / 2 + gapF, -gapBr, LV.ring, 'out');
       parapetArc(sg, CIR.ring, gapBr, Math.PI / 2 - gapB, LV.ring, 'out');
-      for (const a of [-35, 35]) { const [fu, fv] = pol(sg, CIR.ring, a * DEG); spout('A1 ring spout', fu, fv, Math.atan2(sg * Math.cos(a * DEG), Math.sin(a * DEG)), 1.5, 2.4, 1.2, .75); }
+      for (const a of [-35, 35]) { const [fu, fv] = pol(sg, CIR.ring, a * DEG); spout('A1 ring spout', fu, fv, Math.atan2(sg * Math.cos(a * DEG), Math.sin(a * DEG)), 2.2, 2.4, 1.25, .38, .83); }
       for (const a of [-60, -20, 20, 60]) { const [pu, pv] = pol(sg, CIR.ring - 2.6, a * DEG); planter('A1-ring-planter-' + (sg < 0 ? 'L' : 'R') + a, 'planter', pu, pv, LV.ring, 1.7, radial(pu, pv), .55); }
     }
 
@@ -280,7 +322,7 @@
     const cF = ang(CIR.top, FW / 2 + .75), cB = ang(CIR.top, 5.75), cS = ang(CIR.top, 3.1);
     op(M => {
       M.wall({ path: arcPath(1, CIR.top, -Math.PI / 2 - Math.PI, Math.PI / 2, 'out'), y0: LV.ring - .3, y1: LV.circle, t: 1.2, mat: 'wall', faces: { front: 1, ends: 0 }, band: { layer: 'frieze_double', h: 1.5, off: .3 } });
-      M.copingArc(1, CIR.top, -Math.PI, Math.PI, LV.circle, 'out');
+      for (const [a,b] of [[-Math.PI,-Math.PI/2-cF],[-Math.PI/2+cF,Math.PI/2-cB],[Math.PI/2+cB,Math.PI]]) M.copingArc(1, CIR.top, a, b, LV.circle, 'out');
       // the great mosaic over the three inner discs (0 … 18.2), the gilt arc band round it, an ashlar ring to the rim
       const mosaic = medal(0, VC, 18.2);
       M.floorDisc('medallion', 0, VC, 0, 8.6, LV.circle, 96, mosaic);
@@ -325,16 +367,18 @@
 
     // ---------------------------------------------------------------- R1 (+10.5 → +13.5), the rear landing over the moat, R2 (→ +16.5)
     const RW = 10, L3 = { v0: VC + CIR.top + 15 * TREAD, v1: 0, half: 9 };
-    flight('A1 R1', 0, VC + CIR.top, 0, RW, LV.circle, LV.tier, { base: LV.ring - .2, cheekBase: LV.ring - .2, runner: { band: 'lozenge', hw: 2 } });
+    const backRunner = axialRunner('palmette', 2, VC + CIR.top, LV.circle);
+    op(M => rimStairJoint(M, RW / 2, VC + CIR.top, LV.circle, 1, backRunner));
+    flight('A1 R1', 0, VC + CIR.top, 0, RW, LV.circle, LV.tier, { base: LV.ring - .2, cheekBase: LV.ring - .2, runner: backRunner });
     L3.v1 = L3.v0 + 6.2;
     col(rectL(-L3.half, L3.v0 - .1, L3.half, L3.v1, LV.base, LV.tier, 'rear landing', { cam: true }));
-    flight('A1 R2', 0, L3.v1, 0, RW, LV.tier, LV.harbour, { base: LV.tier - .2, cheekBase: LV.tier - .2, runner: { band: 'lozenge', hw: 2 } });
+    flight('A1 R2', 0, L3.v1, 0, RW, LV.tier, LV.harbour, { base: LV.tier - .2, cheekBase: LV.tier - .2, runner: backRunner });
     op(M => {
       const len = HB.v0 - L3.v0;
       for (const sg of [-1, 1]) M.wall({ path: lineL(sg * L3.half, sg > 0 ? L3.v0 : HB.v0, sg * L3.half, sg > 0 ? HB.v0 : L3.v0), y0: LV.base, y1: LV.tier, t: 2 * L3.half, mat: 'wall', revealMat: 'arch',
         faces: { front: 1, back: 0, top: 0, ends: 0 }, voussoir: .6, band: { layer: 'frieze', h: 1.2, off: .4 },
         openings: [{ s: sg > 0 ? len / 2 + .4 : len / 2 - .4, w: 7.6, sill: LV.base - 1, spring: 2.6, arch: 'round', depth: 2 * L3.half }] });
-      M.floorPoly('paving', [[-L3.half, L3.v0], [L3.half, L3.v0], [L3.half, L3.v1], [-L3.half, L3.v1]], LV.tier);
+      runnerFloor(M, L3.half, L3.v0, L3.v1, LV.tier, backRunner);
     });
     for (const sg of [-1, 1]) {
       parapetLine(sg * L3.half, L3.v0, sg * L3.half, L3.v1, LV.tier, [0, (L3.v0 + L3.v1) / 2]);
@@ -353,13 +397,12 @@
         band: { layer: 'frieze_gilt', h: 1.6, off: .45 },
         openings: [
           ...[-1, 1].map(sg => ({ s: HB.half + sg * HB.culvert, w: HB.culvertW, sill: LV.sea - 1, spring: 1.6, arch: 'round' })),
-          ...[-1, 1].map(sg => ({ s: HB.half + sg * HB.spout, w: 1.8, sill: 12.3, spring: 13.4, depth: 1.4 }))] , L });
+          ...[-1, 1].map(sg => ({ s: HB.half + sg * HB.spout, w: 2.2, sill: 12.3, spring: 13, depth: 1.45, arch: 'round' }))] , L });
       M.coping(lineL(-HB.half, HB.v0, HB.half, HB.v0), LV.harbour);
-      for (const sg of [-1, 1]) M.floorPoly('paving', [[sg * 3.5, HB.v0], [sg * HB.half, HB.v0], [sg * HB.half, HB.v1], [sg * 3.5, HB.v1]], LV.harbour);
-      M.floorPoly('inlay', [[-3.5, HB.v0], [3.5, HB.v0], [3.5, HB.v1], [-3.5, HB.v1]], LV.harbour, [], strip('lozenge', 0, 3.5, HB.v0, HB.v1 - HB.v0, 1.75));
+      runnerFloor(M, HB.half, HB.v0, HB.v1, LV.harbour, backRunner);
     });
     for (const sg of [-1, 1]) {
-      spout('A1 harbour spout', sg * HB.spout, HB.v0, Math.PI, 1.8, 12.3, 1.4, .9, .8);
+      spout('A1 harbour spout', sg * HB.spout, HB.v0, Math.PI, 2.2, 12.3, 1.45, .43, .66);
       // front parapet: R2's opening, the side flights' openings; sea parapet: the stair heads
       const onTerrace = [sg * 20, (HB.v0 + HB.v1) / 2];
       parapetLine(sg * 5.75, HB.v0, sg * 40.75, HB.v0, LV.harbour, onTerrace);
@@ -448,8 +491,8 @@
       col(arcL(sg, CIR.tiers, CIR.walk, S.front, S.walkBack, LV.base, LV.tier, 'side walkway'));
       skinArc(sg, CIR.moat, S.front, S.back, LV.base, LV.circle, 'in');
       op(M => {
-        M.wall({ path: arcPath(sg, CIR.moat, S.front, S.back, 'in'), y0: LV.base, y1: LV.circle, t: 2.2, mat: 'wall', faces: { front: 1, ends: 0 }, band: { layer: 'frieze', h: 1.1, off: .35 },
-          openings: [-30, 16].map(a => ({ s: CIR.moat * ((a * DEG) - S.front), w: 1.7, sill: 6.4, spring: 7.4, depth: 1.3 })) });
+        M.wall({ path: arcPath(sg, CIR.moat, S.front, S.back, 'in'), y0: LV.base, y1: LV.circle, t: 2.2, mat: 'wall', revealMat: 'arch', voussoir: .32, faces: { front: 1, ends: 0 }, band: { layer: 'frieze', h: 1.1, off: .35 },
+          openings: [-30, 16].map(a => ({ s: CIR.moat * ((a * DEG) - S.front), w: 2.25, sill: 6.4, spring: 7.3, depth: 1.4, arch: 'round' })) });
         M.copingArc(sg, CIR.moat, S.front, S.back, LV.circle, 'in');
         const prom = polar('paving', (CIR.moat + CIR.promenade) / 2, false), ends = polar('paving', (CIR.promenade + CIR.tiers) / 2, false);
         M.floorArc('paving', sg, CIR.moat, CIR.promenade, S.front, S.back, LV.circle, prom);
@@ -478,7 +521,7 @@
       // the walkway's inner edge over the promenade's ends (+13.5 over +10.5)
       parapetArc(sg, CIR.tiers, S.front + ang(CIR.tiers, .6), S.tierFront, LV.tier, 'in');
       parapetArc(sg, CIR.tiers, S.tierBack, S.walkBack - ang(CIR.tiers, .3), LV.tier, 'in');
-      for (const a of [-30, 16]) { const [fu, fv] = pol(sg, CIR.moat, a * DEG); spout('A1 side spout', fu, fv, Math.atan2(-sg * Math.cos(a * DEG), -Math.sin(a * DEG)), 1.7, 6.4, 1.3, .85); }
+      for (const a of [-30, 16]) { const [fu, fv] = pol(sg, CIR.moat, a * DEG); spout('A1 side spout', fu, fv, Math.atan2(-sg * Math.cos(a * DEG), -Math.sin(a * DEG)), 2.25, 6.4, 1.4, .38, .72); }
       // the planters of the promenade; the one on the side bridge's axis stands back at the tiers' foot, ending the
       // bridge's view and leaving the landing clear
       for (const a of [-40, -20, 0, 20]) { const [pu, pv] = pol(sg, CIR.moat + (a ? 1.6 : 3.8), a * DEG); planter('A1-side-planter-' + (sg < 0 ? 'L' : 'R') + a, 'planter', pu, pv, LV.circle, 1.7, radial(pu, pv), .55); }
@@ -1006,23 +1049,22 @@
       const du = Math.sin(f.lam), dv = Math.cos(f.lam), cu = Math.cos(f.lam), cv = -Math.sin(f.lam), riser = (f.y1 - f.y0) / f.n;
       const pt = (a, b, y) => { const [x, z] = W(f.u + du * a + cu * b, f.v + dv * a + cv * b); return [x, y, z]; };
       const hw = f.width / 2;
-      // the step courses: tread i in course i (its nosing at v 0), riser i likewise. The runner is laid as glazed tiles,
-      // step by step: on each tread one band across the runner (whole repeats, the band's height the tread's depth),
-      // on each riser the narrow band (whole repeats); every step alike, so the runner reads as one straight carpet
-      const rn = f.runner ? { layer: BAND[f.runner.band], hw: f.runner.hw } : null;
-      const lanes = rn ? [[-hw, -rn.hw, false], [-rn.hw, rn.hw, true], [rn.hw, hw, false]].filter(([a, b]) => b - a > 1e-3) : [[-hw, hw, false]];
-      const tReps = rn ? Math.max(1, Math.round(2 * rn.hw / (BAND_ASPECT * TREAD))) : 1, rReps = rn ? Math.max(1, Math.round(2 * rn.hw / (BAND_ASPECT * riser))) : 1;
-      // upright for one climbing the flight: u to his right (+lateral), the band's top at the back of the tread
-      const tc = (lat, dep, stone) => [(lat + rn.hw) / (2 * rn.hw) * tReps, dep / TREAD, rn.layer, stone];
-      const rcl = (lat, h, stone) => [(lat + rn.hw) / (2 * rn.hw) * rReps, h / riser, BAND.narrow, stone];
+      // Use exact shared edge coordinates. Only UV/normal vertices are split across a nosing.
+      // The axis inlay is a single unrolled sheet, not separate insignia rotated on every tread.
+      const rn = f.runner;
+      const lanes = rn ? [[-hw, -rn.hw, false], [-rn.hw, rn.hw, true], [rn.hw, hw, false]] : [[-hw, hw, false]];
+      const height = i => i === f.n ? f.y1 : f.y0 + riser * i;
+      const depth = i => i === f.n ? f.run : TREAD * i;
+      const cl = (q, a, y, stone) => runnerClad(rn, q, f.v + a, y, stone);
       for (let i = 0; i < f.n; i++) {
-        const a = i * TREAD, b = (i + 1) * TREAD, y = f.y0 + riser * (i + 1), yl = f.y0 + riser * i, cv0 = i / COURSES, cv1 = (i + 1) / COURSES;
+        const a = depth(i), b = depth(i + 1), y = height(i + 1), yl = height(i);
+        const r0 = courseUv(i, 0, false), r1 = courseUv(i, 1, false), t0 = courseUv(i, 0, true), t1 = courseUv(i, 1, true);
         const ru = q => q / (COURSES * riser), tu = q => q / (COURSES * TREAD);
         for (const [l0, l1, band] of lanes) {
-          flatQuad('riser', [pt(a, l1, yl), pt(a, l0, yl), pt(a, l0, y), pt(a, l1, y)], [[ru(hw - l1), cv0], [ru(hw - l0), cv0], [ru(hw - l0), cv1], [ru(hw - l1), cv1]],
-            band && [rcl(l1, 0, STONE.riser), rcl(l0, 0, STONE.riser), rcl(l0, riser, STONE.riser), rcl(l1, riser, STONE.riser)]);
-          flatQuad('tread', [pt(a, l0, y), pt(a, l1, y), pt(b, l1, y), pt(b, l0, y)], [[tu(l0), cv0], [tu(l1), cv0], [tu(l1), cv1], [tu(l0), cv1]],
-            band && [tc(l0, 0, STONE.tread), tc(l1, 0, STONE.tread), tc(l1, TREAD, STONE.tread), tc(l0, TREAD, STONE.tread)]);
+          flatQuad('riser', [pt(a, l1, yl), pt(a, l0, yl), pt(a, l0, y), pt(a, l1, y)], [[ru(hw - l1), r0], [ru(hw - l0), r0], [ru(hw - l0), r1], [ru(hw - l1), r1]],
+            band && [cl(l1, a, yl, STONE.riser), cl(l0, a, yl, STONE.riser), cl(l0, a, y, STONE.riser), cl(l1, a, y, STONE.riser)]);
+          flatQuad('tread', [pt(a, l0, y), pt(a, l1, y), pt(b, l1, y), pt(b, l0, y)], [[tu(l0), t0], [tu(l1), t0], [tu(l1), t1], [tu(l0), t1]],
+            band && [cl(l0, a, y, STONE.tread), cl(l1, a, y, STONE.tread), cl(l1, b, y, STONE.tread), cl(l0, b, y, STONE.tread)]);
         }
       }
       if (f.front) flatQuad('wall', [pt(0, hw, f.base), pt(0, -hw, f.base), pt(0, -hw, f.y0), pt(0, hw, f.y0)], [[0, f.base], [f.width, f.base], [f.width, f.y0], [0, f.y0]]);
@@ -1030,7 +1072,7 @@
         const open = f.cheeks[k] ? Math.round((f.cf || 0) / TREAD) : f.n;
         if (open) {                                       // an open side: the stepped profile, down to the base
           for (let i = 0; i < open; i++) {
-            const a = i * TREAD, b = (i + 1) * TREAD, y = f.y0 + riser * (i + 1), q = s * hw;
+            const a = depth(i), b = depth(i + 1), y = height(i + 1), q = s * hw;
             flatQuad('wall', s > 0 ? [pt(a, q, f.base), pt(b, q, f.base), pt(b, q, y), pt(a, q, y)] : [pt(b, q, f.base), pt(a, q, f.base), pt(a, q, y), pt(b, q, y)],
               [[a, f.base], [b, f.base], [b, y], [a, y]]);
           }
@@ -1058,8 +1100,8 @@
       for (let k = 0; k < n; k++) {
         const rk = r0 + k * td, yk = y0 + k * th, rm = rk + td / 2;
         wall({ path: arcPath(sg, rk, p0, p1, 'in'), y0: yk - .02, y1: yk + th, t: .3, mat: 'riser', faces: { front: 1, top: 0, ends: 0 },
-          uv: (s, y) => [s / (COURSES * th), (k + clamp((y - yk) / th, 0, 1)) / COURSES] });
-        floorArcMat('tread', sg, rk, rk + td, p0, p1, yk + th, (u, v, rho, phi) => [phi * rm / (COURSES * td), (k + (rho - rk) / td) / COURSES]);
+          uv: (s, y) => [s / (COURSES * th), courseUv(k, clamp((y - yk) / th, 0, 1), false)] });
+        floorArcMat('tread', sg, rk, rk + td, p0, p1, yk + th, (u, v, rho, phi) => [phi * rm / (COURSES * td), courseUv(k, (rho - rk) / td, true)]);
       }
       for (const [phi, side] of [[p0, -1], [p1, 1]]) radialEnd(sg, r0, r1, phi, y0 - .1, null, side, k => y0 + Math.min(n, Math.floor(k) + 1) * th, td);
     }
@@ -1152,7 +1194,7 @@
           let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz);
           if (l < 1e-6) continue;
           nx /= l; ny /= l; nz /= l;
-          tris.push({ p, t, src: p.src[t / 3], n: [nx, ny, nz], d: nx * A[a] + ny * A[a + 1] + nz * A[a + 2], area: l / 2, floor: floor && ny > .99, depth: 0, gone: false });
+          tris.push({ p, t, src: p.src[t / 3], n: [nx, ny, nz], d: nx * A[a] + ny * A[a + 1] + nz * A[a + 2], area: l / 2, floor: floor && ny > .99, seam: mat === 'tread' || mat === 'riser' || mat === 'inlay' && p.cl[I[t] * 4 + 2] === BAND.palmette, depth: 0, gone: false });
         }
       }
       // planes grouped by normal (1/40) and offset (3 cm); a face meets its group and the two offset neighbours
@@ -1167,7 +1209,8 @@
       const live = [];
       for (const [k, g] of groups) if (mixed(k)) for (const q of g) live.push(q);
       if (!live.length) return { dropped: 0, setBack: 0 };
-      const rank = (A, B) => A.floor !== B.floor ? (A.floor ? -1 : 1) : faceArea.get(A.f) !== faceArea.get(B.f) ? faceArea.get(B.f) - faceArea.get(A.f) : A.src - B.src;
+      const rank = (A, B) => A.floor !== B.floor ? (A.floor ? -1 : 1) : A.seam !== B.seam ? (A.seam ? -1 : 1) :
+        faceArea.get(A.f) !== faceArea.get(B.f) ? faceArea.get(B.f) - faceArea.get(A.f) : A.src - B.src;
       for (const q of live) {                              // 2D: the plane's dominant axes, and the face's bounds there
         const A = q.p.pos, I = q.p.idx, n = q.n, ax = Math.abs(n[0]) > Math.abs(n[1]) ? (Math.abs(n[0]) > Math.abs(n[2]) ? 0 : 2) : (Math.abs(n[1]) > Math.abs(n[2]) ? 1 : 2);
         const i = (ax + 1) % 3, j = (ax + 2) % 3;
@@ -1189,9 +1232,34 @@
       const CELL = 3, cellsOf = (b, f) => { for (let x = Math.floor(b[0] / CELL); x <= Math.floor(b[2] / CELL); x++) for (let y = Math.floor(b[1] / CELL); y <= Math.floor(b[3] / CELL); y++) f(x * 73856093 ^ y * 19349663); };
       const grids = new Map();
       for (const q of live) { let G = grids.get(q.k); if (!G) grids.set(q.k, G = new Map()); cellsOf(q.box, c => { let L = G.get(c); if (!L) G.set(c, L = []); L.push(q); }); }
+      // Coplanar stair/runner triangles must keep their elevation. Cut the hidden area out of the losing
+      // triangle instead of displacing a whole triangle and cracking its visible nosing or floor seam.
+      // Every vertex carries the barycentric weights of the losing face so the new edge keeps its UV / clad map.
+      const cutBy = (poly, B) => {
+        const pieces = [];
+        for (let k = 0; k < 3 && poly.length >= 3; k++) {
+          const a = B.P[k], b = B.P[(k + 1) % 3], c = B.P[(k + 2) % 3];
+          const x = b[0] - a[0], y = b[1] - a[1], s = Math.sign(x * (c[1] - a[1]) - y * (c[0] - a[0])) / Math.hypot(x, y);
+          const d = p => (x * (p[1] - a[1]) - y * (p[0] - a[0])) * s;
+          const inside = [], outside = [];
+          for (let j = 0; j < poly.length; j++) {
+            const P = poly[j], Q = poly[(j + 1) % poly.length], p = d(P), q = d(Q);
+            (p >= 0 ? inside : outside).push(P);
+            if ((p < -1e-10 && q > 1e-10) || (p > 1e-10 && q < -1e-10)) {
+              const t = p / (p - q), mid = P.map((v, i) => lerp(v, Q[i], t));
+              inside.push(mid); outside.push(mid);
+            } else if (Math.abs(p) <= 1e-10) {
+              if (p < 0) inside.push(P); else outside.push(P);
+            }
+          }
+          if (outside.length >= 3) pieces.push(outside);
+          poly = inside;
+        }
+        return pieces;
+      };
       // the faces in rank order: every face's betters are settled before it
       live.sort(rank);
-      let setBack = 0, dropped = 0;
+      let setBack = 0, dropped = 0, seamClipped = 0;
       for (const A of live) {
         const over = new Set();
         for (const j of [A.k - 1, A.k, A.k + 1]) {
@@ -1209,16 +1277,27 @@
         }
         if (!over.size) continue;
         const W = [...over];
+        const seam = W.filter(B => (A.seam || B.seam) && Math.abs(A.d - B.d) < 1e-4 &&
+          A.n[0] * B.n[0] + A.n[1] * B.n[1] + A.n[2] * B.n[2] > .99999999);
+        if (seam.length) {
+          let pieces = [A.P.map((v, i) => [...v, +(i === 0), +(i === 1), +(i === 2)])];
+          for (const B of seam) pieces = pieces.flatMap(poly => cutBy(poly, B));
+          A.cut = pieces;
+          A.gone = !pieces.length;
+          if (A.gone) dropped++; else seamClipped++;
+          continue;
+        }
         if (samples(A.P).every(pt => W.some(B => inside(pt, B.P)))) { A.gone = true; dropped++; continue; }
         A.depth = 1 + Math.max(...W.map(B => B.depth)); setBack++;
       }
       // rebuild the index lists: dropped faces out, set-back faces on their own vertices
       const byPart = new Map();
-      for (const q of live) { if (!q.gone && !q.depth) continue; let L = byPart.get(q.p); if (!L) byPart.set(q.p, L = []); L.push(q); }
+      for (const q of live) { if (!q.gone && !q.depth && !q.cut) continue; let L = byPart.get(q.p); if (!L) byPart.set(q.p, L = []); L.push(q); }
       for (const [p, L] of byPart) {
-        const drop = new Set();
+        const drop = new Set(), cuts = [];
         for (const q of L) {
           if (q.gone) { drop.add(q.t); continue; }
+          if (q.cut) { cuts.push(q); drop.add(q.t); continue; }
           const off = Math.min(.006, SETBACK * q.depth);
           for (let k = 0; k < 3; k++) {
             const v = p.idx[q.t + k], o = p.pos.length / 3;
@@ -1227,9 +1306,22 @@
             p.idx[q.t + k] = o;
           }
         }
+        for (const q of cuts) {
+          const ids = p.idx.slice(q.t, q.t + 3), savedSource = SRC;
+          SRC = q.src;
+          for (const poly of q.cut) {
+            const v = poly.map(b => {
+              const sample = (arr, size) => Array.from({ length: size }, (_, j) => ids.reduce((sum, id, k) => sum + arr[id * size + j] * b[k + 2], 0));
+              const xyz = sample(p.pos, 3), n = sample(p.nor, 3), inv = 1 / (Math.hypot(...n) || 1);
+              return vtx(p, ...xyz, n.map(x => x * inv), ...sample(p.uv, 2), sample(p.cl, 4));
+            });
+            for (let k = 1; k + 1 < v.length; k++) tri(p, v[0], v[k], v[k + 1], q.n);
+          }
+          SRC = savedSource;
+        }
         if (drop.size) { const I = [], S = []; for (let t = 0; t < p.idx.length; t += 3) if (!drop.has(t)) { I.push(p.idx[t], p.idx[t + 1], p.idx[t + 2]); S.push(p.src[t / 3]); } p.idx = I; p.src = S; }
       }
-      return { dropped, setBack };
+      return { dropped, setBack, seamClipped };
     }
     function build() {
       const out = new Map();
@@ -1270,14 +1362,32 @@
     const y = d <= 3.2 ? lerp(top, lipY, d / 3.2) : lerp(lipY, top - 1.4, (d - 3.2) / 4);
     return [q.x + q.nx * o, y, q.z + q.nz * o];
   }
+  // Interpolate the rendered curtain rows to anchor dressing and water against their real surface.
+  function cliffFacePoint(q, y) {
+    const base = LV.base - 1.5, top = q.top - fallNotch(q.s);
+    const v = clamp((y - base) / (top - base) * 34, 0, 34), row = Math.floor(v);
+    const point = r => {
+      const h = lerp(base, top, r / 34), relief = reliefAt(PLAN.reliefs, q, h);
+      return relief ? relief.dd : cliffBatter(h, top) - cliffDisp(q.s, h);
+    };
+    const d = lerp(point(row), point(Math.min(34, row + 1)), v - row);
+    return [q.x + q.nx * d, clamp(y, base, top), q.z + q.nz * d];
+  }
+
   // a cliff fall: from the notch's floor (a short run over the crest) it leaves the edge and falls; the face's ledges
   // under it (the most protruding across its width, plus a clearance) throw it out again: a cascade down the rock
   function cliffFallPath(f) {
     const q = f.q, top = q.top - fallNotch(q.s), cols = LINE.filter(p => p.side === q.side && Math.abs(p.s - q.s) <= f.width * .55);
-    const face = y => Math.min(...cols.map(p => cliffBatter(y, p.top - fallNotch(p.s)) - cliffDisp(p.s, y))) - .3;   // along n (into the rock)
-    const pt = (o, y, w) => [+(q.x + q.nx * o).toFixed(3), +y.toFixed(3), +(q.z + q.nz * o).toFixed(3), +w.toFixed(3)];
+    const face = y => Math.min(...cols.map(p => {
+      const [x, , z] = cliffFacePoint(p, y);
+      return (x - p.x) * p.nx + (z - p.z) * p.nz;
+    })) - .24;   // along n (into the rock)
+    const pt = (o, y, w) => {
+      const drop = Math.max(0, top - y), drift = f.width * .19 * Math.sin(drop * .23) * sstep(1, 8, drop);
+      return [+(q.x + q.nx * o + q.nz * drift).toFixed(3), +y.toFixed(3), +(q.z + q.nz * o - q.nx * drift).toFixed(3), +w.toFixed(3)];
+    };
     const source = (d, w) => { const p = cliffCrestPoint(q, d); return [+p[0].toFixed(3), +(p[1] + .055).toFixed(3), +p[2].toFixed(3), +w.toFixed(3)]; };
-    const path = [source(1.45, f.width * .58), source(.6, f.width * .70), source(0, f.width * .78)];
+    const path = [source(2.25, f.width * .40), source(1.4, f.width * .56), source(.6, f.width * .70), source(0, f.width * .78)];
     const lip = cliffCrestPoint(q);
     let o = (lip[0] - q.x) * q.nx + (lip[2] - q.z) * q.nz, y = top + .055, vy = 0, vo = 1.25, run = 0, last = [o, y];
     const dt = .02, g = 9.8;
@@ -1286,7 +1396,10 @@
       const fy = face(y);
       if (o > fy) { o = fy; vo = Math.max(vo * .6, .5); vy *= .82; }          // on a ledge: thrown out, slowed
       run += Math.hypot(o - last[0], y - last[1]); last = [o, y];
-      if (run > .45 || y <= LV.water) { path.push(pt(o, Math.max(y, LV.water), f.width * (.85 + .35 * clamp((top - y) / 30, 0, 1)))); run = 0; }
+      if (run > .45 || y <= LV.water) {
+        const drop = top - y, flare = .78 + .35 * sstep(1, 25, drop) + .11 * Math.sin(drop * .57) * sstep(0, 5, drop);
+        path.push(pt(o, Math.max(y, LV.water), f.width * flare)); run = 0;
+      }
     }
     return { path, top, crest: [...lip, 0] };
   }
@@ -1322,7 +1435,7 @@
     return M.build();
   }
 
-  const api = { THETA, G, D, R, W, UV, YAW, LV, VC, CIR, HB, PIER, STAIR, MATS, CLAD, PLAN, LINE, BOWL, BOWL_LOCAL, BASIN, BASIN_LOCAL, SEA, inPoly, carve, build, nearestLine, cliffCrestPoint };
+  const api = { THETA, G, D, R, W, UV, YAW, LV, VC, CIR, HB, PIER, STAIR, MATS, CLAD, PLAN, LINE, BOWL, BOWL_LOCAL, BASIN, BASIN_LOCAL, SEA, inPoly, carve, build, nearestLine, cliffCrestPoint, cliffFacePoint };
   root.SinAbzuArrival = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

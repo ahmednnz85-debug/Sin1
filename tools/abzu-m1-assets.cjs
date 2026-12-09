@@ -2,7 +2,7 @@
 
      NODE_PATH=/path/to/node_modules node tools/abzu-m1-assets.cjs [--only props,flowers,pot,ancient,trees] [--report]
 
-   Needs @gltf-transform/core|extensions|functions, meshoptimizer, draco3dgltf and sharp (as tools/u7-transit-assets.cjs).
+   Needs @gltf-transform/core|extensions|functions, meshoptimizer, draco3dgltf and sharp (as tools/u7-transit-assets.cjs); mikktspace for flowers.
    Every source is baked to world space (node transforms, quantization undone), split into pieces, welded, simplified
    to a triangle budget and written as one Meshopt-compressed GLB per family in assets/abzu/m1/, each piece a named node
    with its origin at the middle of its foot and its size in metres, and its far level beside it (`<name>_LOD1`, a
@@ -20,8 +20,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const { NodeIO, Document } = require('@gltf-transform/core');
-const { ALL_EXTENSIONS, EXTMeshoptCompression } = require('@gltf-transform/extensions');
-const { reorder, prune } = require('@gltf-transform/functions');
+const { ALL_EXTENSIONS, EXTMeshoptCompression, KHRMeshQuantization } = require('@gltf-transform/extensions');
+const { reorder, prune, unweld, weld: reweld, tangents } = require('@gltf-transform/functions');
 const draco = require('draco3dgltf');
 const sharp = require('sharp');
 
@@ -206,6 +206,9 @@ function addMesh(doc, buffer, name, parts) {       // parts: [{ m (welded), mate
 }
 async function write(io, doc, file, encoder) {
   await doc.transform(prune(), reorder({ encoder, target: 'size' }));
+  // The Meshopt filter serializes normals/tangents as normalized integers.
+  // Core glTF requires the quantization extension to declare their encoding.
+  doc.createExtension(KHRMeshQuantization).setRequired(true);
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: 'filter' });
   const out = path.join(OUT, file);
   await io.write(out, doc);
@@ -259,6 +262,9 @@ const FAMILIES = {
       doc.getRoot().listScenes()[0].addChild(addMesh(doc, buf, (names[k] || 'M1_Flower' + k) + '_LOD1', [{ m: far, material: mat }]));
       if (REPORT) console.log(' ', names[k], tris(piece), '→', m.I.length / 3, 'size m', bounds([piece]).map(v => +v.toFixed(2)).join(' '));
     });
+    // Bake the original normal map's reference frame after simplification.
+    // Reweld only vertices that share all attributes, including tangent handedness.
+    await doc.transform(unweld(), tangents({ generateTangents: require('mikktspace').generateTangents }), reweld());
     await write(io, doc, 'm1-flowers.glb', encoder);
   },
   async pot(io, encoder) {

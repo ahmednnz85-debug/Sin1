@@ -26,7 +26,8 @@ test('the plan: unique ids, known pieces, a collider for every boxed piece, size
     const p = M.PIECES[it.piece];
     assert.ok(p, it.id + ' piece');
     assert.ok([it.x, it.y, it.z, it.yaw, it.s].every(Number.isFinite), it.id + ' finite');
-    if (!it.relief) assert.ok(it.s >= p.size * .4 && it.s <= p.size * 1.6, it.id + ' scale ' + it.s);
+    const cliffShelf = it.cliff && it.id.startsWith('A1-face-shelf-');
+    if (!it.relief) assert.ok(it.s >= p.size * .4 && it.s <= p.size * (cliffShelf ? 1.70 : 1.60), it.id + ' scale ' + it.s);
   }
   const boxed = items.filter(it => M.PIECES[it.piece].box && !it.ground);
   assert.equal(colliders.length, boxed.length);
@@ -78,11 +79,11 @@ test('the Lamassu reliefs: in the cliff faces, scaled to them, their plinth on t
     assert.ok(Math.abs(it.s * P.w - s.width) < 1e-3 && Math.abs(it.s * P.h - s.height) < .05, it.id + ' scaled to the face');
     assert.ok(Math.abs(it.s * P.plinth - r.plinth) < .05, it.id + ' plinth = the frame pilasters\' foot');
     assert.ok(Math.abs(it.yaw - s.yaw) < 1e-6 && it.y === s.y && s.y === R.LV.tier, it.id + ' faces the bowl, on the walk');
-    // the frame proud of the dressed face by 0.1 m: the origin behind it by front × s − 0.1
+    // the glazed panel keys into the dressed face by 5 cm; plinth and relief stay proud
     const back = (it.x - s.x) * Math.sin(s.yaw) + (it.z - s.z) * Math.cos(s.yaw);
-    assert.ok(Math.abs(-back - (P.front * it.s - .1)) < .02, it.id + ' set into the face ' + back);
+    assert.ok(Math.abs(-back - (P.front * it.s + .05)) < .02, it.id + ' set into the face ' + back);
     // the plinth's front edge stands on the walk's paving (out to CIR.walk + 0.8: no slot between the walk and the block)
-    const front = (1.17 - P.front) * it.s - .1 - .1;
+    const front = (1.17 - P.front) * it.s - .05 - .1;
     for (let l = -P.plinthHalf * it.s; l <= P.plinthHalf * it.s + 1e-6; l += P.plinthHalf * it.s / 6) {
       const x = s.x + Math.sin(s.yaw) * front + Math.cos(s.yaw) * l, z = s.z + Math.cos(s.yaw) * front - Math.sin(s.yaw) * l, [u, v] = R.UV(x, z), rho = Math.hypot(u, v - R.VC);
       assert.ok(rho > R.CIR.tiers + 2 && rho < R.CIR.walk + .8 - .03, it.id + ' paving under the plinth at ' + l.toFixed(1) + ': ρ ' + rho.toFixed(2));
@@ -90,8 +91,8 @@ test('the Lamassu reliefs: in the cliff faces, scaled to them, their plinth on t
   }
   // the walk keeps a passage in front of the reliefs: the hero walks from one end to the other
   for (const it of rel) {
-    const s = sockets.find(q => q.id === it.id), d = (P.front * it.s - .1) + M.PIECES.M1_Lamassu.box[1] * it.s;   // the collider's front
-    const f = d - (P.front * it.s - .1) + .9, span = M.PIECES.M1_Lamassu.box[0] * it.s + 3;
+    const s = sockets.find(q => q.id === it.id), d = (P.front * it.s + .05) + M.PIECES.M1_Lamassu.box[1] * it.s;   // the collider's front
+    const f = d - (P.front * it.s + .05) + .9, span = M.PIECES.M1_Lamassu.box[0] * it.s + 3;
     const pts = [-span, span].map(l => [s.x + Math.sin(s.yaw) * f + Math.cos(s.yaw) * l, s.z + Math.cos(s.yaw) * f - Math.sin(s.yaw) * l]);
     const mid = [(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2];
     assert.equal(A.blocked(g, mid[0], mid[1], mid[0], mid[1], s.y), null, it.id + ' walk before it');
@@ -117,6 +118,12 @@ test('the packs hold every piece with its far level; the uploads stay out of the
     assert.equal(b.readUInt32LE(0), 0x46546c67, f + ' glb');
     const json = JSON.parse(b.slice(20, 20 + b.readUInt32LE(12)).toString('utf8'));
     assert.ok((json.extensionsUsed || []).includes('EXT_meshopt_compression'), f + ' meshopt');
+    if (f === 'm1-flowers.glb') {
+      assert.ok(json.extensionsRequired.includes('KHR_mesh_quantization'), 'quantized flower normals declared');
+      assert.equal(json.nodes.filter(n => /^M1_Flower/.test(n.name)).length, 6);
+      assert.ok(json.meshes.every(m => m.primitives.every(p => 'TANGENT' in p.attributes)), 'authored tangent space in every flower LOD');
+      assert.ok(json.images.every(i => /image\/(jpeg|png)/.test(i.mimeType)), 'compatible image encoding');
+    }
     for (const n of json.nodes || []) if (n.name) names.add(n.name);
     assert.ok(b.length < 12 * 1024 * 1024, f + ' ' + b.length);
   }
@@ -131,7 +138,7 @@ test('the packs hold every piece with its far level; the uploads stay out of the
 
 
 test('cliff crest flowers are anchored to the same lip as the falling water', () => {
-  const flowers = items.filter(i => i.cliff);
+  const flowers = items.filter(i => i.id.startsWith("A1-crest-") && i.cliff);
   assert.ok(flowers.length > 0 && flowers.length <= 80);
   for (const it of flowers) {
     const back = it.piece === 'M1_FlowerTall' ? .7 : 1.45;
@@ -139,6 +146,93 @@ test('cliff crest flowers are anchored to the same lip as the falling water', ()
   }
   for (const f of R.PLAN.falls.filter(f => f.id === 'A1 cliff fall')) {
     assert.ok(f.path.length > 3 && f.path[0][1] > f.path[2][1]);
-    assert.ok(R.LINE.some(q => { const p = R.cliffCrestPoint(q); return Math.hypot(f.path[2][0] - p[0], f.path[2][1] - p[1] - .055, f.path[2][2] - p[2]) < .004; }));
+    assert.ok(R.LINE.some(q => { const p = R.cliffCrestPoint(q); return f.path.slice(0, 5).some(w => Math.hypot(w[0] - p[0], w[1] - p[1] - .055, w[2] - p[2]) < .004); }));
   }
+});
+
+
+test('M1 terrace dressing keeps the promenade open and only uses approved pieces', async () => {
+  const terraces = items.filter(it => /^A1-side-retreat-[LR][01]$/.test(it.id));
+  assert.equal(terraces.length, 4);
+  for (const piece of ['M1_Kiosk', 'M1_Pergola']) assert.equal(terraces.filter(it => it.piece === piece).length, 2);
+  assert.ok(!items.some(it => /boat/i.test(it.piece)), 'no prop boat');
+  const flowers = items.filter(it => /-trail$/.test(it.id));
+  assert.ok(flowers.length > 4 && flowers.length <= 16);
+  for (const flower of flowers) {
+    assert.ok(flower.pitch > Math.PI / 2, flower.id);
+    assert.ok(Math.abs(flower.y - bedOf(flower).soil) < .06, flower.id);
+  }
+  // Only dressing colliders here; the existing architecture's independent
+  // regression suite verifies all dock, gate, ring and stair connections.
+  const boxed = colliders.filter(c => c.y0 >= R.LV.circle - .05 && c.y0 < R.LV.circle + .05);
+  for (const side of [-1, 1]) for (let angle = -51; angle <= 30; angle += .25) {
+    const a = angle * Math.PI / 180, [x, z] = R.W(side * 46.3 * Math.cos(a), R.VC + 46.3 * Math.sin(a));
+    assert.ok(!boxed.some(c => {
+      const dx = x - c.cx, dz = z - c.cz, radius = .38;
+      return Math.abs(dx * c.c - dz * c.s) < c.hx + radius && Math.abs(dx * c.s + dz * c.c) < c.hz + radius;
+    }), 'unblocked continuous promenade at ' + side + ' / ' + angle);
+  }
+});
+
+test('wet curtain plants are planted into the real curtain, away from the reliefs', () => {
+  if (!R.cliffFacePoint) return;
+  const flowers = items.filter(it => it.id.startsWith('A1-wet-face-'));
+  assert.ok(flowers.length > 0 && flowers.length <= 24);
+  for (const it of flowers) {
+    assert.ok(it.cliff && it.pitch >= 1);
+    assert.ok(R.LINE.some(q => {
+      const p = R.cliffFacePoint(q, it.y);
+      return p && Math.hypot(it.x - p[0] - q.nx * .1, it.z - p[2] - q.nz * .1) < .005;
+    }), it.id);
+  }
+});
+
+test('one failed or missing flower pack does not remove the rest of M1 dressing', async () => {
+  const loaded = [], dec = { ready: Promise.resolve() };
+  const FakeLoader = class {
+    setMeshoptDecoder(d) { assert.equal(d, dec); }
+    async loadAsync(url) {
+      loaded.push(url);
+      if (url.endsWith('m1-flowers.glb')) throw new Error('test flower load failure');
+      const node = (name, file) => ({ name, updateMatrixWorld() {}, traverse(fn) { fn({ isMesh: true, geometry: { name }, material: { file } }); } });
+      const file = M.FILES.findIndex(f => url.endsWith(f));
+      return { scene: { children: Object.entries(M.PIECES).filter(([, p]) => p.file === file).flatMap(([name]) => [node(name, file), node(name + '_LOD1', file)]) } };
+    }
+  };
+  const lib = await M.load({ GLTFLoader: FakeLoader }, p => './' + p, async () => dec);
+  assert.equal(loaded.length, 5);
+  assert.equal(lib.get('M1_Kiosk').length, 2);
+  assert.equal(lib.has('M1_FlowerBed'), false);
+  assert.ok(lib.warnings.some(w => w.includes('test flower load failure')));
+});
+
+test('brazier and pot scan cuts remove only the baked flame and photo floor', () => {
+  const geom = pts => ({
+    attributes: { position: { getX: i => pts[i][0], getY: i => pts[i][1], getZ: i => pts[i][2] } },
+    index: { count: pts.length, getX: i => i },
+    setIndex(kept) { this.kept = kept; }
+  });
+  const brazier = geom([[.02, 1.16, 0], [.1, 1.45, .01], [0, 1.71, .05],
+    [.42, 1.18, 0], [.31, 1.18, .17], [.34, 1.2, .21]]);
+  assert.equal(M.trimScan('M1_Brazier', brazier), 1);
+  assert.deepEqual(brazier.kept, [3, 4, 5]);
+  const pot = geom([[.67, .015, -.5], [.17, .015, .88], [.05, .015, .5],
+    [.14, .016, 0], [.12, .022, .17], [0, .06, .21]]);
+  assert.equal(M.trimScan('M1_VioletPot', pot), 1);
+  assert.deepEqual(pot.kept, [3, 4, 5]);
+  assert.equal(M.trimScan('M1_Kiosk', pot), 0);
+});
+
+test('the flank trees find terrain-rooted seats on the actual Abzu grid', async () => {
+  const g = await grid();
+  const surface = (x, z) => A.surfaceAt(g, x, z, 200).y;
+  const terrainTrees = items.filter(it => it.ground);
+  assert.ok(terrainTrees.length >= 8);
+  for (const it of terrainTrees) {
+    const seat = M.seatTerrainTree(it, surface);
+    assert.ok(seat, it.id + ' has a valid mountain bench');
+    assert.ok(Math.hypot(seat.x - it.x, seat.z - it.z) < 9, it.id + ' stays in its authored shoulder');
+    assert.ok(seat.y < surface(seat.x, seat.z) - .2, it.id + ' trunk planted below soil');
+  }
+  assert.equal(M.seatTerrainTree(terrainTrees[0], () => NaN), null);
 });

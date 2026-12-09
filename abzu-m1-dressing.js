@@ -41,7 +41,7 @@
     M1_Crates: P(0, 16, 100, { shadow: true, box: [.46, .47, .8], size: 1.3 }),
     M1_Cargo: P(0, 16, 100, { shadow: true, box: [.66, .82, .96], size: 1.25 }),
     M1_FlowerBed: P(1, 18, 125, { size: 1.3 }), M1_FlowerMid: P(1, 18, 125, { size: 1.3 }), M1_FlowerTall: P(1, 18, 125, { size: 1.3 }),
-    M1_VioletPot: P(2, 16, 120, { shadow: true, box: [.67, 1.03, .78] }),
+    M1_VioletPot: P(2, 16, 120, { shadow: true, box: [.27, .28, .78] }),
     M1_AncientTree1: P(3, 55, 800, { shadow: true, sink: .55 }), M1_AncientTree2: P(3, 55, 800, { shadow: true, sink: .55 }),
     M1_Tree1: P(4, 42, 700, { shadow: true, sink: .3 }), M1_Tree2: P(4, 42, 700, { shadow: true, sink: .3 }), M1_Tree3: P(4, 42, 700, { shadow: true, sink: .62 })
   });
@@ -54,13 +54,13 @@
     if (x >= 1) return 0;
     return (bed.round ? MOUND.round : MOUND.square) * (1 - x * x) * (1 - x * x);
   }
-  // the brazier's bowl (its sculpted flame rises from it) and the flame card set over it, in the piece's metres
+  // the brazier's bowl and the dynamic flame card set over it, in the piece's metres
   const FLAME = Object.freeze({ y: 1.18, w: .95, h: 1.25 });
   const hash = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
 
   // ============================================================================ the plan (data)
   function plan(A) {
-    const { W, YAW, LV, HB, VC, CIR } = A, items = [], colliders = [], DEG = Math.PI / 180;
+    const { W, UV, YAW, LV, HB, VC, CIR } = A, items = [], colliders = [], DEG = Math.PI / 180;
     const put = (id, piece, x, y, z, yaw, o) => {
       if (!PIECES[piece]) throw new Error('[M1 dressing] unknown piece ' + piece);
       const it = Object.assign({ id, piece, x: +x.toFixed(3), y: +y.toFixed(3), z: +z.toFixed(3), yaw: +yaw.toFixed(5), s: 1, mirror: false, ground: false }, o || {});
@@ -71,6 +71,11 @@
     // a point in a socket's own frame (f forward along its yaw, l to its side, as abzu-arrival.js obox)
     const inFrame = (s, f, l) => [s.x + Math.sin(s.yaw) * f + Math.cos(s.yaw) * l, s.z + Math.cos(s.yaw) * f - Math.sin(s.yaw) * l];
     const sockets = A.PLAN.sockets;
+    const variants = ['M1_FlowerBed', 'M1_FlowerMid', 'M1_FlowerTall'];
+    const hang = (id, x, y, z, yaw, s, pitch = 1.72) =>
+      put(id, 'M1_FlowerMid', x, y, z, yaw, { s, pitch });
+    const awayFromFalls = (x, z, pad = 2.8) =>
+      !A.PLAN.falls.some(f => Math.hypot(x - f.x, z - f.z) < f.width * .58 + pad);
     const toAxis = (u) => u === 0 ? 0 : (u < 0 ? Math.PI / 2 : -Math.PI / 2);
     for (const s of sockets) {
       if (s.kind === 'brazier') {
@@ -84,8 +89,15 @@
         const spots = [['M1_FlowerTall', -.42, -.3, 1], ['M1_FlowerMid', .4, .36, 1.05], ['M1_FlowerBed', .44, -.42, .95]];
         spots.forEach(([piece, f, l, sc], j) => {
           const c = Math.cos(turn), sn = Math.sin(turn), ff = (f * c - l * sn) * r, ll = (f * sn + l * c) * r, [x, z] = inFrame(s, ff, ll);
-          put(s.id + '-flower-' + j, piece, x, s.soil, z, s.yaw + turn + j * 2.1, { s: sc });
+          put(s.id + '-flower-' + j, piece, x, s.soil, z, s.yaw + turn + j * 2.1, { s: sc * (1.21 + hash(x, z) * .23) });
         });
+        // Trail out of selected water-facing planters. Anchor within the planter's soil and
+        // stay low enough that the pot, not a hovering flower mesh, hides the root.
+        if (/^A1-(side|ring)-planter/.test(s.id) && hash(s.z, s.x) > .22) {
+          const outward = Math.atan2(s.u, s.v - VC) + (s.id.startsWith('A1-side') ? Math.PI : 0);
+          const yaw = YAW(outward), [x, z] = inFrame({ ...s, yaw }, r * .76, r * .15);
+          hang(s.id + '-trail', x, s.top - .075, z, yaw, 1.07 + hash(s.x, s.z) * .34, 1.83);
+        }
       } else if (s.kind === 'treebed') {
         // the tree's foot in the mound (its sink below the mound's top), flowers on the mound's flanks
         put(s.id + '-tree', s.tree, s.x, s.soil + moundAt(s, 0, 0) - PIECES[s.tree].sink, s.z, hash(s.z, s.x) * Math.PI * 2);
@@ -96,9 +108,9 @@
           put(s.id + '-flower-' + j, j % 3 === 2 ? 'M1_FlowerMid' : 'M1_FlowerBed', x, s.soil + moundAt(s, f, l) - .03, z, s.yaw + j * 1.7, { s: big ? 1.05 : .8 });
         });
       } else if (s.kind === 'relief') {
-        // the Lamassu block set in the cliff's dressed face: scaled to the face's front, its frame 0.1 m proud of the
-        // rock; the right one mirrored, so both bulls stride toward the harbour
-        const R = PIECES.M1_Lamassu.relief, k = s.width / R.w, back = R.front * k - .1, fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
+        // The glazed panel sits in the cut rock, not in front of it. Retain the depth
+        // of the sculpted bull and plinth while burying the flat back of the panel.
+        const R = PIECES.M1_Lamassu.relief, k = s.width / R.w, back = R.front * k + .05, fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
         const mirror = s.u > 0, ox = R.x * k * (mirror ? -1 : 1);     // the front's centre onto the socket
         put(s.id, 'M1_Lamassu', s.x - fx * back - fz * ox, s.y, s.z - fz * back + fx * ox, s.yaw, { s: +k.toFixed(4), mirror, relief: true });
       } else if (s.kind === 'market') {
@@ -131,6 +143,22 @@
       // the quay: crates and cargo against its back wall, clear of the bollards, the pier and the stairs' feet
       at('A1-quay-cargo-' + side, sg < 0 ? 'M1_Crates' : 'M1_Cargo', sg * 6.0, HB.v1 + 1.9, LV.quay, sg * .3);
       at('A1-quay-pot-' + side, sg < 0 ? 'M1_PotTall' : 'M1_PotSmall', sg * 7.6, HB.v1 + 1.7, LV.quay, 1.1, { s: .9 });
+      // Use the generous ends of the outer promenade for small market clusters.
+      // Keep a continuous route on its inland side, with no props on the bridge
+      // mouth or stairs. All three decorative pieces share this cluster.
+      for (const [j, deg, radius] of [[0, -47, 43.35], [1, 12, 43.45]]) {
+        const a = deg * DEG, u = sg * radius * Math.cos(a), v = VC + radius * Math.sin(a);
+        const facing = Math.atan2(u, v - VC);
+        at('A1-side-retreat-' + side + j, j ? 'M1_Kiosk' : 'M1_Pergola', u, v, LV.circle, facing, { s: j ? .62 : .64 });
+        for (const [k, delta, r] of [[0, -3.1, 42.6], [1, 3.2, 42.6]]) {
+          const b = (deg + delta) * DEG;
+          at('A1-side-retreat-prop-' + side + j + k, k ? 'M1_PotTall' : 'M1_Crates',
+            sg * r * Math.cos(b), VC + r * Math.sin(b), LV.circle, facing + k * .8, { s: .72 });
+        }
+        const b = (deg - 4.45) * DEG;
+        at('A1-side-retreat-violet-' + side + j, 'M1_VioletPot', sg * 43.15 * Math.cos(b),
+          VC + 43.15 * Math.sin(b), LV.circle, facing + .4, { s: .76 });
+      }
       // flowers along the harbour terrace's south parapet, between the pylons and the pergolas
       for (const [j, du] of [16, 18.6, 21.2].entries()) at('A1-harbour-flower-' + side + j, j === 1 ? 'M1_FlowerMid' : 'M1_FlowerBed', sg * du, HB.v0 + 2.4, LV.harbour, j * 1.3);
       // flowers at the foot of the cliff along the crescent walk (+13.5), clear of the relief's plinth; flanking the
@@ -150,12 +178,62 @@
         at('A1-relief-flower-' + side + (e < 0 ? 0 : 1), 'M1_FlowerTall', fu, fv, LV.tier, phi * 7, { s: 1.1 });
       }
     }
-    // the canyon's crest: trees a few metres back from the edge (on the terrain: placed when built)
+    // Open the middle of the composition, and use the existing tree models as two
+    // irregular silhouettes along the valley's shoulders. Ground checks in build
+    // reject unresolved positions; foliage never falls back to a floating height.
     const L = A.LINE;
-    [.16, .3, .43, .57, .7, .84].forEach((f, k) => {
-      const q = L[Math.round(f * (L.length - 1))];
-      put('A1-crest-tree-' + k, ['M1_Tree1', 'M1_Tree2', 'M1_Tree3'][k % 3], q.x + q.nx * 6, q.top, q.z + q.nz * 6, hash(q.x, q.z) * 6.283, { ground: true, s: .95 + (k % 3) * .1, top: q.top });
-    });
+    for (const sg of [-1, 1]) {
+      const line = L.filter(q => q.side === sg);
+      [.16, .25, .39, .48, .59, .76, .84].forEach((f, k) => {
+        const q = line[Math.round(f * (line.length - 1))];
+        if (!q) return;
+        const off = 8.0 + hash(q.x, q.z) * 2.8, x = q.x + q.nx * off, z = q.z + q.nz * off;
+        if (!awayFromFalls(x, z, 6)) return;
+        put('A1-crest-tree-' + sg + '-' + k, ['M1_Tree1', 'M1_Tree2', 'M1_Tree3'][k % 3], x, q.top, z,
+          hash(q.x, q.z) * 6.283, { ground: true, s: .66 + hash(q.z, q.x) * .42, top: q.top, nx: q.nx, nz: q.nz });
+      });
+    }
+    // A few naturally sized bands around the cliff falls and the relief frame,
+    // rather than a uniform carpet on the mountain. The face sampler comes from
+    // the actual curtain geometry. Never cross the glazed panel or fall opening.
+    if (A.cliffFacePoint) for (const sg of [-1, 1]) {
+      const line = L.filter(q => q.side === sg);
+      for (const [k, f] of A.PLAN.falls.filter(f => f.id === 'A1 cliff fall').entries()) {
+        const q0 = line.reduce((prev, q) => !prev || Math.hypot(q.x - f.x, q.z - f.z) < Math.hypot(prev.x - f.x, prev.z - f.z) ? q : prev, null);
+        if (!q0 || Math.hypot(q0.x - f.x, q0.z - f.z) > 8) continue;
+        for (const n of [-1, 1]) {
+          const col = line.reduce((prev, q) => !prev || Math.abs(q.s - q0.s - n * (f.width * .63 + 1.5)) < Math.abs(prev.s - q0.s - n * (f.width * .63 + 1.5)) ? q : prev, null);
+          for (const [i, frac] of [.36, .55, .77].entries()) {
+            const y = col.top * frac, p = A.cliffFacePoint(col, y);
+            if (!p || !p.every(Number.isFinite)) continue;
+            const [u, v] = UV(p[0], p[2]);
+            if (sockets.some(r => r.kind === 'relief' && Math.sign(r.u) === sg && y < r.y + r.height + 2.8 && y > r.y - .4 &&
+              Math.hypot(u - r.u, v - r.v) < r.width * .65 + 3)) continue;
+            const yaw = Math.atan2(-col.nx, -col.nz), mix = hash(p[0], p[2]);
+            put('A1-wet-face-' + sg + '-' + k + '-' + n + '-' + i, variants[i], p[0] + col.nx * .10, p[1],
+              p[2] + col.nz * .10, yaw, { s: 1.12 + .48 * mix, pitch: 1.18 + .37 * mix, cliff: true });
+          }
+        }
+      }
+    }
+    // Repeated shelf clusters frame the entrance and the Lamassu, not the walk.
+    if (A.cliffFacePoint) for (const sg of [-1, 1]) {
+      const line = L.filter(q => q.side === sg);
+      for (const [k, v] of [13, 22, 30, 44, 85, 94, 100, 115].entries()) {
+        const q = line.reduce((p, c) => Math.abs(c.v - v) < Math.abs(p.v - v) ? c : p, line[0]);
+        if (!q || !awayFromFalls(q.x, q.z, 1.2)) continue;
+        const rr = sockets.find(r => r.kind === 'relief' && Math.sign(r.u) === sg);
+        if (rr && Math.abs(q.v - rr.v) < rr.width * .62) continue;
+        const h = hash(q.x, q.z), y = 14.5 + h * 4.4 + (k % 3) * 3;
+        for (const [j, dy] of [0, 2.45].entries()) {
+          const p = A.cliffFacePoint(q, y + dy);
+          if (Math.abs(p[1] - y - dy) > .15) continue;
+          const yaw = Math.atan2(-q.nx, -q.nz);
+          put('A1-face-shelf-' + sg + '-' + k + '-' + j, variants[(k + j) % 3], p[0] + q.nx * .09, p[1], p[2] + q.nz * .09, yaw,
+            { s: 1.11 + h * .59, pitch: 1.56 + j * .24, cliff: true });
+        }
+      }
+    }
     // A bounded band of flowering clumps at the cliff crest, on the real lip mesh.
     // Keep the source of each waterfall and the walkable floor clear; reuse the existing LOD batches.
     if (A.cliffCrestPoint) {
@@ -186,23 +264,59 @@
   }
 
   // ============================================================================ loading
+  // The approved source scans bake the old flame and photo floor into the
+  // same primitive as the prop. Keep the original compressed assets and their
+  // materials, filtering only the measured local-space triangles once at load.
+  function trimScan(piece, geometry) {
+    const brazier = piece === 'M1_Brazier';
+    if (!brazier && piece !== 'M1_VioletPot') return 0;
+    const pos = geometry.attributes?.position, index = geometry.index;
+    if (!pos || !index) return 0;
+    const clean = [];
+    for (let i = 0; i < index.count; i += 3) {
+      const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
+      const ya = pos.getY(a), yb = pos.getY(b), yc = pos.getY(c);
+      const lo = Math.min(ya, yb, yc), hi = Math.max(ya, yb, yc);
+      const narrow = v => Math.abs(pos.getX(v)) < .22 && Math.abs(pos.getZ(v)) < .10;
+      const wide = v => Math.hypot(pos.getX(v) - .016, pos.getZ(v) - .055) > .165;
+      const reject = brazier ? hi >= 1.145 && lo > 1.13 && narrow(a) && narrow(b) && narrow(c)
+        : hi < .038 && (wide(a) || wide(b) || wide(c));
+      if (!reject) clean.push(a, b, c);
+    }
+    const removed = (index.count - clean.length) / 3;
+    if (removed && clean.length) geometry.setIndex(clean);
+    return removed;
+  }
   async function load(T, asset, decoder) {
     const url = p => (asset ? asset(p) : encodeURI(p));
     const loader = new T.GLTFLoader();
     if (decoder) loader.setMeshoptDecoder(await decoder());
-    const packs = await Promise.all(FILES.map(f => loader.loadAsync(url(DIR + f))));
+    const packs = await Promise.allSettled(FILES.map(f => loader.loadAsync(url(DIR + f))));
     const lib = new Map();
-    packs.forEach(g => {
-      for (const node of g.scene.children) {
+    const warnings = [], trimmed = {};
+    packs.forEach((res, file) => {
+      if (res.status === 'rejected') { warnings.push(FILES[file] + ': ' + String(res.reason?.message || res.reason)); return; }
+      for (const node of res.value.scene.children) {
         const meshes = [];
         node.updateMatrixWorld(true);
         node.traverse(o => { if (o.isMesh) meshes.push(o); });
         if (!meshes.length) continue;
         const name = node.name.replace(/_LOD1$/, ''), lod = /_LOD1$/.test(node.name) ? 1 : 0;
         if (!lib.has(name)) lib.set(name, [[], []]);
-        lib.get(name)[lod] = meshes.map(m => ({ geometry: m.geometry, material: m.material }));
+        lib.get(name)[lod] = meshes.map(m => {
+          const removed = trimScan(name, m.geometry);
+          if (removed) trimmed[node.name] = (trimmed[node.name] || 0) + removed;
+          return { geometry: m.geometry, material: m.material };
+        });
       }
     });
+    if (!lib.size) throw new Error('No M1 dressing pack loaded: ' + warnings.join('; '));
+    for (const piece of Object.keys(PIECES)) {
+      const p = lib.get(piece);
+      if (!p || !p[0].length) { lib.delete(piece); warnings.push(piece + ': missing near mesh'); }
+      else if (!p[1].length) warnings.push(piece + ': missing distant mesh');
+    }
+    lib.warnings = warnings; lib.trimmed = trimmed;
     return lib;
   }
 
@@ -256,6 +370,29 @@ void main() {
   if (a < .002) discard;
   gl_FragColor = vec4(vec3(1., .55, .2) * a, 1.);
 }`;
+  // One extra instanced card for nearby embers. Each face models several
+  // rising particles analytically; no extra particles, meshes or physics per fire.
+  const EMBER_FRAG = /* glsl */`
+uniform float uTime;
+varying vec2 vUv;
+varying float vPhase, vFade;
+float hash1(float n) { return fract(sin(n * 127.1) * 43758.54); }
+void main() {
+  vec3 rgb = vec3(0.);
+  for (int i = 0; i < 7; i++) {
+    float seed = float(i) + 14. * vPhase;
+    float age = fract(uTime * mix(.38, .8, hash1(seed + 17.)) + hash1(seed));
+    float yy = mix(.10, .96, age);
+    float xx = .5 + (hash1(seed + 3.) - .5) * (.18 + age * .65) + sin(age * 7. + seed) * age * .09;
+    float r = mix(.012, .003, age);
+    vec2 d = (vUv - vec2(xx, yy)) * vec2(1., 1.45);
+    float spark = (1. - smoothstep(r * .3, r, length(d))) * (1. - smoothstep(.60, 1., age));
+    rgb += mix(vec3(1., .87, .53), vec3(1., .25, .03), age) * spark;
+  }
+  rgb *= vFade;
+  if (max(max(rgb.r, rgb.g), rgb.b) < .004) discard;
+  gl_FragColor = vec4(rgb, 1.);
+}`;
   // the soil in a planter: Lambert, the ground's mud (texture array, world xz) when the M1 ground is loaded
   // the soil of the beds: Lambert, the ground's mud (texture array, world xz) strewn with its leaf litter in patches
   // when the M1 ground is loaded (abzu-arrival-cladding.js GROUND_ORDER: 0 leaves, 4 mud)
@@ -282,29 +419,54 @@ diffuseColor.rgb *= mix(soilMud, soilLeaf, soilMix * .85) * 1.15;`);
     return m;
   }
 
+  function seatTerrainTree(it, surface) {
+    // A mountainside cannot meet the old four samples taken 1.6 m out in
+    // world axes: every tree was being skipped. Measure the actual root
+    // collar instead; prefer the nearest rock bench with stable ground.
+    const d = .9, nx = it.nx || 0, nz = it.nz || 0;
+    let best = null;
+    for (const out of [0, 1.4, 2.8, 4.4, 6.5]) for (const tang of [0, -1.7, 1.7, -3.4, 3.4, -5.1, 5.1]) {
+      const x = it.x + nx * out + nz * tang, z = it.z + nz * out - nx * tang, y = surface(x, z);
+      if (!Number.isFinite(y) || y < it.top - 7) continue;
+      const ys = [surface(x + d, z), surface(x - d, z), surface(x, z + d), surface(x, z - d)];
+      if (ys.some(v => !Number.isFinite(v))) continue;
+      const grade = Math.max(...ys.map(v => Math.abs(v - y)));
+      if (grade >= 1.3) continue;
+      const score = Math.hypot(out, tang) + 2 * grade;
+      if (!best || score < best.score) best = { x, z, y, grade, score };
+    }
+    if (!best) return null;
+    return { ...it, x: best.x, z: best.z, y: best.y - .12 - best.grade * .32 - PIECES[it.piece].sink * it.s };
+  }
+
   function build(T, lib, items, opts = {}) {
     const group = new T.Group(); group.name = 'ABZU_M1_Dressing';
     const owned = { geometries: new Set(), materials: new Set() };
     const surface = opts.surface || null, mobile = !!opts.mobile;
-    const stats = { items: 0, skipped: [], instanced: 0, plain: 0, visible: 0, triangles: 0 };
+    const stats = { items: 0, warnings: lib.warnings || [], trimmed: lib.trimmed || {}, skipped: [], instanced: 0, plain: 0, visible: 0, triangles: 0 };
     const o = new T.Object3D();
-    const matrixOf = it => { o.position.set(it.x, it.y, it.z); o.rotation.set(0, it.yaw, 0); o.scale.set(it.mirror ? -it.s : it.s, it.s, it.s); o.updateMatrix(); return o.matrix.clone(); };
+    const matrixOf = it => { o.position.set(it.x, it.y, it.z); o.rotation.set(it.pitch || 0, it.yaw, 0, 'YXZ'); o.scale.set(it.mirror ? -it.s : it.s, it.s, it.s); o.updateMatrix(); return o.matrix.clone(); };
     // the terrain's items: on the surface, if it is there and level enough
     const placed = [];
     for (const it of items) {
       if (!lib.has(it.piece)) { stats.skipped.push(it.id + ': no piece'); continue; }
       if (it.ground) {
         if (!surface) { stats.skipped.push(it.id + ': no terrain'); continue; }
-        const y = surface(it.x, it.z), d = 1.6;
-        const ys = [surface(it.x + d, it.z), surface(it.x - d, it.z), surface(it.x, it.z + d), surface(it.x, it.z - d)];
-        if (!Number.isFinite(y) || ys.some(v => !Number.isFinite(v) || Math.abs(v - y) > 1.4) || y < it.top - 9) { stats.skipped.push(it.id + ': slope'); continue; }
-        placed.push(Object.assign({}, it, { y: y - .1 - PIECES[it.piece].sink * it.s }));
+        const seat = seatTerrainTree(it, surface);
+        if (!seat) { stats.skipped.push(it.id + ': slope'); continue; }
+        placed.push(seat);
       } else placed.push(it);
     }
     stats.items = placed.length;
     // leaves: alpha to coverage (smooth cut-out edges under MSAA), shadows from the cut-out
     for (const levels of lib.values()) for (const level of levels) for (const p of level) {
       const m = p.material;
+      // The scan albedo already contains deep self-shadow. Reuse it for a small diffuse fill,
+      // so petal colours survive skylit recesses without introducing a second texture or glowing white.
+      if (!owned.materials.has(m) && m.name === 'M1_Flowers' && m.map && m.emissive) {
+        m.emissive.setRGB(1, .82, .92); m.emissiveMap = m.map; m.emissiveIntensity = .37;
+        m.normalScale?.multiplyScalar(.68);
+      }
       if (m.alphaTest > 0) { m.alphaToCoverage = true; m.side = T.DoubleSide; }
       owned.materials.add(m); owned.geometries.add(p.geometry);
     }
@@ -362,17 +524,23 @@ diffuseColor.rgb *= mix(soilMud, soilLeaf, soilMix * .85) * 1.15;`);
     // the braziers' flames and glows
     const time = opts.time || { value: 0 };
     const fires = placed.filter(it => it.flame);
-    let flames = null, glows = null;
+    let flames = null, glows = null, embers = null;
     if (fires.length) {
       const card = (w, h, y0) => { const g = new T.PlaneGeometry(w, h); g.translate(0, h / 2 + y0, 0); owned.geometries.add(g); return g; };
       const mk = (frag, name) => { const m = new T.ShaderMaterial({ name, uniforms: { uTime: time }, vertexShader: FLAME_VERT, fragmentShader: frag, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }); owned.materials.add(m); return m; };
       flames = new T.InstancedMesh(card(FLAME.w, FLAME.h, FLAME.y), mk(FLAME_FRAG, 'M1_BrazierFlame'), fires.length);
       glows = new T.InstancedMesh(card(3.2, 3.2, FLAME.y - 1.1), mk(GLOW_FRAG, 'M1_BrazierGlow'), fires.length);
-      fires.forEach((it, k) => { o.position.set(it.x, it.y, it.z); o.rotation.set(0, 0, 0); o.scale.setScalar(it.s); o.updateMatrix(); flames.setMatrixAt(k, o.matrix); glows.setMatrixAt(k, o.matrix); });
-      for (const m of [flames, glows]) { m.renderOrder = 5; m.frustumCulled = false; m.count = 0; group.add(m); }
-      flames.name = 'M1_BrazierFlames'; glows.name = 'M1_BrazierGlows';
+      embers = new T.InstancedMesh(card(1.6, 2.2, FLAME.y + .36), mk(EMBER_FRAG, 'M1_BrazierEmber'), fires.length);
+      for (const m of [flames, glows, embers]) { m.renderOrder = 5; m.frustumCulled = false; m.count = 0; group.add(m); }
+      flames.name = 'M1_BrazierFlames'; glows.name = 'M1_BrazierGlows'; embers.name = 'M1_BrazierEmbers';
     }
     const firePos = fires.map(it => [it.x, it.y, it.z]), fireMats = fires.map(it => { o.position.set(it.x, it.y, it.z); o.rotation.set(0, 0, 0); o.scale.setScalar(it.s); o.updateMatrix(); return o.matrix.clone(); });
+    // Recycle a tiny non-shadow-casting pool across the closest visible bowls.
+    // A light belongs to the M1 group and never affects another stage.
+    const warmPool = fires.length ? Array.from({ length: mobile ? 1 : 2 }, () => {
+      const light = new T.PointLight(0xffa064, 0, 6.4, 2);
+      light.name = 'M1_BrazierContactLight'; group.add(light); return light;
+    }) : [];
     let fireSig = '';
     function update(x, y, z) {
       let visible = 0, triangles = 0;
@@ -391,11 +559,28 @@ diffuseColor.rgb *= mix(soilMud, soilLeaf, soilMix * .85) * 1.15;`);
         });
       }
       if (flames) {
-        const lit = []; firePos.forEach((p, k) => { if (Math.hypot(p[0] - x, p[1] - y, p[2] - z) < 260) lit.push(k); });
-        const sig = lit.join(',');
+        const lit = [], close = [], nearest = [], nearDist = mobile ? 25 : 42;
+        firePos.forEach((p, k) => {
+          const d = Math.hypot(p[0] - x, p[1] - y, p[2] - z);
+          if (d < 260) lit.push(k);
+          if (d < nearDist) close.push(k);
+          if (d < 21) nearest.push([k, d]);
+        });
+        nearest.sort((a, b) => a[1] - b[1]);
+        warmPool.forEach((light, i) => {
+          const near = nearest[i];
+          if (!near) { light.intensity = 0; return; }
+          const [k, d] = near, it = fires[k];
+          light.position.set(it.x, it.y + (FLAME.y + .35) * it.s, it.z);
+          light.intensity = (7.3 + 1.3 * Math.sin(time.value * 11.4 + k * 9.7)) * Math.min(1, (21 - d) / 7);
+        });
+        const sig = lit.join(',') + '|' + close.join(',');
         if (sig !== fireSig) {
           fireSig = sig;
-          for (const m of [flames, glows]) { lit.forEach((k, n) => m.setMatrixAt(n, fireMats[k])); m.count = lit.length; m.instanceMatrix.needsUpdate = true; m.visible = lit.length > 0; }
+          for (const [m, ids] of [[flames, lit], [glows, close], [embers, close]]) {
+            ids.forEach((k, n) => m.setMatrixAt(n, fireMats[k]));
+            m.count = ids.length; m.instanceMatrix.needsUpdate = true; m.visible = ids.length > 0;
+          }
         }
       }
       stats.visible = visible; stats.triangles = triangles;
@@ -408,7 +593,7 @@ diffuseColor.rgb *= mix(soilMud, soilLeaf, soilMix * .85) * 1.15;`);
     return { group, update, dispose, stats, owned };
   }
 
-  const api = { plan, load, build, moundAt, PIECES, MOUND, FILES, DIR, FLAME };
+  const api = { plan, load, build, moundAt, trimScan, seatTerrainTree, PIECES, MOUND, FILES, DIR, FLAME };
   root.SinAbzuM1Dressing = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
