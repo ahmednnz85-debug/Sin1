@@ -1,0 +1,186 @@
+{
+  "base": "Sin1 d5af21e + Abzu green ranges and camera fix",
+  "notes": "Actual same-origin Developer Hub requests for changed art only. Software Chromium with iPhone quality policy, not a performance or Safari run. In-engine screenshots captured after each direct spawn.",
+  "scenarios": {
+    "A1_ArrivalGate": {
+      "requests": {
+        "abzu-mountain-art.js": 200,
+        "assets/palm.glb": 200,
+        "assets/abzu/m1/ground-albedo.jpg": 200,
+        "assets/abzu/m1/m1-trees.glb": 200,
+        "assets/abzu/m1/m1-pachira.glb": 200,
+        "assets/irkalla/u2/kit/namaqualand_cliff_01.glb": 200,
+        "assets/irkalla/u2/kit/rock_face_02.glb": 200,
+        "assets/irkalla/u2/kit/mountainside.glb": 200
+      },
+      "ready": true,
+      "spawnBlocked": false,
+      "screenshotSha256": "fe9e2fba4f77544bb3123fc51c389cc27863c8e196e467578fb8dd9823b59b0d",
+      "sampledSoftwareDraw": {
+        "calls": 126,
+        "triangles": 1407391,
+        "estimatedCPUAndGPU_MiB": 370.5
+      }
+    },
+    "A2_SacredLake": {
+      "requests": {
+        "abzu-mountain-art.js": 200,
+        "assets/palm.glb": 200,
+        "assets/abzu/m1/ground-albedo.jpg": 200,
+        "assets/abzu/m1/m1-trees.glb": 200,
+        "assets/abzu/m1/m1-pachira.glb": 200,
+        "assets/irkalla/u2/kit/namaqualand_cliff_01.glb": 200,
+        "assets/irkalla/u2/kit/rock_face_02.glb": 200,
+        "assets/irkalla/u2/kit/mountainside.glb": 200
+      },
+      "ready": true,
+      "spawnBlocked": false,
+      "screenshotSha256": "c430d9d45a85cb64589a5114a3c90b0ba461945f66303d84e90f0c4db6990af2",
+      "sampledSoftwareDraw": {
+        "calls": 74,
+        "triangles": 791739,
+        "estimatedCPUAndGPU_MiB": 373.2
+      }
+    },
+    "A3_PalmBeach": {
+      "requests": {
+        "abzu-mountain-art.js": 200,
+        "assets/palm.glb": 200,
+        "assets/abzu/m1/ground-albedo.jpg": 200,
+        "assets/abzu/m1/m1-trees.glb": 200,
+        "assets/abzu/m1/m1-pachira.glb": 200,
+        "assets/irkalla/u2/kit/namaqualand_cliff_01.glb": 200,
+        "assets/irkalla/u2/kit/rock_face_02.glb": 200,
+        "assets/irkalla/u2/kit/mountainside.glb": 200
+      },
+      "ready": true,
+      "spawnBlocked": false,
+      "screenshotSha256": "486eefb4a86aaf215ea4ee16341ecad820919b8b789d3891ef0666174c24c969",
+      "sampledSoftwareDraw": {
+        "calls": 58,
+        "triangles": 1064565,
+        "estimatedCPUAndGPU_MiB": 374.7
+      }
+    },
+    "A4_SacredIsland": {
+      "requests": {
+        "abzu-mountain-art.js": 200,
+        "assets/palm.glb": 200,
+        "assets/abzu/m1/ground-albedo.jpg": 200,
+        "assets/abzu/m1/m1-trees.glb": 200,
+        "assets/abzu/m1/m1-pachira.glb": 200,
+        "assets/irkalla/u2/kit/namaqualand_cliff_01.glb": 200,
+        "assets/irkalla/u2/kit/rock_face_02.glb": 200,
+        "assets/irkalla/u2/kit/mountainside.glb": 200
+      },
+      "ready": true,
+      "spawnBlocked": false,
+      "screenshotSha256": "f3bf2c6e1c5bf8da9097d37939f0e219349c961cac5ca0e4f5c940a72e44bbb5",
+      "sampledSoftwareDraw": {
+        "calls": 147,
+        "triangles": 956011,
+        "estimatedCPUAndGPU_MiB": 374.3
+      }
+    },
+    "A5_SunkenCity": {
+      "requests": {
+        "abzu-mountain-art.js": 200,
+        "assets/palm.glb": 200,
+        "assets/abzu/m1/ground-albedo.jpg": 200,
+        "assets/abzu/m1/m1-trees.glb": 200,
+        "assets/abzu/m1/m1-pachira.glb": 200,
+        "assets/irkalla/u2/kit/namaqualand_cliff_01.glb": 200,
+        "assets/irkalla/u2/kit/rock_face_02.glb": 200,
+        "assets/irkalla/u2/kit/mountainside.glb": 200
+      },
+      "ready": true,
+      "spawnBlocked": false,
+      "screenshotSha256": "48227d302a2598342d9ecc9451a45b4287e8761a52a4ffa3f914b4c47aabb081",
+      "sampledSoftwareDraw": {
+        "calls": 58,
+        "triangles": 986243,
+        "estimatedCPUAndGPU_MiB": 370.6
+      }
+    },
+    "A6_Cave": {
+      "requests": {
+        "abzu-mountain-art.js": 200,
+        "assets/palm.glb": 200,
+        "assets/abzu/m1/ground-albedo.jpg": 200,
+        "assets/abzu/m1/m1-trees.glb": 200,
+        "assets/abzu/m1/m1-pachira.glb": 200,
+        "assets/irkalla/u2/kit/namaqualand_cliff_01.glb": 200,
+        "assets/irkalla/u2/kit/rock_face_02.glb": 200,
+        "assets/irkalla/u2/kit/mountainside.glb": 200
+      },
+      "ready": true,
+      "spawnBlocked": false,
+      "screenshotSha256": "52f8e2e7ca78a3360ca281acbbf23b28a0e0522658fe5f98bddc0fe847dae227",
+      "sampledSoftwareDraw": {
+        "calls": 96,
+        "triangles": 934795,
+        "estimatedCPUAndGPU_MiB": 364.6
+      }
+    },
+    "A6_WaterfallValley": {
+      "requests": {
+        "abzu-mountain-art.js": 200,
+        "assets/palm.glb": 200,
+        "assets/abzu/m1/ground-albedo.jpg": 200,
+        "assets/abzu/m1/m1-trees.glb": 200,
+        "assets/abzu/m1/m1-pachira.glb": 200,
+        "assets/irkalla/u2/kit/namaqualand_cliff_01.glb": 200,
+        "assets/irkalla/u2/kit/rock_face_02.glb": 200,
+        "assets/irkalla/u2/kit/mountainside.glb": 200
+      },
+      "ready": true,
+      "spawnBlocked": false,
+      "screenshotSha256": "796285e2f6046fdcb9937557c883fa51dd6dcf2c1974a2cbf439b4e2ee8f2564",
+      "sampledSoftwareDraw": {
+        "calls": 122,
+        "triangles": 975451,
+        "estimatedCPUAndGPU_MiB": 370.6
+      }
+    },
+    "A7_TempleOfEnki": {
+      "requests": {
+        "abzu-mountain-art.js": 200,
+        "assets/palm.glb": 200,
+        "assets/abzu/m1/ground-albedo.jpg": 200,
+        "assets/abzu/m1/m1-trees.glb": 200,
+        "assets/abzu/m1/m1-pachira.glb": 200,
+        "assets/irkalla/u2/kit/namaqualand_cliff_01.glb": 200,
+        "assets/irkalla/u2/kit/rock_face_02.glb": 200,
+        "assets/irkalla/u2/kit/mountainside.glb": 200
+      },
+      "ready": true,
+      "spawnBlocked": false,
+      "screenshotSha256": "81b13a1815c8c0ba6b7f9754dbe7ebf284306e87267995df4bbb79b2d5962cb3",
+      "sampledSoftwareDraw": {
+        "calls": 87,
+        "triangles": 897572,
+        "estimatedCPUAndGPU_MiB": 368.6
+      }
+    },
+    "L67_RidgeTrail": {
+      "requests": {
+        "abzu-mountain-art.js": 200,
+        "assets/palm.glb": 200,
+        "assets/abzu/m1/ground-albedo.jpg": 200,
+        "assets/abzu/m1/m1-trees.glb": 200,
+        "assets/abzu/m1/m1-pachira.glb": 200,
+        "assets/irkalla/u2/kit/namaqualand_cliff_01.glb": 200,
+        "assets/irkalla/u2/kit/rock_face_02.glb": 200,
+        "assets/irkalla/u2/kit/mountainside.glb": 200
+      },
+      "ready": true,
+      "spawnBlocked": false,
+      "screenshotSha256": "95cdb0e74529bfc708964bbaa158a8b0f79668fc08ef3debcf8047eef4470dbf",
+      "sampledSoftwareDraw": {
+        "calls": 100,
+        "triangles": 829356,
+        "estimatedCPUAndGPU_MiB": 364.3
+      }
+    }
+  }
+}

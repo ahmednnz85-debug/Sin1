@@ -1,0 +1,12 @@
+Sîn: Curse of Babylon — Abzu mountain art and vegetation
+Palm Tree Realistic — 00amza
+https://sketchfab.com/00amza
+https://sketchfab.com/3d-models/palm-tree-realistic-ced3b31f14f940d0b7480a83e6f8c9c0
+Licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+The source GLB is unchanged. The game normalizes scale and origin and adjusts alpha cutoff and roughness in its renderer.
+
+Namaqualand Cliff 1, Mountainside, Rock Face 02 — Poly Haven, CC0:
+https://polyhaven.com/a/namaqualand_cliff_01
+https://polyhaven.com/a/mountainside
+https://polyhaven.com/a/rock_face_02
+Optimized copies and detailed source provenance are in assets/irkalla/u2/kit/kit.json.
