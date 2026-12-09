@@ -110,8 +110,8 @@ function bounds(list) {
   for (const s of list) for (let i = 0; i < s.P.length; i += 3) for (let a = 0; a < 3; a++) { b[a] = Math.min(b[a], s.P[i + a]); b[a + 3] = Math.max(b[a + 3], s.P[i + a]); }
   return b;
 }
-// connected components (welded by position), grouped where their boxes touch: [[tri index…]…] boxes
-function components(s) {
+// Connected by position, optionally grouped where bounding boxes touch.
+function components(s, mergeOverlappingBounds = true) {
   const n = s.P.length / 3, key = new Map(), rep = new Int32Array(n), b = bounds([s]);
   const q = 1e-4 * Math.max(b[3] - b[0], b[4] - b[1], b[5] - b[2]);
   for (let i = 0; i < n; i++) { const k = Math.round(s.P[i * 3] / q) + ',' + Math.round(s.P[i * 3 + 1] / q) + ',' + Math.round(s.P[i * 3 + 2] / q); let r = key.get(k); if (r === undefined) key.set(k, r = i); rep[i] = r; }
@@ -119,7 +119,9 @@ function components(s) {
   for (let t = 0; t < n / 3; t++) { const a = find(rep[t * 3]), b2 = find(rep[t * 3 + 1]), c = find(rep[t * 3 + 2]); par[a] = c; par[find(b2)] = find(c); }
   const comps = new Map();
   for (let t = 0; t < n / 3; t++) { const r = find(rep[t * 3]); let c = comps.get(r); if (!c) comps.set(r, c = { t: [], bb: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity] }); c.t.push(t); for (let j = 0; j < 3; j++) for (let a = 0; a < 3; a++) { const v = s.P[(t * 3 + j) * 3 + a]; c.bb[a] = Math.min(c.bb[a], v); c.bb[a + 3] = Math.max(c.bb[a + 3], v); } }
-  const L = [...comps.values()], g = L.map((_, i) => i), gf = x => { while (g[x] !== x) x = g[x] = g[g[x]]; return x; };
+  const L = [...comps.values()];
+  if (!mergeOverlappingBounds) return L;
+  const g = L.map((_, i) => i), gf = x => { while (g[x] !== x) x = g[x] = g[g[x]]; return x; };
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const A = L[i].bb, B = L[j].bb; if (A[0] <= B[3] && B[0] <= A[3] && A[1] <= B[4] && B[1] <= A[4] && A[2] <= B[5] && B[2] <= A[5]) g[gf(i)] = gf(j); }
   const groups = new Map();
   L.forEach((c, i) => { const r = gf(i); let G = groups.get(r); if (!G) groups.set(r, G = { t: [], bb: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity] }); for (const t of c.t) G.t.push(t); for (let a = 0; a < 3; a++) { G.bb[a] = Math.min(G.bb[a], c.bb[a]); G.bb[a + 3] = Math.max(G.bb[a + 3], c.bb[a + 3]); } });
@@ -236,15 +238,27 @@ const KIT = [
   { name: 'M1_PotWide', box: [.15, .253, -.162, .218, .327, -.101], scale: 7, tris: 1000, lod: 250 },
   { name: 'M1_Crates', box: [.235, .254, -.094, .344, .346, .015], scale: 8, tris: 2000, lod: 320 },
   { name: 'M1_Cargo', box: [.334, .254, -.122, .5, .373, .083], scale: 8, tris: 4200, lod: 700 }];
-const inBox = (b, x, y, z, pad = .004) => x >= b[0] - pad && x <= b[3] + pad && y >= b[1] - pad && y <= b[4] + pad && z >= b[2] - pad && z <= b[5] + pad;
+// The boxes are labels for matching an untouched connected component, never
+// a triangle clip. Two urn scans and the cargo/crate overlap in box space;
+// clipping by face centroid passed some of their sides to the neighboring pack.
+function matchKitParts(s) {
+  const parts = components(s, false), available = new Set(parts);
+  return KIT.map(spec => {
+    const error = part => Math.max(...part.bb.map((v, i) => Math.abs(v - spec.box[i])));
+    const matches = [...available].filter(part => error(part) < .003);
+    if (matches.length !== 1) throw Error(spec.name + ': expected one complete source component, found ' + matches.length);
+    const [part] = matches;
+    available.delete(part);
+    return [spec, new Set(part.t)];
+  });
+}
 
 const FAMILIES = {
   async props(io, encoder) {
     const src = await io.read(SRC.props()), [s] = soups(src), [doc, buf] = newDoc();
     const mat = await material(doc, s.mat, 'M1_Kit', { size: 1024, nsize: 1024, rough: 1, metal: 1 });
-    const taken = new Uint8Array(tris(s));
-    for (const p of KIT) {
-      const piece = filter(s, (x, y, z, t) => { if (taken[t] || !inBox(p.box, x, y, z)) return false; taken[t] = 1; return true; });
+    for (const [p, faces] of matchKitParts(s)) {
+      const piece = filter(s, (_x, _y, _z, t) => faces.has(t));
       place([piece], p.scale);
       const m = simplify(weld(piece), p.tris, .012), far = lod1(m, p.lod, .04);
       doc.getRoot().listScenes()[0].addChild(addMesh(doc, buf, p.name, [{ m, material: mat }]));

@@ -72,10 +72,10 @@
   const COURSES = 8, BAND_ASPECT = 4, PILASTER_ASPECT = 2.17;    // steps per course layer; band 1024 × 256; the panel h / w
   // The photographed atlas has a dark nosing baked into each 64 px course.
   // Use the lit stone portion rather than drawing a second black lip over the real geometry.
-  const courseUv = (i, t, tread) => (i + (tread ? .16 + .68 * t : .05 + .39 * t)) / COURSES;
+  const treadCourseUv = (i, t) => (i + .16 + .68 * t) / COURSES;
   // the stone of each surface slot (a primitive may name another)
   const SLOT_STONE = Object.freeze({ paving: 'paving', inlay: 'paving', medallion: 'paving', wall: 'ashlar', trim: 'coping', parapet: 'ashlar',
-    tread: 'tread', riser: 'riser', arch: 'masonry', pylon: 'ashlar', cliff: 'paving', cliffTop: 'paving', relief: 'paving' });
+    tread: 'tread', riser: 'ashlar', arch: 'masonry', pylon: 'ashlar', cliff: 'paving', cliffTop: 'paving', relief: 'paving' });
   // a band's period along a run of length L: whole repeats when that stretches it little (always on a closed loop)
   function bandPeriod(L, natural, closed) {
     const n = Math.max(1, Math.round(L / natural)), p = L / n;
@@ -243,7 +243,7 @@
         const ou = mu + Math.cos(lam) * s * (width / 2 + ct / 2), ov = mv - Math.sin(lam) * s * (width / 2 + ct / 2);
         col(obbL(ou, ov, ct / 2, clen / 2, lam, cbase, y1 + ch, 'stair cheek', { ramp: [yAt(cf) + ch, y1 + ch] }));
       });
-      op(M => M.flight({ id, u, v, lam, width, y0, y1, n, run, base, cheeks: cheek, ct, ch, cbase, cf, runner: opt.runner }));
+      op(M => M.flight({ id, u, v, lam, width, y0, y1, n, run, base, cheeks: cheek, ct, ch, cbase, cf, runner: opt.runner, underflight: opt.underflight }));
       return { end: [u + du * run, v + dv * run], run };
     }
     const walk = (u0, v0, u1, v1) => walks.push(rectL(u0, v0, u1, v1, 0, 0, 'walk'));
@@ -448,8 +448,8 @@
       const lam = sg * Math.PI / 2;
       col(obbL(sg * (STAIR.top[0] + STAIR.top[1]) / 2, (HB.v1 + HB.shelf) / 2, (HB.shelf - HB.v1) / 2, (STAIR.top[1] - STAIR.top[0]) / 2 + .05, lam, LV.sea, LV.harbour, 'stair head'));
       col(obbL(sg * (STAIR.mid[0] + STAIR.mid[1]) / 2, (HB.v1 + HB.shelf) / 2, (HB.shelf - HB.v1) / 2, (STAIR.mid[1] - STAIR.mid[0]) / 2 + .05, lam, LV.sea, STAIR.midY, 'stair landing'));
-      flight('A1 water stair ' + (sg < 0 ? 'L' : 'R') + ' upper', sg * STAIR.mid[1], SV, lam, SWd, STAIR.midY, LV.harbour, { base: LV.sea, cheeks: sg > 0 ? [1, 0] : [0, 1], cheekBase: LV.sea });
-      flight('A1 water stair ' + (sg < 0 ? 'L' : 'R') + ' lower', sg * STAIR.low, SV, lam, SWd, LV.quay, STAIR.midY, { base: LV.sea, cheeks: sg > 0 ? [1, 0] : [0, 1], cheekBase: LV.sea });
+      flight('A1 water stair ' + (sg < 0 ? 'L' : 'R') + ' upper', sg * STAIR.mid[1], SV, lam, SWd, STAIR.midY, LV.harbour, { base: LV.sea, cheeks: sg > 0 ? [1, 0] : [0, 1], cheekBase: LV.sea, underflight: .80 });
+      flight('A1 water stair ' + (sg < 0 ? 'L' : 'R') + ' lower', sg * STAIR.low, SV, lam, SWd, LV.quay, STAIR.midY, { base: LV.sea, cheeks: sg > 0 ? [1, 0] : [0, 1], cheekBase: LV.sea, underflight: .80 });
       const head = [sg * (STAIR.top[0] + STAIR.top[1]) / 2, (HB.v1 + HB.shelf) / 2], mid = [sg * (STAIR.mid[0] + STAIR.mid[1]) / 2, (HB.v1 + HB.shelf) / 2];
       parapetLine(sg * STAIR.top[0], HB.shelf, sg * STAIR.top[1], HB.shelf, LV.harbour, head);
       parapetLine(sg * STAIR.top[1], HB.shelf, sg * STAIR.top[1], HB.v1, LV.harbour, head);
@@ -464,7 +464,7 @@
         if (u >= STAIR.mid[0]) return STAIR.midY; if (u >= STAIR.low) return lerp(LV.quay, STAIR.midY, (u - STAIR.low) / (STAIR.mid[0] - STAIR.low)); return LV.quay;
       };
       const L = 2 * STAIR.top[1], br = [STAIR.top[1] - STAIR.top[0], STAIR.top[1] - STAIR.mid[1], STAIR.top[1] - STAIR.mid[0], STAIR.top[1] - STAIR.low, STAIR.top[1] + STAIR.low, STAIR.top[1] + STAIR.mid[0], STAIR.top[1] + STAIR.mid[1], STAIR.top[1] + STAIR.top[0]];
-      M.wall({ path: lineL(STAIR.top[1], HB.shelf, -STAIR.top[1], HB.shelf), y0: LV.sea, y1: prof, breaks: br, t: HB.shelf - HB.v1, mat: 'wall', layer: 'masonry', revealMat: 'arch', faces: { front: 1, ends: 1 }, voussoir: .6,
+      M.wall({ path: lineL(STAIR.top[1], HB.shelf, -STAIR.top[1], HB.shelf), y0: LV.sea, y1: prof, breaks: br, t: HB.shelf - HB.v1, mat: 'wall', layer: 'masonry', revealMat: 'arch', faces: { front: 1, ends: 1 }, voussoir: .44, plainVoussoir: true,
         openings: [-1, 1].map(sg => ({ s: STAIR.top[1] + sg * HB.culvert, w: HB.culvertW, sill: LV.sea - 1, spring: 1.6, arch: 'round', depth: HB.shelf - HB.v1 })) });
       for (const sg of [-1, 1]) {
         M.floorPoly('paving', [[sg * STAIR.top[0], HB.v1], [sg * STAIR.top[1], HB.v1], [sg * STAIR.top[1], HB.shelf], [sg * STAIR.top[0], HB.shelf]], LV.harbour);
@@ -537,8 +537,11 @@
       for (const a of [-40, -20, 0, 20]) { const [pu, pv] = pol(sg, CIR.moat + (a ? 1.6 : 3.8), a * DEG); planter('A1-side-planter-' + (sg < 0 ? 'L' : 'R') + a, 'planter', pu, pv, LV.circle, 1.7, radial(pu, pv), .55); }
       // the side flight (+13.5 → +16.5) to the harbour terrace's corner, its outer flank closed to the cliff
       flight('A1 side flight ' + (sg < 0 ? 'L' : 'R'), sg * 43.5, HB.v0 - 15 * TREAD, 0, 4, LV.tier, LV.harbour, { base: LV.base, cheekBase: LV.base });
-      col(obbL(sg * 47.9, HB.v0 - 4.2, 1.8, 4.2, 0, LV.base, LV.harbour, 'corner bastion', { cam: true }));
-      op(M => M.slab(sg * 46.2, HB.v0 - 8.4, sg * 49.6, HB.v0, LV.base, LV.harbour, 'wall', 'paving'));
+      // Use the exact same envelope for the roof and collider; the old roof
+      // stopped 10 cm short on both edges beside the upper side-stair landings.
+      const bu = 47.9, hw = 1.8, hd = 4.2;
+      col(obbL(sg * bu, HB.v0 - hd, hw, hd, 0, LV.base, LV.harbour, 'corner bastion', { cam: true }));
+      op(M => M.slab(sg * (bu - hw), HB.v0 - hd * 2, sg * (bu + hw), HB.v0, LV.base, LV.harbour, 'wall', 'paving'));
       // the crescent's back: below the walkway end, a retaining wall to the moat lobe
       const b0 = pol(sg, CIR.moat, S.back), b1 = [sg * 41.5, HB.v0 - 15 * TREAD];
       op(M => M.wall({ path: lineL(b0[0], b0[1], b1[0], b1[1]), y0: LV.base, y1: LV.circle, t: 2, mat: 'wall', faces: { front: 1, ends: 0 }, flip: sg > 0, band: { layer: 'frieze', h: 1.1, off: .35 } }));
@@ -891,12 +894,13 @@
         }
       }
       function archRing(o, d, sign, width) {
-        const p = P('trim'), n = 18, rIn = o.w / 2, rOut = o.w / 2 + width, proj = .12 * sign;
+        const ringMat = spec.plainVoussoir ? revealMat : 'trim', p = P(ringMat), n = spec.plainVoussoir ? Math.max(8, Math.round(o.w * 3)) : 18;
+        const rIn = o.w / 2, rOut = o.w / 2 + width, proj = .12 * sign;
         const ids = [], girth = Math.PI * (rIn + rOut) / 2, per = bandPeriod(girth, BAND_ASPECT * width, false);
         for (let k = 0; k <= n; k++) {
           const a = Math.PI - Math.PI * k / n, nn = nrm(o.s);
           for (const r of [rIn, rOut]) ids.push(vtx(p, ...at(o.s + Math.cos(a) * r, o.spring + Math.sin(a) * r, d - proj), [nn[0] * sign, 0, nn[1] * sign], o.s + Math.cos(a) * r, o.spring + Math.sin(a) * r,
-            [girth * k / n / per, (r - rIn) / width, BAND.narrow, STONE.coping]));
+            spec.plainVoussoir ? undefined : [girth * k / n / per, (r - rIn) / width, BAND.narrow, STONE.coping]));
         }
         const nn = nrm(o.s);
         for (let k = 0; k < n; k++) quad(p, ids[k * 2], ids[k * 2 + 1], ids[k * 2 + 3], ids[k * 2 + 2], [nn[0] * sign, 0, nn[1] * sign]);
@@ -904,7 +908,13 @@
         for (let k = 0; k < n; k++) {
           const a = Math.PI - Math.PI * k / n, b = Math.PI - Math.PI * (k + 1) / n;
           const q = [[a, d], [b, d], [b, d - proj], [a, d - proj]].map(([an, dd]) => at(o.s + Math.cos(an) * rOut, o.spring + Math.sin(an) * rOut, dd));
-          flatQuad('trim', q, [[0, 0], [1, 0], [1, .12], [0, .12]]);
+          if (spec.plainVoussoir) {
+            const f = rOut * Math.PI * k / n, g = rOut * Math.PI * (k + 1) / n;
+            flatQuad(ringMat, q, [[f, 0], [g, 0], [g, .12], [f, .12]]);
+            const inner = [[b, d], [a, d], [a, d - proj], [b, d - proj]]
+              .map(([an, dd]) => at(o.s + Math.cos(an) * rIn, o.spring + Math.sin(an) * rIn, dd));
+            flatQuad(ringMat, inner, [[g, 0], [f, 0], [f, .12], [g, .12]]);
+          } else flatQuad('trim', q, [[0, 0], [1, 0], [1, .12], [0, .12]]);
         }
       }
       if (faces.top) {                                     // the top strip (s along, depth across)
@@ -1069,8 +1079,8 @@
     }
     // Keep the lower nosing at the start as an actual boundary vertex, not an edge
     // T-junction. The same segmentation continues through the underside of the body.
-    function solidSideCell(a, b, base, lo, hi, pt, normal) {
-      const p = P('wall'), ids = [[a, base], [b, base], [b, hi], [a, hi], [a, lo]]
+    function solidSideCell(a, b, base, lo, hi, pt, normal, endBase = base) {
+      const p = P('wall'), ids = [[a, base], [b, endBase], [b, hi], [a, hi], [a, lo]]
         .map(([x, y]) => vtx(p, ...pt(x, y), normal, x, y));
       for (const [i, j, k] of [[0, 1, 4], [1, 2, 4], [2, 3, 4]]) tri(p, ids[i], ids[j], ids[k], normal);
     }
@@ -1087,15 +1097,25 @@
       const lanes = rn ? [[-hw, -rn.hw, false], [-rn.hw, rn.hw, true], [rn.hw, hw, false]] : [[-hw, hw, false]];
       const height = i => i === f.n ? f.y1 : f.y0 + riser * i;
       const depth = i => i === f.n ? f.run : TREAD * i;
+      // Only the imperial water flights cross a vaulted conduit. Their
+      // visible stone stringers follow the slope rather than blocking the culvert
+      // from below; the approved ramp and retaining collision remain unchanged.
+      const slope = (f.y1 - f.y0) / f.run;
+      const underside = a => f.underflight == null ? f.base : f.y0 + slope * a - f.underflight;
+      const cheekBottom = a => f.underflight == null ? f.cbase : underside(a);
+      const [fx, fz] = NW(du, dv), bl = Math.hypot(f.underflight == null ? 0 : slope, 1);
+      const bottomNormal = f.underflight == null ? [0, -1, 0] : [fx * slope / bl, -1 / bl, fz * slope / bl];
       const cl = (q, a, y, stone) => runnerClad(rn, q, f.v + a, y, stone);
       for (let i = 0; i < f.n; i++) {
         const a = depth(i), b = depth(i + 1), y = height(i + 1), yl = height(i);
-        const r0 = courseUv(i, 0, false), r1 = courseUv(i, 1, false), t0 = courseUv(i, 0, true), t1 = courseUv(i, 1, true);
-        const ru = q => q / (COURSES * riser), tu = q => q / (COURSES * TREAD);
+        const t0 = treadCourseUv(i, 0), t1 = treadCourseUv(i, 1), tu = q => q / (COURSES * TREAD);
+        // Use the wall's approved cut stone at its real metre scale. The old
+        // row pulled a few biased photo pixels up each face (a yellow wood-grain effect).
+        const ru = q => hw - q + a * .23; // slight stagger from step to step
         for (const [l0, l1, band] of lanes) {
           // The axis frame is reflected in XZ. Face the riser down the stairs, not uphill.
-          flatQuad('riser', [pt(a, l0, yl), pt(a, l1, yl), pt(a, l1, y), pt(a, l0, y)], [[ru(hw - l0), r0], [ru(hw - l1), r0], [ru(hw - l1), r1], [ru(hw - l0), r1]],
-            band && [cl(l0, a, yl, STONE.riser), cl(l1, a, yl, STONE.riser), cl(l1, a, y, STONE.riser), cl(l0, a, y, STONE.riser)]);
+          flatQuad('riser', [pt(a, l0, yl), pt(a, l1, yl), pt(a, l1, y), pt(a, l0, y)], [[ru(l0), yl], [ru(l1), yl], [ru(l1), y], [ru(l0), y]],
+            band && [cl(l0, a, yl, STONE.ashlar), cl(l1, a, yl, STONE.ashlar), cl(l1, a, y, STONE.ashlar), cl(l0, a, y, STONE.ashlar)]);
           flatQuad('tread', [pt(a, l0, y), pt(a, l1, y), pt(b, l1, y), pt(b, l0, y)], [[tu(l0), t0], [tu(l1), t0], [tu(l1), t1], [tu(l0), t1]],
             band && [cl(l0, a, y, STONE.tread), cl(l1, a, y, STONE.tread), cl(l1, b, y, STONE.tread), cl(l0, b, y, STONE.tread)]);
         }
@@ -1104,14 +1124,13 @@
         const a = depth(i), b = depth(i + 1);
         for (const s of [-1, 1]) {
           const [nx, nz] = NW(cu * s, cv * s);
-          solidSideCell(a, b, f.base, height(i), height(i + 1), (v, y) => pt(v, s * hw, y), [nx, 0, nz]);
+          solidSideCell(a, b, underside(a), height(i), height(i + 1), (v, y) => pt(v, s * hw, y), [nx, 0, nz], underside(b));
         }
-        for (const [l0, l1] of lanes) solidFace('wall', [[l0, a], [l1, a], [l1, b], [l0, b]], (l, v) => pt(v, l, f.base), [0, -1, 0]);
+        for (const [l0, l1] of lanes) solidFace('wall', [[l0, a], [l1, a], [l1, b], [l0, b]], (l, v) => pt(v, l, underside(v)), bottomNormal);
       }
-      const [fx, fz] = NW(du, dv);
       for (const [l0, l1] of lanes) {
-        solidFace('wall', [[l0, f.base], [l1, f.base], [l1, f.y0], [l0, f.y0]], (l, y) => pt(0, l, y), [-fx, 0, -fz]);
-        solidFace('wall', [[l0, f.base], [l1, f.base], [l1, f.y1], [l0, f.y1]], (l, y) => pt(f.run, l, y), [fx, 0, fz]);
+        solidFace('wall', [[l0, underside(0)], [l1, underside(0)], [l1, f.y0], [l0, f.y0]], (l, y) => pt(0, l, y), [-fx, 0, -fz]);
+        solidFace('wall', [[l0, underside(f.run)], [l1, underside(f.run)], [l1, f.y1], [l0, f.y1]], (l, y) => pt(f.run, l, y), [fx, 0, fz]);
       }
       SRC++;  // cheeks keep their own independent decorative source
       [-1, 1].forEach((s, k) => {
@@ -1123,16 +1142,16 @@
         // top on both faces (parallel to it: the courses end under it, no saw-tooth), whole repeats along the rake
         const BH = .32, rake = Math.hypot(f.run - a0, slope(f.run) - slope(a0)), per = bandPeriod(rake, BAND_ASPECT * BH, false), k0 = rake / (f.run - a0);
         const rk = (a, y, dir) => [((dir > 0 ? a - a0 : f.run - a) * k0) / per, (y - slope(a) + BH) / BH, BAND.narrow, STONE.coping];
-        const face = (b, sign) => { const dir = sign * s > 0 ? 1 : -1, P4 = dir > 0 ? [[a0, f.cbase], [f.run, f.cbase], [f.run, slope(f.run)], [a0, slope(a0)]] : [[f.run, f.cbase], [a0, f.cbase], [a0, slope(a0)], [f.run, slope(f.run)]];
-          flatQuad('trim', P4.map(([a, y]) => pt(a, b, y)), [[a0, f.cbase], [f.run, f.cbase], [f.run, slope(f.run)], [a0, slope(a0)]].map(([a, y], i) => dir > 0 ? [a, y] : [P4[i][0], P4[i][1]]), P4.map(([a, y]) => rk(a, y, dir))); };
+        const face = (b, sign) => { const dir = sign * s > 0 ? 1 : -1, P4 = dir > 0 ? [[a0, cheekBottom(a0)], [f.run, cheekBottom(f.run)], [f.run, slope(f.run)], [a0, slope(a0)]] : [[f.run, cheekBottom(f.run)], [a0, cheekBottom(a0)], [a0, slope(a0)], [f.run, slope(f.run)]];
+          flatQuad('trim', P4.map(([a, y]) => pt(a, b, y)), [[a0, cheekBottom(a0)], [f.run, cheekBottom(f.run)], [f.run, slope(f.run)], [a0, slope(a0)]].map(([a, y], i) => dir > 0 ? [a, y] : [P4[i][0], P4[i][1]]), P4.map(([a, y]) => rk(a, y, dir))); };
         face(outer, 1); face(inner, -1);
         flatQuad('trim', s > 0 ? [pt(a0, inner, slope(a0)), pt(a0, outer, slope(a0)), pt(f.run, outer, slope(f.run)), pt(f.run, inner, slope(f.run))]
           : [pt(a0, outer, slope(a0)), pt(a0, inner, slope(a0)), pt(f.run, inner, slope(f.run)), pt(f.run, outer, slope(f.run))], [[0, a0], [f.ct, a0], [f.ct, f.run], [0, f.run]]);
         const l = Math.min(inner, outer), r = Math.max(inner, outer);
         // Fit stone end caps with explicit normals; the old quads wound inward at both ends.
-        solidFace('trim', [[l, f.cbase], [r, f.cbase], [r, slope(a0)], [l, slope(a0)]], (q, y) => pt(a0, q, y), [-fx, 0, -fz]);
-        solidFace('trim', [[l, f.cbase], [r, f.cbase], [r, slope(f.run)], [l, slope(f.run)]], (q, y) => pt(f.run, q, y), [fx, 0, fz]);
-        solidFace('trim', [[l, a0], [r, a0], [r, f.run], [l, f.run]], (q, z) => pt(z, q, f.cbase), [0, -1, 0]);
+        solidFace('trim', [[l, cheekBottom(a0)], [r, cheekBottom(a0)], [r, slope(a0)], [l, slope(a0)]], (q, y) => pt(a0, q, y), [-fx, 0, -fz]);
+        solidFace('trim', [[l, cheekBottom(f.run)], [r, cheekBottom(f.run)], [r, slope(f.run)], [l, slope(f.run)]], (q, y) => pt(f.run, q, y), [fx, 0, fz]);
+        solidFace('trim', [[l, a0], [r, a0], [r, f.run], [l, f.run]], (q, z) => pt(z, q, cheekBottom(z)), bottomNormal);
       });
     }
     // Each curved terrace stair is a sealed sector of the same stepped profile.
@@ -1152,8 +1171,8 @@
       sealed.set(SRC, 'A1 curved tiers ' + sg);
       for (let k = 0; k < n; k++) {
         const r = radius(k), rr = radius(k + 1), lo = height(k), hi = height(k + 1);
-        face('riser', r, lo, r, hi, phi => outward(phi, -1), (phi, v) => [phi * r / (COURSES * th), courseUv(k, v, false)]);
-        face('tread', r, hi, rr, hi, () => [0, 1, 0], (phi, v) => [phi * (r + rr) / 2 / (COURSES * td), courseUv(k, v, true)]);
+        face('riser', r, lo, r, hi, phi => outward(phi, -1), (phi, v) => [phi * r + k * td * .23, lerp(lo, hi, v)]);
+        face('tread', r, hi, rr, hi, () => [0, 1, 0], (phi, v) => [phi * (r + rr) / 2 / (COURSES * td), treadCourseUv(k, v)]);
         face('wall', r, base, rr, base, () => [0, -1, 0], (phi, v) => [phi * (v ? rr : r), v ? rr : r]);
         for (const [phi, side] of [[p0, -1], [p1, 1]]) {
           const [nx, nz] = NW(-sg * Math.sin(phi) * side, Math.cos(phi) * side);
