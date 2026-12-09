@@ -1148,7 +1148,7 @@
           const x=short[0]+hx,z=short[2]+hz,y=sample(x,z);
           if(!Number.isFinite(y)||grid.zone[nodeOf(x,z)]!==ZONE.barrier||
               Math.abs(sample(x+.42,z)-y)>.48||Math.abs(sample(x,z+.42)-y)>.48)continue;
-          patches.push({x,z,kind:'shrub',width:1.35+(body.bound%8)*.12,
+          patches.push({x,z,kind:'shrub',width:2.2+(body.bound%8)*.23,
             variant:body.id.startsWith('valley')?2:body.id.startsWith('beach')?0:1,surface:sample});
           break;
         }
@@ -1159,7 +1159,7 @@
           const x=cx+dx*spec[5]*b,z=cz+dz*spec[5]*b,y=lerp(lo,hi,a);
           const p=SR.regionalFace(body,x,y,z,dx,dz);
           if(!p||p[1]<visualRelief.sample(p[0],p[2])+1.6)continue;
-          patches.push({x:p[0],y:p[1],z:p[2],yaw:Math.atan2(dx,dz),width:2.6,height:2.55,kind:'ivy',strand:true,
+          patches.push({x:p[0],y:p[1],z:p[2],yaw:Math.atan2(dx,dz),width:4.0,height:4.15,kind:'ivy',strand:true,
             project:(x,y,z)=>SR.regionalFace(body,x,y,z,dx,dz)});
           break;
         }
@@ -1171,7 +1171,7 @@
         if(!areas.has(key))areas.set(key,[]);
         areas.get(key).push(p);
       }
-      const sorted=[...areas.values()].map(a=>a.sort((p,q)=>(p.kind==='ivy')-(q.kind==='ivy')));
+      const sorted=[...areas.values()].map(a=>a.sort((p,q)=>(q.priority||0)-(p.priority||0)||(p.kind==='ivy')-(q.kind==='ivy')));
       const result=[];
       for(let i=0;i<Math.max(0,...sorted.map(q=>q.length));i++)for(const q of sorted)if(q[i])result.push(q[i]);
       return result;
@@ -1708,7 +1708,7 @@
       update(x, y, z) {
         if (readyState !== 'ready') return;
         const fx = boat.sailing ? boat.x : x, fz = boat.sailing ? boat.z : z;
-        mountain?.update(fx,fz); forest?.update(fx,fz); shoreFoliage?.update(fx,fz);
+        mountain?.update(fx,fz); forest?.update(fx,fz); shoreFoliage?.update(fx,fz); shoreReeds?.update(fx,fz);
         if (Math.hypot(fx - lastFocus[0], fz - lastFocus[1]) > 4 || sectors.some(s => s.show === 1 && sectorDistance(s, fx, fz) < RADIUS)) stream(fx, fz, false);
       },
       tickGate(dt, ctx) {
@@ -1893,7 +1893,13 @@
         const mobile=/iPhone|iPad|Android/i.test(root.navigator?.userAgent||'');
         if(renderer && REEDS){
           try{
-            const plants=REEDS.plan({world:WORLD,water:WATER,surface:(x,z)=>sampleArray(f3RenderField||visualRelief?.height||grid.h,x,z),
+            const exposedBank=(shoreLand?.strips||[]).map(strip=>{
+              const a=strip.rows[0],b=strip.rows.at(-1);
+              return {strip,x0:Math.min(a.x,b.x)-16,x1:Math.max(a.x,b.x)+16,
+                z0:Math.min(a.z,b.z)-16,z1:Math.max(a.z,b.z)+16};
+            });
+            const obstructed=(x,y,z)=>exposedBank.some(b=>x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1&&SR.rockTop(b.strip,x,z)>y+.28);
+            const plants=REEDS.plan({obstructed,world:WORLD,water:WATER,surface:(x,z)=>sampleArray(f3RenderField||visualRelief?.height||grid.h,x,z),
               zone:(x,z)=>grid.zone[nodeOf(x,z)],waterZone:ZONE.water,walk:(x,z)=>walkable(grid,x,z),
               reserved:(x,z)=>grid.reserved[nodeOf(x,z)],mooring:PLAN.moorings,
               colliders:PLAN.colliders,extra:[ARRIVAL.BASIN],routes:LAYOUT.boat_routes,routeOrigin:[OX,OZ]});

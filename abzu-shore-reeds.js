@@ -48,7 +48,7 @@
     }
     return {length,spans};
   }
-  function plan({world,water,surface,zone,waterZone,walk=()=>false,reserved=()=>false,mooring=[],routes=[],routeOrigin=[0,0],extra=[],colliders=[]}){
+  function plan({world,water,surface,zone,waterZone,walk=()=>false,reserved=()=>false,mooring=[],routes=[],routeOrigin=[0,0],extra=[],colliders=[],obstructed=()=>false}){
     const skip=keepout(mooring,routes,routeOrigin,colliders), patches=[], used=new Set();
     const loops=[water.outer,...water.holes,...extra];
     for(const [li,loop] of loops.entries()){
@@ -59,17 +59,19 @@
         while(corner+1<spans.length&&along>=spans[corner+1].at)corner++;
         const e=spans[corner], gap=along-e.at;
         const sx=e.x+e.ux*gap,sz=e.z+e.uz*gap;
-        const stand=hash(li,Math.floor(step/3),4), contrast=hash(li,step,5);
+        const raw=hash(li,Math.floor(step/3),4), contrast=hash(li,step,5);
+        const feature=li===0 && ((sz>255&&sz<365&&sx>-130&&sx<25)||(sz>200&&sz<260&&sx<-60&&sx>-125));
+        const stand=feature?.66+raw*.34:raw;
         // Linked beds with intentional alternating breaks; no uninterrupted ring.
-        if(stand<.16||contrast<.12)continue;
+        if(raw<(feature?.23:.16)||contrast<(feature?.05:.12))continue;
         const plants=[];
-        for(let j=0;j<22;j++){
+        for(let j=0;j<(feature?42:24);j++){
           const u=(hash(step,j,li+6)*2-1)*(1.85+2.1*stand);
           const bx=sx+e.ux*u,bz=sz+e.uz*u;
           // Follow the actual wetline, not the authored coarse shoreline
           // polygon; an interpolated lip can be sub-metre at cliff feet.
           const sway=hash(step,j,li+8)-.5;
-          const offsets=[-6.4,-5.55,-4.8,-4.1,-3.38,-2.7,-2.05,-1.48,-.98,-.48,0,.48,.98,1.48,2.05,2.7,3.38,4.1,4.8,5.55,6.4];
+          const offsets=[-10,-8.4,-7.3,-6.4,-5.55,-4.8,-4.1,-3.38,-2.7,-2.05,-1.48,-.98,-.48,0,.48,.98,1.48,2.05,2.7,3.38,4.1,4.8,5.55,6.4,7.3,8.4,10];
           let seat=null, best=Infinity;
           for(const d0 of offsets){
             const d=d0+sway*.62,x=bx-e.uz*d,z=bz+e.ux*d;
@@ -78,24 +80,24 @@
             const wet=zone(x,z)===waterZone;
             if(!wet&&reserved(x,z))continue;
             const key=Math.round(x/.48)+','+Math.round(z/.48);
-            if(used.has(key)||skip(x,z))continue;
+            if(used.has(key)||skip(x,z)||obstructed(x,y,z))continue;
             const range=[surface(x+.39,z),surface(x-.39,z),surface(x,z+.39),surface(x,z-.39)];
             // Even in a notch the roots must remain in shallow ground,
             // rather than stuck to a steeper wall above the water.
             const steep=Math.max(...range)-Math.min(...range);
             if(steep>3.7||(!wet&&steep>1.45))continue;
-            const quality=Math.abs(y-(-.42+.67*hash(step,j,li+9)))+Math.abs(d)*.025+steep*.13;
+            const quality=Math.abs(y-((feature?.10:-.42)+.67*hash(step,j,li+9)))+Math.abs(d)*.025+steep*.13;
             if(quality<best){best=quality;seat={x,y:y-.054,z,key,wet};}
           }
           if(!seat)continue;
           used.add(seat.key);delete seat.key;
           // Cattails cluster in shallow wet pockets rather than alternating
           // every second stem. Reeds mix three authored flower silhouettes.
-          const kind=stand>.59&&j%5===0&&seat.y>-.72?'Cattail':REED[Math.floor(hash(li,step*23+j,10)*3)];
-          const s=1.68+hash(li,step*23+j,11)*1.19+stand*.40;
-          plants.push({...seat,kind,scale:kind==='Cattail'?s*.74:s,yaw:hash(li,step*23+j,12)*Math.PI*2,
+          const kind=stand>.59&&j%(feature?3:5)===0&&seat.y>(feature?-1.04:-.72)?'Cattail':REED[Math.floor(hash(li,step*23+j,10)*3)];
+          const s=(feature?3.30:2.05)+hash(li,step*23+j,11)*1.41+stand*.53;
+          plants.push({...seat,kind,scale:kind==='Cattail'?s*.94:s,yaw:hash(li,step*23+j,12)*Math.PI*2,
             tint:.80+.20*hash(li,step*23+j,13)});
-          if(plants.length>=8+Math.round(5*stand))break;
+          if(plants.length>=(feature?19:9)+Math.round(6*stand))break;
         }
         if(plants.length)patches.push(...plants);
       }
@@ -189,7 +191,7 @@
       if(!first&&Math.hypot(lastX-x,lastZ-z)<5)return;
       first=false;lastX=x;lastZ=z;
       for(const b of batches.values())b.n=0;
-      const limit=mobile?91000:172000, radius=mobile?188:255;
+      const limit=mobile?121000:183000, radius=mobile?188:255;
       let visible=0,cattails=0,triangles=0,calls=0;
       const near=plants.map(p=>({p,d:(x-p.x)**2+(z-p.z)**2})).filter(v=>v.d<radius*radius).sort((a,b)=>a.d-b.d);
       for(const {p,d} of near){
@@ -199,7 +201,7 @@
         if(p.kind==='Cattail'&&(d>(mobile?77:105)**2||!b||b.n>=b.limit||triangles+b.tris>limit*.80))
           b=batches.get('ReedB_'+high);
         if(!b||b.n>=b.limit||triangles+b.tris>limit)continue;
-        matrix.compose(position.set(p.x,p.y,p.z),q.setFromAxisAngle(up,p.yaw),scale.set(p.scale*.89,p.scale,p.scale*.89));
+        matrix.compose(position.set(p.x,p.y,p.z),q.setFromAxisAngle(up,p.yaw),scale.set(p.scale*.93,p.scale,p.scale*.93));
         colour.setRGB(p.tint*.99,p.tint,p.tint*.91);
         for(const m of b.list){m.setMatrixAt(b.n,matrix);m.setColorAt(b.n,colour);}
         b.n++;visible++;triangles+=b.tris;

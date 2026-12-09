@@ -25,18 +25,18 @@
       const h = hash(x, z);
       const isIvy = patch.kind === 'ivy';
       const yaw = num(patch.yaw, h * PI2);
-      const width = clamp(num(patch.width, isIvy ? 2.8 : 1.4), 0.4, isIvy ? 6.5 : 3.2);
+      const width = clamp(num(patch.width, isIvy ? 2.8 : 1.4), 0.4, isIvy ? 8.5 : 4.4);
       if (planted.some(p => p.kind === (isIvy ? 'ivy' : 'shrub') && Math.hypot(x - p.x, z - p.z) < .76 &&
           (!isIvy || Math.abs(p.y - patch.y) < 1.1))) continue;
       if (isIvy) {
         if (typeof patch.project !== 'function' || !Number.isFinite(patch.y) || patch.y < waterY + .3 ||
           blocked(x, z, patch.y)) continue;
         planted.push({ x, y: patch.y, z, yaw, width, kind: 'ivy', blocked, waterY,
-          height: clamp(num(patch.height, width * .69), .45, 5.8), strand: !!patch.strand || h > .60,
+          height: clamp(num(patch.height, width * .69), .45, 7.7), strand: !!patch.strand || h > .60,
           project: patch.project });
       } else if ((typeof patch.surface === 'function' || typeof surface === 'function')) {
         const floor = patch.surface || surface;
-        const y = floor(x, z), r = clamp(width * .19, .19, .57);
+        const y = floor(x, z), r = clamp(width * .10, .16, .30);
         if (!Number.isFinite(y) || y < waterY + .08 || blocked(x, z, y)) continue;
         const samples = [[-r, 0], [r, 0], [0, -r], [0, r]].map(([a, b]) => floor(x + a, z + b));
         if (samples.some(s => !Number.isFinite(s) || s < waterY || Math.abs(y - s) > .58)) continue;
@@ -105,10 +105,10 @@
     group.name = 'AbzuShoreFoliage';
     const stats = { shrubs: 0, ivy: 0, triangles: 0, batches: 0, visible: 0 };
     const cells = new Map();
-    let budget = mobile ? 21400 : 34800;
+    let budget = mobile ? 30000 : 42000;
     const drawLimit = mobile ? 210 : 300;
-    const mat = new T.MeshLambertMaterial({ map: lib.map, color: 0xe0dfc0,
-      side: T.DoubleSide, alphaTest: .40, transparent: false });
+    const mat = new T.MeshLambertMaterial({ map: lib.map, color: 0xf0efd7,
+      emissive: 0x407337, emissiveMap: lib.map, emissiveIntensity: .63, side: T.DoubleSide, alphaTest: .40, transparent: false });
     for (const p of planting) {
       if (budget < 12) break;
       const cx = Math.floor(p.x / CELL), cz = Math.floor(p.z / CELL), cell = cx + ':' + cz;
@@ -117,10 +117,10 @@
       let placed = 0;
       if (p.kind === 'ivy') {
         const models = p.strand ? (budget >= 2106 && hash(p.x,p.z)>.78 ? ['ShoreIvyStrand', 'ShoreIvyBranch'] :
-          budget >= 290 ? ['ShoreIvyStrand'] : []) : budget >= 1026 ? ['ShoreIvyMat'] : [];
+          budget >= 290 ? ['ShoreIvyStrand'] : []) : !lib.nodes.ShoreIvyStrand && budget >= 1026 ? ['ShoreIvyMat'] : budget >= 2106 ? ['ShoreIvyStrand', 'ShoreIvyBranch'] : budget >= 290 ? ['ShoreIvyStrand'] : [];
         const cache = new Map();
         for (const name of models) placed += appendGeo(lib.nodes[name], (x, y, z, bb) => {
-          const strand = p.strand;
+          const strand = name !== 'ShoreIvyMat';
           const lateral = strand ? x / 3.8 * p.width : (x - (bb.min.x + bb.max.x) / 2) /
             Math.max(.001, bb.max.x - bb.min.x) * p.width;
           const drop = strand ? (.59 - y) / 1.66 * p.height : (bb.max.y - y) /
@@ -133,7 +133,7 @@
           const hx = hit.x ?? hit[0], hy = hit.y ?? hit[1], hz = hit.z ?? hit[2];
           if (![hx, hy, hz].every(Number.isFinite) || Math.abs(hy - by) > .8 ||
               Math.hypot(hx - bx, hz - bz) > 8 || hy <= p.waterY + .05 || p.blocked(hx, hz, hy)) return null;
-          const lift = clamp(.06 + z * .49, .026, .24);
+          const lift = clamp(.10 + z * 1.15, .045, .46);
           return [hx + si * lift, hy, hz + co * lift];
         }, batch);
         if (placed > 0) stats.ivy++;

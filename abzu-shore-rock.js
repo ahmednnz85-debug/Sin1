@@ -21,6 +21,16 @@
     [[0,.19,0],[.10,1.18,.12],[.24,2.29,.34],[.35,2.94,-.28],[.44,2.21,.22],[.51,2.05,.71],[.58,3.33,.01],[.69,4.7,-.67],[.76,4.2,.17],[.81,3.8,.68],[.87,5.42,.32],[.94,7.65,-.2],[1,12.0,0]],
     [[0,.22,0],[.09,1.42,.31],[.19,2.53,.42],[.28,3.82,-.44],[.34,3.42,.12],[.44,4.82,-.5],[.49,4.15,.55],[.60,4.7,.2],[.72,5.9,-.54],[.78,5.23,.57],[.86,6.13,.23],[.94,8.31,-.24],[1,12.4,0]]
   ];
+  // Designed pockets, not an even green ribbon. Levels refer to the
+  // surveyed bedrock profile: different ledges on opposite banks.
+  const GARDENS={
+    'arrival-south':{centres:[.25,.62],level:6,span:7.4},
+    'arrival-west':{centres:[.32,.71],level:7,span:6.8},
+    'east-steps':{centres:[.25,.64],level:7,span:7.2},
+    'east-fault':{centres:[.54],level:8,span:5.7},
+    'north-scree':{centres:[.34,.69],level:8,span:4.7},
+    'west-fold':{centres:[.28,.59],level:7,span:5.6}
+  };
   function wing(curve,t){
     const i=curve.findIndex(r=>r[0]>=t);
     if(i<=0)return curve[Math.max(0,i)][1];
@@ -88,30 +98,84 @@
       }
       const strip={id:style.id,key:k,rows,limits,pos,idx,clad,length:len,ax,az,nx,nz,ux,uz,profile};
       strips.push(strip);
-      for(const [i,r] of rows.entries()){
-        if(r.taper<.72 || (i+2*style.kind)%7!==1)continue;
-        const shelf=limits[i][style.kind===2?8:7];
-        if(shelf[1]<2.2||!shoreAllowed(shelf[0],shelf[2]))continue;
-        patches.push({x:shelf[0],z:shelf[2],y:shelf[1],yaw:r.yaw,width:3.0+r.f*.95,height:3.3+r.f*.8,strand:(i+style.kind)%5!==0,kind:patches.length%3?'ivy':'shrub',
-          project:(x,y,z)=>facePoint(strip,x,y,z)});
+      const garden=GARDENS[style.id];
+      const priority=style.id.startsWith('arrival')?2:1;
+      for(const [p,t] of garden.centres.entries()){
+        const mid=Math.round(n*t);
+        if(rows[mid].taper<.64)continue;
+        for(const [j,offset] of [-2,0,2].entries()){
+          const i=mid+offset;
+          const r=rows[i];
+          if(!r||r.taper<.63)continue;
+          const level=garden.level+(j===1?0:j===0?-1:1);
+          const shelf=limits[i][level];
+          if(shelf[1]<3.0||!shoreAllowed(shelf[0],shelf[2]))continue;
+          const width=garden.span*(j===1?1:.70);
+          patches.push({x:shelf[0],z:shelf[2],y:shelf[1],yaw:r.yaw,width,height:width*(j===1?1.02:.86),
+            kind:'ivy',strand:j!==1,priority:priority+(j===1?.5:0),project:(x,y,z)=>facePoint(strip,x,y,z)});
+          if(j!==1){
+            const foot=limits[i][Math.max(2,level-2)];
+            const surface=(x,z)=>Math.max(sample(x,z)-recess(strip,x,z),rockTop(strip,x,z));
+            let seat=null;
+            // Seat the rootball, not the reach of a wide leafy canopy.
+            for(const d of [.24,.52,.79,1.10,1.42,1.85,2.35,3.0,3.75,4.55,5.35,6.1]){
+              for(const k of [0,.65,-.65,1.3,-1.3]){
+                const x=foot[0]+r.nx*d+r.ux*k,z=foot[2]+r.nz*d+r.uz*k,y=surface(x,z);
+                if(y<1.6||Math.abs(y-foot[1])>5.8||!shoreAllowed(x,z))continue;
+                if([[0,-.29],[0,.29],[-.29,0],[.29,0]].some(([a,b])=>Math.abs(surface(x+a,z+b)-y)>.48))continue;
+                seat={x,y,z};break;
+              }
+              if(seat)break;
+            }
+            if(seat)patches.push({...seat,yaw:r.yaw,width:3.40+.75*Math.abs(r.f),height:2.7,
+              variant:(p+j+style.kind)%3,kind:'shrub',priority:priority+.10,surface});
+          }
+        }
       }
     }
     return {strips,patches};
+  }
+  // Explicit support of a plant on the loft's upper-facing triangles.
+  function rockTop(s,x,z){
+    const a=(x-s.ax)*s.ux+(z-s.az)*s.uz;
+    if(a<0||a>s.length)return -Infinity;
+    const row=(s.rows.length-1)*a/s.length, c=s.profile.length;
+    let best=-Infinity;
+    for(let i=Math.max(0,Math.floor(row)-3);i<Math.min(s.rows.length-1,Math.ceil(row)+3);i++)for(let j=0;j<c-1;j++){
+      const A=i*c+j,B=A+c,C=A+1,D=B+1;
+      for(const [a,b,c] of [[A,B,C],[B,D,C]]){
+        const p=a*3,q=b*3,r=c*3,v=s.pos,ux=v[q]-v[p],uz=v[q+2]-v[p+2],vx=v[r]-v[p],vz=v[r+2]-v[p+2];
+        const d=ux*vz-uz*vx;if(Math.abs(d)<1e-6)continue;
+        const xx=x-v[p],zz=z-v[p+2],u=(xx*vz-zz*vx)/d,w=(ux*zz-uz*xx)/d;
+        if(u>=-1e-6&&w>=-1e-6&&u+w<=1+1e-6)best=Math.max(best,v[p+1]+u*(v[q+1]-v[p+1])+w*(v[r+1]-v[p+1]));
+      }
+    }
+    return best;
   }
   // Horizontal ray to the front surface (same rows as the rendered mesh);
   // preserve authored leaf depth while conforming ivy to individual shelves.
   function facePoint(s,x,y,z){
     const a=(x-s.ax)*s.ux+(z-s.az)*s.uz;
     if(a<.1||a>s.length-.1)return null;
-    const j=a/s.length*(s.rows.length-1),i=Math.floor(j),q=j-i;
-    for(let k=0;k<s.profile.length-1;k++){
-      const l=s.limits[i][k].map((n,a)=>blend(n,s.limits[i+1][k][a],q));
-      const h=s.limits[i][k+1].map((n,a)=>blend(n,s.limits[i+1][k+1][a],q));
-      if((y-l[1])*(y-h[1])>0||Math.abs(h[1]-l[1])<.035)continue;
-      const t=(y-l[1])/(h[1]-l[1]);
-      return [blend(l[0],h[0],t)-s.nx*.065,y,blend(l[2],h[2],t)-s.nz*.065];
+    const v=s.pos, cols=s.profile.length, rx=-s.nz,rz=s.nx;
+    const along=(x-s.ax)*rx+(z-s.az)*rz;
+    let best=Infinity;
+    const row=a/s.length*(s.rows.length-1);
+    for(let i=Math.max(0,Math.floor(row)-3);i<Math.min(s.rows.length-1,Math.ceil(row)+3);i++)for(let j=0;j<cols-1;j++){
+      const A=i*cols+j,B=A+cols,C=A+1,D=B+1;
+      for(const [aa,bb,cc] of [[A,B,C],[B,D,C]]){
+        const p=aa*3,q=bb*3,r=cc*3;
+        const pos=(n)=>(v[n]-s.ax)*rx+(v[n+2]-s.az)*rz;
+        const dep=(n)=>(v[n]-x)*s.nx+(v[n+2]-z)*s.nz;
+        const ps=pos(p),us=pos(q)-ps,vs=pos(r)-ps,uy=v[q+1]-v[p+1],vy=v[r+1]-v[p+1];
+        const d=us*vy-uy*vs;if(Math.abs(d)<1e-6)continue;
+        const dx=along-ps,dy=y-v[p+1],u=(dx*vy-dy*vs)/d,w=(us*dy-uy*dx)/d;
+        if(u<-1e-6||w<-1e-6||u+w>1+1e-6)continue;
+        const depth=dep(p)+u*(dep(q)-dep(p))+w*(dep(r)-dep(p));
+        if(Math.abs(depth)<8.0)best=Math.min(best,depth);
+      }
     }
-    return null;
+    return best<Infinity?[x+s.nx*(best-.022),y,z+s.nz*(best-.022)]:null;
   }
   const bankCut=(t,cap,edge,d)=>t*clamp(cap*.96,8,35)*
     smooth(0,.52,d-edge+1.42)*(1-smooth(3.12,8.36,d));
@@ -162,7 +226,7 @@
       return m;
     });
   }
-  const api={plan,facePoint,recess,regionalFace,build};
+  const api={plan,facePoint,rockTop,recess,regionalFace,build};
   root.SinAbzuShoreRock=api;
   if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

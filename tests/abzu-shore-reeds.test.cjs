@@ -18,6 +18,9 @@ test('real Abzu wetline supports grounded varied beds while protecting routes, a
   assert.deepEqual([...new Set(plants.map(p=>p.kind))].sort(),['Cattail','ReedA','ReedB','ReedC']);
   const docks=ctx.mooring[0].b;
   assert(plants.filter(p=>Math.hypot(p.x-docks.cx,p.z-docks.cz)<65).length>=12);
+  const vista=plants.filter(p=>Math.hypot(p.x+137,p.z-333)<100);
+  assert(vista.filter(p=>p.kind==="Cattail"&&p.scale>=3).length>=8,"cattails make a distinct silhouette near the quay");
+  assert(vista.filter(p=>p.kind!=="Cattail"&&p.scale>=3).length>=20,"readable reeds are grouped in the first lake vista");
   for(const p of plants){
     assert(!skip(p.x,p.z));
     assert(!walk(p.x,p.z));
