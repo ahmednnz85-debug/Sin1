@@ -48,11 +48,14 @@
   });
   // the soil of a bed rises into a mound round its tree (height over `soil`, at a point of the bed's own frame):
   // 0 at the walls, `peak` at the middle; a planter's soil stays flat
-  const MOUND = Object.freeze({ square: .26, round: .5 });
+  const MOUND = Object.freeze({ square: .26, round: .5, harbour: .66 });
   function moundAt(bed, lx, lz) {
     if (bed.kind !== 'treebed') return 0;
     const R = bed.inner, x = bed.round ? Math.hypot(lx, lz) / R : Math.pow(Math.pow(Math.abs(lx), 4) + Math.pow(Math.abs(lz), 4), .25) / R;
     if (x >= 1) return 0;
+    // The mature roots spread almost across the full harbour bed. A wide,
+    // low earth shoulder supports them; taper to zero at the original curb.
+    if (bed.round && bed.id?.startsWith('A1-harbour-ancient-')) return MOUND.harbour * (1 - x * x * x) ** 2;
     return (bed.round ? MOUND.round : MOUND.square) * (1 - x * x) * (1 - x * x);
   }
   // the brazier's bowl and the dynamic flame card set over it, in the piece's metres
@@ -72,7 +75,7 @@
     // a point in a socket's own frame (f forward along its yaw, l to its side, as abzu-arrival.js obox)
     const inFrame = (s, f, l) => [s.x + Math.sin(s.yaw) * f + Math.cos(s.yaw) * l, s.z + Math.cos(s.yaw) * f - Math.sin(s.yaw) * l];
     const sockets = A.PLAN.sockets;
-    const variants = ['M1_FlowerBed', 'M1_FlowerMid', 'M1_FlowerTall'];
+
     const hang = (id, x, y, z, yaw, s, pitch = 1.72) =>
       put(id, 'M1_FlowerMid', x, y, z, yaw, { s, pitch });
     const awayFromFalls = (x, z, pad = 2.8) =>
@@ -81,12 +84,12 @@
     for (const s of sockets) {
       if (s.kind === 'brazier') {
         const onPylon = !s.plinth && s.y > LV.harbour - .1 || /gate-brazier|rear-brazier/.test(s.id);
-        put(s.id, 'M1_Brazier', s.x, s.y, s.z, YAW(toAxis(s.u)), { s: onPylon ? .9 : 1, flame: true });
+        put(s.id, 'M1_Brazier', s.x, s.y, s.z, YAW(toAxis(s.u)), { s: onPylon ? .97 : 1.12, flame: true });
       } else if (s.kind === 'banner') {
-        put(s.id, 'M1_Banner', s.x, s.y, s.z, YAW(s.face ?? Math.PI));
+        put(s.id, 'M1_Banner', s.x, s.y, s.z, YAW(s.face ?? Math.PI), {s: 1.12});
       } else if (s.kind === 'planter') {
         // three clumps on the soil, the tall one at the back; the layout turned a quarter per planter
-        const k = Math.floor(hash(s.x, s.z) * 4), r = s.inner, turn = k * Math.PI / 2;
+        const r = s.inner, turn = 0;
         const wetBed = /^A1-(side|ring)-planter-[LR]-20$/.test(s.id);
         const rearSideBed = /^A1-side-planter-[LR]20$/.test(s.id);
         const hasPachira = wetBed || rearSideBed;
@@ -96,7 +99,7 @@
           : [['M1_FlowerTall', -.42, -.3, 1], ['M1_FlowerMid', .4, .36, 1.05], ['M1_FlowerBed', .44, -.42, .95]];
         spots.forEach(([piece, f, l, sc], j) => {
           const c = Math.cos(turn), sn = Math.sin(turn), ff = (f * c - l * sn) * r, ll = (f * sn + l * c) * r, [x, z] = inFrame(s, ff, ll);
-          put(s.id + '-flower-' + j, piece, x, s.soil, z, s.yaw + turn + j * 2.1, { s: sc * (1.21 + hash(x, z) * .23) });
+          put(s.id + '-flower-' + j, piece, x, s.soil, z, s.yaw + turn + j * 1.27, { s: sc * (hasPachira ? 1.25 : 1.51) });
         });
         // The compact Pachira belongs at the wet side and ring terraces, not on the axial stairs.
         if (hasPachira) {
@@ -106,14 +109,14 @@
         }
         // Trail out of selected water-facing planters. Anchor within the planter's soil and
         // stay low enough that the pot, not a hovering flower mesh, hides the root.
-        if (/^A1-(side|ring)-planter/.test(s.id) && hash(s.z, s.x) > .22) {
+        if (/^A1-(side|ring)-planter-[LR](?:-60|-40|-20|20|60)$/.test(s.id)) {
           const outward = Math.atan2(s.u, s.v - VC) + (s.id.startsWith('A1-side') ? Math.PI : 0);
           const yaw = YAW(outward), [x, z] = inFrame({ ...s, yaw }, r * .76, r * .15);
-          hang(s.id + '-trail', x, s.top - .075, z, yaw, 1.07 + hash(s.x, s.z) * .34, 1.83);
+          hang(s.id + '-trail', x, s.top - .075, z, yaw, 1.52, 1.83);
         }
       } else if (s.kind === 'treebed') {
         // the tree's foot in the mound (its sink below the mound's top), flowers on the mound's flanks
-        put(s.id + '-tree', s.tree, s.x, s.soil + moundAt(s, 0, 0) - PIECES[s.tree].sink, s.z, hash(s.z, s.x) * Math.PI * 2);
+        put(s.id + '-tree', s.tree, s.x, s.soil + moundAt(s, 0, 0) - PIECES[s.tree].sink - (s.round ? .21 : 0), s.z, hash(s.z, s.x) * Math.PI * 2);
         // Taller silhouettes frame the upper harbour inside its broad soil beds,
         // away from the market route and in front of, not on top of, the mature trunks.
         if (s.round && s.id.startsWith('A1-harbour-ancient-')) {
@@ -127,7 +130,7 @@
           : [[1, 1], [-1, -1]].map(([f, l]) => [f * s.inner * .7, l * s.inner * .7]);
         spots.forEach(([f, l], j) => {
           const [x, z] = inFrame(s, f, l);
-          put(s.id + '-flower-' + j, j % 3 === 2 ? 'M1_FlowerMid' : 'M1_FlowerBed', x, s.soil + moundAt(s, f, l) - .03, z, s.yaw + j * 1.7, { s: big ? 1.05 : .8 });
+          put(s.id + '-flower-' + j, j % 3 === 2 ? 'M1_FlowerMid' : 'M1_FlowerBed', x, s.soil + moundAt(s, f, l) - .03, z, s.yaw + j * 1.7, { s: big ? 1.42 : 1.04 });
         });
       } else if (s.kind === 'relief') {
         // The glazed panel sits in the cut rock, not in front of it. Retain the depth
@@ -139,26 +142,26 @@
         // the stall faces the processional way: the kiosk north, the pergola south, the cargo behind the kiosk
         // (clear of the ancient tree's round bed beyond u 35)
         const sg = Math.sign(s.u), face = toAxis(s.u), v0 = s.v, u = du => sg * du, side = s.id.slice(-1);
-        at('A1-kiosk-' + side, 'M1_Kiosk', u(27), v0 + 5.2, s.y, face);
-        at('A1-pergola-' + side, 'M1_Pergola', u(27), v0 - 4.6, s.y, face);
-        at('A1-cargo-' + side, 'M1_Cargo', u(31.6), v0 + 6.3, s.y, face + .4 * sg);
-        at('A1-crates-' + side + '0', 'M1_Crates', u(31.4), v0 + 3.5, s.y, face - .3 * sg);
+        at('A1-kiosk-' + side, 'M1_Kiosk', u(27), v0 + 5.2, s.y, face, { s: 1.17 });
+        at('A1-pergola-' + side, 'M1_Pergola', u(27), v0 - 4.6, s.y, face, { s: 1.17 });
+        at('A1-cargo-' + side, 'M1_Cargo', u(31.6), v0 + 6.3, s.y, face + .4 * sg, { s: 1.22 });
+        at('A1-crates-' + side + '0', 'M1_Crates', u(31.4), v0 + 3.5, s.y, face - .3 * sg, { s: 1.19 });
         at('A1-crates-' + side + '1', 'M1_Crates', u(32.6), v0 + 4.6, s.y, face + .9 * sg, { s: .85 });
-        at('A1-pot-' + side + '0', 'M1_PotTall', u(30.6), v0 + 8.5, s.y, face + 1.2);
+        at('A1-pot-' + side + '0', 'M1_PotTall', u(30.6), v0 + 8.5, s.y, face + 1.2, { s: 1.17 });
         at('A1-pot-' + side + '1', 'M1_PotSmall', u(31.9), v0 + 8.8, s.y, face);
         at('A1-pot-' + side + '2', 'M1_PotLow', u(24.0), v0 + 1.8, s.y, face);
         at('A1-pot-' + side + '3', 'M1_PotTall', u(31.0), v0 - 1.8, s.y, face - .8, { s: .9 });
         // potted flowers at the pergola's front corners
         for (const [j, dv] of [[0, -7.4], [1, -1.8]]) {
-          at('A1-pergola-pot-' + side + j, 'M1_PotWide', u(23.9), v0 + dv, s.y, face + j);
-          at('A1-pergola-flower-' + side + j, 'M1_FlowerMid', u(23.9), v0 + dv, s.y + .46 * PIECES.M1_PotWide.size, face + j * 2, { s: .45 });
+          at('A1-pergola-pot-' + side + j, 'M1_PotWide', u(23.9), v0 + dv, s.y, face + j, { s: 1.18 });
+          at('A1-pergola-flower-' + side + j, 'M1_FlowerMid', u(23.9), v0 + dv, s.y + .46 * PIECES.M1_PotWide.size * 1.18, face + j * 2, { s: .69 });
         }
       }
     }
     // the gate: the violet planters before the pylons (the Lamassu reliefs are in the cliffs: the relief sockets)
     for (const sg of [-1, 1]) {
       const side = sg < 0 ? 'L' : 'R';
-      at('A1-violet-' + side, 'M1_VioletPot', sg * 10.6, 5.6, LV.gate, Math.PI / 2);
+      at('A1-violet-' + side, 'M1_VioletPot', sg * 10.6, 5.6, LV.gate, Math.PI / 2, { s: 1.36 });
       // pots by the trees behind the gate
       at('A1-gate-pot-' + side + '0', 'M1_PotTall', sg * 9.3, -14.6, LV.gate, sg * .6);
       at('A1-gate-pot-' + side + '1', 'M1_PotSmall', sg * 10.1, -13.4, LV.gate, 0);
@@ -171,18 +174,18 @@
       for (const [j, deg, radius] of [[0, -47, 43.35], [1, 12, 43.45]]) {
         const a = deg * DEG, u = sg * radius * Math.cos(a), v = VC + radius * Math.sin(a);
         const facing = Math.atan2(u, v - VC);
-        at('A1-side-retreat-' + side + j, j ? 'M1_Kiosk' : 'M1_Pergola', u, v, LV.circle, facing, { s: j ? .62 : .64 });
+        at('A1-side-retreat-' + side + j, j ? 'M1_Kiosk' : 'M1_Pergola', u, v, LV.circle, facing, { s: j ? .67 : .70 });
         for (const [k, delta, r] of [[0, -3.1, 42.6], [1, 3.2, 42.6]]) {
           const b = (deg + delta) * DEG;
           at('A1-side-retreat-prop-' + side + j + k, k ? 'M1_PotTall' : 'M1_Crates',
-            sg * r * Math.cos(b), VC + r * Math.sin(b), LV.circle, facing + k * .8, { s: .72 });
+            sg * r * Math.cos(b), VC + r * Math.sin(b), LV.circle, facing + k * .8, { s: .88 });
         }
         const b = (deg - 4.45) * DEG;
         at('A1-side-retreat-violet-' + side + j, 'M1_VioletPot', sg * 43.15 * Math.cos(b),
-          VC + 43.15 * Math.sin(b), LV.circle, facing + .4, { s: .76 });
+          VC + 43.15 * Math.sin(b), LV.circle, facing + .4, { s: 1.04 });
       }
       // flowers along the harbour terrace's south parapet, between the pylons and the pergolas
-      for (const [j, du] of [16, 18.6, 21.2].entries()) at('A1-harbour-flower-' + side + j, j === 1 ? 'M1_FlowerMid' : 'M1_FlowerBed', sg * du, HB.v0 + 2.4, LV.harbour, j * 1.3);
+      for (const [j, du] of [16, 18.6, 21.2].entries()) at('A1-harbour-flower-' + side + j, j === 1 ? 'M1_FlowerMid' : 'M1_FlowerBed', sg * du, HB.v0 + 2.4, LV.harbour, j * 1.3, { s: 1.44 });
       // flowers at the foot of the cliff along the crescent walk (+13.5), clear of the relief's plinth; flanking the
       // relief: a violet planter (its length along the walk) and flowers at each end of its plinth
       const rel = sockets.find(q => q.kind === 'relief' && Math.sign(q.u) === sg), rho = CIR.walk - .55;
@@ -191,13 +194,13 @@
       for (const [j, a] of [-44, -32, -20, -8, 6, 18, 28].entries()) {
         if (rel && Math.abs(a * DEG - relPhi) < relHalf + .03) continue;
         const [u, v] = onWalk(a * DEG);
-        at('A1-walk-flower-' + side + j, ['M1_FlowerBed', 'M1_FlowerMid', 'M1_FlowerTall'][j % 3], u, v, LV.tier, Math.atan2(u, v - VC) + j, { s: .9 + (j % 2) * .2 });
+        at('A1-walk-flower-' + side + j, ['M1_FlowerBed', 'M1_FlowerMid', 'M1_FlowerTall'][j % 3], u, v, LV.tier, Math.atan2(u, v - VC) + j, { s: 1.28 + (j % 2) * .12 });
       }
       if (rel) for (const e of [-1, 1]) {
         const phi = relPhi + e * (relHalf + 1.25 / rho), [u, v] = onWalk(phi, CIR.walk - .72), lam = Math.atan2(-sg * Math.sin(phi), Math.cos(phi));
         at('A1-relief-violet-' + side + (e < 0 ? 0 : 1), 'M1_VioletPot', u, v, LV.tier, lam);
         const [fu, fv] = onWalk(phi + e * 1.7 / rho, rho);
-        at('A1-relief-flower-' + side + (e < 0 ? 0 : 1), 'M1_FlowerTall', fu, fv, LV.tier, phi * 7, { s: 1.1 });
+        at('A1-relief-flower-' + side + (e < 0 ? 0 : 1), 'M1_FlowerTall', fu, fv, LV.tier, phi * 7, { s: 1.43 });
       }
     }
     // Open the middle of the composition, and use the existing tree models as two
@@ -215,62 +218,56 @@
           hash(q.x, q.z) * 6.283, { ground: true, s: .66 + hash(q.z, q.x) * .42, top: q.top, nx: q.nx, nz: q.nz });
       });
     }
-    // A few naturally sized bands around the cliff falls and the relief frame,
-    // rather than a uniform carpet on the mountain. The face sampler comes from
-    // the actual curtain geometry. Never cross the glazed panel or fall opening.
-    if (A.cliffFacePoint) for (const sg of [-1, 1]) {
-      const line = L.filter(q => q.side === sg);
-      for (const [k, f] of A.PLAN.falls.filter(f => f.id === 'A1 cliff fall').entries()) {
-        const q0 = line.reduce((prev, q) => !prev || Math.hypot(q.x - f.x, q.z - f.z) < Math.hypot(prev.x - f.x, prev.z - f.z) ? q : prev, null);
-        if (!q0 || Math.hypot(q0.x - f.x, q0.z - f.z) > 8) continue;
-        for (const n of [-1, 1]) {
-          const col = line.reduce((prev, q) => !prev || Math.abs(q.s - q0.s - n * (f.width * .63 + 1.5)) < Math.abs(prev.s - q0.s - n * (f.width * .63 + 1.5)) ? q : prev, null);
-          for (const [i, frac] of [.36, .55, .77].entries()) {
-            const y = col.top * frac, p = A.cliffFacePoint(col, y);
-            if (!p || !p.every(Number.isFinite)) continue;
-            const [u, v] = UV(p[0], p[2]);
-            if (sockets.some(r => r.kind === 'relief' && Math.sign(r.u) === sg && y < r.y + r.height + 2.8 && y > r.y - .4 &&
-              Math.hypot(u - r.u, v - r.v) < r.width * .65 + 3)) continue;
-            const yaw = Math.atan2(-col.nx, -col.nz), mix = hash(p[0], p[2]);
-            put('A1-wet-face-' + sg + '-' + k + '-' + n + '-' + i, variants[i], p[0] + col.nx * .10, p[1],
-              p[2] + col.nz * .10, yaw, { s: 1.12 + .48 * mix, pitch: 1.18 + .37 * mix, cliff: true });
-          }
-        }
-      }
-    }
-    // Repeated shelf clusters frame the entrance and the Lamassu, not the walk.
-    if (A.cliffFacePoint) for (const sg of [-1, 1]) {
-      const line = L.filter(q => q.side === sg);
-      for (const [k, v] of [13, 22, 30, 44, 85, 94, 100, 115].entries()) {
-        const q = line.reduce((p, c) => Math.abs(c.v - v) < Math.abs(p.v - v) ? c : p, line[0]);
-        if (!q || !awayFromFalls(q.x, q.z, 1.2)) continue;
-        const rr = sockets.find(r => r.kind === 'relief' && Math.sign(r.u) === sg);
-        if (rr && Math.abs(q.v - rr.v) < rr.width * .62) continue;
-        const h = hash(q.x, q.z), y = 14.5 + h * 4.4 + (k % 3) * 3;
-        for (const [j, dy] of [0, 2.45].entries()) {
-          const p = A.cliffFacePoint(q, y + dy);
-          if (Math.abs(p[1] - y - dy) > .15) continue;
-          const yaw = Math.atan2(-q.nx, -q.nz);
-          put('A1-face-shelf-' + sg + '-' + k + '-' + j, variants[(k + j) % 3], p[0] + q.nx * .09, p[1], p[2] + q.nz * .09, yaw,
-            { s: 1.11 + h * .59, pitch: 1.56 + j * .24, cliff: true });
-        }
-      }
-    }
-    // A bounded band of flowering clumps at the cliff crest, on the real lip mesh.
-    // Keep the source of each waterfall and the walkable floor clear; reuse the existing LOD batches.
-    if (A.cliffCrestPoint) {
-      for (const sg of [-1, 1]) {
+    // Art-directed runs: location in the dock's local v, elevation and row
+    // width in metres, stated in walking order from gate to harbour. Two
+    // overlapping levels follow each ledge so the eye reads one curtain with
+    // falling colour, not isolated flowers scattered up the entire mountain.
+    const runs = [
+      ['gate-left', -1, -1, 19, 5], ['gate-right', 1, 14, 17, 4.8],
+      ['lamassu-left-approach', -1, 19, 24, 4.0], ['lamassu-left-exit', -1, 54, 25, 5.2],
+      ['lamassu-right-approach', 1, 28, 25.8, 4.7], ['lamassu-right-exit', 1, 64, 25.8, 5.1],
+      ['upper-left', -1, 89, 21.5, 5.6], ['upper-right', 1, 97, 22.5, 5.3],
+      ['harbour-left', -1, 112, 24.5, 5.6], ['harbour-right', 1, 112, 23.0, 5.0]
+    ];
+    if (A.cliffFacePoint) {
+      const curtain = (key, sg, v, y, width) => {
         const line = L.filter(q => q.side === sg);
-        let last = -Infinity, n = 0;
-        for (const q of line) {
-          if (q.s - last < 9 || n >= 20) continue;
-          const p = A.cliffCrestPoint(q, .7);
-          if (A.PLAN.falls.some(f => f.id === 'A1 cliff fall' && Math.hypot(p[0] - f.x, p[2] - f.z) < f.width + 3)) continue;
-          last = q.s;
+        const near = (value, prop) => line.reduce((best, q) => Math.abs(q[prop] - value) < Math.abs(best[prop] - value) ? q : best, line[0]);
+        const center = near(v, 'v');
+        for (const [k, t] of [-.5, -.25, 0, .25, .5].entries()) {
+          const q = near(center.s + t * width, 's');
+          const py = y - 1.0 * Math.abs(t);
+          const p = A.cliffFacePoint(q, py);
+          if (Math.abs(p[1] - py) > .15 || !awayFromFalls(p[0], p[2], 1.0)) continue;
+          const [u, pv] = UV(p[0], p[2]);
+          if (sockets.some(r => r.kind === 'relief' && Math.sign(r.u) === sg && py < r.y + r.height + 1.65 && py > r.y - .4 &&
+            Math.hypot(u - r.u, pv - r.v) < r.width * .65 + 1.45)) continue;
           const yaw = Math.atan2(-q.nx, -q.nz);
-          put('A1-crest-flowers-' + sg + '-' + n++, 'M1_FlowerTall', p[0], p[1] - .08, p[2], yaw, { s: 1.05, cliff: true });
-          const b = A.cliffCrestPoint(q, 1.45);
-          put('A1-crest-bed-' + sg + '-' + n, 'M1_FlowerBed', b[0], b[1] - .08, b[2], yaw + .65, { s: .85, cliff: true });
+          put('A1-cascade-' + key + '-upper-' + k, 'M1_FlowerMid', p[0] + q.nx * .10, p[1], p[2] + q.nz * .10, yaw,
+              { s: 1.87, pitch: 1.34, stretch: 1.14, cliff: true, row: key, rowLevel: 'upper' });
+          // The roots of the hanging tier overlap the upper crown; the blades
+          // fall through it rather than drawing a separate floating lower row.
+          if (k === 0 || k === 4) continue;
+          const b = A.cliffFacePoint(q, py + .12);
+          put('A1-cascade-' + key + '-trailing-' + k, 'M1_FlowerTall', b[0] + q.nx * .10, b[1], b[2] + q.nz * .10, yaw,
+              { s: k === 2 ? 2.10 : 1.84, pitch: 2.30, stretch: 1.52, cliff: true, row: key, rowLevel: 'trailing' });
+        }
+      };
+      runs.forEach(r => curtain(...r));
+    }
+    // A few ordered ribbons over the actual crest geometry. Leave a broad
+    // clear cutout at each of the four waterfall sources.
+    if (A.cliffCrestPoint) for (const [sg, vv] of [[-1, [24, 59, 103]], [1, [23, 63, 111]]]) {
+      const line = L.filter(q => q.side === sg);
+      for (const [k, v] of vv.entries()) {
+        const center = line.reduce((best, q) => Math.abs(q.v - v) < Math.abs(best.v - v) ? q : best, line[0]);
+        for (const [j, t] of [-2.0, -.67, .67, 2.0].entries()) {
+          const q = line.reduce((best, q) => Math.abs(q.s - center.s - t) < Math.abs(best.s - center.s - t) ? q : best, line[0]);
+          const p = A.cliffCrestPoint(q, .34);
+          if (A.PLAN.falls.some(f => f.id === 'A1 cliff fall' && Math.hypot(p[0] - f.x, p[2] - f.z) < f.width + 3)) continue;
+          const yaw = Math.atan2(-q.nx, -q.nz);
+          put('A1-crest-ribbon-' + sg + '-' + k + '-' + j, 'M1_FlowerTall', p[0], p[1] - .08, p[2], yaw,
+            { s: j === 0 || j === 3 ? 1.25 : 1.56, pitch: 1.81, cliff: true, row: 'crest-' + sg + '-' + k });
         }
       }
     }
@@ -309,6 +306,45 @@
     if (removed && clean.length) geometry.setIndex(clean);
     return removed;
   }
+  const rootEase = x => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+  function harbourRootVertex(piece, x, y, z) {
+    const first = piece === 'M1_AncientTree1';
+    if ((!first && piece !== 'M1_AncientTree2') || y >= 2.8) return [x, y, z];
+    const r = Math.hypot(x, z), base = 1 - rootEase((y - .38) / 2.42);
+    const distal = rootEase((r - 1.8) / 3.65);
+    const bend = (first ? 1.21 : .42) * distal * base;
+    const edge = rootEase((r - 3.4) / 2.8) * base;
+    const reach = r > 0 ? 1 - Math.max(0, r - 5.22) / r * edge * .92 : 1;
+    const cut = y - bend;
+    // Soil sits over a shallow stone slab, not a metre of empty space.
+    // Smoothly compress buried tips before the foot of the basin (no visible
+    // protrusions below the slab, no hard clipping plane across the root).
+    const buried = cut < -.20 ? -.20 + .119 * Math.tanh((cut + .20) / .119) : cut;
+    return [x * reach, buried, z * reach];
+  }
+
+  function seatHarbourBark(piece, geometry, material) {
+    if (!/^M1_AncientTree[12]$/.test(piece) || !/^M1_AncientBark/.test(material?.name || '')) return;
+    const p = geometry.attributes?.position, n = geometry.attributes?.normal;
+    if (!p || !n || !n.setXYZ) return;
+    const eps = 1e-3;
+    const sub = (a, b) => a.map((v, i) => (v - b[i]) / eps);
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      if (y >= 2.8) continue;
+      const dst = harbourRootVertex(piece, x, y, z);
+      const dx = sub(harbourRootVertex(piece, x + eps, y, z), dst);
+      const dy = sub(harbourRootVertex(piece, x, y + eps, z), dst);
+      const dz = sub(harbourRootVertex(piece, x, y, z + eps), dst);
+      const cx = cross(dy, dz), cy = cross(dz, dx), cz = cross(dx, dy);
+      const nx = n.getX(i), ny = n.getY(i), nz = n.getZ(i);
+      const u = cx.map((v, i) => v * nx + cy[i] * ny + cz[i] * nz), len = Math.hypot(...u) || 1;
+      p.setXYZ(i, ...dst); n.setXYZ(i, u[0] / len, u[1] / len, u[2] / len);
+    }
+    geometry.computeBoundingBox(); geometry.computeBoundingSphere();
+  }
+
   async function load(T, asset, decoder) {
     const url = p => (asset ? asset(p) : encodeURI(p));
     const loader = new T.GLTFLoader();
@@ -327,6 +363,7 @@
         if (!lib.has(name)) lib.set(name, [[], []]);
         lib.get(name)[lod] = meshes.map(m => {
           const removed = trimScan(name, m.geometry);
+          seatHarbourBark(name, m.geometry, m.material);
           if (removed) trimmed[node.name] = (trimmed[node.name] || 0) + removed;
           return { geometry: m.geometry, material: m.material };
         });
@@ -467,7 +504,7 @@ diffuseColor.rgb *= mix(soilMud, soilLeaf, soilMix * .85) * 1.15;`);
     const surface = opts.surface || null, mobile = !!opts.mobile;
     const stats = { items: 0, warnings: lib.warnings || [], trimmed: lib.trimmed || {}, skipped: [], instanced: 0, plain: 0, visible: 0, triangles: 0 };
     const o = new T.Object3D();
-    const matrixOf = it => { o.position.set(it.x, it.y, it.z); o.rotation.set(it.pitch || 0, it.yaw, 0, 'YXZ'); o.scale.set(it.mirror ? -it.s : it.s, it.s, it.s); o.updateMatrix(); return o.matrix.clone(); };
+    const matrixOf = it => { o.position.set(it.x, it.y, it.z); o.rotation.set(it.pitch || 0, it.yaw, 0, 'YXZ'); o.scale.set(it.mirror ? -it.s : it.s, it.s * (it.stretch || 1), it.s); o.updateMatrix(); return o.matrix.clone(); };
     // the terrain's items: on the surface, if it is there and level enough
     const placed = [];
     for (const it of items) {
@@ -503,7 +540,7 @@ diffuseColor.rgb *= mix(soilMud, soilLeaf, soilMix * .85) * 1.15;`);
         m.castShadow = spec.shadow; m.receiveShadow = true; group.add(m); stats.plain++;
       }
       if (!inst.length) continue;
-      const mats = inst.map(matrixOf), pos = inst.map(it => [it.x, it.y, it.z]), reach = inst.map(it => Math.max(1, it.s));
+      const mats = inst.map(matrixOf), pos = inst.map(it => [it.x, it.y, it.z]), reach = inst.map(it => Math.max(1, it.cliff && mobile ? Math.min(1.72, it.s) : it.s));
       const levels = [near, far.length ? far : near].map((parts, lv) => parts.map(p => {
         const m = new T.InstancedMesh(p.geometry, p.material, inst.length);
         m.count = 0; m.name = 'M1_' + piece.slice(3) + (lv ? '_far' : ''); m.castShadow = spec.shadow && (lv === 0 || !mobile); m.receiveShadow = true;
@@ -615,7 +652,7 @@ diffuseColor.rgb *= mix(soilMud, soilLeaf, soilMix * .85) * 1.15;`);
     return { group, update, dispose, stats, owned };
   }
 
-  const api = { plan, load, build, moundAt, trimScan, seatTerrainTree, PIECES, MOUND, FILES, DIR, FLAME };
+  const api = { plan, load, build, moundAt, trimScan, seatTerrainTree, harbourRootVertex, PIECES, MOUND, FILES, DIR, FLAME };
   root.SinAbzuM1Dressing = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

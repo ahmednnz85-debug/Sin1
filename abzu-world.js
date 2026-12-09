@@ -1035,6 +1035,20 @@
         mesh.castShadow = mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
         groups.arch.add(mesh); tris += g.index.count / 3;
       }
+      // The reused Ganzir model seats at +0.40. The arrival had the dais collider but
+      // never drew the dais: a forty-centimetre air gap under the whole gateway.
+      const gateDais = ARRIVAL.PLAN.colliders.find(c => c.tag === 'gate dais');
+      if (gateDais?.disc) {
+        const foot = GATE_TOP - .018, top = gateDais.y1 + .006, r = gateDais.r;
+        const profile = [[0,foot],[r-.10,foot],[r,foot+.11],[r,top-.08],[r-.095,top],[0,top]];
+        const g = keepG(new T.LatheGeometry(profile.map(([x,y]) => new T.Vector2(x,y)), 80));
+        g.translate(gateDais.cx, 0, gateDais.cz);
+        cladBoxMapped(g, { ...ARRIVAL.CLAD.STONE, masonry: ARRIVAL.CLAD.STONE.ashlar });
+        const support = new T.Mesh(g, cladMats?.arch || MAT.stone);
+        support.name = 'ABZU_M1_GateStoneDais'; support.castShadow = support.receiveShadow = true; support.matrixAutoUpdate = false;
+        groups.arch.add(support);
+        stats.gateSeat = { floor: GATE_TOP, cap: top, foot };
+      }
       stats.arrival = { meshes: ARRIVAL.MATS ? groups.arch.children.filter(m => m.userData.surface).length : 0, tris,
         cladding: clad ? { gpuMB: +(clad.gpuBytes / 1048576).toFixed(1), textures: clad.textures.length } : null };
       stats.archMs = Math.round(performance.now() - t0);
@@ -1511,6 +1525,9 @@
           const C = ARRIVAL.CLAD, falls = ARRIVAL.PLAN.falls;
           cladMats = CLADDING.materials(T, kit, {
             tile: Object.keys(C.STONE).sort((a, b) => C.STONE[a] - C.STONE[b]).map(k => C.TILE[k]),
+            // Only these M1 shoulders get the approved sixth ground texture. Keep the wet cuts,
+            // platform, archways, reliefs and the cliff skyline separately readable.
+            mountainGrass: [[-55,25,18,26],[-61,72,19,34],[-49,103,16,23],[55,18,14,24],[57,56,21,30],[49,111,16,24]].map(([u,v,r,h]) => [...ARRIVAL.W(u,v), r, h]),
             archFalls: falls.filter(f => f.id !== 'A1 cliff fall'), rockFalls: falls.filter(f => f.id === 'A1 cliff fall')
           });
           keepM(cladMats.arch); keepM(cladMats.rock);

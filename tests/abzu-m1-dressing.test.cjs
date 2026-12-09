@@ -26,8 +26,7 @@ test('the plan: unique ids, known pieces, a collider for every boxed piece, size
     const p = M.PIECES[it.piece];
     assert.ok(p, it.id + ' piece');
     assert.ok([it.x, it.y, it.z, it.yaw, it.s].every(Number.isFinite), it.id + ' finite');
-    const cliffShelf = it.cliff && it.id.startsWith('A1-face-shelf-');
-    if (!it.relief) assert.ok(it.s >= p.size * .4 && it.s <= p.size * (cliffShelf ? 1.70 : 1.60), it.id + ' scale ' + it.s);
+    if (!it.relief) assert.ok(it.s >= p.size * .4 && it.s <= p.size * (it.rowLevel ? 2.12 : it.cliff ? 1.74 : 1.60), it.id + ' scale ' + it.s);
   }
   const boxed = items.filter(it => M.PIECES[it.piece].box && !it.ground);
   assert.equal(colliders.length, boxed.length);
@@ -141,7 +140,7 @@ test('cliff crest flowers are anchored to the same lip as the falling water', ()
   const flowers = items.filter(i => i.id.startsWith("A1-crest-") && i.cliff);
   assert.ok(flowers.length > 0 && flowers.length <= 80);
   for (const it of flowers) {
-    const back = it.piece === 'M1_FlowerTall' ? .7 : 1.45;
+    const back = .34;
     assert.ok(R.LINE.some(q => { const p = R.cliffCrestPoint(q, back); return Math.hypot(it.x - p[0], it.y - (p[1] - .08), it.z - p[2]) < .004; }), it.id);
   }
   for (const f of R.PLAN.falls.filter(f => f.id === 'A1 cliff fall')) {
@@ -157,7 +156,7 @@ test('M1 terrace dressing keeps the promenade open and only uses approved pieces
   for (const piece of ['M1_Kiosk', 'M1_Pergola']) assert.equal(terraces.filter(it => it.piece === piece).length, 2);
   assert.ok(!items.some(it => /boat/i.test(it.piece)), 'no prop boat');
   const flowers = items.filter(it => /-trail$/.test(it.id));
-  assert.ok(flowers.length > 4 && flowers.length <= 16);
+  assert.ok(flowers.length > 4 && flowers.length <= 18);
   for (const flower of flowers) {
     assert.ok(flower.pitch > Math.PI / 2, flower.id);
     assert.ok(Math.abs(flower.y - bedOf(flower).soil) < .06, flower.id);
@@ -174,10 +173,17 @@ test('M1 terrace dressing keeps the promenade open and only uses approved pieces
   }
 });
 
-test('wet curtain plants are planted into the real curtain, away from the reliefs', () => {
+test('authored two-level flower ribbons hug the actual cliff faces', () => {
   if (!R.cliffFacePoint) return;
-  const flowers = items.filter(it => it.id.startsWith('A1-wet-face-'));
-  assert.ok(flowers.length > 0 && flowers.length <= 24);
+  const flowers = items.filter(it => it.id.startsWith('A1-cascade-'));
+  const groups = Object.groupBy(flowers, it => it.row);
+  assert.equal(Object.keys(groups).length, 10);
+  for (const row of Object.values(groups)) {
+    assert.equal(row.filter(p => p.rowLevel === 'upper').length, 5);
+    assert.equal(row.filter(p => p.rowLevel === 'trailing').length, 3);
+    assert.ok(row.filter(p => p.rowLevel === 'trailing').every(p => p.stretch > 1.2 && p.s > 2.3 && p.pitch > 2.2));
+    assert.ok(Math.max(...row.map(p => p.y)) - Math.min(...row.map(p => p.y)) < 1.5);
+  }
   for (const it of flowers) {
     assert.ok(it.cliff && it.pitch >= 1);
     assert.ok(R.LINE.some(q => {
@@ -254,4 +260,18 @@ test('Pachira uses all four authored variants inside wet-edge and harbour beds',
   assert.equal(gltf.nodes.length,8);
   assert.ok(gltf.meshes.every(m=>m.primitives.every(p=>'TANGENT' in p.attributes)));
   assert.ok(file.length < 1200*1024);
+});
+
+
+test('both harbour tree models sink visible root tips inside the untouched curb without altering the canopy', () => {
+  for (const bed of sockets.filter(b => b.id.startsWith('A1-harbour-ancient-'))) {
+    const it = items.find(p => p.id === bed.id + '-tree');
+    const originalTip = bed.tree.endsWith('1') ? [-.4, .90, -6.35] : [-.25, .26, -6.08];
+    const tip = M.harbourRootVertex(bed.tree, ...originalTip);
+    assert.ok(Math.hypot(tip[0], tip[2]) < bed.inner - .15);
+    assert.ok(it.y + tip[1] < bed.soil + M.moundAt(bed, tip[0], tip[2]), 'tip actually intersects soil');
+    assert.ok(it.y + tip[1] >= bed.y, 'buried root stays above the stone basin floor');
+    assert.deepEqual(M.harbourRootVertex(bed.tree, 1.31, 2.81, 4.55), [1.31, 2.81, 4.55]);
+    assert.equal(M.moundAt(bed, bed.inner, 0), 0, 'no mound rises over the curb');
+  }
 });

@@ -10,7 +10,7 @@ const key = (x, y, z) => [x, y, z].map(n => Math.round(Math.fround(n) * 1000)).j
 let T, part, index;
 before(async () => {
   T = process.env.THREE_DIR ? await import(pathToFileURL(path.join(process.env.THREE_DIR, 'build/three.module.js'))) : await import('three');
-  part = A.build(T);
+  part = A.build(T, { auditSolids: true });
   index = {};
   for (const mat of ['tread', 'riser', 'inlay']) {
     const g = part.get(mat), pos = g.getAttribute('position'), uv = g.getAttribute('clad');
@@ -65,4 +65,75 @@ test('circle/stair wings have visible flooring across both exact rim seams', () 
     }
   }
   assert.ok(part.coplanar.seamClipped > 0, 'partial overlaps are cut, not displaced');
+});
+
+
+test('built flights, cheeks and curved tiers remain outward-wound watertight masonry bodies', () => {
+  assert.ok(part.solids.size >= A.PLAN.flights.length + 2, 'all straight and curved stairs plus cheek solids');
+  for (const f of A.PLAN.flights) assert.ok(part.solids.has(f.id), f.id);
+  assert.equal([...part.solids.keys()].filter(id => id.includes('curved tiers')).length, 2);
+  for (const [id, tris] of part.solids) {
+    const edges = new Map(), ref = new T.Vector3(...tris[0][0]);
+    let volume = 0;
+    const vertex = p => p.map(x => Math.round(x * 1e6)).join('/');
+    for (const tri of tris) {
+      const [a, b, c] = tri.map(p => new T.Vector3(...p).sub(ref));
+      volume += a.dot(b.cross(c)) / 6;
+      for (let i = 0; i < 3; i++) {
+        const u = vertex(tri[i]), v = vertex(tri[(i + 1) % 3]), k = u < v ? u + '|' + v : v + '|' + u;
+        assert.notEqual(u, v, id + ' collapsed edge');
+        const counts = edges.get(k) || [0, 0];
+        counts[0]++;
+        counts[1] += u < v ? 1 : -1;
+        edges.set(k, counts);
+      }
+    }
+    const bad = [...edges.values()].filter(([count, orientation]) => count !== 2 || orientation !== 0);
+    assert.equal(bad.length, 0, id + ' unmatched/misoriented edges');
+    assert.ok(volume > 0, id + ' exterior winding and nonzero volume');
+  }
+});
+
+function renderParts(keys) {
+  const front = new T.MeshBasicMaterial({ side: T.FrontSide });
+  return keys.map(k => {
+    const mesh = new T.Mesh(part.get(k), front);
+    mesh.updateMatrixWorld();
+    return mesh;
+  });
+}
+
+test('FrontSide rendering sees every straight riser when climbing and no wall crosses the F2 throat', () => {
+  const risers = renderParts(['riser']);
+  const blockers = renderParts(['wall', 'trim', 'arch', 'parapet']);
+  for (const f of A.PLAN.flights) {
+    const rise = f.high[2] - f.low[2], n = Math.round(rise / .2);
+    const dx = f.high[0] - f.low[0], dz = f.high[1] - f.low[1];
+    const d = new T.Vector3(dx, 0, dz).normalize();
+    for (let i = 0; i < n; i++) {
+      const x = f.low[0] + dx * i / n, z = f.low[1] + dz * i / n, y = f.low[2] + rise * (i + .5) / n;
+      const origin = new T.Vector3(x, y, z).addScaledVector(d, -.045);
+      const ray = new T.Raycaster(origin, d, 0, .09);
+      assert.ok(ray.intersectObjects(risers).some(h => Math.abs(h.distance - .045) < 5e-4), f.id + ' riser ' + i + ' disappeared');
+      if (f.id === 'A1 F2' && i < n - 1) {
+        // Walk along the middle of the tread at hero-foot clearance. The old blue wall cut across the final steps.
+        const o = new T.Vector3(x, y + rise * .5 / n + .07, z).addScaledVector(d, .012);
+        const probe = new T.Raycaster(o, d, 0, Math.hypot(dx, dz) / n - .024);
+        assert.equal(probe.intersectObjects(blockers).length, 0, f.id + ' stair ' + i + ' blocked by architectural face');
+      }
+    }
+  }
+});
+
+test('visible stone covers the walkable shoulder joins without changing collision', () => {
+  const decks = renderParts(['paving', 'inlay', 'tread', 'trim']);
+  const joins = A.PLAN.colliders.filter(c => ['ring landing', 'bridge', 'rear landing', 'quay', 'stair landing'].includes(c.tag));
+  for (const c of joins) {
+    for (const side of [-1, 1]) for (const edge of [-1, 1]) {
+      const lat = side * (c.hx - .09), along = edge * (c.hz - .09);
+      const x = c.cx + c.c * lat + c.s * along, z = c.cz - c.s * lat + c.c * along;
+      const ray = new T.Raycaster(new T.Vector3(x, c.y1 + .06, z), new T.Vector3(0, -1, 0), 0, .12);
+      assert.ok(ray.intersectObjects(decks).length, [c.tag, x, z].join(' '));
+    }
+  }
 });
