@@ -1079,8 +1079,12 @@
           if(z>F3_SITE.bottom[1]+12) break;
           for(let i=Math.max(1,Math.floor((px-15-WORLD.minX)/WORLD.cell));i<NX-1;i++){
             const x=WORLD.minX+i*WORLD.cell,k=j*NX+i;
-            if(x>F3_SITE.bottom[0]+15) break;
+            if(x>F3_SITE.bottom[0]+29) break;
             if(!grid.walk[k]&&grid.zone[k]!==ZONE.water)h[k]-=F3_SCULPT.recess(F3_SITE,x,z);
+            if(grid.zone[k]===ZONE.barrier&&!grid.reserved[k]&&!grid.walk[k]&&
+                !grid.walk[k-1]&&!grid.walk[k+1]&&!grid.walk[k-NX]&&!grid.walk[k+NX]) {
+              h[k]-=F3_SCULPT.crownRecess(x,z,h[k]);
+            }
           }
         }
         f3RenderField=h;

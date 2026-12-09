@@ -30,3 +30,18 @@ had no recorded shader or page errors. The stage estimate was 89.8 MiB CPU and
 279.0 MiB GPU vs. 89.7 and 278.9 for the previous review branch in the same
 probe. These are estimates, not device memory or real iPhone performance.
 The lake shot is the boat's viewing height, not a live sailing test.
+
+## Broken crown revision (20261209.15)
+
+The lake-facing crown is now three differently seated rock masses with angled
+caps, irregular notches, recessed bedding and a diagonal saddle. The saddle
+cuts up to 4.21 m out of ten already-closed visual grid cells. The upper profile
+is not a decal: 1,056 new triangles are folded into the existing shore mesh.
+Coverage and textures remain the same. The crown's three closed surfaces, their
+buried skirts, and interpolated clearance over walk/lake cells are covered by a
+regression test. No collision, boat, camera or water code was modified.
+
+Compared the previous pilot and the revision in the running Developer Hub
+entry at matched elevations, looking from the lake and from above. Chromium
+iPhone-profile test walked Sîn 1.22 m with no blocked endpoint; no native
+iPhone performance inference. 29 targeted tests passed.

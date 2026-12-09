@@ -78,7 +78,13 @@
       }
       return {side,pos,clad,idx:protect(pos,idx,sample,walkableSurface)};
     });
-    return [...banks, apron(sample,walkableSurface,sampleVisual,water)];
+    const shore = apron(sample,walkableSurface,sampleVisual,water);
+    const rim = crown(sample,walkableSurface,sampleVisual,water);
+    const offset = shore.pos.length / 3;
+    shore.pos.push(...rim.pos);
+    shore.clad.push(...rim.clad);
+    shore.idx.push(...rim.idx.map(i=>i+offset));
+    return [...banks, shore];
   }
 
   // The shoulder visible from the boat. Wide main buttress, one saddle,
@@ -117,6 +123,90 @@
     return {side:0,pos,clad,idx:protect(pos,idx,sample,walk,water)};
   }
 
+  // Surveyed outlines of the eastern crown and the isolated upstream spur.
+  // Each point is [x,z,crownY]. Unequal ring heights carry the bedding strike
+  // through the face. No repeated silhouettes; the slots between masses stay
+  // open, rather than painting a dark stripe between touching profiles.
+  const CAPROCK = [
+    { // upper massif: broad rear shoulder sinks into the existing ridge
+      foot:[[-102.7,-200],[-97,-204],[-85,-202],[-79,-194],[-83,-184],[-94,-182.8],[-102.9,-185.5]],
+      top:[[-101.4,-197.6,43.9],[-96.8,-200.7,48.4],[-86.1,-199,46.8],[-82.7,-193.6,46.0],[-85.6,-187,43.4],[-94.6,-185,40.1],[-101.7,-188.1,43.2]],
+      bedding:[.03,.07,-.035,.045,.04,-.048,.012],
+      notches:[[.42,-2.4,.09],[.63,-.85,.02],[.38,-1.8,.05],[.58,.45,.02],[.68,-2.6,.11],[.46,-.6,.05],[.57,-1.75,.08]], drift:[.55,-.54]
+    },
+    { // lower escarpment, offset from the upper cap by a diagonal slot
+      foot:[[-102.9,-184],[-97,-185],[-88,-182],[-82,-177],[-86,-168],[-94,-163.4],[-101.7,-165.1],[-104,-171]],
+      top:[[-101.3,-179.8,40.4],[-97.7,-181.1,42.9],[-89.4,-179.2,42.2],[-85.0,-175.6,39.0],[-88.1,-170.6,38.2],[-94.5,-167,30.7],[-100.8,-169,32.6],[-103,-173.7,39.8]],
+      bedding:[-.036,-.064,.048,.031,.045,-.064,-.04,.066],
+      notches:[[.46,-1.9,.07],[.58,-.32,.04],[.45,-2.25,.08],[.59,.39,.04],[.44,-1.15,.06],[.58,-.67,.02],[.43,-1.68,.08],[.62,-.95,.05]], drift:[-.55,.82]
+    },
+    { // triangular spur on the outside of the lower face, seated in local scree
+      foot:[[-95,-181],[-86,-184],[-79,-177],[-80,-170],[-85,-166],[-91,-165],[-96,-172]],
+      top:[[-93.3,-178.5,38.4],[-87.3,-181,44.1],[-81.3,-176.5,39.1],[-82.2,-170.6,36.8],[-86.4,-168.3,31.1],[-90.2,-168,28.3],[-94.5,-173.1,35.9]],
+      bedding:[.06,-.067,-.05,.063,.02,-.018,.091],
+      notches:[[.46,-.8,.05],[.55,-1.7,.09],[.4,.42,.03],[.61,-1.33,.07],[.47,-.48,.03],[.57,-1.2,.08],[.40,-1.55,.06]], drift:[.42,-.60]
+    }
+  ];
+  // [height, interpolation toward summit, offset at the bed lip]. Broad
+  // bevels make the breaks read as stone strata rather than saw teeth.
+  const CAP_LEVELS=[
+    [0,0,0],[.17,.10,.035],[.31,.24,-.032],[.38,.29,-.029],[.43,.28,.035],
+    [.56,.40,.027],[.63,.54,-.04],[.69,.52,-.021],[.76,.50,.053],
+    [.88,.72,.031],[.95,.84,-.018],[1,1,0]
+  ];
+  function crown(sample,walk,surface,water) {
+    const pos=[],clad=[],faces=[];
+    // Keep a margin around the walk-mask cells. The rocks should never
+    // peek through traversable terrain at a triangle's diagonal corner.
+    const safeMargin=(mask,x,z)=>mask(x,z)||mask(x-.28,z)||mask(x+.28,z)||
+      mask(x,z-.28)||mask(x,z+.28)||mask(x-.20,z-.20)||mask(x+.20,z-.20)||
+      mask(x-.20,z+.20)||mask(x+.20,z+.20);
+    const nearWalk=(x,z)=>safeMargin(walk,x,z);
+    const nearWater=(x,z)=>safeMargin(water,x,z);
+    for(const spec of CAPROCK) {
+      const {drift}=spec, foot=[],top=[],bedding=[];
+      const center=spec.foot.reduce(([x,z],q)=>[x+q[0]/spec.foot.length,z+q[1]/spec.foot.length],[0,0]);
+      for(let k=0;k<spec.foot.length;k++){
+        const j=(k+1)%spec.foot.length, [q,drop,inset]=spec.notches[k];
+        foot.push(spec.foot[k],spec.foot[k].map((v,i)=>mix(v,spec.foot[j][i],q)));
+        top.push(spec.top[k],spec.top[k].map((v,i)=>{
+          const p=mix(v,spec.top[j][i],q);return i===2?p+drop:mix(p,center[i],inset);
+        }));
+        bedding.push(spec.bedding[k],mix(spec.bedding[k],spec.bedding[j],q)-.013);
+      }
+      const base=pos.length/3,n=foot.length;
+      for(const [h,t,b] of CAP_LEVELS) {
+        for(let k=0;k<n;k++) {
+          const [fx,fz]=foot[k],[tx,tz,ty]=top[k];
+          // Offset along the actual strike, then set the toe into the local
+          // photographic wall. A lower bench carries scree on sheltered lips.
+          const x=mix(fx,tx,t)+(fx-center[0])*b+drift[0]*bedding[k]*4*h*(1-h);
+          const z=mix(fz,tz,t)+(fz-center[1])*b+drift[1]*bedding[k]*4*h*(1-h);
+          const baseY=Math.min(sample(fx,fz),surface(fx,fz))-2.1;
+          let y=mix(baseY,ty,clamp(h+bedding[k]*4*h*(1-h),0,1));
+          if(nearWalk(x,z)||nearWater(x,z))y=Math.min(y,sample(x,z)-.4);
+          pos.push(x,y,z);
+          clad.push(0,-1,.025+.075*(1-h),.045+.09*Math.max(0,-b)*5);
+        }
+      }
+      for(let row=1;row<CAP_LEVELS.length;row++)for(let k=0;k<n;k++){
+        const a=base+(row-1)*n+k,b=base+(row-1)*n+(k+1)%n;
+        faces.push(a,a+n,b,b,a+n,b+n);
+      }
+      const hi=base+(CAP_LEVELS.length-1)*n, apex=pos.length/3;
+      const cap=top.reduce(([x,z,y],[a,b,c])=>[x+a/n,z+b/n,y+c/n],[0,0,0]);
+      if(nearWalk(cap[0],cap[1])||nearWater(cap[0],cap[1]))cap[2]=Math.min(cap[2],sample(cap[0],cap[1])-.4);
+      pos.push(cap[0],cap[2]+.14,cap[1]);
+      clad.push(0,-1,.025,.07);
+      for(let k=0;k<n;k++)faces.push(hi+k,apex,hi+(k+1)%n);
+      // Close the foot below grade so no angle sees through the mass.
+      const underside=pos.length/3;
+      pos.push(center[0],Math.min(...foot.map(([x,z])=>sample(x,z)))-3.4,center[1]);clad.push(0,-1,.02,.02);
+      for(let k=0;k<n;k++)faces.push(base+k,base+(k+1)%n,underside);
+    }
+    return {pos,clad,idx:protect(pos,faces,sample,nearWalk,nearWater,18)};
+  }
+
   // Along the last diagonal, a triangle can cross a walk cell even when its
   // corners don't. Drop only those small encroaching facets; the stock relief
   // remains behind as a continuous surface.
@@ -129,13 +219,22 @@
     const fade=(a,b,v)=>{const q=clamp((v-a)/(b-a),0,1);return q*q*(3-2*q);};
     return 3.1*fade(.06,.24,t)*(1-fade(.79,.95,t))*fade(3.35,4.9,across)*(1-fade(5.8,8.8,across));
   }
-  function protect(pos,idx,sample,walk,water=()=>false) {
+  function crownRecess(x,z,y) {
+    // Irregular strike of the slot between the two main caps. Cut only
+    // shallow strata out of the already closed, visually rendered bank.
+    const q=clamp((x+104)/17,0,1);
+    const center=mix(-183.6,-185.3,q);
+    const s=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
+    const edge=s(-104,-101,x)*(1-s(-92,-86,x));
+    return 4.6*edge*(1-s(.65,2.6,Math.abs(z-center)))*s(24,36,y);
+  }
+  function protect(pos,idx,sample,walk,water=()=>false,steps=5) {
     const kept=[];
     for(let i=0;i<idx.length;i+=3) {
       const ids=idx.slice(i,i+3);
       let safe=true;
-      for(let a=0;a<=5&&safe;a++)for(let b=0;b<=5-a&&safe;b++){
-        const mixAt=k=>(a*pos[ids[0]*3+k]+b*pos[ids[1]*3+k]+(5-a-b)*pos[ids[2]*3+k])/5;
+      for(let a=0;a<=steps&&safe;a++)for(let b=0;b<=steps-a&&safe;b++){
+        const mixAt=k=>(a*pos[ids[0]*3+k]+b*pos[ids[1]*3+k]+(steps-a-b)*pos[ids[2]*3+k])/steps;
         const x=mixAt(0),y=mixAt(1),z=mixAt(2);
         if((walk(x,z)&&y>sample(x,z)+.05)||(water(x,z)&&y>sample(x,z)+.12))safe=false;
       }
@@ -154,7 +253,7 @@
       return mesh;
     });
   }
-  const api={shape,build,recess};
+  const api={shape,build,recess,crown,crownRecess};
   root.SinAbzuF3Sculpt=api;
   if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
