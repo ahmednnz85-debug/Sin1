@@ -87,18 +87,22 @@
       } else if (s.kind === 'planter') {
         // three clumps on the soil, the tall one at the back; the layout turned a quarter per planter
         const k = Math.floor(hash(s.x, s.z) * 4), r = s.inner, turn = k * Math.PI / 2;
-        const spots = [['M1_FlowerTall', -.42, -.3, 1], ['M1_FlowerMid', .4, .36, 1.05], ['M1_FlowerBed', .44, -.42, .95]];
+        const wetBed = /^A1-(side|ring)-planter-[LR]-20$/.test(s.id);
+        const rearSideBed = /^A1-side-planter-[LR]20$/.test(s.id);
+        const hasPachira = wetBed || rearSideBed;
+        // Let the Pachira read as the central canopy; keep flowers as low accents at its feet.
+        const spots = hasPachira
+          ? [['M1_FlowerBed', .60, .36, .71], ['M1_FlowerBed', .44, -.58, .71]]
+          : [['M1_FlowerTall', -.42, -.3, 1], ['M1_FlowerMid', .4, .36, 1.05], ['M1_FlowerBed', .44, -.42, .95]];
         spots.forEach(([piece, f, l, sc], j) => {
           const c = Math.cos(turn), sn = Math.sin(turn), ff = (f * c - l * sn) * r, ll = (f * sn + l * c) * r, [x, z] = inFrame(s, ff, ll);
           put(s.id + '-flower-' + j, piece, x, s.soil, z, s.yaw + turn + j * 2.1, { s: sc * (1.21 + hash(x, z) * .23) });
         });
         // The compact Pachira belongs at the wet side and ring terraces, not on the axial stairs.
-        const wetBed = /^A1-(side|ring)-planter-[LR]-20$/.test(s.id);
-        const rearSideBed = /^A1-side-planter-[LR]20$/.test(s.id);
-        if (wetBed || rearSideBed) {
+        if (hasPachira) {
           const piece = rearSideBed ? 'M1_Pachira_C' : 'M1_Pachira_B';
           const [x,z] = inFrame(s, -.06, 0);
-          put(s.id + '-pachira', piece, x, s.soil - .045, z, s.yaw + hash(s.x,s.z) * 5.5, { s: rearSideBed ? .74 : .86 });
+          put(s.id + '-pachira', piece, x, s.soil - .045, z, s.yaw + hash(s.x,s.z) * 5.5, { s: rearSideBed ? .82 : 1.11 });
         }
         // Trail out of selected water-facing planters. Anchor within the planter's soil and
         // stay low enough that the pot, not a hovering flower mesh, hides the root.
@@ -113,8 +117,10 @@
         // Taller silhouettes frame the upper harbour inside its broad soil beds,
         // away from the market route and in front of, not on top of, the mature trunks.
         if (s.round && s.id.startsWith('A1-harbour-ancient-')) {
-          const [x,z] = inFrame(s, -2.10, 2.0 * Math.sign(s.u));
-          put(s.id + '-pachira', s.u < 0 ? 'M1_Pachira_A' : 'M1_Pachira_D', x, s.soil + moundAt(s,-2.10,2.0) - .052,
+          const [x,z] = W(s.u - Math.sign(s.u) * 4.38, s.v - .92);
+          const dx = x - s.x, dz = z - s.z, cos = Math.cos(s.yaw), sin = Math.sin(s.yaw);
+          const soil = s.soil + moundAt(s, cos * dx - sin * dz, sin * dx + cos * dz);
+          put(s.id + '-pachira', s.u < 0 ? 'M1_Pachira_A' : 'M1_Pachira_D', x, soil - .052,
             z, s.yaw + (s.u < 0 ? .8 : 2.2), { s: .99 });
         }
         const big = !!s.round, spots = big ? [0, 1, 2, 3, 4, 5].map(k => [Math.cos(k * 1.047 + .4) * s.inner * .8, Math.sin(k * 1.047 + .4) * s.inner * .8])
