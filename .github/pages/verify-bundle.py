@@ -12,6 +12,8 @@ need |= {m.split('?')[0] for m in re.findall(r'<script type="module" src="([^"]+
 need |= {m.split('?')[0] for m in re.findall(r'<link rel="stylesheet" href="([^"]+)"', html)}
 hero = re.search(r"const HERO_FILE='([^']+)'", html)
 if hero: need.add('assets/' + hero.group(1) + '.glb')
+gait = re.search(r"const HERO_LICENSED_GAIT='([^']+)'", html)
+if gait: need.update({gait.group(1), 'motion-credits.html'})
 missing = sorted(p for p in need if not (site / p).is_file())
 build = json.loads((site / 'build.json').read_text())
 if build.get('id') and build['id'] not in html: missing.append('build id %s not stamped in index.html' % build['id'])
