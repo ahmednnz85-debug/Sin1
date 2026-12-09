@@ -17,6 +17,9 @@ test('reviewed free-travel targets use the original measured gait and leave acti
   assert.ok(Math.abs(rate(role,native)*native-expected)<1e-8,role);
  }
  assert.equal(rate('run',NaN),.94);
+ const pulse=runInNewContext(code.slice(from,until)+'\nmeasuredWalkPace',{});
+ assert.equal(pulse({speed:.7,prof:[.4,1.3,1.4]}),.7*1.3);
+ assert.equal(pulse({speed:.7}),.7);
  assert.match(code,/walk: 'walk_casual', run: 'sprint_loop_quaternius'/);
  assert.match(code,/const playerPace = !ctx\.paced && !owned && !pushing && !jump && !blocking && !charging/);
  assert.match(code,/locoWeights\(dt, walkCycle, walkRate, runRate\)/);

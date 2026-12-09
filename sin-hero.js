@@ -59,6 +59,14 @@
   // solve the playback multiplier from its measured native stride speed.
   const PLAYER_PACE_MPS = { walk: 1.13, wB: .85, wL: 1.03, wR: 1.03, run: 6.10 };
   const PLAYER_GAIT_FALLBACK = { walk: 1.13, wR: 1.14, wB: 1.18, wL: 1.14, run: .94 };
+  function measuredWalkPace(gait) {
+    if (!gait) return null;
+    if (!gait.prof?.length) return gait.speed;
+    const levels = Array.from(gait.prof).sort((a, b) => a - b);
+    const m = levels.length >> 1;
+    const pulse = levels.length & 1 ? levels[m] : (levels[m - 1] + levels[m]) * .5;
+    return gait.speed * pulse;
+  }
   function playerGaitRate(key, nativeSpeed) {
     if (!Number.isFinite(nativeSpeed) || nativeSpeed < .25) return PLAYER_GAIT_FALLBACK[key];
     return T.MathUtils.clamp(PLAYER_PACE_MPS[key] / nativeSpeed, .55, 1.45);
@@ -1429,10 +1437,10 @@
     const weapon = { state: 'Holstered', t: 0, queued: null, seat: 'back', canThrow: false };
     const V = { walk: motion.walk.speed, run: motion.run.speed };       // authored m/s, also used by jump and external movers
     const gaitRates = Object.fromEntries([...DIR_KEYS, 'run'].map(key => [
-      key, playerGaitRate(key, key === 'run' ? V.run : motion.dir?.[key]?.speed ?? V.walk)
+      key, playerGaitRate(key, key === 'run' ? V.run : measuredWalkPace(motion.dir?.[key]) ?? V.walk)
     ]));
     const playerSpeeds = () => ({
-      walk: (DW?.walk.speed ?? V.walk) * gaitRates.walk,
+      walk: (measuredWalkPace(DW?.walk) ?? V.walk) * gaitRates.walk,
       run: V.run * gaitRates.run
     });
     const G = { walk: motion.walk, run: motion.run };
