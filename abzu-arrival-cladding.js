@@ -218,7 +218,7 @@ if (!cBand) cAlb *= mix(.82, 1.12, cM) * mix(.94, 1.05, cM2) * mix(vec3(1.03, .9
 float cMx = max(cAlb.r, max(cAlb.g, cAlb.b)), cMn = min(cAlb.r, min(cAlb.g, cAlb.b));
 float cMetal = cBand ? smoothstep(.74, .9, (cMx - cMn) / max(cMx, 1e-3)) * smoothstep(.05, .18, cAlb.r) * step(cAlb.b, cAlb.g) * step(cAlb.g, cAlb.r) : 0.;
 // gilding is beaten leaf, not polish; glaze underfoot is worn matt
-cRough = mix(cRough, max(cRough, .44), cMetal);
+cRough = mix(cRough, max(cRough, .52), cMetal);
 if (cBand) cRough = mix(cRough, max(cRough, .52), smoothstep(.6, .9, vCUp));
 // water: algae and darkening at the line, glossy wet stone above it and down the spouts' streaks
 float cWet = clamp(1. - smoothstep(-.4, 1.8, cP.y), 0., 1.) * (.8 + .4 * cM2);
@@ -229,10 +229,10 @@ cWet = clamp(cWet, 0., 1.);
 float cAlg = (1. - smoothstep(.1, 1.2, cP.y)) * smoothstep(.38, .72, cFbm(cP.xz / 2.1 + vec2(cP.y * .7)));
 cAlb = mix(cAlb, cAlb * vec3(.5, .62, .38), clamp(cAlg, 0., 1.) * .85);
 cAlb *= mix(1., .56, cWet);
-cRough = mix(cRough, .14, cWet * .85);
+cRough = mix(cRough, .32, cWet * .75);
 cMetal *= 1. - cWet;
 // far away the relief is below a pixel: ease it off (with the filter below: no sparkle on distant joints and glaze)
-cNs *= 1. - .45 * smoothstep(45., 190., length(vViewPosition));
+cNs *= 1. - .65 * smoothstep(28., 155., length(vViewPosition));
 vec3 cTn = cUnpack(cN, cNs);
 cTn.xy *= 1. - .55 * cWet;
 float cAO = mix(1., cTn.z * cTn.z * cTn.z * cTn.z, .55);
