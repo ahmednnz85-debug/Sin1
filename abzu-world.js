@@ -1130,7 +1130,7 @@
         float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.55);}
         float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
         void main(){ float s=n(vec2(vUv.x*26.,vUv.y*uLen*.35+uTime*2.6))*.6+n(vec2(vUv.x*61.,vUv.y*uLen*.9+uTime*4.1))*.4;
-          float edge=smoothstep(0.,.12,vUv.x)*smoothstep(1.,.88,vUv.x); float foam=smoothstep(.12,0.,vUv.y);
+          float edge=smoothstep(0.,.12,vUv.x)*(1.-smoothstep(.88,1.,vUv.x)); float foam=(1.-smoothstep(0.,.12,vUv.y));
           vec3 c=mix(vec3(.50,.66,.74),vec3(.93,.97,1.),clamp(s*1.1+foam,0.,1.));
           gl_FragColor=vec4(c,(.52+.42*s+.3*foam)*edge);
           #include <tonemapping_fragment>
@@ -1180,10 +1180,10 @@
             void main(){
               float y = vUv.y, s = n(vec2(vUv.x * 24., y * .32 + uTime * 2.6)) * .6 + n(vec2(vUv.x * 57., y * .85 + uTime * 4.1)) * .4;
               float tear = n(vec2(vUv.x * 9., y * .22 + uTime * 1.9));
-              float edge = smoothstep(0., .14 + .1 * tear, vUv.x) * smoothstep(1., .86 - .1 * tear, vUv.x);
-              float foam = smoothstep(1.6, 0., y), white = clamp(s * 1.05 + foam + .25 * tear, 0., 1.);
-              vec3 c = mix(vec3(.46, .63, .70), vec3(.94, .97, 1.), white);
-              gl_FragColor = vec4(c, (.5 + .42 * s + .3 * foam) * edge);
+              float edge = smoothstep(0., .14 + .1 * tear, vUv.x) * (1. - smoothstep(.86 - .1 * tear, 1., vUv.x));
+              float foam = (1. - smoothstep(0., 1.6, y)), white = clamp(s * 1.05 + foam + .25 * tear, 0., 1.);
+              vec3 c = mix(vec3(.24, .56, .62), vec3(.87, .95, .98), white);
+              gl_FragColor = vec4(c, clamp((.34 + .48 * s + .32 * foam) * edge, 0., .94));
               #include <tonemapping_fragment>
               #include <colorspace_fragment>
             }` })));
@@ -1202,7 +1202,7 @@
                 float rings = n(vec2(an * 5., r * 6. - uTime * 1.6)) * .6 + n(vec2(an * 11., r * 13. - uTime * 2.3)) * .4;
                 a = (1. - smoothstep(.35, 1., r)) * (.35 + .65 * rings) * .85; }
               else { float t = -vUv.y - 1.; float m = n(vec2(vUv.x * 4., t * 3. - uTime * .7)) * .6 + n(vec2(vUv.x * 9., t * 6. - uTime * 1.2)) * .4;
-                a = smoothstep(0., .2, vUv.x) * smoothstep(1., .8, vUv.x) * (1. - smoothstep(.05, 1., t)) * m * .42; }
+                a = smoothstep(0., .2, vUv.x) * (1. - smoothstep(.8, 1., vUv.x)) * (1. - smoothstep(.05, 1., t)) * m * .42; }
               gl_FragColor = vec4(c, a);
               #include <tonemapping_fragment>
               #include <colorspace_fragment>
@@ -1295,7 +1295,7 @@
     // stay short enough to read), its colour from the glow round the disc; the sky light from the zenith; the fog
     // from the far haze at the horizon. Without it the gradient and the old light stay.
     const SKY_META = 'assets/abzu/m1/m1-textures.json', SUN_ELEVATION = 34 * Math.PI / 180;
-    const ABZU_WATER = { shallow: '#64A098', mid: '#336F7A', deep: '#1B4757', gold: '#D9A35E' };
+    const ABZU_WATER = { shallow: '#399F98', mid: '#137C82', deep: '#0B4D5B', gold: '#D9A35E' };
     async function loadSky(asset) {
       const r = await root.fetch(asset(SKY_META));
       if (!r.ok) throw new Error('sky ' + r.status);
@@ -1442,6 +1442,9 @@
           water = root.SinIrkallaWater.create(T, { renderer, rootNode });
           // the sweet waters: the panorama's lake, turquoise over the shallows, blue-green in the deep, the sunset's gold
           water.setColours?.(ABZU_WATER);
+          // Only Abzu: preserve the Hubur profile and boat dynamics. Suppress clipped sun glints.
+          if (water.uniforms?.uGlint) water.uniforms.uGlint.value = .34;
+          if (water.uniforms?.uReflStrength) water.uniforms.uReflStrength.value = .78;
           stage.water = water;
           waterMaps = water.ready();
           waterField();
