@@ -45,6 +45,7 @@
   // M1's dressing (abzu-m1-dressing.js): the furniture, flowers and trees of the dock. Its plan (and its colliders)
   // is data; its meshes load with the stage and are optional (the dock stays bare without them)
   const DRESSING = root.SinAbzuM1Dressing || (typeof module === 'object' && module.exports ? require('./abzu-m1-dressing.js') : null);
+  const IVY = root.SinAbzuM1Ivy;
   const DRESS = DRESSING ? DRESSING.plan(ARRIVAL) : { items: [], colliders: [] };
   const SAVE = 'sin:abzu-world:v1';
   const RELIEF = LAYOUT.runtime_relief, [BX0, BZ0, BX1, BZ1] = LAYOUT.coordinate_frame.bounds;
@@ -843,8 +844,8 @@
       tank: keepM(new T.MeshLambertMaterial({ color: 0x4f7f86, transparent: true, opacity: .8, depthWrite: false, name: 'ABZU_TankWater' }))
     };
     let grid = null, water = null, readyState = 'idle', renderer = null, envScene = null, gate = null, sun = null, hemi = null;
-    let envTarget = null, skyTexture = null, disposed = false, lastFocus = [0, 0], gateGlow = null, glowT = 0, clad = null, cladMats = null;
-    let dress = null, dressT = 0;
+    let envTarget = null, waterSkyTarget = null, skyTexture = null, disposed = false, lastFocus = [0, 0], gateGlow = null, glowT = 0, clad = null, cladMats = null;
+    let dress = null, ivy = null, dressT = 0;
     const dressCam = new T.Vector3();
     const stats = { built: 0, dropped: 0, resident: { 0: 0, 1: 0 }, gridMs: 0, archMs: 0, boxes: PLAN.boxes.length, colliders: PLAN.colliders.length, geometryBytes: 0 };
     const toStage = (x, y, z) => [x, y, z], toLocal = (x, z) => [x, z];
@@ -1035,6 +1036,20 @@
         mesh.castShadow = mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
         groups.arch.add(mesh); tris += g.index.count / 3;
       }
+      // The reused Ganzir model seats at +0.40. The arrival had the dais collider but
+      // never drew the dais: a forty-centimetre air gap under the whole gateway.
+      const gateDais = ARRIVAL.PLAN.colliders.find(c => c.tag === 'gate dais');
+      if (gateDais?.disc) {
+        const foot = GATE_TOP - .018, top = gateDais.y1 + .006, r = gateDais.r;
+        const profile = [[0,foot],[r-.10,foot],[r,foot+.11],[r,top-.08],[r-.095,top],[0,top]];
+        const g = keepG(new T.LatheGeometry(profile.map(([x,y]) => new T.Vector2(x,y)), 80));
+        g.translate(gateDais.cx, 0, gateDais.cz);
+        cladBoxMapped(g, { ...ARRIVAL.CLAD.STONE, masonry: ARRIVAL.CLAD.STONE.ashlar });
+        const support = new T.Mesh(g, cladMats?.arch || MAT.stone);
+        support.name = 'ABZU_M1_GateStoneDais'; support.castShadow = support.receiveShadow = true; support.matrixAutoUpdate = false;
+        groups.arch.add(support);
+        stats.gateSeat = { floor: GATE_TOP, cap: top, foot };
+      }
       stats.arrival = { meshes: ARRIVAL.MATS ? groups.arch.children.filter(m => m.userData.surface).length : 0, tris,
         cladding: clad ? { gpuMB: +(clad.gpuBytes / 1048576).toFixed(1), textures: clad.textures.length } : null };
       stats.archMs = Math.round(performance.now() - t0);
@@ -1130,33 +1145,42 @@
         float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.55);}
         float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
         void main(){ float s=n(vec2(vUv.x*26.,vUv.y*uLen*.35+uTime*2.6))*.6+n(vec2(vUv.x*61.,vUv.y*uLen*.9+uTime*4.1))*.4;
-          float edge=smoothstep(0.,.12,vUv.x)*smoothstep(1.,.88,vUv.x); float foam=smoothstep(.12,0.,vUv.y);
+          float edge=smoothstep(0.,.12,vUv.x)*(1.-smoothstep(.88,1.,vUv.x)); float foam=(1.-smoothstep(0.,.12,vUv.y));
           vec3 c=mix(vec3(.50,.66,.74),vec3(.93,.97,1.),clamp(s*1.1+foam,0.,1.));
           gl_FragColor=vec4(c,(.52+.42*s+.3*foam)*edge);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`;
       const fallMat = new Map();
-      // falls with a path (A1): one ribbon swept along it (its lateral across the flow, horizontal), uv.y 1 at the
-      // source → 0 at the foot; a foam ring and two crossed mist veils where it meets the water
+      // Sweep a fluted cross-section along each source's rock/tray-to-impact trajectory; batch all M1 falls.
       const ribbons = PLAN.falls.filter(f => f.path && f.path.length > 1);
       if (ribbons.length) {
-        const pos = [], uv = [], idx = [], fpos = [], fuv = [], fidx = [];
-        for (const f of ribbons) {
-          const P = f.path, L = [];
+        const pos = [], uv = [], idx = [], flow = [], fpos = [], fuv = [], fidx = [], spans = 8;
+        for (const [fi, f] of ribbons.entries()) {
+          const P = f.path, L = [], cliff = f.id === "A1 cliff fall";
           let total = 0; for (let i = 1; i < P.length; i++) total += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]);
           let run = 0, base = pos.length / 3;
           for (let i = 0; i < P.length; i++) {
-            const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], tx = b[0] - a[0], tz = b[2] - a[2], tl = Math.hypot(tx, tz);
-            const lx = tl > 1e-4 ? tz / tl : Math.cos(f.yaw), lz = tl > 1e-4 ? -tx / tl : -Math.sin(f.yaw);
+            // Preserve the cross-section through a near-vertical drop. A horizontal tangent
+            // is ill-conditioned there and used to twist the fall into visible pinched strands.
+            const lx = Math.cos(f.yaw), lz = -Math.sin(f.yaw);
             if (i) run += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]);
             const hw = P[i][3] / 2, v = total - run;             // metres above the foot, along the water
-            pos.push(P[i][0] - lx * hw, P[i][1], P[i][2] - lz * hw, P[i][0] + lx * hw, P[i][1], P[i][2] + lz * hw); uv.push(0, v, 1, v);
+            const free = sstep(.2, cliff ? 3 : 1.25, total - v);
+            for (let j = 0; j <= spans; j++) {
+              const u = j / spans, q = u * 2 - 1;
+              const curl = (1 - q * q) * (.12 + .045 * Math.sin(u * 32 + fi)) * hw * free;
+              pos.push(P[i][0] + lx * hw * q - lz * curl, P[i][1], P[i][2] + lz * hw * q + lx * curl);
+              uv.push(u, v); flow.push(fi * 1.71, (cliff ? .70 : .29) * free);
+              if (i && j) {
+                const n = base + i * (spans + 1) + j, m = n - spans - 1;
+                idx.push(m - 1, n - 1, m, m, n - 1, n);
+              }
+            }
             L.push([lx, lz]);
-            if (i) idx.push(base + (i - 1) * 2, base + i * 2, base + (i - 1) * 2 + 1, base + (i - 1) * 2 + 1, base + i * 2, base + i * 2 + 1);
           }
           // the foot: a foam disc on the water, two crossed veils of mist over it
-          const e = P[P.length - 1], r = Math.max(1.2, e[3] * .9), fb = fpos.length / 3;
+          const e = P[P.length - 1], r = Math.max(1.45, e[3] * 1.15), fb = fpos.length / 3;
           fpos.push(e[0], f.bottom + .06, e[2]); fuv.push(.5, .5);
           for (let k = 0; k <= 24; k++) { const an = k / 24 * Math.PI * 2; fpos.push(e[0] + Math.cos(an) * r, f.bottom + .06, e[2] + Math.sin(an) * r); fuv.push(.5 + Math.cos(an) * .5, .5 + Math.sin(an) * .5); }
           for (let k = 0; k < 24; k++) fidx.push(fb, fb + k + 2, fb + k + 1);
@@ -1169,21 +1193,30 @@
           }
         }
         const g = keepG(new T.BufferGeometry());
-        g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeBoundingSphere();
-        const rib = new T.Mesh(g, keepM(new T.ShaderMaterial({ name: 'ABZU_FallRibbon', vertexShader: vert, transparent: true, depthWrite: false, side: T.DoubleSide,
+        g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('aFlow', new T.Float32BufferAttribute(flow, 2)); g.setIndex(idx); g.computeBoundingSphere();
+        const rib = new T.Mesh(g, keepM(new T.ShaderMaterial({ name: 'ABZU_FallRibbon',
+          vertexShader: 'attribute vec2 aFlow; varying vec2 vUv; varying vec2 vFlow; void main(){vUv=uv;vFlow=aFlow;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+          transparent: true, depthWrite: false, side: T.DoubleSide,
           uniforms: { uTime: fallTime },
           // vUv.x across the ribbon, vUv.y metres above the foot: streaks run down at a constant speed on every fall;
           // the sheet is clear and glassy where it leaves the lip, whiter as it falls and breaks up, foam at the foot
-          fragmentShader: `uniform float uTime; varying vec2 vUv;
+          fragmentShader: `uniform float uTime; varying vec2 vUv; varying vec2 vFlow;
             float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.55);}
             float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
             void main(){
-              float y = vUv.y, s = n(vec2(vUv.x * 24., y * .32 + uTime * 2.6)) * .6 + n(vec2(vUv.x * 57., y * .85 + uTime * 4.1)) * .4;
-              float tear = n(vec2(vUv.x * 9., y * .22 + uTime * 1.9));
-              float edge = smoothstep(0., .14 + .1 * tear, vUv.x) * smoothstep(1., .86 - .1 * tear, vUv.x);
-              float foam = smoothstep(1.6, 0., y), white = clamp(s * 1.05 + foam + .25 * tear, 0., 1.);
-              vec3 c = mix(vec3(.46, .63, .70), vec3(.94, .97, 1.), white);
-              gl_FragColor = vec4(c, (.5 + .42 * s + .3 * foam) * edge);
+              float y=vUv.y, u=vUv.x, seed=vFlow.x, breakup=vFlow.y;
+              float fast=y*.51+uTime*3.7, slow=y*.18+uTime*1.36;
+              float lane=n(vec2(u*9.5+seed+.42*sin(y*.91+seed),slow));
+              float ripple=n(vec2(u*27.+seed+lane*.65,fast));
+              float threads=n(vec2(u*28.+seed+.60*ripple,fast*.91));
+              float edge=smoothstep(0., .08+.08*lane,u)*(1.-smoothstep(.92-.08*lane,1.,u));
+              float strata=smoothstep(.19,.63, lane*.58+threads*.42+(.68-breakup)*.33);
+              float foot=1.-smoothstep(0.,1.0,y);
+              float entrain=smoothstep(.38,.88,ripple*.66+threads*.34)*strata;
+              vec3 water=mix(vec3(.12,.29,.32),vec3(.35,.54,.57),ripple);
+              vec3 bubbles=vec3(.83,.92,.93);
+              gl_FragColor=vec4(mix(water,bubbles,clamp(entrain*.85+foot*.73,0.,1.)),
+                edge*clamp(.19+strata*.46+entrain*.37+foot*.40,0.,.96));
               #include <tonemapping_fragment>
               #include <colorspace_fragment>
             }` })));
@@ -1200,10 +1233,13 @@
               vec3 c = vec3(.9,.95,.97); float a;
               if (vUv.y >= 0.) { vec2 q = vUv - .5; float r = length(q) * 2., an = atan(q.y, q.x);
                 float rings = n(vec2(an * 5., r * 6. - uTime * 1.6)) * .6 + n(vec2(an * 11., r * 13. - uTime * 2.3)) * .4;
-                a = (1. - smoothstep(.35, 1., r)) * (.35 + .65 * rings) * .85; }
+                float cell = n(q * 42. + vec2(uTime*.29,-uTime*.33));
+                float patch = (1. - smoothstep(.07,.61,r)) * smoothstep(.27,.76,rings*.56+cell*.44);
+                float ripples = pow(.5+.5*cos(29.*r-5.4*uTime+1.3*rings),5.) * smoothstep(.12,.32,r);
+                a = (1.-smoothstep(.34,1.,r)) * (1.17*patch+.43*ripples*rings); }
               else { float t = -vUv.y - 1.; float m = n(vec2(vUv.x * 4., t * 3. - uTime * .7)) * .6 + n(vec2(vUv.x * 9., t * 6. - uTime * 1.2)) * .4;
-                a = smoothstep(0., .2, vUv.x) * smoothstep(1., .8, vUv.x) * (1. - smoothstep(.05, 1., t)) * m * .42; }
-              gl_FragColor = vec4(c, a);
+                a = smoothstep(0., .2, vUv.x) * (1. - smoothstep(.8, 1., vUv.x)) * (1. - smoothstep(.05, 1., t)) * m * .42; }
+              gl_FragColor = vec4(c, min(a,.93));
               #include <tonemapping_fragment>
               #include <colorspace_fragment>
             }` })));
@@ -1295,7 +1331,7 @@
     // stay short enough to read), its colour from the glow round the disc; the sky light from the zenith; the fog
     // from the far haze at the horizon. Without it the gradient and the old light stay.
     const SKY_META = 'assets/abzu/m1/m1-textures.json', SUN_ELEVATION = 34 * Math.PI / 180;
-    const ABZU_WATER = { shallow: '#64A098', mid: '#336F7A', deep: '#1B4757', gold: '#D9A35E' };
+    const ABZU_WATER = { shallow: '#3CB2A9', mid: '#08717C', deep: '#064A66', gold: '#D4A46C' };
     async function loadSky(asset) {
       const r = await root.fetch(asset(SKY_META));
       if (!r.ok) throw new Error('sky ' + r.status);
@@ -1307,7 +1343,10 @@
       return { meta, texture };
     }
     function applySky({ meta, texture }) {
+      const oldSky = skyTexture;
       skyTexture = texture;
+      if (oldSky && owned.textures.delete(oldSky)) oldSky.dispose();
+      stats.sky = { source: meta.file, state: "panorama" };
       if (envScene) {
         envScene.background = texture;
         if (envScene.fog && meta.haze) envScene.fog.color.setRGB(...meta.haze, T.SRGBColorSpace);
@@ -1315,11 +1354,26 @@
       const phi = (meta.sun[0] - .5) * 2 * Math.PI, r = 142, c = Math.cos(SUN_ELEVATION);   // three's equirectangular u → azimuth
       SUN.set(Math.cos(phi) * c * r, Math.sin(SUN_ELEVATION) * r, Math.sin(phi) * c * r);
       const mixW = (a, k) => a.map(v => v + (1 - v) * k);
-      if (sun && meta.glow) { sun.color.setRGB(...mixW(meta.glow, .45), T.SRGBColorSpace); sun.intensity = 1.62; }
-      if (hemi && meta.zenith) { hemi.color.setRGB(...mixW(meta.zenith, .42), T.SRGBColorSpace); hemi.groundColor.setRGB(.55, .47, .36, T.SRGBColorSpace); hemi.intensity = .58; }
+      if (sun && meta.glow) { sun.color.setRGB(...mixW(meta.glow, .45), T.SRGBColorSpace); sun.intensity = 1.92; }
+      if (hemi && meta.zenith) { hemi.color.setRGB(...mixW(meta.zenith, .42), T.SRGBColorSpace); hemi.groundColor.setRGB(.68, .55, .39, T.SRGBColorSpace); hemi.intensity = .79; }
     }
     const SUN = new T.Vector3(60, 110, 70);
-    function followSun(x, y, z) { if (!sun) return; sun.position.set(x + SUN.x, y + SUN.y, z + SUN.z); sun.target.position.set(x, y, z); sun.target.updateMatrixWorld(); }
+    const sunAxis = new T.Vector3(), shadowX = new T.Vector3(), shadowY = new T.Vector3(), shadowFocus = new T.Vector3();
+    function followSun(x, y, z) {
+      if (!sun) return;
+      // Snap the shadow frustum translation to its texel grid in light space.
+      sunAxis.copy(SUN).normalize();
+      shadowX.set(sunAxis.z, 0, -sunAxis.x).normalize();
+      shadowY.crossVectors(sunAxis, shadowX).normalize();
+      shadowFocus.set(x, y, z);
+      const map = sun.shadow, sx = (map.camera.right - map.camera.left) / map.mapSize.x;
+      const sy = (map.camera.top - map.camera.bottom) / map.mapSize.y;
+      const cx = shadowFocus.dot(shadowX), cy = shadowFocus.dot(shadowY);
+      shadowFocus.addScaledVector(shadowX, Math.round(cx / sx) * sx - cx);
+      shadowFocus.addScaledVector(shadowY, Math.round(cy / sy) * sy - cy);
+      sun.position.copy(shadowFocus).add(SUN);
+      sun.target.position.copy(shadowFocus); sun.target.updateMatrixWorld();
+    }
 
     // ------------------------------------------------------------------ the water field (bed of the lake, 5 m)
     // A: contact (foam and calm) where the lake meets a cliff or a deck
@@ -1416,8 +1470,9 @@
       applyEnvironment(scene) {
         envScene = scene;
         skyTexture = skyGradient();
+        stats.sky = { source: "gradient", state: "fallback" };
         scene.background = skyTexture;
-        scene.fog = new T.Fog(0xc9d2d4, 380, 1900);
+        scene.fog = new T.Fog(0xc9d2d4, 235, 1660);
       },
       async ready(r) {
         renderer = r || null; readyState = 'loading';
@@ -1434,25 +1489,39 @@
         if (disposed) return stats;
         if (sky) applySky(sky);
         if (renderer && envScene) {
-          try { const pm = new T.PMREMGenerator(renderer); envTarget = pm.fromEquirectangular(skyTexture); pm.dispose(); envScene.environment = envTarget.texture; envScene.environmentIntensity = .8; }
+          try { const pm = new T.PMREMGenerator(renderer); envTarget = pm.fromEquirectangular(skyTexture); pm.dispose(); envScene.environment = envTarget.texture; envScene.environmentIntensity = .98; }
           catch (error) { console.warn('[Abzu sky]', error); }
         }
         let waterMaps = null;
         if (root.SinIrkallaWater && renderer) {
-          water = root.SinIrkallaWater.create(T, { renderer, rootNode });
+          water = root.SinIrkallaWater.create(T, { renderer, rootNode, palette: "abzu" });
           // the sweet waters: the panorama's lake, turquoise over the shallows, blue-green in the deep, the sunset's gold
           water.setColours?.(ABZU_WATER);
+          // Only Abzu: preserve the Hubur profile and boat dynamics. Suppress clipped sun glints.
+          if (water.uniforms?.uGlint) water.uniforms.uGlint.value = .20;
+          if (water.uniforms?.uReflStrength) water.uniforms.uReflStrength.value = .85;
           stage.water = water;
           waterMaps = water.ready();
           waterField();
-          water.setEnvironment(envScene, envTarget ? { env: { texture: envTarget.texture } } : null);
+          // This shader samples a cube. The PBR PMREM is a packed CubeUV 2D atlas, not a cube sampler.
+          if (skyTexture && T.WebGLCubeRenderTarget) {
+            try {
+              waterSkyTarget = new T.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
+              waterSkyTarget.fromEquirectangularTexture(renderer, skyTexture);
+            } catch (error) {
+              waterSkyTarget?.dispose(); waterSkyTarget = null;
+              console.warn('[Abzu water sky]', error);
+            }
+          }
+          water.setEnvironment(envScene, waterSkyTarget ? { env: { texture: waterSkyTarget.texture } } : null);
           groups.water.add(water.mesh);
         }
         const cladding = CLADDING && renderer ? CLADDING.load(T, renderer, asset).catch(error => { console.warn('[Abzu A1 cladding]', error); return null; }) : null;
         const dressing = DRESSING && renderer ? DRESSING.load(T, asset, root.SinIrkallaAssets?.decoder).catch(error => { console.warn('[Abzu M1 dressing]', error); return null; }) : null;
-        const [boatModel, , , kit, dressLib] = await Promise.all([new T.GLTFLoader().loadAsync(asset('assets/irkalla/boat.glb')), waterMaps, loadGate(), cladding, dressing]);
+        const ivyLoad = IVY && renderer ? IVY.load(T, asset).catch(error => { console.warn('[Abzu M1 ivy]', error); return null; }) : null;
+        const [boatModel, , , kit, dressLib, ivyLib] = await Promise.all([new T.GLTFLoader().loadAsync(asset('assets/irkalla/boat.glb')), waterMaps, loadGate(), cladding, dressing, ivyLoad]);
         if (kit) for (const t of kit.textures) owned.textures.add(t);
-        if (disposed) { release(boatModel.scene); return stats; }
+        if (disposed) { release(boatModel.scene); if (ivyLib) IVY.release(ivyLib); return stats; }
         if (kit) {
           clad = kit;
           const C = ARRIVAL.CLAD, falls = ARRIVAL.PLAN.falls;
@@ -1464,6 +1533,16 @@
           MAT.terrainRock = keepM(cladMats.terrain(MAT.terrain));
         }
         buildArchitecture(); await pause();
+        if (ivyLib) {
+          const face = groups.arch.children.find(m => m.userData.surface === 'cliff');
+          try {
+            if (disposed || !face) IVY.release(ivyLib);
+            else {
+              ivy = IVY.build(T, ARRIVAL, face.geometry, ivyLib);
+              groups.dressing.add(ivy.group); stats.ivy = ivy.stats;
+            }
+          } catch (error) { IVY.release(ivyLib); console.warn('[Abzu M1 ivy mount]', error); }
+        }
         buildNature(); await pause();
         buildFalls(); buildHorizon();
         if (dressLib) {
@@ -1513,6 +1592,7 @@
         boatRt.release();
         water?.dispose(); water = null; stage.water = null;
         dress?.dispose(); dress = null;
+        ivy?.dispose(); ivy = null;
         for (const s of sectors) { dropSector(s, 0); dropSector(s, 1); }
         if (gate) { release(gate); gate = null; }
         for (const g of owned.geometries) g.dispose();
@@ -1523,6 +1603,7 @@
           if (envTarget && envScene.environment === envTarget.texture) envScene.environment = null;
         }
         envTarget?.dispose(); envTarget = null;
+        waterSkyTarget?.dispose();
         rootNode.removeFromParent();
         if (root.SinAbzu.active === stage) root.SinAbzu.active = null;
       }

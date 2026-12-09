@@ -187,17 +187,26 @@ varying vec2 vCUv;
 varying vec3 vCPos;
 varying float vCUp;
 const float C_TILE[10] = float[10](TILES);
+float cFootprint(vec2 dx, vec2 dy, vec2 resolution) {
+  return max(length(dx * resolution), length(dy * resolution));
+}
 `;
   const ARCH_FRAG_MAP = /* glsl */`
 float cL = floor(vClad.w + .5), cBL = floor(vClad.z + .5);
 vec2 cSuv = vCUv / C_TILE[int(cL)], cBuv = vClad.xy;
 bool cBand = vClad.y >= 0. && vClad.y <= 1. && (cBL < 7.5 || (vClad.x >= 0. && vClad.x <= 1.));
 vec2 cBdx = dFdx(cBuv), cBdy = dFdy(cBuv);
+vec2 cSdx = dFdx(cSuv), cSdy = dFdy(cSuv);
+vec2 cStoneTex = vec2(textureSize(tStoneN, 0).xy);
+vec2 cBandTex = vec2(textureSize(tBandN, 0).xy);
+vec2 cMedTex = vec2(textureSize(tMedN, 0).xy);
 vec2 cDuv = vCUv / .55, cDdx = dFdx(cDuv), cDdy = dFdy(cDuv);      // the mosaic's tesserae: the paving at 1 / 7 scale
-vec4 cA = texture(tStoneA, vec3(cSuv, cL));
-vec2 cN = texture(tStoneN, vec3(cSuv, cL)).xy;
+vec4 cA = textureGrad(tStoneA, vec3(cSuv, cL), cSdx, cSdy);
+vec2 cN = textureGrad(tStoneN, vec3(cSuv, cL), cSdx, cSdy).xy;
+float cPx = cFootprint(cSdx, cSdy, cStoneTex);
 float cNs = uNormalScale.x;
 if (cBand) {
+  cPx = cFootprint(cBdx, cBdy, cBL < 7.5 ? cBandTex : cBL < 8.5 ? cStoneTex : cMedTex);
   if (cBL < 7.5) { cA = textureGrad(tBandA, vec3(cBuv, cBL), cBdx, cBdy); cN = textureGrad(tBandN, vec3(cBuv, cBL), cBdx, cBdy).xy; cNs = uNormalScale.y; }
   else if (cBL < 8.5) { cA = textureGrad(tStoneA, vec3(cBuv, 9.), cBdx, cBdy); cN = textureGrad(tStoneN, vec3(cBuv, 9.), cBdx, cBdy).xy; cNs = uNormalScale.y; }
   else {
@@ -205,20 +214,23 @@ if (cBand) {
     vec4 d = textureGrad(tStoneA, vec3(cDuv, 0.), cDdx, cDdy);
     vec2 dn = textureGrad(tStoneN, vec3(cDuv, 0.), cDdx, cDdy).xy;
     cA.rgb *= mix(1., clamp(dot(d.rgb, vec3(.3, .55, .15)) / .34, .55, 1.35), .42);
-    cN = clamp(cN + (dn - .5) * .55, 0., 1.);
+    cN = clamp(cN + (dn - .5) * .55 * (1. - smoothstep(2., 10., cFootprint(cDdx, cDdy, cStoneTex))), 0., 1.);
     cA.a = mix(cA.a, d.a, .35);
   }
 }
 vec3 cP = vCPos, cAlb = cA.rgb;
-float cRough = cA.a;
+float cRough = max(cA.a, cBand ? .43 : .61);
 // macro variation of the stone (large slow patches, a finer mottling, a warm/cool drift): no two tiles read alike
 float cM = cFbm(cP.xz / 13. + cP.y / 29.), cM2 = cNoise(cP.xz / 3.3 + cP.y / 2.9 + 7.);
 if (!cBand) cAlb *= mix(.82, 1.12, cM) * mix(.94, 1.05, cM2) * mix(vec3(1.03, .99, .94), vec3(.97, .99, 1.02), cFbm(cP.zx / 37. + 3.));
 // gold (the glazed bands' gilding) is metal; the blue glaze a smooth dielectric (its roughness is in the map)
 float cMx = max(cAlb.r, max(cAlb.g, cAlb.b)), cMn = min(cAlb.r, min(cAlb.g, cAlb.b));
-float cMetal = cBand ? smoothstep(.74, .9, (cMx - cMn) / max(cMx, 1e-3)) * smoothstep(.05, .18, cAlb.r) * step(cAlb.b, cAlb.g) * step(cAlb.g, cAlb.r) : 0.;
+float cGold = smoothstep(.48, .82, (cMx - cMn) / max(cMx, 1e-3)) *
+              smoothstep(.05, .18, cAlb.r) * smoothstep(-.013, .037, cAlb.g - cAlb.b) *
+              smoothstep(-.008, .024, cAlb.r - cAlb.g);
+float cMetal = cBand ? cGold * mix(.68, .33, smoothstep(1., 8., cPx)) : 0.;
 // gilding is beaten leaf, not polish; glaze underfoot is worn matt
-cRough = mix(cRough, max(cRough, .44), cMetal);
+cRough = mix(cRough, max(cRough, .52), cMetal);
 if (cBand) cRough = mix(cRough, max(cRough, .52), smoothstep(.6, .9, vCUp));
 // water: algae and darkening at the line, glossy wet stone above it and down the spouts' streaks
 float cWet = clamp(1. - smoothstep(-.4, 1.8, cP.y), 0., 1.) * (.8 + .4 * cM2);
@@ -229,18 +241,20 @@ cWet = clamp(cWet, 0., 1.);
 float cAlg = (1. - smoothstep(.1, 1.2, cP.y)) * smoothstep(.38, .72, cFbm(cP.xz / 2.1 + vec2(cP.y * .7)));
 cAlb = mix(cAlb, cAlb * vec3(.5, .62, .38), clamp(cAlg, 0., 1.) * .85);
 cAlb *= mix(1., .56, cWet);
-cRough = mix(cRough, .14, cWet * .85);
+cRough = mix(cRough, .43, cWet * .65);
+cRough = mix(cRough, max(cRough, .66), smoothstep(1.2, 10., cPx) * .8);
 cMetal *= 1. - cWet;
 // far away the relief is below a pixel: ease it off (with the filter below: no sparkle on distant joints and glaze)
-cNs *= 1. - .45 * smoothstep(45., 190., length(vViewPosition));
+cNs *= (1. - .65 * smoothstep(2., 12., cPx)) * (1. - .35 * smoothstep(30., 155., length(vViewPosition)));
 vec3 cTn = cUnpack(cN, cNs);
 cTn.xy *= 1. - .55 * cWet;
-float cAO = mix(1., cTn.z * cTn.z * cTn.z * cTn.z, .55);
+// Strong normal-to-AO conversion blackens the baked stair nosings a second time.
+float cAO = mix(1., cTn.z * cTn.z, cBand ? .24 : .31);
 diffuseColor.rgb *= cAlb;
 `;
   // specular anti-aliasing (Kaplanyan & Hoffman 2016): the mapped normal's variance over the pixel widens the lobe
   const SPEC_AA = /* glsl */`
-{ vec3 du = dFdx(normal), dv = dFdy(normal); float k = min(2. * .25 * (dot(du, du) + dot(dv, dv)), .18);
+{ vec3 du = dFdx(normal), dv = dFdy(normal); float k = min(.6 * (dot(du, du) + dot(dv, dv)), .24);
   roughnessFactor = sqrt(clamp(roughnessFactor * roughnessFactor + k, 0., 1.)); }
 `;
   const ARCH_FRAG_NORMAL = /* glsl */`
@@ -281,18 +295,29 @@ void rockTri(vec3 p, vec3 dpx, vec3 dpy, vec3 n, vec3 bw, float L, out vec4 A, o
 vec3 rockWeights(vec3 n) { vec3 w = pow(abs(n), vec3(4.)); return w / (w.x + w.y + w.z); }
 // a layer's mean colour and roughness (its last mip)
 vec4 rockMean(float L) { return textureLod(tRockA, vec3(.5, .5, L), 12.); }
-// the stage's rock at p (metres) with geometric normal n, by the pixel's footprint: near, the layer at its own scale
-// mixed with itself 2.6 × larger; farther, the larger scale alone; far, the layers' mean colours (no tile can show).
-// dpx, dpy: the screen derivatives of p, taken by the caller outside any branch
+// Match the bounded anisotropy of the array sampler. A narrow grazing pixel can have a
+// huge major axis without losing all detail across its short axis. Using just max(dx,dy)
+// caused long solid-brown polygons on the phone tier even when the wall was nearby.
+float rockDetailFootprint(vec3 dx, vec3 dy) {
+  float a = dot(dx, dx), b = dot(dy, dy), c = dot(dx, dy);
+  float disc = sqrt((a - b) * (a - b) + 4. * c * c);
+  float major = sqrt(max(0., .5 * (a + b + disc)));
+  float minor = sqrt(max(0., .5 * (a + b - disc)));
+  return max(minor, major * .25);
+}
+// Gradient sampling handles the moire; retain the coarse world-space rock until the
+// bounded footprint makes even its larger scale genuinely sub-pixel.
 void rockAt(vec3 p, vec3 dpx, vec3 dpy, vec3 n, float wet, float decorate, out vec4 A, out vec3 N) {
   vec3 q = p + (vec3(cNoise(p.zy / 19.), cNoise(p.xz / 23. + 4.), cNoise(p.xy / 21. + 9.)) - .5) * 7.;   // warped: no grid
   vec3 bw = rockWeights(n);
-  float fp = max(length(dpx), length(dpy)), fFine = smoothstep(.05, .2, fp), fMacro = smoothstep(.22, .75, fp);
+  float fp = rockDetailFootprint(dpx, dpy), fFine = smoothstep(.075, .40, fp), fMacro = smoothstep(.52, 2.15, fp);
   vec3 uvp = q / ROCK_TILE, uvm = uvp * .385 + vec3(11.3, 5.7, 3.1);
   dpx /= ROCK_TILE; dpy /= ROCK_TILE;
   float dark = smoothstep(.5, .66, cFbm(p.xz / 27. + p.y / 19. + 3.)), Lb = dark > .5 ? 1. : 0.;
   float up = smoothstep(.74, .93, n.y);
-  float ivy = decorate * smoothstep(.56, .7, cFbm(p.xz / 13. + vec2(p.y / 9.))) * smoothstep(7., 16., p.y) * (1. - up) * (1. - wet);
+  // Read as hanging foliage in the recesses, with dry rocky shoulders between the patches.
+  float ivyNoise = cFbm(p.xz / 12. + vec2(p.y / 15.)) * .70 + cNoise(p.xy / vec2(6., 17.)) * .30;
+  float ivy = decorate * smoothstep(.43, .65, ivyNoise) * smoothstep(4., 12., p.y) * (1. - .51 * up) * (1. - .56 * wet);
   float ledge = up * (1. - wet) * mix(.22, .5, decorate);
   A = mix(rockMean(0.), rockMean(1.), dark); N = n;
   if (fMacro < .98) {
@@ -316,12 +341,16 @@ void rockAt(vec3 p, vec3 dpx, vec3 dpy, vec3 n, float wet, float decorate, out v
   if (ivy > w2) { w2 = ivy; L2 = 3.; }
   if (w2 > .02) {
     vec4 A2 = rockMean(L2); vec3 N2 = n;
-    if (fFine < .98) {
-      vec4 Af; vec3 Nf; rockTri(uvp, dpx, dpy, n, bw, L2, Af, Nf);
-      A2 = mix(Af, A2, fFine); N2 = normalize(mix(Nf, n, fFine));
+    if (fMacro < .98) {
+      vec4 Ad; vec3 Nd;
+      if (fFine < .8) rockTri(uvp, dpx, dpy, n, bw, L2, Ad, Nd);
+      else rockTri(uvm, dpx * .385, dpy * .385, n, bw, L2, Ad, Nd);
+      A2 = mix(Ad, A2, fMacro); N2 = normalize(mix(Nd, n, fMacro));
     }
     float h0 = dot(A.rgb, vec3(.3, .55, .15)), h2 = dot(A2.rgb, vec3(.3, .55, .15));
-    float t = clamp((w2 * 1.3 - .15) + (h2 - h0) * mix(.8, 0., fFine), 0., 1.);
+    float t = clamp((w2 * 1.3 - .15) + (h2 - h0) * mix(.8, 0., fFine), 0., L2 == 3. ? .42 : .76);
+    // Keep stone fissures and strata beneath the approved native moss/ivy.
+
     A = mix(A, A2, t); N = normalize(mix(N, N2, t));
   }
   A.rgb *= mix(.84, 1.12, cFbm(p.xz / 41. + p.y / 33.)) * mix(.93, 1.06, cNoise(p.xz / 9. - p.y / 7.));

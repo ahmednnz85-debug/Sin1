@@ -70,6 +70,7 @@
 # the split, Meshopt-compressed pack and the processed ground and sky in assets/abzu/m1/).
 /assets/اثاث مرسى الوصول z.glb
 /assets/flowers_under4mb.glb
+/assets/low_poly_ivy.glb
 /assets/سندانه بنفسجية.glb
 /assets/‎⁨شجرة_معمرة_معدلة_v2⁩.glb
 /assets/سماء مملكة الابزو.png
@@ -79,3 +80,11 @@
 /assets/خامه4.PNG
 /assets/خامه5.PNG
 /assets/خامه6.PNG
+
+# Unused source uploads, absent from the runtime dependency graph and traces.
+# Retained in the repository; the M1 pass does not replace palace or river assets.
+/assets/اربع اعمده مختلفة.glb
+/assets/modular_vines.glb
+/assets/reed_plants_pack 2.glb
+/assets/polyhaven-fern-02.glb
+/assets/bush__ivy_pack_lowpoly.glb
