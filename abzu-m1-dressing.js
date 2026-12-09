@@ -1,0 +1,396 @@
+/* ABZU · M1, the arrival dock — its dressing: the furniture kit, the flowers, the violet planters and the trees of the
+   uploads (tools/abzu-m1-assets.cjs splits and compresses them into assets/abzu/m1), placed over A1 (abzu-arrival.js).
+   ---------------------------------------------------------------------------------------------------------------
+   plan(A)   pure data (node tests read it): the items { id, piece, x, y, z, yaw, s, mirror, ground } and their
+             colliders (abzu-world.js format). From the arrival's sockets: a brazier on every brazier socket (the
+             plaza, the circle's rim, the pylons, the processional way), a banner on every banner socket (facing the
+             way the socket says: toward the arrival, as in the reference), the two Lamassu reliefs set in the
+             cliff's dressed faces (scaled to them, the right one mirrored: both bulls stride toward the harbour),
+             flowers in every planter, a tree in every tree bed (its foot sunk into the mound of its soil), the two
+             harbour markets (kiosk, pergola, cargo, crates, pots). Authored: the violet planters before the gate's
+             pylons and flanking the reliefs, cargo on the quay, pots by the gate's trees, flowers along the foot of
+             the cliff on the crescent walks, trees on the canyon's crest. Items with `ground` stand on the terrain:
+             their height (and whether the slope takes them) is read when built. A piece's `size` scales its items.
+   load()    the five packs (GLTFLoader + Meshopt): each piece with its near level and its far one (`<name>_LOD1`).
+   build()   one InstancedMesh per piece, level and primitive (mirrored pieces as plain meshes, their winding kept by
+             three); the soil of the beds in one mesh (a mound round each tree, mud and leaf litter of the M1 ground
+             when it is loaded); a flame over each brazier (a card turned to the camera about the vertical, its
+             flicker in the shader, additive, with a glow). update(x, y, z) sorts the instances between the levels
+             by distance (over the item's scale) and drops the far ones; abzu-world.js calls it a few times a second.
+   Classic script, no dependency: window.SinAbzuM1Dressing = { plan, load, build, moundAt, PIECES, MOUND, FILES, DIR, FLAME }. */
+(function (root) {
+  'use strict';
+  const DIR = 'assets/abzu/m1/';
+  const FILES = Object.freeze(['m1-props.glb', 'm1-flowers.glb', 'm1-pot.glb', 'm1-ancient-trees.glb', 'm1-trees.glb']);
+  // per piece: its pack, the distances (m) of its near level and of its culling (both grow with the item's scale),
+  // its shadow, its collider (half extents across x and z of the piece, its height; none for plants and small
+  // pots), whether it blocks the camera, its size in the scene (a factor on the kit's: the small props and the stalls
+  // read too small beside the hero and the architecture), and for a tree how deep its foot goes into the soil (the
+  // kit's trunks stand on a cut, Tree3's 0.31 m over its origin)
+  const P = (file, near, far, o) => Object.freeze(Object.assign({ file, near, far, shadow: false, box: null, cam: false, size: 1, sink: 0 }, o || {}));
+  const PIECES = Object.freeze({
+    // the relief block: its front (the frame and the glazed panel, the bull before it) is `relief.w` × `relief.h`
+    // over x −2.55 … 2.45 and y 0 … 4.05, its face at z = relief.front; its plinth runs ±3.12 and stands 0.57 proud
+    M1_Lamassu: P(0, 34, 260, { shadow: true, box: [3.1, 1.3, 4.19], cam: true, relief: Object.freeze({ w: 5.0, h: 4.05, front: .6, x: -.05, plinth: 1.05, plinthHalf: 3.12 }) }),
+    M1_Kiosk: P(0, 28, 200, { shadow: true, box: [2.2, 1.95, 3.18], cam: true, size: 1.15 }),
+    M1_Pergola: P(0, 28, 200, { shadow: true, box: [2.4, 1.78, 3.4], cam: true, size: 1.15 }),
+    M1_Brazier: P(0, 22, 240, { shadow: true, box: [.72, .72, 1.71] }),
+    M1_Banner: P(0, 24, 200, { shadow: true, box: [.32, .32, 3.19], size: 1.45 }),
+    M1_PotTall: P(0, 14, 90, { shadow: true, box: [.5, .27, .91], size: 1.3 }),
+    M1_PotLow: P(0, 10, 55, { size: 1.3 }), M1_PotSmall: P(0, 10, 55, { size: 1.3 }), M1_PotWide: P(0, 12, 65, { size: 1.3 }),
+    M1_Crates: P(0, 16, 100, { shadow: true, box: [.46, .47, .8], size: 1.3 }),
+    M1_Cargo: P(0, 16, 100, { shadow: true, box: [.66, .82, .96], size: 1.25 }),
+    M1_FlowerBed: P(1, 14, 80, { size: 1.3 }), M1_FlowerMid: P(1, 14, 80, { size: 1.3 }), M1_FlowerTall: P(1, 14, 80, { size: 1.3 }),
+    M1_VioletPot: P(2, 16, 120, { shadow: true, box: [.67, 1.03, .78] }),
+    M1_AncientTree1: P(3, 55, 800, { shadow: true, sink: .55 }), M1_AncientTree2: P(3, 55, 800, { shadow: true, sink: .55 }),
+    M1_Tree1: P(4, 42, 700, { shadow: true, sink: .3 }), M1_Tree2: P(4, 42, 700, { shadow: true, sink: .3 }), M1_Tree3: P(4, 42, 700, { shadow: true, sink: .62 })
+  });
+  // the soil of a bed rises into a mound round its tree (height over `soil`, at a point of the bed's own frame):
+  // 0 at the walls, `peak` at the middle; a planter's soil stays flat
+  const MOUND = Object.freeze({ square: .26, round: .5 });
+  function moundAt(bed, lx, lz) {
+    if (bed.kind !== 'treebed') return 0;
+    const R = bed.inner, x = bed.round ? Math.hypot(lx, lz) / R : Math.pow(Math.pow(Math.abs(lx), 4) + Math.pow(Math.abs(lz), 4), .25) / R;
+    if (x >= 1) return 0;
+    return (bed.round ? MOUND.round : MOUND.square) * (1 - x * x) * (1 - x * x);
+  }
+  // the brazier's bowl (its sculpted flame rises from it) and the flame card set over it, in the piece's metres
+  const FLAME = Object.freeze({ y: 1.18, w: .95, h: 1.25 });
+  const hash = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
+
+  // ============================================================================ the plan (data)
+  function plan(A) {
+    const { W, YAW, LV, HB, VC, CIR } = A, items = [], colliders = [], DEG = Math.PI / 180;
+    const put = (id, piece, x, y, z, yaw, o) => {
+      if (!PIECES[piece]) throw new Error('[M1 dressing] unknown piece ' + piece);
+      const it = Object.assign({ id, piece, x: +x.toFixed(3), y: +y.toFixed(3), z: +z.toFixed(3), yaw: +yaw.toFixed(5), s: 1, mirror: false, ground: false }, o || {});
+      it.s = +(it.s * PIECES[piece].size).toFixed(4);
+      items.push(it); return it;
+    };
+    const at = (id, piece, u, v, y, lam, o) => { const [x, z] = W(u, v); return put(id, piece, x, y, z, YAW(lam), o); };
+    // a point in a socket's own frame (f forward along its yaw, l to its side, as abzu-arrival.js obox)
+    const inFrame = (s, f, l) => [s.x + Math.sin(s.yaw) * f + Math.cos(s.yaw) * l, s.z + Math.cos(s.yaw) * f - Math.sin(s.yaw) * l];
+    const sockets = A.PLAN.sockets;
+    const toAxis = (u) => u === 0 ? 0 : (u < 0 ? Math.PI / 2 : -Math.PI / 2);
+    for (const s of sockets) {
+      if (s.kind === 'brazier') {
+        const onPylon = !s.plinth && s.y > LV.harbour - .1 || /gate-brazier|rear-brazier/.test(s.id);
+        put(s.id, 'M1_Brazier', s.x, s.y, s.z, YAW(toAxis(s.u)), { s: onPylon ? .9 : 1, flame: true });
+      } else if (s.kind === 'banner') {
+        put(s.id, 'M1_Banner', s.x, s.y, s.z, YAW(s.face ?? Math.PI));
+      } else if (s.kind === 'planter') {
+        // three clumps on the soil, the tall one at the back; the layout turned a quarter per planter
+        const k = Math.floor(hash(s.x, s.z) * 4), r = s.inner, turn = k * Math.PI / 2;
+        const spots = [['M1_FlowerTall', -.42, -.3, 1], ['M1_FlowerMid', .4, .36, 1.05], ['M1_FlowerBed', .44, -.42, .95]];
+        spots.forEach(([piece, f, l, sc], j) => {
+          const c = Math.cos(turn), sn = Math.sin(turn), ff = (f * c - l * sn) * r, ll = (f * sn + l * c) * r, [x, z] = inFrame(s, ff, ll);
+          put(s.id + '-flower-' + j, piece, x, s.soil, z, s.yaw + turn + j * 2.1, { s: sc });
+        });
+      } else if (s.kind === 'treebed') {
+        // the tree's foot in the mound (its sink below the mound's top), flowers on the mound's flanks
+        put(s.id + '-tree', s.tree, s.x, s.soil + moundAt(s, 0, 0) - PIECES[s.tree].sink, s.z, hash(s.z, s.x) * Math.PI * 2);
+        const big = !!s.round, spots = big ? [0, 1, 2, 3, 4, 5].map(k => [Math.cos(k * 1.047 + .4) * s.inner * .8, Math.sin(k * 1.047 + .4) * s.inner * .8])
+          : [[1, 1], [-1, -1]].map(([f, l]) => [f * s.inner * .7, l * s.inner * .7]);
+        spots.forEach(([f, l], j) => {
+          const [x, z] = inFrame(s, f, l);
+          put(s.id + '-flower-' + j, j % 3 === 2 ? 'M1_FlowerMid' : 'M1_FlowerBed', x, s.soil + moundAt(s, f, l) - .03, z, s.yaw + j * 1.7, { s: big ? 1.05 : .8 });
+        });
+      } else if (s.kind === 'relief') {
+        // the Lamassu block set in the cliff's dressed face: scaled to the face's front, its frame 0.1 m proud of the
+        // rock; the right one mirrored, so both bulls stride toward the harbour
+        const R = PIECES.M1_Lamassu.relief, k = s.width / R.w, back = R.front * k - .1, fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
+        const mirror = s.u > 0, ox = R.x * k * (mirror ? -1 : 1);     // the front's centre onto the socket
+        put(s.id, 'M1_Lamassu', s.x - fx * back - fz * ox, s.y, s.z - fz * back + fx * ox, s.yaw, { s: +k.toFixed(4), mirror, relief: true });
+      } else if (s.kind === 'market') {
+        // the stall faces the processional way: the kiosk north, the pergola south, the cargo behind the kiosk
+        // (clear of the ancient tree's round bed beyond u 35)
+        const sg = Math.sign(s.u), face = toAxis(s.u), v0 = s.v, u = du => sg * du, side = s.id.slice(-1);
+        at('A1-kiosk-' + side, 'M1_Kiosk', u(27), v0 + 5.2, s.y, face);
+        at('A1-pergola-' + side, 'M1_Pergola', u(27), v0 - 4.6, s.y, face);
+        at('A1-cargo-' + side, 'M1_Cargo', u(31.6), v0 + 6.3, s.y, face + .4 * sg);
+        at('A1-crates-' + side + '0', 'M1_Crates', u(31.4), v0 + 3.5, s.y, face - .3 * sg);
+        at('A1-crates-' + side + '1', 'M1_Crates', u(32.6), v0 + 4.6, s.y, face + .9 * sg, { s: .85 });
+        at('A1-pot-' + side + '0', 'M1_PotTall', u(30.6), v0 + 8.5, s.y, face + 1.2);
+        at('A1-pot-' + side + '1', 'M1_PotSmall', u(31.9), v0 + 8.8, s.y, face);
+        at('A1-pot-' + side + '2', 'M1_PotLow', u(24.0), v0 + 1.8, s.y, face);
+        at('A1-pot-' + side + '3', 'M1_PotTall', u(31.0), v0 - 1.8, s.y, face - .8, { s: .9 });
+        // potted flowers at the pergola's front corners
+        for (const [j, dv] of [[0, -7.4], [1, -1.8]]) {
+          at('A1-pergola-pot-' + side + j, 'M1_PotWide', u(23.9), v0 + dv, s.y, face + j);
+          at('A1-pergola-flower-' + side + j, 'M1_FlowerMid', u(23.9), v0 + dv, s.y + .46 * PIECES.M1_PotWide.size, face + j * 2, { s: .45 });
+        }
+      }
+    }
+    // the gate: the violet planters before the pylons (the Lamassu reliefs are in the cliffs: the relief sockets)
+    for (const sg of [-1, 1]) {
+      const side = sg < 0 ? 'L' : 'R';
+      at('A1-violet-' + side, 'M1_VioletPot', sg * 10.6, 5.6, LV.gate, Math.PI / 2);
+      // pots by the trees behind the gate
+      at('A1-gate-pot-' + side + '0', 'M1_PotTall', sg * 9.3, -14.6, LV.gate, sg * .6);
+      at('A1-gate-pot-' + side + '1', 'M1_PotSmall', sg * 10.1, -13.4, LV.gate, 0);
+      // the quay: crates and cargo against its back wall, clear of the bollards, the pier and the stairs' feet
+      at('A1-quay-cargo-' + side, sg < 0 ? 'M1_Crates' : 'M1_Cargo', sg * 6.0, HB.v1 + 1.9, LV.quay, sg * .3);
+      at('A1-quay-pot-' + side, sg < 0 ? 'M1_PotTall' : 'M1_PotSmall', sg * 7.6, HB.v1 + 1.7, LV.quay, 1.1, { s: .9 });
+      // flowers along the harbour terrace's south parapet, between the pylons and the pergolas
+      for (const [j, du] of [16, 18.6, 21.2].entries()) at('A1-harbour-flower-' + side + j, j === 1 ? 'M1_FlowerMid' : 'M1_FlowerBed', sg * du, HB.v0 + 2.4, LV.harbour, j * 1.3);
+      // flowers at the foot of the cliff along the crescent walk (+13.5), clear of the relief's plinth; flanking the
+      // relief: a violet planter (its length along the walk) and flowers at each end of its plinth
+      const rel = sockets.find(q => q.kind === 'relief' && Math.sign(q.u) === sg), rho = CIR.walk - .55;
+      const relPhi = rel ? Math.atan2(rel.v - VC, Math.abs(rel.u)) : null, relHalf = rel ? (rel.width / PIECES.M1_Lamassu.relief.w * PIECES.M1_Lamassu.relief.plinthHalf + .4) / rho : 0;
+      const onWalk = (phi, r = rho) => [sg * r * Math.cos(phi), VC + r * Math.sin(phi)];
+      for (const [j, a] of [-44, -32, -20, -8, 6, 18, 28].entries()) {
+        if (rel && Math.abs(a * DEG - relPhi) < relHalf + .03) continue;
+        const [u, v] = onWalk(a * DEG);
+        at('A1-walk-flower-' + side + j, ['M1_FlowerBed', 'M1_FlowerMid', 'M1_FlowerTall'][j % 3], u, v, LV.tier, Math.atan2(u, v - VC) + j, { s: .9 + (j % 2) * .2 });
+      }
+      if (rel) for (const e of [-1, 1]) {
+        const phi = relPhi + e * (relHalf + 1.25 / rho), [u, v] = onWalk(phi, CIR.walk - .72), lam = Math.atan2(-sg * Math.sin(phi), Math.cos(phi));
+        at('A1-relief-violet-' + side + (e < 0 ? 0 : 1), 'M1_VioletPot', u, v, LV.tier, lam);
+        const [fu, fv] = onWalk(phi + e * 1.7 / rho, rho);
+        at('A1-relief-flower-' + side + (e < 0 ? 0 : 1), 'M1_FlowerTall', fu, fv, LV.tier, phi * 7, { s: 1.1 });
+      }
+    }
+    // the canyon's crest: trees a few metres back from the edge (on the terrain: placed when built)
+    const L = A.LINE;
+    [.16, .3, .43, .57, .7, .84].forEach((f, k) => {
+      const q = L[Math.round(f * (L.length - 1))];
+      put('A1-crest-tree-' + k, ['M1_Tree1', 'M1_Tree2', 'M1_Tree3'][k % 3], q.x + q.nx * 6, q.top, q.z + q.nz * 6, hash(q.x, q.z) * 6.283, { ground: true, s: .95 + (k % 3) * .1, top: q.top });
+    });
+    // colliders: every item with a box (abzu-world.js oriented boxes); the planters' and tree beds' are the arrival's
+    for (const it of items) {
+      const p = PIECES[it.piece];
+      if (!p) throw new Error('[M1 dressing] unknown piece ' + it.piece);
+      if (!p.box || it.ground) continue;
+      const [hx, hz, h] = p.box;
+      colliders.push({ cx: it.x, cz: it.z, hx: hx * it.s, hz: hz * it.s, yaw: it.yaw, c: Math.cos(it.yaw), s: Math.sin(it.yaw), y0: it.y, y1: it.y + h * it.s, tag: 'M1 ' + it.piece.slice(3).toLowerCase(), cam: p.cam, ceiling: false });
+    }
+    return { items, colliders };
+  }
+
+  // ============================================================================ loading
+  async function load(T, asset, decoder) {
+    const url = p => (asset ? asset(p) : encodeURI(p));
+    const loader = new T.GLTFLoader();
+    if (decoder) loader.setMeshoptDecoder(await decoder());
+    const packs = await Promise.all(FILES.map(f => loader.loadAsync(url(DIR + f))));
+    const lib = new Map();
+    packs.forEach(g => {
+      for (const node of g.scene.children) {
+        const meshes = [];
+        node.updateMatrixWorld(true);
+        node.traverse(o => { if (o.isMesh) meshes.push(o); });
+        if (!meshes.length) continue;
+        const name = node.name.replace(/_LOD1$/, ''), lod = /_LOD1$/.test(node.name) ? 1 : 0;
+        if (!lib.has(name)) lib.set(name, [[], []]);
+        lib.get(name)[lod] = meshes.map(m => ({ geometry: m.geometry, material: m.material }));
+      }
+    });
+    return lib;
+  }
+
+  // ============================================================================ building
+  const FLAME_VERT = /* glsl */`
+uniform float uTime;
+varying vec2 vUv;
+varying float vPhase, vFade;
+void main() {
+  vUv = uv;
+  vec4 c = modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.);
+  float sc = length(instanceMatrix[0].xyz);
+  vPhase = fract(sin(dot(c.xz, vec2(12.9898, 78.233))) * 43758.5453);
+  // turned to the camera about the vertical; it sways a little
+  vec3 toCam = cameraPosition - c.xyz; toCam.y = 0.; toCam = normalize(toCam + vec3(1e-4, 0., 0.));
+  vec3 side = normalize(cross(vec3(0., 1., 0.), toCam));
+  float sway = sin(uTime * 2.3 + vPhase * 6.283) * .06 * uv.y * uv.y;
+  vec3 p = c.xyz + side * ((position.x + sway) * sc) + vec3(0., position.y * sc, 0.);
+  vFade = 1. - smoothstep(140., 260., distance(cameraPosition, c.xyz));
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
+}`;
+  const FLAME_FRAG = /* glsl */`
+uniform float uTime;
+varying vec2 vUv;
+varying float vPhase, vFade;
+float fh(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float fn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(fh(i), fh(i + vec2(1., 0.)), f.x), mix(fh(i + vec2(0., 1.)), fh(i + vec2(1., 1.)), f.x), f.y); }
+void main() {
+  float t = uTime * 1.6 + vPhase * 10.;
+  vec2 q = vec2((vUv.x - .5) * 2., vUv.y);
+  // the tongue: narrowing upward, torn by noise rising through it
+  float n = fn(vec2(q.x * 2.2, q.y * 3. - t * 2.2)) * .6 + fn(vec2(q.x * 5., q.y * 6. - t * 3.7)) * .4;
+  float width = (1. - q.y) * (.55 + .25 * n) * smoothstep(0., .18, q.y);
+  float body = smoothstep(width, width * .35, abs(q.x + (n - .5) * .3 * q.y)) * smoothstep(1., .45, q.y + (n - .5) * .35);
+  float core = smoothstep(.5, 0., abs(q.x) + q.y * .9);
+  vec3 col = mix(vec3(1., .32, .06), vec3(1., .72, .26), smoothstep(.15, .7, body)) + vec3(1., .9, .6) * core * .6;
+  float flick = .85 + .15 * sin(uTime * 13. + vPhase * 40.) * sin(uTime * 7.3 + vPhase * 11.);
+  float a = body * flick * vFade;
+  if (a < .003) discard;
+  gl_FragColor = vec4(col * a * 1.25, 1.);
+}`;
+  const GLOW_FRAG = /* glsl */`
+uniform float uTime;
+varying vec2 vUv;
+varying float vPhase, vFade;
+void main() {
+  float d = length((vUv - vec2(.5, .42)) * vec2(1., 1.25)) * 2.;
+  float flick = .82 + .18 * sin(uTime * 9.1 + vPhase * 31.) * sin(uTime * 4.7 + vPhase * 7.);
+  float a = pow(max(1. - d, 0.), 2.2) * .32 * flick * vFade;
+  if (a < .002) discard;
+  gl_FragColor = vec4(vec3(1., .55, .2) * a, 1.);
+}`;
+  // the soil in a planter: Lambert, the ground's mud (texture array, world xz) when the M1 ground is loaded
+  // the soil of the beds: Lambert, the ground's mud (texture array, world xz) strewn with its leaf litter in patches
+  // when the M1 ground is loaded (abzu-arrival-cladding.js GROUND_ORDER: 0 leaves, 4 mud)
+  function soilMaterial(T, ground) {
+    const m = new T.MeshLambertMaterial({ color: ground ? 0xffffff : 0x4b3b2b, name: 'M1_PlanterSoil' });
+    if (!ground) return m;
+    const uni = { tSoil: { value: ground.alb } };
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, uni);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSoil;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSoil = (modelMatrix * vec4(transformed, 1.)).xz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+uniform sampler2DArray tSoil;
+varying vec2 vSoil;
+float soilHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float soilNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(soilHash(i), soilHash(i + vec2(1., 0.)), f.x), mix(soilHash(i + vec2(0., 1.)), soilHash(i + vec2(1., 1.)), f.x), f.y); }`)
+        .replace('#include <map_fragment>', `vec3 soilMud = texture(tSoil, vec3(vSoil / 2.2, 4.)).rgb, soilLeaf = texture(tSoil, vec3(vSoil / 2.6 + .37, 0.)).rgb;
+float soilMix = smoothstep(.42, .68, soilNoise(vSoil * .9) * .65 + soilNoise(vSoil * 2.3) * .35);
+diffuseColor.rgb *= mix(soilMud, soilLeaf, soilMix * .85) * 1.15;`);
+    };
+    m.customProgramCacheKey = () => 'm1-soil';
+    m.uniforms = uni;
+    return m;
+  }
+
+  function build(T, lib, items, opts = {}) {
+    const group = new T.Group(); group.name = 'ABZU_M1_Dressing';
+    const owned = { geometries: new Set(), materials: new Set() };
+    const surface = opts.surface || null, mobile = !!opts.mobile;
+    const stats = { items: 0, skipped: [], instanced: 0, plain: 0, visible: 0, triangles: 0 };
+    const o = new T.Object3D();
+    const matrixOf = it => { o.position.set(it.x, it.y, it.z); o.rotation.set(0, it.yaw, 0); o.scale.set(it.mirror ? -it.s : it.s, it.s, it.s); o.updateMatrix(); return o.matrix.clone(); };
+    // the terrain's items: on the surface, if it is there and level enough
+    const placed = [];
+    for (const it of items) {
+      if (!lib.has(it.piece)) { stats.skipped.push(it.id + ': no piece'); continue; }
+      if (it.ground) {
+        if (!surface) { stats.skipped.push(it.id + ': no terrain'); continue; }
+        const y = surface(it.x, it.z), d = 1.6;
+        const ys = [surface(it.x + d, it.z), surface(it.x - d, it.z), surface(it.x, it.z + d), surface(it.x, it.z - d)];
+        if (!Number.isFinite(y) || ys.some(v => !Number.isFinite(v) || Math.abs(v - y) > 1.4) || y < it.top - 9) { stats.skipped.push(it.id + ': slope'); continue; }
+        placed.push(Object.assign({}, it, { y: y - .1 - PIECES[it.piece].sink * it.s }));
+      } else placed.push(it);
+    }
+    stats.items = placed.length;
+    // leaves: alpha to coverage (smooth cut-out edges under MSAA), shadows from the cut-out
+    for (const levels of lib.values()) for (const level of levels) for (const p of level) {
+      const m = p.material;
+      if (m.alphaTest > 0) { m.alphaToCoverage = true; m.side = T.DoubleSide; }
+      owned.materials.add(m); owned.geometries.add(p.geometry);
+    }
+    // per piece: instanced levels (mirrored items as plain meshes, always their near level)
+    const batches = [];
+    const byPiece = new Map();
+    for (const it of placed) { if (!byPiece.has(it.piece)) byPiece.set(it.piece, []); byPiece.get(it.piece).push(it); }
+    for (const [piece, list] of byPiece) {
+      const spec = PIECES[piece], [near, far] = lib.get(piece), plain = list.filter(it => it.mirror), inst = list.filter(it => !it.mirror);
+      for (const it of plain) for (const p of near) {
+        const m = new T.Mesh(p.geometry, p.material); m.matrixAutoUpdate = false; m.matrix.copy(matrixOf(it)); m.name = 'M1_' + it.id;
+        m.castShadow = spec.shadow; m.receiveShadow = true; group.add(m); stats.plain++;
+      }
+      if (!inst.length) continue;
+      const mats = inst.map(matrixOf), pos = inst.map(it => [it.x, it.y, it.z]), reach = inst.map(it => Math.max(1, it.s));
+      const levels = [near, far.length ? far : near].map((parts, lv) => parts.map(p => {
+        const m = new T.InstancedMesh(p.geometry, p.material, inst.length);
+        m.count = 0; m.name = 'M1_' + piece.slice(3) + (lv ? '_far' : ''); m.castShadow = spec.shadow && (lv === 0 || !mobile); m.receiveShadow = true;
+        group.add(m); stats.instanced++;
+        return m;
+      }));
+      const tris = levels.map(parts => parts.reduce((k, m) => k + (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3, 0));
+      batches.push({ piece, spec, mats, pos, reach, levels, tris, sig: '' });
+    }
+    // soil in the planters and tree beds: one mesh, each bed's surface in place (a tree bed's mound round its
+    // trunk, a little uneven; the planters' flat); a round bed's soil a disc, the others a square
+    const beds = (opts.sockets || []).filter(s => s.kind === 'planter' || s.kind === 'treebed');
+    if (beds.length) {
+      const pos = [], idx = [];
+      for (const b of beds) {
+        const c = Math.cos(b.yaw), sn = Math.sin(b.yaw), R = b.inner + .02, base = pos.length / 3, N = b.round ? 14 : (b.kind === 'treebed' ? 10 : 2), M = b.round ? 44 : N;
+        const put = (lx, lz) => {
+          const rough = b.kind === 'treebed' ? .035 * (hash(b.x + lx * 3.1, b.z + lz * 2.7) - .5) * Math.min(1, moundAt(b, lx, lz) * 8) : 0;
+          pos.push(b.x + c * lx + sn * lz, b.soil + moundAt(b, lx, lz) + rough, b.z - sn * lx + c * lz);
+        };
+        if (b.round) {
+          put(0, 0);
+          for (let i = 1; i <= N; i++) for (let j = 0; j < M; j++) { const r = R * i / N, a = j / M * Math.PI * 2; put(Math.cos(a) * r, Math.sin(a) * r); }
+          for (let j = 0; j < M; j++) idx.push(base, base + 1 + (j + 1) % M, base + 1 + j);
+          for (let i = 1; i < N; i++) for (let j = 0; j < M; j++) {
+            const a = base + 1 + (i - 1) * M + j, b2 = base + 1 + (i - 1) * M + (j + 1) % M, d = a + M, e = b2 + M;
+            idx.push(a, b2, e, a, e, d);
+          }
+        } else {
+          for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) put(-R + 2 * R * j / N, -R + 2 * R * i / N);
+          for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const a = base + i * (N + 1) + j; idx.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); }
+        }
+      }
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();   // wound to face up
+      g.computeBoundingSphere(); owned.geometries.add(g);
+      const mat = soilMaterial(T, opts.ground || null); owned.materials.add(mat);
+      const soil = new T.Mesh(g, mat); soil.name = 'M1_BedSoil'; soil.receiveShadow = true; group.add(soil);
+    }
+    // the braziers' flames and glows
+    const time = opts.time || { value: 0 };
+    const fires = placed.filter(it => it.flame);
+    let flames = null, glows = null;
+    if (fires.length) {
+      const card = (w, h, y0) => { const g = new T.PlaneGeometry(w, h); g.translate(0, h / 2 + y0, 0); owned.geometries.add(g); return g; };
+      const mk = (frag, name) => { const m = new T.ShaderMaterial({ name, uniforms: { uTime: time }, vertexShader: FLAME_VERT, fragmentShader: frag, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }); owned.materials.add(m); return m; };
+      flames = new T.InstancedMesh(card(FLAME.w, FLAME.h, FLAME.y), mk(FLAME_FRAG, 'M1_BrazierFlame'), fires.length);
+      glows = new T.InstancedMesh(card(3.2, 3.2, FLAME.y - 1.1), mk(GLOW_FRAG, 'M1_BrazierGlow'), fires.length);
+      fires.forEach((it, k) => { o.position.set(it.x, it.y, it.z); o.rotation.set(0, 0, 0); o.scale.setScalar(it.s); o.updateMatrix(); flames.setMatrixAt(k, o.matrix); glows.setMatrixAt(k, o.matrix); });
+      for (const m of [flames, glows]) { m.renderOrder = 5; m.frustumCulled = false; m.count = 0; group.add(m); }
+      flames.name = 'M1_BrazierFlames'; glows.name = 'M1_BrazierGlows';
+    }
+    const firePos = fires.map(it => [it.x, it.y, it.z]), fireMats = fires.map(it => { o.position.set(it.x, it.y, it.z); o.rotation.set(0, 0, 0); o.scale.setScalar(it.s); o.updateMatrix(); return o.matrix.clone(); });
+    let fireSig = '';
+    function update(x, y, z) {
+      let visible = 0, triangles = 0;
+      for (const b of batches) {
+        const near = [], far = [];
+        b.pos.forEach((p, k) => { const d = Math.hypot(p[0] - x, p[1] - y, p[2] - z) / b.reach[k]; if (d < b.spec.near) near.push(k); else if (d < b.spec.far) far.push(k); });
+        const sig = near.join(',') + '|' + far.join(',');
+        visible += near.length + far.length; triangles += near.length * b.tris[0] + far.length * b.tris[1];
+        if (sig === b.sig) continue;
+        b.sig = sig;
+        [near, far].forEach((list, lv) => {
+          for (const m of b.levels[lv]) {
+            list.forEach((k, n) => m.setMatrixAt(n, b.mats[k])); m.count = list.length; m.instanceMatrix.needsUpdate = true; m.visible = list.length > 0;
+            if (m.visible) m.computeBoundingSphere();      // the frustum test then covers the members drawn
+          }
+        });
+      }
+      if (flames) {
+        const lit = []; firePos.forEach((p, k) => { if (Math.hypot(p[0] - x, p[1] - y, p[2] - z) < 260) lit.push(k); });
+        const sig = lit.join(',');
+        if (sig !== fireSig) {
+          fireSig = sig;
+          for (const m of [flames, glows]) { lit.forEach((k, n) => m.setMatrixAt(n, fireMats[k])); m.count = lit.length; m.instanceMatrix.needsUpdate = true; m.visible = lit.length > 0; }
+        }
+      }
+      stats.visible = visible; stats.triangles = triangles;
+    }
+    function dispose() {
+      group.removeFromParent();
+      for (const g of owned.geometries) g.dispose();
+      for (const m of owned.materials) { for (const v of Object.values(m)) if (v && v.isTexture) v.dispose(); m.dispose(); }
+    }
+    return { group, update, dispose, stats, owned };
+  }
+
+  const api = { plan, load, build, moundAt, PIECES, MOUND, FILES, DIR, FLAME };
+  root.SinAbzuM1Dressing = api;
+  if (typeof module === 'object' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
