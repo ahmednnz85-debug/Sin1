@@ -93,8 +93,14 @@ test('the direction stick and run input select the gait; speeds come from the cl
   assert.match(src, /const V = \{ walk: motion\.walk\.speed, run: motion\.run\.speed \}/);
   // root speed follows the blend weights: run = measured run speed, walk = measured directional strides (or V.walk without them)
   // run start / stop ramp the sprint cadence; the root speed scales with the same rate (stride length kept)
-  assert.match(src, /lvz \+= loco\.w\.run \* V\.run \* loco\.runRate;/);
-  assert.match(src, /else lvz = loco\.w\.walk \* V\.walk;/);
+  assert.match(src, /const runRate = loco\.runRate \* sprintRate;/);
+  assert.match(src, /locoWeights\(dt, walkCycle, walkRate, runRate\)/);
+  assert.match(src, /loco\.ph \+= dt \/ walkCycle;/);
+  assert.match(src, /dirPulse\(\) \/ walkCycle;/);
+  assert.match(src, /k === 'run' \? runRate : walkRate/);
+  assert.match(src, /lvz \+= loco\.w\.run \* V\.run \* runRate;/);
+  assert.match(src, /else lvz = loco\.w\.walk \* V\.walk \* walkRate;/);
+  assert.match(src, /const playerPace = !ctx\.paced && !owned && !pushing && !jump && !blocking && !charging\s*&& lockYaw === null && cap >= V\.run;/);
   assert.match(src, /lvx \*= lk; lvz \*= lk;/);
   assert.doesNotMatch(src, /setEffectiveTimeScale|timeScale = [^0]/);                       // no playback-rate warping
   assert.doesNotMatch(src, /addState\(['"](jog|sprint)/);

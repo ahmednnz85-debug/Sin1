@@ -6,11 +6,67 @@
   const angle = x => Math.atan2(Math.sin(x), Math.cos(x));
   const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
   const smoothStep = x => { x = clamp(x, 0, 1); return x * x * x * (10 + x * (-15 + 6 * x)); };
+  // Build weight on the support, spring across the gap, then absorb the catch.
   function transfer(t, boarding) {
-    const cross = boarding ? smoothStep((t - .25) / .67) : smoothStep((t - .15) / .76);
-    return { cross, lift: 4 * (boarding ? .26 : .29) * cross * (1 - cross) };
+    const push = boarding ? .30 : .22, catchAt = boarding ? .74 : .68;
+    const flight = clamp((t - push) / (catchAt - push), 0, 1);
+    const cross = ease(flight);
+    const preload = smoothStep((t - (boarding ? .12 : .04)) / .10) * (1 - smoothStep((t - (push - .08)) / .08));
+    const settle = smoothStep((t - catchAt) / .066) * (1 - smoothStep((t - catchAt - .066) / .144));
+    const arc = 4 * flight * (1 - flight);
+    return { cross, lift: (boarding ? .405 : .36) * arc - .075 * preload - .105 * settle,
+      push, catchAt, flight, airborne: t > push && t < catchAt, preload, settle };
+  }
+  // The lead clears the edge early, reaches and opens for the catch. The support foot remains on
+  // the origin through push-off, folds under the pelvis later, then follows onto the new support.
+  // Each curve is phase/role based, so mirrored rails and back/side routes retain a real leg sequence.
+  function hopFoot(t, hop, lead, exiting) {
+    const start = hop.push + (lead ? -.063 : .036), end = hop.catchAt + (lead ? -.038 : .064);
+    const phase = clamp((t - start) / (end - start), 0, 1);
+    const reach = ease(Math.pow(phase, lead ? .91 : 1.05));
+    const liftPhase = Math.pow(phase, lead ? .76 : 1.59);
+    const liftBell = 4 * liftPhase * (1 - liftPhase);
+    // Give the rear shoe enough clearance soon after toe-off while keeping its main tuck late.
+    const earlyClearance = lead ? 0 : .20 * 4 * phase * (1 - phase)
+      * smoothStep(phase / .18) * (1 - smoothStep((phase - .36) / .34));
+    const lift = liftBell * liftBell * (lead ? exiting ? .435 : .48 : exiting ? .445 : .49) + earlyClearance;
+    const release = smoothStep((t - start + .08) / .08) * (1 - smoothStep(phase / .23));
+    const fold = smoothStep((phase - .14) / .31) * (1 - smoothStep((phase - .62) / .38));
+    const extend = smoothStep((phase - .27) / .40) * (1 - smoothStep((phase - .78) / .22));
+    return {
+      phase, start, end, travel: reach, lift,
+      // Positive pitch rolls onto the toe; negative pitch raises it for a heel-led landing.
+      pitch: lead ? .24 * release - .24 * extend : .50 * release + .49 * fold,
+      knee: lead ? .14 * (1 - smoothStep((phase - .46) / .44)) * smoothStep(phase / .28) : .10 * fold,
+      toePlant: (1 - smoothStep(phase / .17)) * release
+    };
   }
   const BOARD_SECONDS = 1.38, EXIT_SECONDS = 1.28, HANDLE_SECONDS = .56;
+  // A direction describes translation relative to Sîn's heading, not the side of the hull.
+  const DIR_YAW = Object.freeze({ Forward: 0, Left: Math.PI / 2, Backward: Math.PI, Right: -Math.PI / 2 });
+  function transferDirection(bodyYaw, movementYaw) {
+    const d = angle(movementYaw - bodyYaw), a = Math.abs(d);
+    return a <= Math.PI / 4 ? 'Forward' : a >= 3 * Math.PI / 4 ? 'Backward' : d > 0 ? 'Left' : 'Right';
+  }
+  function transitionClip(names, state, requested, allowAdapted = false, profiles) {
+    const base = state === 'board' ? 'BoatBoard' : 'BoatExit';
+    const direction = Object.hasOwn(DIR_YAW, requested) ? requested : 'Forward';
+    const authored = names.has(base + direction);
+    // Keep the measured step as the source motion. On a requested non-forward
+    // direction without an authored take, the transfer layer can adapt the foot
+    // contacts to the berth instead of reflecting or relabeling animation data.
+    const adapted = !authored && direction !== 'Forward' && allowAdapted;
+    const selected = authored || adapted ? direction : 'Forward';
+    const clip = authored ? base + direction : !adapted && names.has(base + 'Forward') ? base + 'Forward' : base;
+    const profile = profiles?.get(clip);
+    const oldExit = clip === 'BoatExit';
+    const start = Number.isFinite(profile?.start) ? clamp(profile.start, 0, .9) : oldExit ? .07 : 0;
+    const end = Number.isFinite(profile?.end) ? clamp(profile.end, start + .05, 1) : oldExit ? .70 : 1;
+    const lead = !adapted && (profile?.lead === 'l' || profile?.lead === 'r') ? profile.lead
+      : selected === 'Left' ? 'l' : selected === 'Right' ? 'r' : selected === 'Backward' ? 'r' : 'l';
+    return { direction: selected, name: clip, start, end, source: adapted ? 'contact-adapted' : authored ? 'authored' : 'base',
+      adapted, lead, trail: lead === 'l' ? 'r' : 'l', facingOffset: DIR_YAW[selected] };
+  }
   const SIT_SECONDS = .52, STAND_SECONDS = .52;
   // One complete stroke from the retargeted Mixamo recording: lift, catch, draw and recovery.
   const ROW_START = 1.2, ROW_END = 4.8, ROW_SECONDS = ROW_END - ROW_START, REST_TIME = 3.75;
@@ -158,7 +214,8 @@
     )]));
     const row = tracks.get('BoatRow');
     const durations = new Map(motion.animations.map(clip => [clip.name, clip.duration]));
-    const pelvis = bones.get('pelvis'), pelvisBase = v(), pelvisEntry = v(), rootBase = q();
+    const profiles = new Map(motion.animations.map(clip => [clip.name, clip.userData?.boatTransition]));
+    const pelvis = bones.get('pelvis'), pelvisBase = v(), pelvisEntry = v(), rootBase = new T.Euler();
     const idleHips = idleKeys.get('pelvis.position');
     const pelvisIdle = idleHips && v().fromArray(idleHips.evaluate(0));
     const sample = q(), oldSample = q(), restSample = q(), mirrored = q();
@@ -193,7 +250,7 @@
       if (!dirty) return;
       for (const { bone, ground } of saved) bone.quaternion.copy(ground);
       pelvis.position.copy(pelvisBase);
-      hero.quaternion.copy(rootBase);
+      hero.rotation.copy(rootBase);
       dirty = false;
     }
     function captureBoard() {
@@ -201,7 +258,9 @@
       pelvisEntry.copy(pelvis.position);
     }
     function play(name, time, weight) {
-      for (const [boneName, track] of tracks.get(name)) {
+      for (const [boneName, track] of tracks.get(name) || []) {
+        // During transfer the axe stays holstered; do not remap its socket or right digits.
+        if (/^weapon_r(?:$|[_.])/.test(boneName) || /^(?:thumb|index|middle|ring|pinky|little).*_r$/.test(boneName)) continue;
         bones.get(boneName)?.quaternion.slerp(sample.fromArray(track.evaluate(time)), weight);
       }
     }
@@ -217,14 +276,14 @@
       bone.parent.getWorldQuaternion(first).invert();
       bone.quaternion.copy(first.multiply(second));
     }
-    function chain(one, two, three, point, weight, orientation, guide) {
+    function chain(one, two, three, point, weight, orientation, guide, bendReserve = 0) {
       one.getWorldPosition(a);
       two.getWorldPosition(b);
       three.getWorldPosition(c);
       end.copy(c).lerp(point, weight);
       axis.subVectors(end, a);
       const l1 = a.distanceTo(b), l2 = b.distanceTo(c);
-      const distance = clamp(axis.length(), Math.abs(l1 - l2) + .002, l1 + l2 - .003);
+      const distance = clamp(axis.length(), Math.abs(l1 - l2) + .002, (l1 + l2) * (1 - bendReserve) - .003);
       if (axis.lengthSq() < 1e-8) return;
       axis.normalize();
       pole.copy(guide || b).sub(a);
@@ -258,6 +317,11 @@
     }
 
     const placement = v(), kneeGuide = v(), footRotation = q();
+    const ankle = v(), soleProbe = v(), bootYaw = q(), inverseBindFlat = q();
+    const hopTarget = v(), hopDirection = v(), hopFootAxis = v(), hopToeBase = v(), hopToeRaised = v();
+    const pitchRotation = q(), facingRotation = q();
+    const localFootX = v().set(1, 0, 0), localToe = v().set(0, -.112, .205);
+    const soleSamples = [[0, -.133, -.095], [.053, -.133, .072], [-.053, -.133, .072], [0, -.112, .205]];
     const palmBase = v(), finger = v(), wrist = v(), gripWidth = v(), shaftWorld = v();
     const lower = v(), upper = v(), shaft = v(), gripOffset = v(), carryRotation = q();
     const forward = v().set(0, 0, 1), up = v().set(0, 1, 0), elbowGuide = v();
@@ -344,7 +408,7 @@
         chain(arm.upper, arm.elbow, arm.hand, target, contact, handGoal, elbowGuide);
       }
     }
-    function apply({ state, time, vessel, oar, rest, restRotation, view, seated, pins, carry, hold, seat, bladeSurface }) {
+    function apply({ state, time, vessel, oar, rest, restRotation, view, seated, pins, carry, hold, seat, bladeSurface, transition, transferSurface }) {
       const boarding = state === 'board', exiting = state === 'exit';
       const exitBlend = exiting ? smoothStep((time / EXIT_SECONDS - .79) / .21) : 0;
       const entryBlend = boarding ? smoothStep(time / .30) : 1;
@@ -354,19 +418,22 @@
         ground.copy(bone.quaternion);
         bone.quaternion.copy(entry).slerp(idle || entry, entryBlend).slerp(ground, exitBlend);
       }
-      pelvisBase.copy(pelvis.position); rootBase.copy(hero.quaternion);
+      pelvisBase.copy(pelvis.position); rootBase.copy(hero.rotation);
       pelvis.position.copy(pelvisEntry).lerp(pelvisIdle || pelvisEntry, entryBlend).lerp(pelvisBase, exitBlend);
       dirty = true;
       if (boarding) {
-        play('BoatBoard', time / BOARD_SECONDS * durations.get('BoatBoard'),
-          smoothStep(time / .22) * smoothStep((BOARD_SECONDS - time) / .27));
+        const name = transition?.name || 'BoatBoard';
+        const fraction = clamp(time / BOARD_SECONDS, 0, 1);
+        play(name, lerp(transition?.start ?? 0, transition?.end ?? 1, fraction) * (durations.get(name) || 0), smoothStep(time / .22) * smoothStep((BOARD_SECONDS - time) / .27));
       } else if (exiting) {
         const fraction = clamp(time / EXIT_SECONDS, 0, 1);
-        play('BoatExit', (.07 + fraction * .63) * durations.get('BoatExit'), smoothStep(time / .21) * (1 - exitBlend));
+        const name = transition?.name || 'BoatExit';
+        const clipFraction = lerp(transition?.start ?? .07, transition?.end ?? .70, fraction);
+        play(name, clipFraction * (durations.get(name) || 0), smoothStep(time / .21) * (1 - exitBlend));
       }
 
       vessel.getWorldQuaternion(vesselRotation);
-      hero.quaternion.slerp(vesselRotation, seated);
+      if (seated > 0) hero.quaternion.slerp(vesselRotation, seated);
       if (seated > 0) {
         for (const channel of channels) {
           rowAt(channel, view.side, rowTime(view.phase, view.reverse), sample);
@@ -388,11 +455,61 @@
           chain(leg.thigh, leg.knee, leg.foot, vessel.localToWorld(target), seated, footRotation, vessel.localToWorld(kneeGuide));
         }
       }
+      const hopT = boarding ? time / BOARD_SECONDS : time / EXIT_SECONDS;
+      const hop = (boarding || exiting) && transition ? transfer(hopT, boarding) : null;
       for (const leg of sides) {
         const pin = pins?.[leg.side];
         if (!pin || pin.weight <= 0) continue;
         kneeGuide.copy(pin.point).addScaledVector(up, .52).addScaledVector(pin.heading, .38);
-        chain(leg.thigh, leg.knee, leg.foot, pin.point, pin.weight, null, kneeGuide);
+        let flat = null, footTarget = pin.point, bendReserve = 0;
+        if (hop) {
+          const lead = leg.side === transition.lead;
+          const foot = hopFoot(hopT, hop, lead, exiting);
+          const yaw = Math.atan2(pin.heading.x, pin.heading.z);
+          facingRotation.setFromAxisAngle(up, yaw);
+          hopFootAxis.set(pin.heading.z, 0, -pin.heading.x);
+          // A knee always flexes toward the front of the thigh even if Sîn moves backward.
+          // A small travel bias opens the forward-facing knee on side hops without pointing it back.
+          const travelYaw = yaw + transition.facingOffset;
+          hopDirection.set(Math.sin(travelYaw), 0, Math.cos(travelYaw));
+          const lateral = hopDirection.dot(hopFootAxis);
+          kneeGuide.addScaledVector(pin.heading, foot.knee).addScaledVector(hopFootAxis, foot.knee * (.28 * leg.sign + .42 * lateral));
+          hopTarget.copy(pin.point);
+          pitchRotation.setFromAxisAngle(localFootX, foot.pitch);
+          if (foot.toePlant > 0) {
+            // Rotate the anchored boot around its toe while it pushes against its support.
+            hopToeBase.copy(localToe).applyQuaternion(facingRotation);
+            hopToeRaised.copy(localToe).applyQuaternion(pitchRotation).applyQuaternion(facingRotation);
+            hopTarget.addScaledVector(hopToeBase.sub(hopToeRaised), foot.toePlant);
+          }
+          // Limit remaining reach only while that foot is airborne. Planted heels and the pushing
+          // toe retain the normal contact solve; no limb scale or hip teleport is introduced.
+          bendReserve = .059 * smoothStep(foot.phase / .21) * (1 - smoothStep((foot.phase - .78) / .17));
+          footTarget = hopTarget;
+          footRotation.copy(facingRotation).multiply(pitchRotation).multiply(leg.flat);
+          flat = footRotation;
+        } else if (pin.sole > 0) {
+          footRotation.setFromAxisAngle(up, Math.atan2(pin.heading.x, pin.heading.z)).multiply(leg.flat);
+          flat = leg.foot.getWorldQuaternion(oldSample).slerp(footRotation, pin.sole);
+        }
+        chain(leg.thigh, leg.knee, leg.foot, footTarget, pin.weight, flat, kneeGuide, bendReserve);
+      }
+      // Correct the authored/retargeted footwear against the two real support
+      // surfaces, after contact blending. No root or limb-length change.
+      if (transferSurface) for (const leg of sides) {
+        leg.foot.getWorldPosition(ankle);
+        leg.foot.getWorldQuaternion(bootYaw).multiply(inverseBindFlat.copy(leg.flat).invert());
+        let lift = 0;
+        for (const [x, y, z] of soleSamples) {
+          soleProbe.set(x, y, z).applyQuaternion(bootYaw).add(ankle);
+          lift = Math.max(lift, transferSurface(soleProbe.x, soleProbe.z, soleProbe.y) + .012 - soleProbe.y);
+        }
+        if (lift > .001) {
+          ankle.y += lift;
+          leg.foot.getWorldQuaternion(bootYaw);
+          leg.knee.getWorldPosition(kneeGuide);
+          chain(leg.thigh, leg.knee, leg.foot, ankle, 1, bootYaw, kneeGuide);
+        }
       }
       if (hold > 0) drawOar(vessel, oar, rest, restRotation, view, carry, hold, seat, bladeSurface);
       else {
@@ -400,10 +517,10 @@
         oar.quaternion.copy(restRotation);
       }
     }
-    return { restore, captureBoard, apply };
+    return { restore, captureBoard, apply, transition: (state, direction, adapt) => transitionClip(tracks, state, direction, adapt, profiles) };
   }
 
-  const api = { controller, poseLayer, clamp, blend, ease, smoothStep, transfer, angle, BOARD_SECONDS, EXIT_SECONDS, HANDLE_SECONDS,
+  const api = { controller, poseLayer, clamp, blend, ease, smoothStep, transfer, hopFoot, transferDirection, transitionClip, angle, BOARD_SECONDS, EXIT_SECONDS, HANDLE_SECONDS,
     SIT_SECONDS, STAND_SECONDS, BLADE_TIP, BLADE_HEEL };
   root.SinIrkallaBoat = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
