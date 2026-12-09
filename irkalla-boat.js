@@ -17,11 +17,29 @@
     return { cross, lift: (boarding ? .405 : .36) * arc - .075 * preload - .105 * settle,
       push, catchAt, flight, airborne: t > push && t < catchAt, preload, settle };
   }
+  // The lead clears the edge early, reaches and opens for the catch. The support foot remains on
+  // the origin through push-off, folds under the pelvis later, then follows onto the new support.
+  // Each curve is phase/role based, so mirrored rails and back/side routes retain a real leg sequence.
   function hopFoot(t, hop, lead, exiting) {
-    const start = hop.push + (lead ? -.021 : .019), end = hop.catchAt + (lead ? -.025 : .028);
+    const start = hop.push + (lead ? -.063 : .036), end = hop.catchAt + (lead ? -.038 : .064);
     const phase = clamp((t - start) / (end - start), 0, 1);
-    return { travel: ease(phase), lift: 4 * phase * (1 - phase) * (exiting ? .405 : .45)
-      + (lead ? .035 : .015) * Math.sin(Math.PI * phase) };
+    const reach = ease(Math.pow(phase, lead ? .91 : 1.05));
+    const liftPhase = Math.pow(phase, lead ? .76 : 1.59);
+    const liftBell = 4 * liftPhase * (1 - liftPhase);
+    // Give the rear shoe enough clearance soon after toe-off while keeping its main tuck late.
+    const earlyClearance = lead ? 0 : .20 * 4 * phase * (1 - phase)
+      * smoothStep(phase / .18) * (1 - smoothStep((phase - .36) / .34));
+    const lift = liftBell * liftBell * (lead ? exiting ? .435 : .48 : exiting ? .445 : .49) + earlyClearance;
+    const release = smoothStep((t - start + .08) / .08) * (1 - smoothStep(phase / .23));
+    const fold = smoothStep((phase - .14) / .31) * (1 - smoothStep((phase - .62) / .38));
+    const extend = smoothStep((phase - .27) / .40) * (1 - smoothStep((phase - .78) / .22));
+    return {
+      phase, start, end, travel: reach, lift,
+      // Positive pitch rolls onto the toe; negative pitch raises it for a heel-led landing.
+      pitch: lead ? .24 * release - .24 * extend : .50 * release + .49 * fold,
+      knee: lead ? .14 * (1 - smoothStep((phase - .46) / .44)) * smoothStep(phase / .28) : .10 * fold,
+      toePlant: (1 - smoothStep(phase / .17)) * release
+    };
   }
   const BOARD_SECONDS = 1.38, EXIT_SECONDS = 1.28, HANDLE_SECONDS = .56;
   // A direction describes translation relative to Sîn's heading, not the side of the hull.
@@ -258,14 +276,14 @@
       bone.parent.getWorldQuaternion(first).invert();
       bone.quaternion.copy(first.multiply(second));
     }
-    function chain(one, two, three, point, weight, orientation, guide) {
+    function chain(one, two, three, point, weight, orientation, guide, bendReserve = 0) {
       one.getWorldPosition(a);
       two.getWorldPosition(b);
       three.getWorldPosition(c);
       end.copy(c).lerp(point, weight);
       axis.subVectors(end, a);
       const l1 = a.distanceTo(b), l2 = b.distanceTo(c);
-      const distance = clamp(axis.length(), Math.abs(l1 - l2) + .002, l1 + l2 - .003);
+      const distance = clamp(axis.length(), Math.abs(l1 - l2) + .002, (l1 + l2) * (1 - bendReserve) - .003);
       if (axis.lengthSq() < 1e-8) return;
       axis.normalize();
       pole.copy(guide || b).sub(a);
@@ -300,6 +318,9 @@
 
     const placement = v(), kneeGuide = v(), footRotation = q();
     const ankle = v(), soleProbe = v(), bootYaw = q(), inverseBindFlat = q();
+    const hopTarget = v(), hopDirection = v(), hopFootAxis = v(), hopToeBase = v(), hopToeRaised = v();
+    const pitchRotation = q(), facingRotation = q();
+    const localFootX = v().set(1, 0, 0), localToe = v().set(0, -.112, .205);
     const soleSamples = [[0, -.133, -.095], [.053, -.133, .072], [-.053, -.133, .072], [0, -.112, .205]];
     const palmBase = v(), finger = v(), wrist = v(), gripWidth = v(), shaftWorld = v();
     const lower = v(), upper = v(), shaft = v(), gripOffset = v(), carryRotation = q();
@@ -434,16 +455,44 @@
           chain(leg.thigh, leg.knee, leg.foot, vessel.localToWorld(target), seated, footRotation, vessel.localToWorld(kneeGuide));
         }
       }
+      const hopT = boarding ? time / BOARD_SECONDS : time / EXIT_SECONDS;
+      const hop = (boarding || exiting) && transition ? transfer(hopT, boarding) : null;
       for (const leg of sides) {
         const pin = pins?.[leg.side];
         if (!pin || pin.weight <= 0) continue;
         kneeGuide.copy(pin.point).addScaledVector(up, .52).addScaledVector(pin.heading, .38);
-        let flat = null;
-        if (pin.sole > 0) {
+        let flat = null, footTarget = pin.point, bendReserve = 0;
+        if (hop) {
+          const lead = leg.side === transition.lead;
+          const foot = hopFoot(hopT, hop, lead, exiting);
+          const yaw = Math.atan2(pin.heading.x, pin.heading.z);
+          facingRotation.setFromAxisAngle(up, yaw);
+          hopFootAxis.set(pin.heading.z, 0, -pin.heading.x);
+          // A knee always flexes toward the front of the thigh even if Sîn moves backward.
+          // A small travel bias opens the forward-facing knee on side hops without pointing it back.
+          const travelYaw = yaw + transition.facingOffset;
+          hopDirection.set(Math.sin(travelYaw), 0, Math.cos(travelYaw));
+          const lateral = hopDirection.dot(hopFootAxis);
+          kneeGuide.addScaledVector(pin.heading, foot.knee).addScaledVector(hopFootAxis, foot.knee * (.28 * leg.sign + .42 * lateral));
+          hopTarget.copy(pin.point);
+          pitchRotation.setFromAxisAngle(localFootX, foot.pitch);
+          if (foot.toePlant > 0) {
+            // Rotate the anchored boot around its toe while it pushes against its support.
+            hopToeBase.copy(localToe).applyQuaternion(facingRotation);
+            hopToeRaised.copy(localToe).applyQuaternion(pitchRotation).applyQuaternion(facingRotation);
+            hopTarget.addScaledVector(hopToeBase.sub(hopToeRaised), foot.toePlant);
+          }
+          // Limit remaining reach only while that foot is airborne. Planted heels and the pushing
+          // toe retain the normal contact solve; no limb scale or hip teleport is introduced.
+          bendReserve = .059 * smoothStep(foot.phase / .21) * (1 - smoothStep((foot.phase - .78) / .17));
+          footTarget = hopTarget;
+          footRotation.copy(facingRotation).multiply(pitchRotation).multiply(leg.flat);
+          flat = footRotation;
+        } else if (pin.sole > 0) {
           footRotation.setFromAxisAngle(up, Math.atan2(pin.heading.x, pin.heading.z)).multiply(leg.flat);
           flat = leg.foot.getWorldQuaternion(oldSample).slerp(footRotation, pin.sole);
         }
-        chain(leg.thigh, leg.knee, leg.foot, pin.point, pin.weight, flat, kneeGuide);
+        chain(leg.thigh, leg.knee, leg.foot, footTarget, pin.weight, flat, kneeGuide, bendReserve);
       }
       // Correct the authored/retargeted footwear against the two real support
       // surfaces, after contact blending. No root or limb-length change.

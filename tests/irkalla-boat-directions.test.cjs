@@ -93,7 +93,7 @@ test('boat hop releases both soles until a staggered catch then absorbs weight',
   assert.ok(Boat.transfer(catchAt+.066,b).lift<-.095);
   for(const lead of [true,false]) {
    assert.equal(Boat.hopFoot(0,Boat.transfer(0,b),lead,!b).lift,0);
-   assert.ok(Boat.hopFoot(apex,Boat.transfer(apex,b),lead,!b).lift>.40);
+   assert.ok(Boat.hopFoot(apex,Boat.transfer(apex,b),lead,!b).lift>.18);
    assert.equal(Boat.hopFoot(1,Boat.transfer(1,b),lead,!b).travel,1);
   }
   const landing=Boat.transfer(catchAt,b);

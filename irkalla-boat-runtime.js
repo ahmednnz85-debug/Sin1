@@ -36,6 +36,11 @@
     return [m.b.cx + x, m.b.cz + z];
   }
 
+  function hullTransferPulse(age) {
+    if (age <= 0 || age >= 1.65) return 0;
+    const tail = Math.min(1, (1.65 - age) / .22);
+    return 1.98 * Math.exp(-4.9 * age) * Math.sin(10.8 * age) * tail * tail;
+  }
   function create(T, env) {
     const Boat = root.SinIrkallaBoat || (typeof module === 'object' && require('./irkalla-boat.js'));
     const BOAT = env.limits, BOAT_SCALE = env.scale, OAR_SCALE = env.oarScale, yaw0 = env.yaw0 || 0;
@@ -65,6 +70,8 @@
     let droplets, splashAge = 1, splashEnergy = 0, bladeIn = false, dragClock = 0;
     const splashTravel = new T.Vector3();
     const float = { pitch: 0, roll: 0, heave: 0, free: 0 };
+    const reaction = { age: 9, kind: null, side: 1, heave: 0, roll: 0, pitch: 0, drift: 0, rings: 0, fired: false, state: null };
+    const reactionSpray = new T.Vector3();
     const bladeAnchors = Array.from({ length: 4 }, () => new T.Vector3());
     const bladeTip = new T.Vector3(), bladeHeel = new T.Vector3(), bladeEdge = new T.Vector3();
     const bladeLocal = new T.Vector3(), waterPoint = new T.Vector3();
@@ -130,6 +137,8 @@
       resetBoatAtStart();
     }
     function resetBoatAtStart() {
+      Object.assign(reaction, { age: 9, kind: null, heave: 0, roll: 0, pitch: 0, drift: 0, rings: 0, fired: false, state: null });
+      splashAge = 1;
       const m = moorings().find(q => q.id === home());
       Object.assign(boat, berthPosition(m, 1, env.homeAlong ? env.homeAlong(m) : m.b.hz - 4.5), { yaw: m.yaw });
       boat.node.position.set(boat.x, -.10, boat.z);
@@ -281,6 +290,26 @@
     }
 
     const waterY = (x, z) => { const w = waterOf(); return w ? w.heightAt(x, z) : 0; };
+    function transferSpray(fx, fz, strength) {
+      const water = waterOf();
+      if (!water || !droplets) return;
+      // The rail beside the quay displaces water out the free side, not onto stone.
+      const side = -reaction.side;
+      reactionSpray.set(BOAT.beam * .56 * side, 0, STAND_Z).applyMatrix4(boat.node.matrix);
+      const { x, z } = reactionSpray;
+      if (moorings().some(m => inBox(m.b, x, z, .13))) return;
+      water.addRing(x, z, .88 * strength);
+      reaction.rings++;
+      const x2 = x + fx * .48, z2 = z + fz * .48;
+      if (!moorings().some(m => inBox(m.b, x2, z2, .13))) {
+        water.addRing(x2, z2, .38 * strength);
+        reaction.rings++;
+      }
+      splashAge = 0;
+      splashEnergy = .73 * strength;
+      splashTravel.set(fz * side * 1.25, 0, -fx * side * 1.25);
+      droplets.position.set(x, waterY(x, z) + .018, z);
+    }
     function ripplesAt(dt, rowing, reverse) {
       contact.load = 0;
       contact.wet = false;
@@ -374,10 +403,36 @@
       const strokeLoad = state === 'row' ? contact.load : 0;
       float.pitch += (-Math.atan2(yBow - yStern, 2 * hl) - .014 * strokeLoad * view.reverse - float.pitch) * k;
       float.roll += (Math.atan2(yRight - yLeft, 2 * hb) - .024 * strokeLoad * view.side - float.roll) * k;
-      boat.node.position.set(boat.x, -.10 + (float.heave + Math.sin(wave * 1.6) * .012) * float.free, boat.z);
-      boat.node.rotation.set((float.pitch + Math.sin(wave * 1.3) * .008) * float.free, boat.yaw,
-        (float.roll + Math.sin(wave * 1.75) * .016) * float.free - view.turn * .048, 'YXZ');
+      if (reaction.state !== state) { reaction.state = state; reaction.fired = false; }
+      const boarding = state === 'board', leaving = state === 'exit';
+      const contactHop = boarding || leaving ? Boat.transfer(time / (boarding ? Boat.BOARD_SECONDS : Boat.EXIT_SECONDS), boarding) : null;
+      // The lead's actual heel catch triggers the hull; the exit push occurs while the trailing toe is still supporting.
+      const at = contactHop ? (boarding ? Boat.hopFoot(0, contactHop, true, false).end * Boat.BOARD_SECONDS
+        : contactHop.push * Boat.EXIT_SECONDS) : Infinity;
+      const impact = !reaction.fired && time >= at;
+      if (impact) {
+        reaction.fired = true; reaction.side = railSide;
+        reaction.age = time - at; reaction.kind = boarding ? 'board-catch' : 'exit-push';
+      } else reaction.age = Math.min(9, reaction.age + dt);
+      const power = reaction.kind === 'board-catch' ? 1 : .79;
+      const pulse = hullTransferPulse(reaction.age) * power;
+      const pre = leaving ? (contactHop.preload ?? 0) : 0;
+      reaction.heave = -.155 * pulse - .025 * pre;
+      reaction.roll = -.146 * reaction.side * pulse - .025 * railSide * pre;
+      reaction.pitch = -.052 * pulse;
+      // Leave the simulation berth and wake coordinates alone; move the drawn hull
+      // and its real attachments only outward, and only if its footprint fits.
+      let drift = -.185 * reaction.side * Math.max(0, pulse) ** 2;
+      const dx = fz * drift, dz = -fx * drift;
+      if (Math.abs(drift) > 1e-5 && !clearAt(boat.x + dx, boat.z + dz, boat.yaw)) drift = 0;
+      reaction.drift = drift;
+      boat.node.position.set(boat.x + fz * drift,
+        -.10 + (float.heave + Math.sin(wave * 1.6) * .012) * float.free + reaction.heave,
+        boat.z - fx * drift);
+      boat.node.rotation.set((float.pitch + Math.sin(wave * 1.3) * .008) * float.free + reaction.pitch, boat.yaw,
+        (float.roll + Math.sin(wave * 1.75) * .016) * float.free - view.turn * .048 + reaction.roll, 'YXZ');
       boat.node.updateWorldMatrix(true, false);
+      if (impact) transferSpray(fx, fz, power);
       if (!driveBoat.active) { ripplesAt(dt, false); return; }
 
       const handleTime = state === 'pickup' ? time : state === 'stow' ? Boat.HANDLE_SECONDS - time
@@ -459,6 +514,8 @@
       build: buildBoat, reset: resetBoatAtStart, preload: preloadBoat, boardable, tick: tickBoat, interact,
       dockOffer: () => dockOffer, requestDock() { dockRequest = true; },
       motionRequested: () => !!motionRequest, motionReady: () => !!motion,
+      reaction: () => ({ ...reaction, spray: droplets?.visible ?? false, particles: droplets?.visible ? droplets.geometry.attributes.position.count : 0,
+        sprayAt: droplets?.position.toArray() }),
       mooring: () => mooring, pending: () => pendingBoard,
       transition: () => routeTransition && { ...routeTransition, rail: railSide < 0 ? 'port' : 'starboard',
         shore: shore.toArray(), stand: standWorld.toArray(), contacts: Object.fromEntries(Object.entries(pins)
@@ -479,7 +536,7 @@
     };
   }
 
-  const api = { create, toBox, rot, inBox, deckTransferAnchor, bootHullSupport };
+  const api = { create, toBox, rot, inBox, deckTransferAnchor, bootHullSupport, hullTransferPulse };
   root.SinBoatRuntime = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
