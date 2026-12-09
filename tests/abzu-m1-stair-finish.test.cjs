@@ -218,3 +218,31 @@ test('every stone route across the whole M1 structure has a FrontSide floor over
   }
   assert.ok(probed > 450000, 'sampled the entire M1 built circuit (' + probed + ' probes)');
 });
+
+test('both sea-side mouths match their recessed stone vaults and are unobstructed through the shelf', () => {
+  const double = new T.MeshBasicMaterial({ side: T.DoubleSide });
+  const structure = ['wall', 'trim', 'arch', 'paving', 'tread', 'riser', 'parapet'].map(k => new T.Mesh(part.get(k), double));
+  const mouthZ = A.HB.shelf + .35, depth = mouthZ + .02 - A.HB.v1;
+  const dir = new T.Vector3(-A.D[0], 0, -A.D[1]);
+  for (const sg of [-1, 1]) for (let l = -3.25; l <= 3.25; l += .35) {
+    const crown = 1.6 + Math.sqrt((A.HB.culvertW / 2) ** 2 - l ** 2), u = sg * A.HB.culvert + l;
+    const [x, z] = A.W(u, mouthZ);
+    for (let y = .37; y < crown - .13; y += .57) {
+      const through = new T.Raycaster(new T.Vector3(x, y, z), dir, 0, depth);
+      assert.equal(through.intersectObjects(structure).length, 0, 'vault obstructed at u=' + u + ', y=' + y);
+    }
+    const over = new T.Raycaster(new T.Vector3(x, crown + .24, z), dir, 0, .73);
+    assert.ok(over.intersectObjects(structure).length, 'missing voussoir along stone face at u=' + u);
+  }
+  const arch = part.get('arch'), pos = arch.getAttribute('position'), clad = arch.getAttribute('clad');
+  let stoneCollar = 0;
+  for (const i of new Set(arch.index.array)) {
+    const [u, v] = A.UV(pos.getX(i), pos.getZ(i));
+    if (Math.abs(v - A.HB.shelf - .12) < .001 && Math.abs(Math.abs(u) - A.HB.culvert) < 4) {
+      assert.equal(clad.getW(i), A.CLAD.STONE.masonry);
+      assert.ok(clad.getY(i) < 0, 'no blue/gold overlay on a plain stone mouth');
+      stoneCollar++;
+    }
+  }
+  assert.ok(stoneCollar >= 40, 'matched stone collar faces are built on both mouths');
+});
