@@ -88,3 +88,7 @@
 /assets/reed_plants_pack 2.glb
 /assets/polyhaven-fern-02.glb
 /assets/bush__ivy_pack_lowpoly.glb
+
+# Abzu aquarium source uploads; published resources use the split runtime packs.
+/assets/aquatic_stone_scene_compressed.glb
+/assets/3d_rock_crystal_under4mb.glb
