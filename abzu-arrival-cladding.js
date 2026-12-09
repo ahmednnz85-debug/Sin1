@@ -438,23 +438,6 @@ varying float vRockW;
 varying float vRangeExposure;
 #endif
 varying vec3 vTPos, vTNrm;
-#ifdef NATURAL_RANGE_COVER
-uniform sampler2DArray tRangeGreen;
-uniform vec2 tRangeArrival;
-#ifdef SCULPT_FOCUS
-uniform vec4 tSculptAxis;
-#endif
-vec3 mountainGreenPhoto(vec3 p, vec3 n, vec3 dx, vec3 dy) {
-  vec3 bw=rockWeights(n);
-  vec3 a=vec3(0.);
-  float w=0.;
-  const float tile=.122;
-  if (bw.x>.035) { a+=textureGrad(tRangeGreen,vec3(p.zy*tile,5.),dx.zy*tile,dy.zy*tile).rgb*bw.x;w+=bw.x; }
-  if (bw.y>.035) { a+=textureGrad(tRangeGreen,vec3(p.xz*tile,5.),dx.xz*tile,dy.xz*tile).rgb*bw.y;w+=bw.y; }
-  if (bw.z>.035) { a+=textureGrad(tRangeGreen,vec3(p.xy*tile,5.),dx.xy*tile,dy.xy*tile).rgb*bw.z;w+=bw.z; }
-  return a/max(.0001,w);
-}
-#endif
 #ifdef GROUND
 uniform sampler2DArray tGroundA, tGroundN;
 varying vec4 vGnd;
@@ -469,7 +452,7 @@ const float G_TILE[6] = float[6](2.4, 3., 2.2, 3.2, 3., 2.3);   // leaves, dirt,
   // blends the pair by their height (the brighter grain wins at the border). Then the rock, as before, over it.
   const GROUND_FRAG = /* glsl */`
 #ifdef GROUND
-if (vGnd.x + vGnd.y + vGnd.z + vGnd.w > .02) {
+if (vGnd.x + vGnd.y + vGnd.z + vGnd.w > .02 && abs(tPlane.y)>.31) {
   vec4 g = vGnd;
   vec2 P = vTPos.xz, Pr = mat2(.8, -.6, .6, .8) * P, dx = tDx.xz, dy = tDy.xz, dxr = mat2(.8, -.6, .6, .8) * dx, dyr = mat2(.8, -.6, .6, .8) * dy;
   float slope = 1. - tNW.y, mA = cFbm(P / 23.), mB = cNoise(P / 6.1 + 3.7), mC = cFbm(P / 9.3 - 11.);
@@ -494,7 +477,7 @@ if (vGnd.x + vGnd.y + vGnd.z + vGnd.w > .02) {
   float top = max(ha + 1. - t, hb + t) - .22, ba = max(ha + 1. - t - top, 0.), bb = max(hb + t - top, 0.), tb = bb / max(ba + bb, 1e-4);
   vec3 gA = mix(A0.rgb, A1.rgb, tb) * mix(.86, 1.1, mA) * mix(vec3(1.03, 1., .95), vec3(.96, 1., 1.03), cFbm(P / 41. + 2.)) * GROUND_TONE;
   vec2 gN = (mix(N0, N1, tb) * 2. - 1.) * 1.1;
-  gW = clamp(g.x + g.y + g.z + g.w, 0., 1.);
+  gW = clamp(g.x + g.y + g.z + g.w, 0., 1.) * smoothstep(.31,.76,abs(tPlane.y));
   diffuseColor.rgb = mix(diffuseColor.rgb, gA, gW);
   tNW = normalize(vec3(tNW.x + gN.x * gW, tNW.y, tNW.z + gN.y * gW));
 }
@@ -502,9 +485,18 @@ if (vGnd.x + vGnd.y + vGnd.z + vGnd.w > .02) {
 `;
   const TER_FRAG_COLOR = /* glsl */`
 vec3 tNW = normalize(vTNrm), tDx = dFdx(vTPos), tDy = dFdy(vTPos);
+vec3 tPlane = cross(tDx,tDy);
+tPlane *= inversesqrt(max(dot(tPlane,tPlane),1e-10));
+if(dot(tPlane,tNW)<0.) tPlane=-tPlane;
+// Coarse interpolated normals on the submerged/land height jump used the
+// horizontal projection for a near-vertical cliff (long vertical streaks).
+float tSteep=1.-smoothstep(.26,.73,abs(tPlane.y));
+tNW=normalize(mix(tNW,tPlane,tSteep*.90));
 float tW = 0., gW = 0.;
+float tCliff = tSteep * smoothstep(-.50,1.75,vTPos.y);
+float tRockIntent = max(vRockW,tCliff);
 ` + GROUND_FRAG + /* glsl */`
-if (vRockW > .01) {
+if (tRockIntent > .01) {
   vec4 tA; vec3 tN;
   // Mask only the existing photographed layers: the wider ranges get
   // patchy moss on their shoulders, not a uniform green material.
@@ -512,39 +504,17 @@ if (vRockW > .01) {
   float shelf = smoothstep(.41, .79, tNW.y);
   float cover = smoothstep(.34, .72, cFbm(vTPos.xz / 62. + vTPos.y / 35.));
   float damp = smoothstep(12., 28., vTPos.y) * (1. - smoothstep(72., 128., vTPos.y)) * shelf * cover;
-  rockAt(vTPos, tDx, tDy, tNW, max(damp * .57, 1. - smoothstep(.4, 3.6, vTPos.y)), .65, tA, tN);
+  rockAt(vTPos, tDx, tDy, tNW, max(damp * .20, 1. - smoothstep(.4, 3.6, vTPos.y)), .10, tA, tN);
   #else
   rockAt(vTPos, tDx, tDy, tNW, clamp(1. - smoothstep(.4, 3.6, vTPos.y), 0., 1.), 0., tA, tN);
   #endif
   float h = dot(tA.rgb, vec3(.3, .55, .15));
-  #ifdef NATURAL_RANGE_COVER
-  // The green majority is the approved vegetation photograph, covering
-  // benches and stable slopes. Bare stone survives in adverse steep faces,
-  // recently exposed fault cuts and irregular erosion channels.
-  float crown = smoothstep(.22,.64,tNW.y);
-  float crevice = cFbm(vTPos.xz/40. + vec2(vTPos.y/28.,-vTPos.y/22.));
-  float coverMask = smoothstep(.24,.58,crown*.75+crevice*.48);
-  float scarP = cFbm(vec2(vTPos.x+vTPos.y*.38,vTPos.z-vTPos.y*.27)/34.+4.3);
-  float scar = smoothstep(.49,.74,scarP)*(.38+.62*(1.-tNW.y));
-  float greenMask = smoothstep(98.,131.,distance(vTPos.xz,tRangeArrival)) * smoothstep(3.,16.,vTPos.y)
-      * coverMask * mix(.43,.96,crown) * (.86+.14*smoothstep(.29,.67,crevice))*(1.-scar*.80);
-  #ifdef SCULPT_FOCUS
-  vec2 sAxis = tSculptAxis.zw - tSculptAxis.xy;
-  vec2 sRel = vTPos.xz - tSculptAxis.xy;
-  float sD = length(sRel - sAxis * clamp(dot(sRel,sAxis)/dot(sAxis,sAxis),0.,1.));
-  greenMask *= mix(mix(.14,.58,smoothstep(.54,.88,tNW.y)),1.,smoothstep(13.,36.,sD));
-  #endif
   #ifdef RANGE_PROFILES
-  greenMask*=1.-smoothstep(.06,.67,vRangeExposure)*.88;
+  // Bedrock strata are coarse color differences, not a vegetation sheet.
+  // Actual foliage at the lake is a separately rooted 3D asset.
+  tA.rgb *= mix(vec3(1.0), vec3(.91,.91,.88), smoothstep(.04,.74,vRangeExposure)*.40);
   #endif
-  greenMask=clamp(greenMask,0.,1.);
-  if (greenMask>.015) {
-    vec3 coverPhoto=mountainGreenPhoto(vTPos,tNW,tDx,tDy);
-    tA.rgb=mix(tA.rgb,coverPhoto*vec3(.93,1.10,.83),greenMask);
-    tN=normalize(mix(tN,tNW,greenMask*.62));
-  }
-  #endif
-  tW = clamp(vRockW * 1.25 - .1 + (h - .3) * .8, 0., 1.);
+  tW = max(tCliff*.96,clamp(tRockIntent * 1.25 - .1 + (h - .3) * .8, 0., 1.));
   diffuseColor.rgb = mix(diffuseColor.rgb, tA.rgb * TERRAIN_TONE, tW);
   tNW = normalize(mix(tNW, tN, tW));
 }
@@ -632,11 +602,8 @@ if (aqSediment > 0.0) {
       const m = base.clone(); m.name = (base.name || 'Terrain') + '_A1Rock';
       const tone = opts.terrainTone || [1, 1, 1], gTone = opts.groundTone || [1, 1, 1], ground = withGround && !!kit.ground;
       const vec3 = v => 'vec3(' + v.map(glslFloat).join(', ') + ')';
-      const naturalRange = !!(kit.ground && opts.rangeOrigin);
-      const sculptFocus = naturalRange && opts.sculptFocus;
-      m.defines = Object.assign({}, m.defines, { ROCK_TILE: glslFloat(rockTile) }, ground ? { GROUND: '' } : {}, withGround ? {} : { RANGE_ROCK: '' }, naturalRange ? { NATURAL_RANGE_COVER: '' } : {}, sculptFocus ? { SCULPT_FOCUS: '' } : {}, opts.rangeProfiles ? { RANGE_PROFILES: '' } : {});
-      const uni = Object.assign({ tRockA: shared.tRockA, tRockN: shared.tRockN }, ground ? { tGroundA: { value: kit.ground.alb }, tGroundN: { value: kit.ground.nrm } } : {}, naturalRange ? { tRangeGreen: {value:kit.ground.alb}, tRangeArrival:{value:new T.Vector2(...opts.rangeOrigin)} } : {});
-      if(sculptFocus) uni.tSculptAxis = {value:new T.Vector4(...sculptFocus.top.slice(0,2),...sculptFocus.bottom.slice(0,2))};
+      m.defines = Object.assign({}, m.defines, { ROCK_TILE: glslFloat(rockTile) }, ground ? { GROUND: '' } : {}, withGround ? {} : { RANGE_ROCK: '' }, opts.rangeProfiles ? { RANGE_PROFILES: '' } : {});
+      const uni = Object.assign({ tRockA: shared.tRockA, tRockN: shared.tRockN }, ground ? { tGroundA: { value: kit.ground.alb }, tGroundN: { value: kit.ground.nrm } } : {});
       m.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, uni);
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + TER_VERT_PARS)
@@ -646,7 +613,7 @@ if (aqSediment > 0.0) {
           .replace('#include <color_fragment>', '#include <color_fragment>\n' + TER_FRAG_COLOR.replace('TERRAIN_TONE', vec3(tone)).replace('GROUND_TONE', vec3(gTone)))
           .replace('#include <normal_fragment_maps>', TER_FRAG_NORMAL);
       };
-      m.customProgramCacheKey = () => 'abzu-a1-terrain-aquatic' + (ground ? '-ground' : '') + (withGround ? '' : '-ranges') + (naturalRange ? '-forest-cover' : '') + (sculptFocus ? '-f3' : '') + (opts.rangeProfiles ? '-body' : '');
+      m.customProgramCacheKey = () => 'abzu-a1-terrain-aquatic' + (ground ? '-ground' : '') + (withGround ? '' : '-ranges') + '-projected-bedrock' + (opts.rangeProfiles ? '-body' : '');
       m.uniforms = uni;
       m.userData.ground = ground;                           // abzu-world.js gives the sectors their `gnd` classes then
       return m;

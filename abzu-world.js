@@ -49,6 +49,9 @@
   const AQUATIC = root.SinAbzuAquatic;
   const MT = root.SinAbzuMountainArt || (typeof module === 'object' && module.exports ? require('./abzu-mountain-art.js') : null);
   const RS = root.SinAbzuRangeSculpt || (typeof module === 'object' && module.exports ? require('./abzu-range-sculpt.js') : null);
+  const SR = root.SinAbzuShoreRock || (typeof module === 'object' && module.exports ? require('./abzu-shore-rock.js') : null);
+  const REEDS = root.SinAbzuShoreReeds;
+  const FOLIAGE = root.SinAbzuShoreFoliage;
   const F3_SCULPT = root.SinAbzuF3Sculpt || (typeof module === 'object' && module.exports ? require('./abzu-f3-sculpt.js') : null);
   const AQUATIC_LAYOUT = root.SinAbzuAquaticLayout || (typeof module === 'object' && module.exports ? require('./abzu-aquatic-layout.js') : null);
   const DRESS = DRESSING ? DRESSING.plan(ARRIVAL) : { items: [], colliders: [] };
@@ -915,7 +918,7 @@
     };
     let grid = null, water = null, readyState = 'idle', renderer = null, envScene = null, gate = null, sun = null, hemi = null;
     let envTarget = null, waterSkyTarget = null, skyTexture = null, disposed = false, lastFocus = [0, 0], gateGlow = null, glowT = 0, clad = null, cladMats = null;
-    let dress = null, ivy = null, aquatic = null, mountain = null, forest = null, visualRelief = null, mountainPlan = null, f3RenderField = null, rangeLand = null, dressT = 0;
+    let dress = null, ivy = null, aquatic = null, mountain = null, forest = null, visualRelief = null, mountainPlan = null, f3RenderField = null, rangeLand = null, shoreLand = null, shoreReeds = null, shoreFoliage = null, dressT = 0;
     const dressCam = new T.Vector3(), aquaticCam = new T.Vector3();
     const stats = { built: 0, dropped: 0, resident: { 0: 0, 1: 0 }, gridMs: 0, archMs: 0, boxes: PLAN.boxes.length, colliders: PLAN.colliders.length, geometryBytes: 0 };
     const toStage = (x, y, z) => [x, y, z], toLocal = (x, z) => [x, z];
@@ -996,14 +999,14 @@
         colourAt(i, j, tmp); col[v * 3] = tmp[0]; col[v * 3 + 1] = tmp[1]; col[v * 3 + 2] = tmp[2];
         if (rocky) {
           const fade = 1 - sstep(ROCK_FADE[0], ROCK_FADE[1], Math.hypot(x - A1C[0], z - A1C[1]));
-          const barrier = grid.zone[k] === ZONE.barrier && vh[k] > 4;
-          const rock = barrier ? Math.max(tmp[3], .88*sstep(5,27,vh[k]), sstep(.27,.95,Math.hypot(gx,gz))) : tmp[3];
+          const barrier = grid.zone[k] === ZONE.barrier && vh[k] > 2.5;
+          const rock = barrier ? Math.max(tmp[3], .94*sstep(4,22,vh[k]), sstep(.24,.86,Math.hypot(gx,gz))) : tmp[3];
           const f3Exposed = F3_SCULPT && cladMats?.sculpt && grid.zone[k] !== ZONE.water
             ? nearF3(x,z) * (.40+.60*sstep(.20,.64,Math.hypot(gx,gz))) * sstep(.8,4,vh[k]) : 0;
           const bare=rangeLand?.strata[k] || 0;
           if(exposure)exposure[v]=bare;
           rocky[v] = Math.max(tmp[3] * fade, barrier ? rock : 0, f3Exposed, bare);
-          if (gnd) for (let c = 0; c < 4; c++) gnd[v * 4 + c] = tmp[4 + c] * fade;
+          if (gnd) for (let c = 0; c < 4; c++) gnd[v * 4 + c] = tmp[4 + c] * fade * (barrier ? 1-.90*rock : 1);
         }
       };
       for (let b = 0; b < nb; b++) for (let a = 0; a < na; a++) put(b * na + a, i0 + a * step, j0 + b * step, 0);
@@ -1048,35 +1051,46 @@
     }
     // beyond the border: far ranges on the horizon (one coarse mesh, under the real terrain inside the kingdom)
     function buildHorizon() {
-      const RX = 1000, RZ = 1150, cell = 22, nx = Math.round(2 * RX / cell) + 1, nz = Math.round(2 * RZ / cell) + 1, pos = new Float32Array(nx * nz * 3), idx = [];
-      // Profiles are deliberately asymmetrical with a saddle between major
-      // summits; the vista joins the sampled perimeter below the visible rim.
-      const mass = [[-635,-481,330,180,186],[-465,-720,190,285,135],[-41,-729,345,157,196],
-        [319,-661,218,165,169],[573,-534,231,197,210],[667,-202,240,334,164],
-        [620,224,253,260,195],[575,564,240,222,174],[326,701,282,188,210],
-        [-89,704,354,172,166],[-469,653,240,207,170],[-581,283,199,260,148],[-659,-38,221,213,201]];
+      const RX = 1000, RZ = 1150, cell = 17, nx = Math.round(2 * RX / cell) + 1, nz = Math.round(2 * RZ / cell) + 1, pos = new Float32Array(nx * nz * 3), idx = [];
+      // Each massif has a different crest offset, strike, secondary shoulder
+      // and exposed ravine. The bases remain buried against the terrain edge.
+      // x,z,width,depth,height, strike, crest offset, branch height, flute
+      const mass = [[-635,-481,340,185,187,.42,-.23,.66,.23],[-465,-720,198,275,138,-.24,.11,.54,.29],[-41,-729,339,161,197,.37,.31,.71,.18],
+        [319,-661,218,171,172,-.45,-.11,.42,.27],[573,-534,231,195,211,.25,.23,.56,.35],[667,-202,232,326,168,.21,-.16,.82,.19],
+        [620,224,255,258,192,-.39,.29,.57,.25],[575,564,270,215,177,.22,-.29,.74,.32],[326,701,282,188,211,-.48,.16,.59,.28],
+        [-89,704,345,180,161,.26,.05,.70,.25],[-469,653,238,209,169,-.41,-.31,.50,.21],[-581,283,204,265,152,.43,.20,.76,.18],
+        [-659,-38,226,204,204,-.49,-.21,.53,.32]];
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
         const x = -RX + i * cell, z = -RZ + j * cell, e = Math.max(WORLD.minX - x, x - WORLD.maxX, WORLD.minZ - z, z - WORLD.maxZ), k = (j * nx + i) * 3;
         pos[k] = x; pos[k + 2] = z;
         let bulk=0;
-        for(const [cx,cz,w,d,h] of mass) {
-          const dx=x-cx,dz=z-cz;
-          const a=(dx+.24*dz)/w, b=(dz-.18*dx)/d;
-          const flutes=(ridged(x/67+cz*.007,z/76+cx*.009)-.62)*.23;
-          const r=(Math.abs(a)*.69+Math.abs(b)*.52+Math.hypot(a,b)*.39)+flutes;
-          const shoulder=1-sstep(.05,1.37,r), peak=clamp(1-r/.98,0,1);
-          bulk=Math.max(bulk,h*(.42*shoulder+.58*Math.pow(peak,.76)));
+        for(const [cx,cz,w,d,h,strike,offset,tail,flute] of mass) {
+          const px=x-cx,pz=z-cz;
+          const u=(px+strike*pz)/w,v=(pz-strike*.79*px)/d;
+          if(Math.abs(u)>1.7||Math.abs(v)>1.6)continue;
+          const a=u-offset-.17*v,b=v+.14*u;
+          const ridge=.66*Math.abs(a)+.47*Math.abs(b)+.43*Math.hypot(a,b);
+          const spur=.91*Math.abs(u+offset+.34)+.54*Math.abs(v-.33)+.28*Math.hypot(u+offset+.30,v-.33);
+          const shoulder=1-sstep(.12,1.40,Math.hypot(u*.89,v*.93));
+          const peak=Math.max(Math.pow(clamp(1-ridge,0,1),.64),tail*Math.pow(clamp(1-spur,0,1),.79));
+          const trough=1-sstep(.10,.58,Math.abs(a*.80+b*.47+.15*Math.sin(v*3.7)));
+          const drainage=trough*sstep(.10,.35,Math.abs(v))*(1-sstep(.67,1.28,Math.hypot(u,v)));
+          const folds=(ridged(x/49+cz*.009,z/58-cx*.014)-.59)*(17+23*flute)*shoulder;
+          bulk=Math.max(bulk,h*(.42*shoulder+.58*peak-flute*.50*drainage)+folds);
         }
         const edge = sampleGrid(grid,x,z)-8;
-        const peak = 29+bulk+27*ridged(x/126,z/119)+8*ridged(x/59+9,z/53);
-        pos[k+1]=e<0?Math.max(-40,edge+e*1.8):lerp(edge,peak,sstep(0,137,e));
+        const peak = 24+bulk+11*ridged(x/126,z/119)+4*ridged(x/40+9,z/47);
+        pos[k+1]=e<0?Math.max(-40,edge+e*1.8):lerp(edge,peak,sstep(0,142,e));
       }
       for (let j = 0; j + 1 < nz; j++) for (let i = 0; i + 1 < nx; i++) { const p = j * nx + i; idx.push(p, p + nx, p + 1, p + 1, p + nx, p + nx + 1); }
       const g = keepG(new T.BufferGeometry()); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
       if (MAT.rangeRock) {
         const count=pos.length/3, w=new Float32Array(count), c=new Float32Array(count*3);
         for(let k=0;k<count;k++){
-          w[k]=.82*sstep(0,68,pos[k*3+1]);c.set([.147,.202,.176],k*3);
+          const y=pos[k*3+1], variation=ridged(pos[k*3]/75,pos[k*3+2]/78);
+          w[k]=.64+.36*sstep(-4,62,y);
+          const slate=lerp(.098,.17,variation);
+          c.set([slate*1.06,slate*.96,slate*.93],k*3);
         }
         g.setAttribute('rockw',new T.BufferAttribute(w,1));if(rangeLand)g.setAttribute('rangeExposure',new T.BufferAttribute(new Float32Array(count),1));g.setAttribute('color',new T.BufferAttribute(c,3));
       }
@@ -1084,6 +1098,84 @@
     }
 
     // ------------------------------------------------------------------ architecture, nature, falls
+    function buildShore() {
+      if(!SR||!cladMats?.sculpt||!visualRelief)return;
+      const isWater=(x,z)=>grid.zone[nodeOf(x,z)]===ZONE.water;
+      const isDry=(x,z)=>grid.zone[nodeOf(x,z)]===ZONE.barrier && !walkable(grid,x,z);
+      const allow=(x,z)=>isDry(x,z)&&PLAN.moorings.every(m=>Math.hypot(x-m.root[0],z-m.root[1])>16)&&
+        !near(x,z).some(c=>covers(c,x,z,1.2));
+      shoreLand=SR.plan({outer:WATER.outer,sample:visualRelief.sample,isWater,isDry,shoreAllowed:allow});
+      const h=visualRelief.height, ex=rangeLand?.strata;
+      let cut=0;
+      for(const strip of shoreLand.strips){
+        const box=strip.rows.reduce((b,r)=>[Math.min(b[0],r.x),Math.max(b[1],r.x),Math.min(b[2],r.z),Math.max(b[3],r.z)],
+          [Infinity,-Infinity,Infinity,-Infinity]), pad=13;
+        for(let j=Math.max(1,Math.floor((box[2]-pad-WORLD.minZ)/WORLD.cell));j<Math.min(NZ-1,Math.ceil((box[3]+pad-WORLD.minZ)/WORLD.cell));j++){
+          const z=WORLD.minZ+j*WORLD.cell;
+          for(let i=Math.max(1,Math.floor((box[0]-pad-WORLD.minX)/WORLD.cell));i<Math.min(NX-1,Math.ceil((box[1]+pad-WORLD.minX)/WORLD.cell));i++){
+            const x=WORLD.minX+i*WORLD.cell,k=j*NX+i;
+            if(!allow(x,z))continue;
+            const d=SR.recess(strip,x,z);
+            if(d<.06)continue;
+            h[k]=Math.max(-2.35,h[k]-d);cut++;
+            if(ex)ex[k]=Math.max(ex[k],sstep(.2,5,d));
+          }
+        }
+      }
+      const meshes=SR.build(T,shoreLand,cladMats.sculpt);
+      for(const m of meshes){
+        keepG(m.geometry);groups.terrain.add(m);
+        stats.geometryBytes+=m.geometry.index.array.byteLength+
+          Object.values(m.geometry.attributes).reduce((n,a)=>n+a.array.byteLength,0);
+      }
+      stats.shoreRock={segments:shoreLand.strips.length,cut,triangles:meshes.reduce((n,m)=>n+m.geometry.index.count/3,0)};
+    }
+    function rockPlanting() {
+      const mountain=rangeLand?.data||[],patches=[...(shoreLand?.patches||[])];
+      for(const body of mountain) {
+        const spec=RS.SITES.find(q=>q[0]===body.id);
+        if(!spec)continue;
+        // Look out toward the zone's vista; vary the exact strike by source.
+        const yaw=spec[3]*Math.PI/180+Math.PI/2, nx0=Math.sin(yaw),nz0=Math.cos(yaw);
+        const [cx,cz]=body.origin,dir=(nx0*cx+nz0*cz)>0?-1:1,dx=nx0*dir,dz=nz0*dir;
+        const span=body.pos.filter((_,j)=>j%3===1);
+        const lo=Math.min(...span),hi=Math.max(...span);
+        const sample=(x,z)=>Math.max(visualRelief.sample(x,z),RS.cast(body,x,z));
+        const short=rangeLand.shrubs.find(p=>p[6]===body.id);
+        // Use the compact original fern/hosta cluster in a second, adjacent
+        // grounded pocket, not on top of an existing Pachira root.
+        if(short)for(const [hx,hz] of [[1.6,0],[-1.7,0],[0,1.8],[0,-1.7]]){
+          const x=short[0]+hx,z=short[2]+hz,y=sample(x,z);
+          if(!Number.isFinite(y)||grid.zone[nodeOf(x,z)]!==ZONE.barrier||
+              Math.abs(sample(x+.42,z)-y)>.48||Math.abs(sample(x,z+.42)-y)>.48)continue;
+          patches.push({x,z,kind:'shrub',width:1.35+(body.bound%8)*.12,
+            variant:body.id.startsWith('valley')?2:body.id.startsWith('beach')?0:1,surface:sample});
+          break;
+        }
+        if(spec[7]==='fin'||spec[7]==='razor')continue; // dry, exposed slopes
+        // Ivy attaches on the lee fracture of each suitable cap. Choose a
+        // point that actually hits solid rock and is above the ground skin.
+        for(const [a,b] of [[.56,.42],[.65,.50],[.73,.38]]){
+          const x=cx+dx*spec[5]*b,z=cz+dz*spec[5]*b,y=lerp(lo,hi,a);
+          const p=SR.regionalFace(body,x,y,z,dx,dz);
+          if(!p||p[1]<visualRelief.sample(p[0],p[2])+1.6)continue;
+          patches.push({x:p[0],y:p[1],z:p[2],yaw:Math.atan2(dx,dz),width:2.6,height:2.55,kind:'ivy',strand:true,
+            project:(x,y,z)=>SR.regionalFace(body,x,y,z,dx,dz)});
+          break;
+        }
+      }
+      // Spread the bounded mesh budget over all parts of the lake and
+      // mountains, not in polygon traversal order beginning beside M1.
+      const areas=new Map();
+      for(const p of patches){const key=Math.floor(p.x/105)+':'+Math.floor(p.z/105);
+        if(!areas.has(key))areas.set(key,[]);
+        areas.get(key).push(p);
+      }
+      const sorted=[...areas.values()].map(a=>a.sort((p,q)=>(p.kind==='ivy')-(q.kind==='ivy')));
+      const result=[];
+      for(let i=0;i<Math.max(0,...sorted.map(q=>q.length));i++)for(const q of sorted)if(q[i])result.push(q[i]);
+      return result;
+    }
     function buildF3Sculpt() {
       if (!F3_SCULPT || !cladMats?.sculpt) return false;
       const data = F3_SCULPT.shape(F3_SITE,(x,z)=>sampleGrid(grid,x,z),
@@ -1616,7 +1708,7 @@
       update(x, y, z) {
         if (readyState !== 'ready') return;
         const fx = boat.sailing ? boat.x : x, fz = boat.sailing ? boat.z : z;
-        mountain?.update(fx,fz); forest?.update(fx,fz);
+        mountain?.update(fx,fz); forest?.update(fx,fz); shoreFoliage?.update(fx,fz);
         if (Math.hypot(fx - lastFocus[0], fz - lastFocus[1]) > 4 || sectors.some(s => s.show === 1 && sectorDistance(s, fx, fz) < RADIUS)) stream(fx, fz, false);
       },
       tickGate(dt, ctx) {
@@ -1642,6 +1734,7 @@
         water?.setBoat(boat.x, boat.z, boat.yaw, boat.speed, dt, driveBoat.active);
         if (boat.docked && boat.docked !== lastDocked) { lastDocked = boat.docked; if (!opts.developer) writeSave({ mooring: boat.docked }); }
         const fx = boat.sailing ? boat.x : lx, fz = boat.sailing ? boat.z : lz;
+        shoreReeds?.update(fx,fz,dt);
         followSun(fx, sampleGrid(grid, fx, fz), fz);
         water?.render();
       },
@@ -1720,7 +1813,7 @@
           clad = kit;
           const C = ARRIVAL.CLAD, falls = ARRIVAL.PLAN.falls;
           cladMats = CLADDING.materials(T, kit, {
-            rangeOrigin:A1C, rangeProfiles:!!RS, sculptFocus:F3_SCULPT ? F3_SITE : null,
+            rangeProfiles:!!RS,
             tile: Object.keys(C.STONE).sort((a, b) => C.STONE[a] - C.STONE[b]).map(k => C.TILE[k]),
             archFalls: falls.filter(f => f.id !== 'A1 cliff fall'), rockFalls: falls.filter(f => f.id === 'A1 cliff fall')
           });
@@ -1750,6 +1843,14 @@
             return {...tree,y};
           }
           mountainPlan={rocks:stockRocks,trees:[...mountainPlan.trees.map(seat).filter(Boolean),...rangeLand.trees]};
+        }
+        buildShore();
+        if(shoreLand && mountainPlan) {
+          // Remove old standalone shelf scans from the new bank only. Their
+          // centres could stand on the original cliff that was cut away.
+          const disturbed=(x,z)=>shoreLand.strips.some(s=>SR.recess(s,x,z)>.38);
+          mountainPlan={rocks:mountainPlan.rocks.filter(p=>!disturbed(p.x,p.z)),
+            trees:mountainPlan.trees.filter(p=>!disturbed(p.x,p.z))};
         }
         water?.addSubmergedCaustics?.(MAT.terrain);
         if (MAT.terrainRock) water?.addSubmergedCaustics?.(MAT.terrainRock);
@@ -1789,6 +1890,28 @@
           return stats;
         }
         buildNature(palmParts,dressLib); await pause();
+        const mobile=/iPhone|iPad|Android/i.test(root.navigator?.userAgent||'');
+        if(renderer && REEDS){
+          try{
+            const plants=REEDS.plan({world:WORLD,water:WATER,surface:(x,z)=>sampleArray(f3RenderField||visualRelief?.height||grid.h,x,z),
+              zone:(x,z)=>grid.zone[nodeOf(x,z)],waterZone:ZONE.water,walk:(x,z)=>walkable(grid,x,z),
+              reserved:(x,z)=>grid.reserved[nodeOf(x,z)],mooring:PLAN.moorings,
+              colliders:PLAN.colliders,extra:[ARRIVAL.BASIN],routes:LAYOUT.boat_routes,routeOrigin:[OX,OZ]});
+            shoreReeds=await REEDS.mount(T,{renderer,asset,plants,mobile});
+            if(disposed){shoreReeds?.dispose();return stats;}
+            if(shoreReeds){groups.nature.add(shoreReeds.group);stats.shoreReeds=shoreReeds.stats;}
+          }catch(e){stats.shoreReedsError=String(e);console.warn('[Abzu shore reeds]',e);}
+        }
+        if(renderer && FOLIAGE && shoreLand){
+          try{
+            const planting=FOLIAGE.plan({patches:rockPlanting(),
+              surface:(x,z)=>sampleArray(f3RenderField||visualRelief.height,x,z),
+              blocked:(x,z)=>grid.zone[nodeOf(x,z)]===ZONE.water||walkable(grid,x,z)});
+            shoreFoliage=await FOLIAGE.mount(T,{asset,planting,mobile});
+            if(disposed){shoreFoliage?.dispose();return stats;}
+            if(shoreFoliage){groups.nature.add(shoreFoliage.group);stats.shoreFoliage=shoreFoliage.stats;}
+          }catch(e){stats.shoreFoliageError=String(e);console.warn('[Abzu shore foliage]',e);}
+        }
         buildFalls(); buildHorizon();
         if (dressLib) {
           const dressingItems=mountainPlan?.trees.length ? [...DRESS.items,...mountainPlan.trees] : DRESS.items;
@@ -1807,7 +1930,7 @@
         stage.spawn = [sp[0], floor, sp[2]];
         stage.spawnFacing = sp[3];
         stream(sp[0], sp[2], true);
-        mountain?.update(sp[0],sp[2]); forest?.update(sp[0],sp[2]);
+        mountain?.update(sp[0],sp[2]); forest?.update(sp[0],sp[2]); shoreReeds?.update(sp[0],sp[2]); shoreFoliage?.update(sp[0],sp[2]);
         followSun(sp[0], floor, sp[2]);
         dress?.update(sp[0], floor + 1.6, sp[2]);
         const fauna = aquaticLoad ? await aquaticLoad : null;
@@ -1847,6 +1970,7 @@
         dress?.dispose(); dress = null;
         ivy?.dispose(); ivy = null;
         aquatic?.dispose(); aquatic = null;
+        shoreFoliage?.dispose(); shoreFoliage=null; shoreReeds?.dispose(); shoreReeds=null; shoreLand=null;
         mountain?.dispose(); mountain=null; forest?.dispose(); forest=null; visualRelief=null; mountainPlan=null; f3RenderField=null; rangeLand=null;
         for (const s of sectors) { dropSector(s, 0); dropSector(s, 1); }
         if (gate) { release(gate); gate = null; }

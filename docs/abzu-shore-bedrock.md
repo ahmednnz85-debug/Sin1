@@ -1,0 +1,6 @@
+# Abzu lake bedrock and rooted shoreline dressing
+
+- The quay's longest vertical streaks came from steep faces of the inherited terrain using horizontal ground projection. The local visual shoreline recess reveals new jointed bedrock sections; steep faces retain stone mapping. Terrain collision, water levels, docking and traversal routes use the existing data.
+- Each lake sector uses a different profile and ledge rhythm. The regional ground-cover image is no longer applied to the mountains; rocky ridges remain exposed. Selective recesses, feet and ledges use low-poly shrubs and hanging foliage from the approved Bush + Ivy pack, without the white display panel. Existing Pachira and farther mountain signatures are retained. See `assets/abzu/shore-credits.txt` for asset provenance.
+- Reeds and cattails use the original GLBs in broken beds rooted to the visible shore, with render distance and instance budgets. Docks and navigable routes are excluded.
+- Local validation: 31 focused tests passed, including bedrock geometry, placement contacts, protected channels, asset delivery, regional and existing M1 regressions. Compared the same views in the actual Developer Hub quay scene before and after, including ground-level, shoreline and aerial views. Browser capture used Chromium software rendering and does not establish Safari or iPhone performance.
