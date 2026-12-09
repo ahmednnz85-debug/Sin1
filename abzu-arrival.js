@@ -1128,8 +1128,8 @@
       for (let i = 0; i < cols; i++) {
         const q = line[i], top = tops[i], v0 = V(i, rows), back = 7.2;
         for (const [d, y] of [[0, top], [3.2, top + .35 + .5 * vnoise(q.s / 5, 1)], [back, top - 1.4]]) {
-          const x = d ? q.x + q.nx * (batter(top, top) + d) : v0[0], z = d ? q.z + q.nz * (batter(top, top) + d) : v0[2];
-          lipIds.push(vtx(pt, x, y, z, [0, 1, 0], q.s, d));
+          const [x, cy, z] = d ? cliffCrestPoint(q, d) : v0;
+          lipIds.push(vtx(pt, x, d ? cy : y, z, [0, 1, 0], q.s, d));
         }
       }
       for (let i = 0; i + 1 < cols; i++) for (let k = 0; k < 2; k++) quad(pt, lipIds[i * 3 + k], lipIds[(i + 1) * 3 + k], lipIds[(i + 1) * 3 + k + 1], lipIds[i * 3 + k + 1], [0, 1, 0]);
@@ -1140,7 +1140,7 @@
     // floors (the walking surfaces) first and never move; then the larger face; then the earlier call. A face fully
     // covered by higher-ranked coplanar faces is dropped (a wall top under the paving, a duplicated reveal); one only
     // partly covered steps back along its normal, one SETBACK per rank above it, on its own vertices: never coplanar again.
-    const FLOORS = new Set(['paving', 'inlay', 'medallion', 'tread']), NATURAL = new Set(['cliff', 'relief', 'cliffTop']), SETBACK = .04;
+    const FLOORS = new Set(['paving', 'inlay', 'medallion', 'tread']), NATURAL = new Set(['cliff', 'relief', 'cliffTop']), SETBACK = .002; // millimetres, not centimetres: avoid opening cracks at shared stair edges
     function resolveCoplanar() {
       const tris = [];
       for (const [mat, p] of parts) {
@@ -1200,7 +1200,7 @@
             if (B.src === A.src || B.gone || over.has(B)) continue;
             // B wins: a floor over another face; between walls the face in front (> 5 mm: A lies inside B's solid); else by rank
             const dd = B.d - A.d;
-            if (Math.abs(dd) > .03 || (A.floor !== B.floor ? A.floor : dd > .005 && !A.floor ? false : dd < -.005 && !A.floor ? true : rank(B, A) >= 0)) continue;
+            if (Math.abs(dd) > .005 || (A.floor !== B.floor ? A.floor : dd > .005 && !A.floor ? false : dd < -.005 && !A.floor ? true : rank(B, A) >= 0)) continue;
             if (A.n[0] * B.n[0] + A.n[1] * B.n[1] + A.n[2] * B.n[2] < .998) continue;
             if (B.box[0] > A.box[2] - .002 || A.box[0] > B.box[2] - .002 || B.box[1] > A.box[3] - .002 || A.box[1] > B.box[3] - .002) continue;
             if (sep(A.P, B.P) || sep(B.P, A.P)) continue;
@@ -1219,7 +1219,7 @@
         const drop = new Set();
         for (const q of L) {
           if (q.gone) { drop.add(q.t); continue; }
-          const off = SETBACK * q.depth;
+          const off = Math.min(.006, SETBACK * q.depth);
           for (let k = 0; k < 3; k++) {
             const v = p.idx[q.t + k], o = p.pos.length / 3;
             p.pos.push(p.pos[v * 3] - q.n[0] * off, p.pos[v * 3 + 1] - q.n[1] * off, p.pos[v * 3 + 2] - q.n[2] * off);
@@ -1259,14 +1259,27 @@
     const pts = LINE.filter(q => q.side === f.side), q = pts.reduce((a, b) => Math.abs(b.v - f.v) < Math.abs(a.v - f.v) ? b : a, pts[0]);
     return Object.assign({ s: q.s, q }, f);
   });
+  // The crest's rendered lip uses these exact two cross-section segments.
+  // Keep dressing and waterfall sources tied to the same surface instead of a guessed plane.
+  function cliffCrestPoint(q, back = 0) {
+    const top = q.top - fallNotch(q.s);
+    const batter = cliffBatter(top, top), front = batter - cliffDisp(q.s, top);
+    const lipY = top + .35 + .5 * vnoise(q.s / 5, 1);
+    const d = clamp(back, 0, 7.2);
+    const o = d <= 3.2 ? lerp(front, batter + 3.2, d / 3.2) : batter + d;
+    const y = d <= 3.2 ? lerp(top, lipY, d / 3.2) : lerp(lipY, top - 1.4, (d - 3.2) / 4);
+    return [q.x + q.nx * o, y, q.z + q.nz * o];
+  }
   // a cliff fall: from the notch's floor (a short run over the crest) it leaves the edge and falls; the face's ledges
   // under it (the most protruding across its width, plus a clearance) throw it out again: a cascade down the rock
   function cliffFallPath(f) {
     const q = f.q, top = q.top - fallNotch(q.s), cols = LINE.filter(p => p.side === q.side && Math.abs(p.s - q.s) <= f.width * .55);
     const face = y => Math.min(...cols.map(p => cliffBatter(y, p.top - fallNotch(p.s)) - cliffDisp(p.s, y))) - .3;   // along n (into the rock)
     const pt = (o, y, w) => [+(q.x + q.nx * o).toFixed(3), +y.toFixed(3), +(q.z + q.nz * o).toFixed(3), +w.toFixed(3)];
-    const path = [pt(face(top) + 1.4, top + .22, f.width * .8), pt(face(top) + .5, top + .12, f.width * .84)];
-    let o = face(top) + .15, y = top + .08, vy = 0, vo = 1.7, run = 0, last = [o, y];
+    const source = (d, w) => { const p = cliffCrestPoint(q, d); return [+p[0].toFixed(3), +(p[1] + .055).toFixed(3), +p[2].toFixed(3), +w.toFixed(3)]; };
+    const path = [source(1.45, f.width * .58), source(.6, f.width * .70), source(0, f.width * .78)];
+    const lip = cliffCrestPoint(q);
+    let o = (lip[0] - q.x) * q.nx + (lip[2] - q.z) * q.nz, y = top + .055, vy = 0, vo = 1.25, run = 0, last = [o, y];
     const dt = .02, g = 9.8;
     while (y > LV.water) {
       vy += g * dt; y -= vy * dt; o -= vo * dt;
@@ -1275,7 +1288,7 @@
       run += Math.hypot(o - last[0], y - last[1]); last = [o, y];
       if (run > .45 || y <= LV.water) { path.push(pt(o, Math.max(y, LV.water), f.width * (.85 + .35 * clamp((top - y) / 30, 0, 1)))); run = 0; }
     }
-    return { path, top, crest: pt(face(top), top, 0) };
+    return { path, top, crest: [...lip, 0] };
   }
   for (const f of CLIFF_FALLS) {
     const q = f.q, { path, top, crest } = cliffFallPath(f);
@@ -1309,7 +1322,7 @@
     return M.build();
   }
 
-  const api = { THETA, G, D, R, W, UV, YAW, LV, VC, CIR, HB, PIER, STAIR, MATS, CLAD, PLAN, LINE, BOWL, BOWL_LOCAL, BASIN, BASIN_LOCAL, SEA, inPoly, carve, build, nearestLine };
+  const api = { THETA, G, D, R, W, UV, YAW, LV, VC, CIR, HB, PIER, STAIR, MATS, CLAD, PLAN, LINE, BOWL, BOWL_LOCAL, BASIN, BASIN_LOCAL, SEA, inPoly, carve, build, nearestLine, cliffCrestPoint };
   root.SinAbzuArrival = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
