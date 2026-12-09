@@ -40,7 +40,7 @@
     M1_PotLow: P(0, 10, 55, { size: 1.3 }), M1_PotSmall: P(0, 10, 55, { size: 1.3 }), M1_PotWide: P(0, 12, 65, { size: 1.3 }),
     M1_Crates: P(0, 16, 100, { shadow: true, box: [.46, .47, .8], size: 1.3 }),
     M1_Cargo: P(0, 16, 100, { shadow: true, box: [.66, .82, .96], size: 1.25 }),
-    M1_FlowerBed: P(1, 14, 80, { size: 1.3 }), M1_FlowerMid: P(1, 14, 80, { size: 1.3 }), M1_FlowerTall: P(1, 14, 80, { size: 1.3 }),
+    M1_FlowerBed: P(1, 18, 125, { size: 1.3 }), M1_FlowerMid: P(1, 18, 125, { size: 1.3 }), M1_FlowerTall: P(1, 18, 125, { size: 1.3 }),
     M1_VioletPot: P(2, 16, 120, { shadow: true, box: [.67, 1.03, .78] }),
     M1_AncientTree1: P(3, 55, 800, { shadow: true, sink: .55 }), M1_AncientTree2: P(3, 55, 800, { shadow: true, sink: .55 }),
     M1_Tree1: P(4, 42, 700, { shadow: true, sink: .3 }), M1_Tree2: P(4, 42, 700, { shadow: true, sink: .3 }), M1_Tree3: P(4, 42, 700, { shadow: true, sink: .62 })
@@ -156,6 +156,24 @@
       const q = L[Math.round(f * (L.length - 1))];
       put('A1-crest-tree-' + k, ['M1_Tree1', 'M1_Tree2', 'M1_Tree3'][k % 3], q.x + q.nx * 6, q.top, q.z + q.nz * 6, hash(q.x, q.z) * 6.283, { ground: true, s: .95 + (k % 3) * .1, top: q.top });
     });
+    // A bounded band of flowering clumps at the cliff crest, on the real lip mesh.
+    // Keep the source of each waterfall and the walkable floor clear; reuse the existing LOD batches.
+    if (A.cliffCrestPoint) {
+      for (const sg of [-1, 1]) {
+        const line = L.filter(q => q.side === sg);
+        let last = -Infinity, n = 0;
+        for (const q of line) {
+          if (q.s - last < 9 || n >= 20) continue;
+          const p = A.cliffCrestPoint(q, .7);
+          if (A.PLAN.falls.some(f => f.id === 'A1 cliff fall' && Math.hypot(p[0] - f.x, p[2] - f.z) < f.width + 3)) continue;
+          last = q.s;
+          const yaw = Math.atan2(-q.nx, -q.nz);
+          put('A1-crest-flowers-' + sg + '-' + n++, 'M1_FlowerTall', p[0], p[1] - .08, p[2], yaw, { s: 1.05, cliff: true });
+          const b = A.cliffCrestPoint(q, 1.45);
+          put('A1-crest-bed-' + sg + '-' + n, 'M1_FlowerBed', b[0], b[1] - .08, b[2], yaw + .65, { s: .85, cliff: true });
+        }
+      }
+    }
     // colliders: every item with a box (abzu-world.js oriented boxes); the planters' and tree beds' are the arrival's
     for (const it of items) {
       const p = PIECES[it.piece];
@@ -219,8 +237,8 @@ void main() {
   // the tongue: narrowing upward, torn by noise rising through it
   float n = fn(vec2(q.x * 2.2, q.y * 3. - t * 2.2)) * .6 + fn(vec2(q.x * 5., q.y * 6. - t * 3.7)) * .4;
   float width = (1. - q.y) * (.55 + .25 * n) * smoothstep(0., .18, q.y);
-  float body = smoothstep(width, width * .35, abs(q.x + (n - .5) * .3 * q.y)) * smoothstep(1., .45, q.y + (n - .5) * .35);
-  float core = smoothstep(.5, 0., abs(q.x) + q.y * .9);
+  float body = (1. - smoothstep(width * .35, max(width, width * .35 + .001), abs(q.x + (n - .5) * .3 * q.y))) * (1. - smoothstep(.45, 1., q.y + (n - .5) * .35));
+  float core = (1. - smoothstep(0., .5, abs(q.x) + q.y * .9));
   vec3 col = mix(vec3(1., .32, .06), vec3(1., .72, .26), smoothstep(.15, .7, body)) + vec3(1., .9, .6) * core * .6;
   float flick = .85 + .15 * sin(uTime * 13. + vPhase * 40.) * sin(uTime * 7.3 + vPhase * 11.);
   float a = body * flick * vFade;
