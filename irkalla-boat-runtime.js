@@ -18,6 +18,24 @@
   const rot = (yaw, u, v) => [u * Math.cos(yaw) + v * Math.sin(yaw), -u * Math.sin(yaw) + v * Math.cos(yaw)];
   function inBox(b, x, z, pad = 0) { const [u, v] = toBox(b, x, z); return Math.abs(u) <= b.hx + pad && Math.abs(v) <= b.hz + pad; }
 
+  // Hull from BoatHull's scaled geometry at the transfer lane: floor .55m;
+  // the fitted gunwale is no higher than .94m and tapers into the sides.
+  function bootHullSupport(x, z, beam, standZ, railSide, step) {
+    if (Math.abs(z - standZ) > .92) return 0;
+    const u = x * railSide / (beam * .5);
+    const rail = step((u - .44) / .20) * (1 - step((u - .99) / .16));
+    const floor = 1 - step((Math.abs(u) - .91) / .18);
+    return .55 * floor + .39 * rail;
+  }
+
+  function deckTransferAnchor(m, boatX, boatZ, boatYaw, standZ) {
+    // Follow the standing point against the walkable rail even with a reversed bow.
+    const [u, v] = toBox(m.b, boatX + Math.sin(boatYaw) * standZ, boatZ + Math.cos(boatYaw) * standZ);
+    const clear = Math.max(0, m.b.hz - 1.5), inset = Math.max(0, m.b.hx - .35);
+    const [x, z] = rot(m.yaw, (u < 0 ? -1 : 1) * inset, clamp(v, -clear, clear));
+    return [m.b.cx + x, m.b.cz + z];
+  }
+
   function create(T, env) {
     const Boat = root.SinIrkallaBoat || (typeof module === 'object' && require('./irkalla-boat.js'));
     const BOAT = env.limits, BOAT_SCALE = env.scale, OAR_SCALE = env.oarScale, yaw0 = env.yaw0 || 0;
@@ -33,13 +51,16 @@
     const STAND_Z = seat.z + .52;
     const seatWorld = new T.Vector3(), standWorld = new T.Vector3(), cameraFocus = new T.Vector3();
     const from = new T.Vector3(), shore = new T.Vector3(), footTarget = new T.Vector3();
-    const transitionDirection = new T.Vector3(), vesselForward = new T.Vector3();
+    const transitionDirection = new T.Vector3(), vesselForward = new T.Vector3(), viewDirection = new T.Vector3();
+    const bootLocal = new T.Vector3(), bootSurface = new T.Vector3();
+    const dryContact = new T.Vector3(), hullContact = new T.Vector3(), contactHeading = new T.Vector3();
     const pins = {
-      l: { point: new T.Vector3(), heading: new T.Vector3(), weight: 0 },
-      r: { point: new T.Vector3(), heading: new T.Vector3(), weight: 0 }
+      l: { point: new T.Vector3(), heading: new T.Vector3(), weight: 0, sole: false },
+      r: { point: new T.Vector3(), heading: new T.Vector3(), weight: 0, sole: false }
     };
-    let fromYaw = 0, boardYaw = 0, pose = null, motion = null, motionRequest = null, motionRetryAt = 0, pendingBoard = false;
-    let mooring = null, berth = null, dockRequest = false, dockOffer = false, dockCheck = 0;
+    let fromYaw = 0, boardYaw = 0, routeTransition = null, railSide = 1, pose = null, motion = null, motionRequest = null, motionRetryAt = 0, pendingBoard = false;
+    let transferMooring = null;
+    let mooring = null, berth = null, dockRequest = false, dockOffer = false, dockCheck = 0, exitPreference = null;
     const DROPS = 22;
     let droplets, splashAge = 1, splashEnergy = 0, bladeIn = false, dragClock = 0;
     const splashTravel = new T.Vector3();
@@ -139,10 +160,8 @@
     }
 
     function deckPoint(m, boatX, boatZ, out) {
-      // The pier edge is beside the standing position, including a reverse berth.
-      const [u, v] = toBox(m.b, boatX + Math.sin(boat.yaw) * STAND_Z, boatZ + Math.cos(boat.yaw) * STAND_Z);
-      const [ox, oz] = rot(m.yaw, Math.sign(u) * (m.b.hx - .35), clamp(v, -m.b.hz + 1.5, m.b.hz - 1.5));
-      const [x, y, z] = toStage(m.b.cx + ox, .5, m.b.cz + oz);
+      const [ax, az] = deckTransferAnchor(m, boatX, boatZ, boat.yaw, STAND_Z);
+      const [x, y, z] = toStage(ax, .5, az);
       return out.set(O().x + x, O().y + y, O().z + z);
     }
 
@@ -150,7 +169,7 @@
       if (!boat.docked || driveBoat.active || !motion) return false;
       const m = moorings().find(q => q.id === boat.docked);
       const [x, z] = toLocal(hero.x - O().x, hero.z - O().z);
-      if (!inBox(m.b, x, z, .05) || Math.abs(hero.y - (O().y + oy() + .5)) > .35) return false;
+      if (!m || !inBox(m.b, x, z) || Math.abs(hero.y - (O().y + oy() + .5)) > .35) return false;
       return hero.distanceTo(deckPoint(m, boat.x, boat.z, footTarget)) < 1.25;
     }
 
@@ -170,10 +189,75 @@
       boat.node.localToWorld(standWorld.set(0, .55, STAND_Z));
       const dock = moorings().find(m => m.id === boat.docked);
       deckPoint(dock, boat.x, boat.z, shore);
+      transferMooring = dock;
       boardYaw = Math.atan2(standWorld.x - shore.x, standWorld.z - shore.z);
+      routeTransition = pose.transition('board', Boat.transferDirection(fromYaw, boardYaw), env.adaptTransfers !== false);
+      setRailSide();
       boat.docked = null;
       driveBoat.enter('board');
       return true;
+    }
+
+    function setRailSide() {
+      const p = boat.node.worldToLocal(footTarget.copy(shore));
+      railSide = p.x < 0 ? -1 : 1;
+    }
+    function placeDeckPin(pin, movement, heading, offset, weight) {
+      pin.point.copy(shore).addScaledVector(movement, offset).y += .145;
+      pin.heading.copy(heading);
+      pin.weight = weight;
+    }
+    function placeHullPin(pin, heading, weight) {
+      boat.node.localToWorld(pin.point.set(railSide * .18, .695, STAND_Z + .08));
+      pin.heading.copy(heading);
+      pin.weight = weight;
+    }
+
+    function directionalContacts(t, exit, targetYaw) {
+      // World-stationary while planted: do not drag an ankle around with torso yaw.
+      const heading = contactHeading.set(Math.sin(targetYaw), 0, Math.cos(targetYaw));
+      // Grounded ends of the passage are real rail/deck contacts, not animated
+      // translations baked into a borrowed straight clip. Give each foot its
+      // own short swing arc; the lead takes weight before the trailing foot.
+      const dir = transitionDirection;
+      for (const [s, pin] of Object.entries(pins)) {
+        const lead = s === routeTransition.lead, side = s === 'l' ? 1 : -1;
+        const a = exit ? (lead ? .14 : .49) : (lead ? .27 : .59);
+        const b = exit ? (lead ? .72 : .96) : (lead ? .75 : .96);
+        const f = Boat.smoothStep((t - a) / (b - a));
+        const wing = .13 * side, inboard = exit ? .14 : -.14;
+        dryContact.copy(shore).addScaledVector(dir, inboard);
+        dryContact.x += heading.z * wing; dryContact.z -= heading.x * wing;
+        dryContact.y += .145;
+        boat.node.localToWorld(hullContact.set(.14 * side + railSide * .07, .695, STAND_Z + .10));
+        pin.point.copy(exit ? hullContact : dryContact).lerp(exit ? dryContact : hullContact, f);
+        pin.point.y += (lead ? .30 : .21) * Math.sin(Math.PI * f);
+        pin.heading.copy(heading);
+        // Enough curve weight to guide the real lift without straightening the
+        // knee at maximum reach. Let the mixer own the first/last grounded pose.
+        pin.weight = .90 * Boat.ease((t - .10) / .18) * (1 - Boat.ease((t - .91) / .09));
+        pin.sole = 1 - Boat.smoothStep((f - .02) / .12) + Boat.smoothStep((f - .85) / .12);
+      }
+    }
+    function transferSurface(x, z, y) {
+      let floor = -Infinity;
+      if (transferMooring) {
+        const [lx, lz] = toLocal(x - O().x, z - O().z);
+        if (inBox(transferMooring.b, lx, lz)) floor = shore.y;
+      }
+      boat.node.worldToLocal(bootLocal.set(x, y, z));
+      const localY = bootHullSupport(bootLocal.x, bootLocal.z, BOAT.beam, STAND_Z, railSide, Boat.smoothStep);
+      if (localY > 0) {
+        boat.node.localToWorld(bootSurface.set(bootLocal.x, localY, bootLocal.z));
+        floor = Math.max(floor, bootSurface.y);
+      }
+      return floor;
+    }
+    function chooseExit(facing, away) {
+      transferMooring = mooring;
+      setRailSide();
+      routeTransition = pose.transition('exit', Boat.transferDirection(exitPreference ?? facing, away), env.adaptTransfers !== false);
+      return away - routeTransition.facingOffset;
     }
 
     function findBerth() {
@@ -204,6 +288,7 @@
         Object.assign(boat, { x: berth.x, z: berth.z, yaw: berth.yaw });
         mooring = berth.m;
         deckPoint(mooring, boat.x, boat.z, shore);
+        routeTransition = null; // resolve exit relative to the finished berth, not the approach
         driveBoat.enter('stow');
       } else if (driveBoat.time > 6.5) driveBoat.enter('idle');
     }
@@ -272,7 +357,14 @@
       if (driveBoat.state === 'dock' && manual) driveBoat.enter('idle');
       if (driveBoat.steering && dockRequest && !manual) {
         berth = findBerth();
-        if (berth) driveBoat.enter('dock');
+        if (berth) {
+          // Orbit before requesting the berth chooses Sîn's exit stance. It does
+          // not affect the hull, crossing direction, or the safe deck anchor.
+          ctx.camera?.getWorldDirection?.(viewDirection);
+          exitPreference = ctx.camera && Math.hypot(viewDirection.x, viewDirection.z) > .32
+            ? Math.atan2(viewDirection.x, viewDirection.z) : null;
+          driveBoat.enter('dock');
+        }
       }
       dockRequest = false;
       driveBoat.tick(dt, stick);
@@ -313,18 +405,24 @@
       const facing = boat.yaw + yaw0;
       let bodyYaw = facing;
       cameraFocus.copy(seatWorld);
-      pins.l.weight = pins.r.weight = 0;
+      pins.l.weight = pins.r.weight = 0; pins.l.sole = pins.r.sole = false;
       if (state === 'board') {
         const t = time / Boat.BOARD_SECONDS;
         const { cross, lift } = Boat.transfer(t, true);
         hero.position.copy(from).lerp(shore, Boat.smoothStep(t / .25)).lerp(standWorld, cross);
         hero.position.y += lift;
-        bodyYaw = fromYaw + Boat.angle(boardYaw - fromYaw) * Boat.smoothStep(t / .36);
-        bodyYaw += Boat.angle(facing - boardYaw) * Boat.smoothStep((t - .56) / .44);
+        const targetYaw = boardYaw - routeTransition.facingOffset;
+        bodyYaw = fromYaw + Boat.angle(targetYaw - fromYaw) * Boat.smoothStep(t / .32);
+        bodyYaw += Boat.angle(facing - targetYaw) * Boat.smoothStep((t - .69) / .31);
         transitionDirection.set(Math.sin(boardYaw), 0, Math.cos(boardYaw));
-        pins.r.point.copy(shore).addScaledVector(transitionDirection, -.15).y += .145;
-        pins.r.heading.copy(transitionDirection);
-        pins.r.weight = Boat.ease((t - .18) / .16) * (1 - Boat.ease((t - .42) / .19));
+        vesselForward.set(Math.sin(bodyYaw), 0, Math.cos(bodyYaw));
+        if (routeTransition.adapted) directionalContacts(t, false, targetYaw);
+        else {
+          placeDeckPin(pins[routeTransition.trail], transitionDirection, vesselForward, -.15,
+            Boat.ease((t - .18) / .16) * (1 - Boat.ease((t - .42) / .19)));
+          placeHullPin(pins[routeTransition.lead], vesselForward,
+            .68 * Boat.ease((t - .68) / .18) * (1 - Boat.ease((t - .90) / .10)));
+        }
         cameraFocus.lerp(hero.position, 1 - Boat.smoothStep(t));
       } else if (state === 'exit') {
         const t = clamp(time / Boat.EXIT_SECONDS, 0, 1);
@@ -332,21 +430,33 @@
         hero.position.copy(standWorld).lerp(shore, cross);
         hero.position.y += lift;
         const away = Math.atan2(shore.x - standWorld.x, shore.z - standWorld.z);
-        bodyYaw = facing + Boat.angle(away - facing) * Boat.smoothStep(t / .31);
+        const targetYaw = routeTransition ? away - routeTransition.facingOffset : chooseExit(facing, away);
+        bodyYaw = targetYaw + Boat.angle(away - targetYaw) * Boat.smoothStep((t - .77) / .23);
         transitionDirection.set(Math.sin(away), 0, Math.cos(away));
-        pins.l.point.copy(shore).addScaledVector(transitionDirection, .13).y += .145;
-        pins.l.heading.copy(transitionDirection);
-        pins.l.weight = Boat.ease((t - .68) / .20) * (1 - Boat.ease((t - .89) / .11));
+        vesselForward.set(Math.sin(bodyYaw), 0, Math.cos(bodyYaw));
+        if (routeTransition.adapted) directionalContacts(t, true, targetYaw);
+        else {
+          placeHullPin(pins[routeTransition.trail], vesselForward,
+            .68 * Boat.ease((t - .08) / .12) * (1 - Boat.ease((t - .30) / .18)));
+          placeDeckPin(pins[routeTransition.lead], transitionDirection, vesselForward, .13,
+            Boat.ease((t - .68) / .20) * (1 - Boat.ease((t - .89) / .11)));
+        }
         cameraFocus.lerp(hero.position, Boat.smoothStep(t));
         if (t >= 1) {
           boat.docked = mooring.id;
           ripplesAt(dt, false);
           ctx.setBoatFacing?.(bodyYaw, facing);
+          routeTransition = null; exitPreference = null; transferMooring = null;
           driveBoat.reset();
           return;
         }
       } else {
         hero.position.copy(standWorld).lerp(seatWorld, seated);
+        if (state === 'stand') {
+          const away = Math.atan2(shore.x - standWorld.x, shore.z - standWorld.z);
+          const targetYaw = routeTransition ? away - routeTransition.facingOffset : chooseExit(facing, away);
+          bodyYaw = facing + Boat.angle(targetYaw - facing) * Boat.smoothStep((time / Boat.STAND_SECONDS - .26) / .74);
+        }
         if (state === 'sit' || state === 'stand') {
           boat.node.getWorldDirection(vesselForward);
           for (const [side, sign] of [['l', 1], ['r', -1]]) {
@@ -359,10 +469,10 @@
       }
 
       (ctx.setBoatFacing || ctx.setFacing)(bodyYaw, facing);
-      hero.rotation.y = bodyYaw;
+      hero.rotation.set(0, bodyYaw, 0);
       hero.updateWorldMatrix(true, true);
       pose?.apply({ state, time, vessel: boat.node, oar: boat.handle, rest: oarRest, restRotation: oarRestRotation,
-        view, seated, pins, carry, hold, seat, bladeSurface: waterY(boat.x + fx * seat.z, boat.z + fz * seat.z) - boat.node.position.y });
+        view, seated, pins, carry, hold, seat, transition: routeTransition, transferSurface: state === 'board' || state === 'exit' ? transferSurface : null, bladeSurface: waterY(boat.x + fx * seat.z, boat.z + fz * seat.z) - boat.node.position.y });
       ripplesAt(dt, state === 'row', view.reverse);
     }
     function interact(fighter) {
@@ -375,11 +485,14 @@
       dockOffer: () => dockOffer, requestDock() { dockRequest = true; },
       motionRequested: () => !!motionRequest, motionReady: () => !!motion,
       mooring: () => mooring, pending: () => pendingBoard,
+      transition: () => routeTransition && { ...routeTransition, rail: railSide < 0 ? 'port' : 'starboard',
+        shore: shore.toArray(), stand: standWorld.toArray(), contacts: Object.fromEntries(Object.entries(pins)
+          .map(([s, pin]) => [s, { point: pin.point.toArray(), weight: pin.weight }])) },
       restorePose() { pose?.restore(); },
       // a teleport (developer entry, tests): the boat returns to its berth, Sîn stays ashore
       abort() {
         if (driveBoat.active) { pose?.restore(); resetBoatAtStart(); driveBoat.reset(); }
-        pendingBoard = false;
+        pendingBoard = false; routeTransition = null; exitPreference = null; transferMooring = null;
       },
       // the stage releases its water and boat: interaction, pose and the built nodes
       release() {
@@ -391,7 +504,7 @@
     };
   }
 
-  const api = { create, toBox, rot, inBox };
+  const api = { create, toBox, rot, inBox, deckTransferAnchor, bootHullSupport };
   root.SinBoatRuntime = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
