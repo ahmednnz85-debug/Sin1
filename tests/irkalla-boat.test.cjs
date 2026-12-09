@@ -106,11 +106,12 @@ test('long crossings reach cruising speed and a fast hull still checks intermedi
 
 test('the boarding and exit root paths meet each landing with zero terminal speed', () => {
   for (const boarding of [true, false]) {
-    assert.deepEqual(motion.transfer(0, boarding), { cross: 0, lift: 0 });
-    assert.deepEqual(motion.transfer(1, boarding), { cross: 1, lift: 0 });
-    const first = boarding ? .25 : .15, last = boarding ? .92 : .91;
-    assert(motion.transfer(first + .005, boarding).cross < 0.00001);
-    assert(1 - motion.transfer(last - .005, boarding).cross < 0.00001);
-    assert(motion.transfer(.58, boarding).lift > 0.24);
+    const start = motion.transfer(0, boarding), end = motion.transfer(1, boarding);
+    assert.deepEqual([start.cross, start.lift], [0, 0]);
+    assert.deepEqual([end.cross, end.lift], [1, 0]);
+    const {push: first, catchAt: last} = start;
+    assert(motion.transfer(first + .0005, boarding).cross < 0.00001);
+    assert(1 - motion.transfer(last - .0005, boarding).cross < 0.00001);
+    assert(motion.transfer((first + last) / 2, boarding).lift > 0.35);
   }
 });

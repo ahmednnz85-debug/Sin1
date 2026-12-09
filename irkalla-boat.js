@@ -6,9 +6,22 @@
   const angle = x => Math.atan2(Math.sin(x), Math.cos(x));
   const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
   const smoothStep = x => { x = clamp(x, 0, 1); return x * x * x * (10 + x * (-15 + 6 * x)); };
+  // Build weight on the support, spring across the gap, then absorb the catch.
   function transfer(t, boarding) {
-    const cross = boarding ? smoothStep((t - .25) / .67) : smoothStep((t - .15) / .76);
-    return { cross, lift: 4 * (boarding ? .26 : .29) * cross * (1 - cross) };
+    const push = boarding ? .30 : .22, catchAt = boarding ? .74 : .68;
+    const flight = clamp((t - push) / (catchAt - push), 0, 1);
+    const cross = ease(flight);
+    const preload = smoothStep((t - (boarding ? .12 : .04)) / .10) * (1 - smoothStep((t - (push - .08)) / .08));
+    const settle = smoothStep((t - catchAt) / .066) * (1 - smoothStep((t - catchAt - .066) / .144));
+    const arc = 4 * flight * (1 - flight);
+    return { cross, lift: (boarding ? .405 : .36) * arc - .075 * preload - .105 * settle,
+      push, catchAt, flight, airborne: t > push && t < catchAt, preload, settle };
+  }
+  function hopFoot(t, hop, lead, exiting) {
+    const start = hop.push + (lead ? -.021 : .019), end = hop.catchAt + (lead ? -.025 : .028);
+    const phase = clamp((t - start) / (end - start), 0, 1);
+    return { travel: ease(phase), lift: 4 * phase * (1 - phase) * (exiting ? .405 : .45)
+      + (lead ? .035 : .015) * Math.sin(Math.PI * phase) };
   }
   const BOARD_SECONDS = 1.38, EXIT_SECONDS = 1.28, HANDLE_SECONDS = .56;
   // A direction describes translation relative to Sîn's heading, not the side of the hull.
@@ -458,7 +471,7 @@
     return { restore, captureBoard, apply, transition: (state, direction, adapt) => transitionClip(tracks, state, direction, adapt, profiles) };
   }
 
-  const api = { controller, poseLayer, clamp, blend, ease, smoothStep, transfer, transferDirection, transitionClip, angle, BOARD_SECONDS, EXIT_SECONDS, HANDLE_SECONDS,
+  const api = { controller, poseLayer, clamp, blend, ease, smoothStep, transfer, hopFoot, transferDirection, transitionClip, angle, BOARD_SECONDS, EXIT_SECONDS, HANDLE_SECONDS,
     SIT_SECONDS, STAND_SECONDS, BLADE_TIP, BLADE_HEEL };
   root.SinIrkallaBoat = api;
   if (typeof module === 'object' && module.exports) module.exports = api;

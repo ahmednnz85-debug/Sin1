@@ -202,18 +202,7 @@
       const p = boat.node.worldToLocal(footTarget.copy(shore));
       railSide = p.x < 0 ? -1 : 1;
     }
-    function placeDeckPin(pin, movement, heading, offset, weight) {
-      pin.point.copy(shore).addScaledVector(movement, offset).y += .145;
-      pin.heading.copy(heading);
-      pin.weight = weight;
-    }
-    function placeHullPin(pin, heading, weight) {
-      boat.node.localToWorld(pin.point.set(railSide * .18, .695, STAND_Z + .08));
-      pin.heading.copy(heading);
-      pin.weight = weight;
-    }
-
-    function directionalContacts(t, exit, targetYaw) {
+    function directionalContacts(t, exit, targetYaw, hop) {
       // World-stationary while planted: do not drag an ankle around with torso yaw.
       const heading = contactHeading.set(Math.sin(targetYaw), 0, Math.cos(targetYaw));
       // Grounded ends of the passage are real rail/deck contacts, not animated
@@ -222,20 +211,18 @@
       const dir = transitionDirection;
       for (const [s, pin] of Object.entries(pins)) {
         const lead = s === routeTransition.lead, side = s === 'l' ? 1 : -1;
-        const a = exit ? (lead ? .14 : .49) : (lead ? .27 : .59);
-        const b = exit ? (lead ? .72 : .96) : (lead ? .75 : .96);
-        const f = Boat.smoothStep((t - a) / (b - a));
+        const { travel: f, lift } = Boat.hopFoot(t, hop, lead, exit);
         const wing = .13 * side, inboard = exit ? .14 : -.14;
         dryContact.copy(shore).addScaledVector(dir, inboard);
         dryContact.x += heading.z * wing; dryContact.z -= heading.x * wing;
         dryContact.y += .145;
         boat.node.localToWorld(hullContact.set(.14 * side + railSide * .07, .695, STAND_Z + .10));
         pin.point.copy(exit ? hullContact : dryContact).lerp(exit ? dryContact : hullContact, f);
-        pin.point.y += (lead ? .30 : .21) * Math.sin(Math.PI * f);
+        pin.point.y += lift;
         pin.heading.copy(heading);
         // Enough curve weight to guide the real lift without straightening the
         // knee at maximum reach. Let the mixer own the first/last grounded pose.
-        pin.weight = .90 * Boat.ease((t - .10) / .18) * (1 - Boat.ease((t - .91) / .09));
+        pin.weight = .97 * Boat.ease((t - .10) / .18) * (1 - Boat.ease((t - .91) / .09));
         pin.sole = 1 - Boat.smoothStep((f - .02) / .12) + Boat.smoothStep((f - .85) / .12);
       }
     }
@@ -408,39 +395,27 @@
       pins.l.weight = pins.r.weight = 0; pins.l.sole = pins.r.sole = false;
       if (state === 'board') {
         const t = time / Boat.BOARD_SECONDS;
-        const { cross, lift } = Boat.transfer(t, true);
+        const hop = Boat.transfer(t, true);
+        const { cross, lift } = hop;
         hero.position.copy(from).lerp(shore, Boat.smoothStep(t / .25)).lerp(standWorld, cross);
         hero.position.y += lift;
         const targetYaw = boardYaw - routeTransition.facingOffset;
         bodyYaw = fromYaw + Boat.angle(targetYaw - fromYaw) * Boat.smoothStep(t / .32);
         bodyYaw += Boat.angle(facing - targetYaw) * Boat.smoothStep((t - .69) / .31);
         transitionDirection.set(Math.sin(boardYaw), 0, Math.cos(boardYaw));
-        vesselForward.set(Math.sin(bodyYaw), 0, Math.cos(bodyYaw));
-        if (routeTransition.adapted) directionalContacts(t, false, targetYaw);
-        else {
-          placeDeckPin(pins[routeTransition.trail], transitionDirection, vesselForward, -.15,
-            Boat.ease((t - .18) / .16) * (1 - Boat.ease((t - .42) / .19)));
-          placeHullPin(pins[routeTransition.lead], vesselForward,
-            .68 * Boat.ease((t - .68) / .18) * (1 - Boat.ease((t - .90) / .10)));
-        }
+        directionalContacts(t, false, targetYaw, hop);
         cameraFocus.lerp(hero.position, 1 - Boat.smoothStep(t));
       } else if (state === 'exit') {
         const t = clamp(time / Boat.EXIT_SECONDS, 0, 1);
-        const { cross, lift } = Boat.transfer(t, false);
+        const hop = Boat.transfer(t, false);
+        const { cross, lift } = hop;
         hero.position.copy(standWorld).lerp(shore, cross);
         hero.position.y += lift;
         const away = Math.atan2(shore.x - standWorld.x, shore.z - standWorld.z);
         const targetYaw = routeTransition ? away - routeTransition.facingOffset : chooseExit(facing, away);
         bodyYaw = targetYaw + Boat.angle(away - targetYaw) * Boat.smoothStep((t - .77) / .23);
         transitionDirection.set(Math.sin(away), 0, Math.cos(away));
-        vesselForward.set(Math.sin(bodyYaw), 0, Math.cos(bodyYaw));
-        if (routeTransition.adapted) directionalContacts(t, true, targetYaw);
-        else {
-          placeHullPin(pins[routeTransition.trail], vesselForward,
-            .68 * Boat.ease((t - .08) / .12) * (1 - Boat.ease((t - .30) / .18)));
-          placeDeckPin(pins[routeTransition.lead], transitionDirection, vesselForward, .13,
-            Boat.ease((t - .68) / .20) * (1 - Boat.ease((t - .89) / .11)));
-        }
+        directionalContacts(t, true, targetYaw, hop);
         cameraFocus.lerp(hero.position, Boat.smoothStep(t));
         if (t >= 1) {
           boat.docked = mooring.id;

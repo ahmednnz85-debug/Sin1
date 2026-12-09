@@ -81,3 +81,23 @@ test('hull support raises only the active gunwale over the standing floor',()=>{
   assert.equal(h(.83,-1.8),0);
  }
 });
+
+test('boat hop releases both soles until a staggered catch then absorbs weight',()=>{
+ for(const b of [true,false]) {
+  const {push,catchAt}=Boat.transfer(0,b), apex=(push+catchAt)/2;
+  assert.equal(Boat.transfer(0,b).cross,0);
+  assert.equal(Boat.transfer(1,b).cross,1);
+  assert.equal(Boat.transfer(1,b).lift,0);
+  assert.ok(Boat.transfer(push-.065,b).lift<-.025);
+  assert.ok(Boat.transfer(apex,b).lift>.35);
+  assert.ok(Boat.transfer(catchAt+.066,b).lift<-.095);
+  for(const lead of [true,false]) {
+   assert.equal(Boat.hopFoot(0,Boat.transfer(0,b),lead,!b).lift,0);
+   assert.ok(Boat.hopFoot(apex,Boat.transfer(apex,b),lead,!b).lift>.40);
+   assert.equal(Boat.hopFoot(1,Boat.transfer(1,b),lead,!b).travel,1);
+  }
+  const landing=Boat.transfer(catchAt,b);
+  assert.equal(Boat.hopFoot(catchAt,landing,true,!b).travel,1);
+  assert.ok(Boat.hopFoot(catchAt,landing,false,!b).travel<1);
+ }
+});
