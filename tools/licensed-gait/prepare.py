@@ -51,6 +51,6 @@ for out,C in choices.items():
    if angle: track['q']=(R.from_euler('X',angle,degrees=True)*R.from_quat(track['q'])).as_quat().tolist()
   j['meta']['thoraxLeanDegrees']=8
  fp=Path(out+'.source.json');fp.write_text(json.dumps(j))
- S[out]={'src':str(fp.resolve()),'mode':'loop','grip':'open'}
+ S[out]={'src':str(fp.resolve()),'mode':'loop','grip':'open','seam':'offline-periodic'}
  print(out,C)
 Path('bake-spec.json').write_text(json.dumps(S,indent=2))

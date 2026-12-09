@@ -757,7 +757,7 @@
     const median = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 0; };
     // idle stance: fore-aft position of each ankle (model space)
     const idleRows = sample(lib.idle, 0, 0, 1), idleFoot = [idleRows[0][9], idleRows[0][12]];
-    function gait(clip) {
+    function gait(clip, singleAuthoredCycle = false) {
       const hz = 240, rows = sample(clip, 0, clip.duration, hz), dt = clip.duration / (rows.length - 1);
       const footMin = [0, 1].map(k => Math.min(...rows.map(r => r[2 + k * 3]))), ankMin = [0, 1].map(k => Math.min(...rows.map(r => r[8 + k * 3])));
       const speeds = [], stance = [[], []];
@@ -775,7 +775,7 @@
       const L = stance[0].filter(s => s[1] - s[0] > 0.02), R = stance[1].filter(s => s[1] - s[0] > 0.02);
       const starts = L.map(s => s[0]), gaps = [];
       for (let i = 1; i < starts.length; i++) gaps.push(starts[i] - starts[i - 1]);
-      const cycles = gaps.length ? Math.max(1, Math.round(clip.duration / median(gaps))) : 1, cycle = clip.duration / cycles;
+      const cycles = !singleAuthoredCycle && gaps.length ? Math.max(1, Math.round(clip.duration / median(gaps))) : 1, cycle = clip.duration / cycles;
       const ph0 = L.length ? L[0][0] : 0, mid = L.length ? (L[0][0] + L[0][1]) / 2 : 0;
       // stop-friendly phases: every foot that is on the ground lies within a natural stance distance of its idle
       // spot, so a stop that begins here can lock the feet where they are (no glide, no over-wide stance)
@@ -886,7 +886,7 @@
       return { x, z, len, angle: Math.atan2(x, z), cycle, cycles, t0: first, speed: len / cycle, prof };
     }
     const out = {
-      walk: gait(lib.walk), run: gait(lib.run),
+      walk: gait(lib.walk, !!lib.licensedGait.walk), run: gait(lib.run, !!lib.licensedGait.run),
       dir: lib.dirWalk ? Object.fromEntries(DIR_KEYS.map(k => { const authored = lib.licensedGait[k] || (k === 'wL' && lib.licensedGait.wR), g = stride(lib[k], !!authored), r = authored ? 1 : DIR_WALK[k]?.rate || 1; g.cycle /= r; g.speed *= r; return [k, g]; })) : null,
       root: { dodge: rootCurve(lib.dodge, DODGE.from, DODGE.to), dodgeM: rootCurve(lib.dodgeM, DODGE.from, DODGE.to),
               stagger: rootCurve(lib.stagger, 0, STAGGER.to), knock: rootCurve(lib.knock, 0, lib.knock.duration - 1e-3) }

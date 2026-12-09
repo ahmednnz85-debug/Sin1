@@ -147,7 +147,7 @@ for name, c in spec.items():
             for k, b in GRIP_R.items():
                 B[k] = b
         frames.append(B)
-    if loop:  # seam: blend the last 4 frames toward the first
+    if loop and c.get('seam') != 'offline-periodic':  # legacy seam for other callers
         for j in range(1, 5):
             w = j / 5.0
             a, b = frames[n - 5 + j], frames[0]

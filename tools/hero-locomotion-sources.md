@@ -27,7 +27,13 @@ Measured Sîn pace is the median opposite velocity of low supporting ball sample
 - HOLD fast_sidestep: `779fe2e16e2e2e59dbb9257f0703892d0a55e42db8dc02bea7de36512e22fa11`
 - HOLD sprint_full_room_000: `ddf950d904dd3a2fda167cd41cf28bde14e7508924e644d227d28653049827e7`
 
-**Animation pack v2 SHA-256:** `44d90dcaf4921a734bba3c193406ff4c90f0735c42b12bef29ec7f8200faf442` (149,592 bytes).
+**Animation pack v3 SHA-256:** `4aa155db0811ed91c5b4f607204f2b0f7268948c042cb5f6a0d31363e4667c97` (308,488 bytes). V2 was `44d90dcaf4921a734bba3c193406ff4c90f0735c42b12bef29ec7f8200faf442`.
+
+## Pose and cycle revision
+
+The runtime sample in the old sprint did not snap in value, but did snap in velocity: the generic retarget loop blended the last four samples toward a **static** first pose and the packer copied that pose again at the endpoint. That nearly parked the runner's joints immediately before restarting; the motor kept advancing. V3 leaves the raw sampling and in-place extraction intact but opts the five licensed gaits out of that generic tail fade. It corrects both sides of the source boundary and resamples a velocity-continuous periodic curve at 120 Hz. The controller treats each licensed recording as a single authored cycle; compatibility paths keep their legacy stride detector.
+
+Reference review: [GameSpot's continuous PS5 gameplay capture](https://www.gamespot.com/videos/god-of-war-ragnarok-first-30-minutes-of-ps5-gameplay/2300-6459939/) at 9:16–9:20 (relaxed walk with lower hands and smaller, slightly asymmetric arm swing), 17:21–17:26 (sustained run, soft forward lean and alternating bent elbows) and 25:25.7–25:28 (guarded side/spacing steps). The [PlayStation combat guide](https://www.playstation.com/en-us/games/god-of-war-ragnarok/god-of-war-combat-refresher-course/) distinguishes guarded sidesteps from dodges and rolls. Those shots don't expose 3D joint angles, exact foot-contact timing, or a clean unguarded backward cycle; there is no measured similarity percentage or claim of an exact recreation. The implementation compares posture and continuity instead of copying the game’s animation or matching only speed. Sîn’s arm shaping is in torso-local coordinates and preserves each take’s timing/asymmetry, plus armor clearance; the five play roles use separately tuned envelopes. Neither weapon sockets nor fingers are keyed in the pack.
 
 ## Reproduce the shipped pack
 
@@ -39,12 +45,13 @@ mkdir -p /tmp/sin-gait-rebuild
 cd /tmp/sin-gait-rebuild
 python "$repo/tools/licensed-gait/prepare.py" /path/to/the/four/raw-bvh-files
 blender -b -t 2 -P "$repo/tools/licensed-gait/blender-adapter.py" -- "$repo/assets/Sin_Final_Enhanced.glb" "$PWD/bake-spec.json" "$PWD/gait-eval.glb"
-python "$repo/tools/licensed-gait/pack.py" gait-eval.glb Sin_Locomotion_Anims.glb
+python "$repo/tools/licensed-gait/pack.py" gait-eval.glb unsealed-sparse.glb --unsealed
+python "$repo/tools/licensed-gait/polish.py" unsealed-sparse.glb Sin_Locomotion_Anims.glb
 python "$repo/tools/licensed-gait/validate.py" Sin_Locomotion_Anims.glb
 sha256sum Sin_Locomotion_Anims.glb
 ```
 
-A fresh rebuild matched the shipped pack byte-for-byte. The loader validates pelvis bob in model-space up (local Z on this rig), uses one stride per captured walk, and retains the original motion as a fallback if its replacement is invalid. The motor and clip clock share cadence, bounded to 0.95–1.22× for new captures. The sprint target is about 6.10 m/s, intentionally below the earlier 8.85 m/s and closer to the real take; this is a Sîn tuning value, not a published Kratos speed.
+The loader validates pelvis bob in model-space up (local Z on this rig), uses one stride per captured walk, and retains the original motion as a fallback if its replacement is invalid. The motor and clip clock share cadence, bounded to 0.95–1.22× for new captures. The sprint target remains about 6.10 m/s, intentionally below the earlier 8.85 m/s and closer to the real take; this is a Sîn tuning value, not a published Kratos speed.
 
 ## Subsequent stages (research only)
 

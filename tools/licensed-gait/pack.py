@@ -17,7 +17,7 @@ def posed(i,bone,kind):
  if kind=='translation':
   # Source's target parent world transform maps pelvis local +Z to model vertical.
   x,y,_=d['nodes'][bone]['translation'];rows=[(x,y,r[2]) for r in rows]
- if len(rows)>=2:
+ if len(rows)>=2 and '--unsealed' not in sys.argv:
   # Close the sampled final key exactly. The retargeter already ease-matches the preceding seam.
   end_factor=-1 if kind=='rotation' and sum(a*b for a,b in zip(rows[-2],rows[0]))<0 else 1
   rows[-1]=tuple(v*end_factor for v in rows[0])
