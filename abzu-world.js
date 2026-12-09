@@ -46,6 +46,8 @@
   // is data; its meshes load with the stage and are optional (the dock stays bare without them)
   const DRESSING = root.SinAbzuM1Dressing || (typeof module === 'object' && module.exports ? require('./abzu-m1-dressing.js') : null);
   const IVY = root.SinAbzuM1Ivy;
+  const AQUATIC = root.SinAbzuAquatic;
+  const AQUATIC_LAYOUT = root.SinAbzuAquaticLayout || (typeof module === 'object' && module.exports ? require('./abzu-aquatic-layout.js') : null);
   const DRESS = DRESSING ? DRESSING.plan(ARRIVAL) : { items: [], colliders: [] };
   const SAVE = 'sin:abzu-world:v1';
   const RELIEF = LAYOUT.runtime_relief, [BX0, BZ0, BX1, BZ1] = LAYOUT.coordinate_frame.bounds;
@@ -766,6 +768,22 @@
     return phi >= c.p0 - m && phi <= c.p1 + m;
   }
   const covers = (c, x, z, pad = 0) => c.disc ? Math.hypot(x - c.cx, z - c.cz) <= c.r + pad : c.arc ? inArc(c, x, z, pad) : inBox(c, x, z, pad);
+  function aquaticBlocked(g, x, y, z, radius = 0) {
+    if (!inWorld(x,z) || y + radius >= 0 || y - radius < sampleGrid(g,x,z)-.06) return true;
+    // neighbouring hash buckets must be considered for a body straddling a cell boundary
+    const fromX=Math.floor((x-radius)/HASH), toX=Math.floor((x+radius)/HASH),
+      fromZ=Math.floor((z-radius)/HASH), toZ=Math.floor((z+radius)/HASH);
+    for(let a=fromX;a<=toX;a++) for(let b=fromZ;b<=toZ;b++) {
+      for(const c of hashCells.get(a*4096+b)||EMPTY) {
+        if (c.y0 < y+radius && topOf(c,x,z)>y-radius && covers(c,x,z,radius)) return true;
+      }
+    }
+    return false;
+  }
+  function aquaticLayout(g) {
+    return AQUATIC_LAYOUT?.create(ARRIVAL,PLAN.moorings,(x,z)=>sampleGrid(g,x,z),
+      (x,y,z,r)=>aquaticBlocked(g,x,y,z,r)) || {habitats:[],rocks:[]};
+  }
   function surfaceAt(g, x, z, y) {
     let best = sampleGrid(g, x, z), plat = null;
     for (const c of nearAll(g, x, z)) {
@@ -845,8 +863,8 @@
     };
     let grid = null, water = null, readyState = 'idle', renderer = null, envScene = null, gate = null, sun = null, hemi = null;
     let envTarget = null, waterSkyTarget = null, skyTexture = null, disposed = false, lastFocus = [0, 0], gateGlow = null, glowT = 0, clad = null, cladMats = null;
-    let dress = null, ivy = null, dressT = 0;
-    const dressCam = new T.Vector3();
+    let dress = null, ivy = null, aquatic = null, dressT = 0;
+    const dressCam = new T.Vector3(), aquaticCam = new T.Vector3();
     const stats = { built: 0, dropped: 0, resident: { 0: 0, 1: 0 }, gridMs: 0, archMs: 0, boxes: PLAN.boxes.length, colliders: PLAN.colliders.length, geometryBytes: 0 };
     const toStage = (x, y, z) => [x, y, z], toLocal = (x, z) => [x, z];
 
@@ -1450,6 +1468,11 @@
           dress.update(c.x - stageOrigin.x, c.y - stageOrigin.y, c.z - stageOrigin.z);
         }
         boatRt.tick(dt, ctx);
+        if (aquatic && ctx.camera) {
+          const c = ctx.camera.getWorldPosition(aquaticCam);
+          c.x-=stageOrigin.x; c.y-=stageOrigin.y; c.z-=stageOrigin.z;
+          aquatic.update(dt,c,boat.sailing && driveBoat.active ? boat : null);
+        }
         water?.setBoat(boat.x, boat.z, boat.yaw, boat.speed, dt, driveBoat.active);
         if (boat.docked && boat.docked !== lastDocked) { lastDocked = boat.docked; if (!opts.developer) writeSave({ mooring: boat.docked }); }
         const fx = boat.sailing ? boat.x : lx, fz = boat.sailing ? boat.z : lz;
@@ -1532,6 +1555,14 @@
           keepM(cladMats.arch); keepM(cladMats.rock);
           MAT.terrainRock = keepM(cladMats.terrain(MAT.terrain));
         }
+        water?.addSubmergedCaustics?.(MAT.terrain);
+        if (MAT.terrainRock) water?.addSubmergedCaustics?.(MAT.terrainRock);
+        const aquaticLoad = AQUATIC && water ? AQUATIC.mount(T,{
+          ...aquaticLayout(grid), asset, decoder: root.SinIrkallaAssets?.decoder,
+          parent: rootNode, bottom: (x,z)=>sampleGrid(grid,x,z),
+          blocked: (x,y,z,r)=>aquaticBlocked(grid,x,y,z,r), surfaceY: 0,
+          mobile: /iPhone|iPad|Android/i.test(root.navigator?.userAgent || '')
+        }).catch(error=>{ console.warn('[Abzu aquatic]',error); stats.aquaticError=String(error); return null; }) : null;
         buildArchitecture(); await pause();
         if (ivyLib) {
           const face = groups.arch.children.find(m => m.userData.surface === 'cliff');
@@ -1563,6 +1594,11 @@
         stream(sp[0], sp[2], true);
         followSun(sp[0], floor, sp[2]);
         dress?.update(sp[0], floor + 1.6, sp[2]);
+        const fauna = aquaticLoad ? await aquaticLoad : null;
+        if (disposed) { fauna?.dispose(); return stats; }
+        aquatic=fauna;
+        aquaticCam.set(sp[0],floor+1.6,sp[2]);
+        aquatic?.update(0,aquaticCam,null);
         readyState = 'ready';
         glowT = opts.spawn || saved ? 9 : 0;
         rootNode.updateMatrixWorld(true);
@@ -1585,6 +1621,7 @@
       blockedAt: (x, z, y, px = x, pz = z) => grid ? blocked(grid, x, z, px, pz, y) : 'loading',
       boatClear: (x, z, yaw) => grid ? boatClear(grid, x, z, yaw) : false,
       // tooling: a free camera (stage metres) sets the dressing's levels the way the game camera does in tickGate
+      aquaticSnapshot: () => aquatic?.snapshot() || null,
       dressAt: (x, y, z) => { dress?.update(x, y, z); return dress ? dress.stats : null; },
       dispose() {
         if (disposed) return;
@@ -1593,6 +1630,7 @@
         water?.dispose(); water = null; stage.water = null;
         dress?.dispose(); dress = null;
         ivy?.dispose(); ivy = null;
+        aquatic?.dispose(); aquatic = null;
         for (const s of sectors) { dropSector(s, 0); dropSector(s, 1); }
         if (gate) { release(gate); gate = null; }
         for (const g of owned.geometries) g.dispose();
@@ -1643,7 +1681,7 @@
   }
 
   const api = { SAVE, WORLD, AREA, PLAN, LAYOUT, REGIONS, DOCKS, TRAIL, WATER, GATE, GATE_FRAME, BAND, ZONE, PAINT, BOAT, MAX_SLOPE, MAX_STEP, WADE, LEDGE, DECK, HEAD,
-    NAMES, LOCKS, loadRelief, buildGrid, sampleGrid, slopeGrid, surfaceAt, ceilingAt, blocked, boatClear, berthPosition, inPoly, nodeOf, walkable,
+    NAMES, LOCKS, loadRelief, buildGrid, sampleGrid, slopeGrid, surfaceAt, ceilingAt, blocked, boatClear, berthPosition, inPoly, nodeOf, walkable, aquaticBlocked, aquaticLayout,
     readSave, writeSave, mount, active: null };
   root.SinAbzu = api;
   if (typeof module === 'object' && module.exports) module.exports = api;

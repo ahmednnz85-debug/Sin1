@@ -480,6 +480,18 @@ if (vRockW > .01) {
   diffuseColor.rgb = mix(diffuseColor.rgb, tA.rgb * TERRAIN_TONE, tW);
   tNW = normalize(mix(tNW, tN, tW));
 }
+// Shallow horizontal basins collect pale river silt. Hold on to the
+// underlying relief and a little grain, but remove the dark visual noise
+// below the shoals. The bank/cliff stays exactly as authored above water.
+float aqSediment = smoothstep(.13,.48,-vTPos.y) * (1.-smoothstep(3.8,6.4,-vTPos.y))
+                   * smoothstep(.57,.88,normalize(vTNrm).y);
+vec2 aqXZ = vTPos.xz;
+float aqTint = mix(.83,1.21,cFbm(aqXZ*.43 + 12.7));
+float aqGrain = mix(.87,1.11,cNoise(aqXZ*4.1));
+float aqOld = dot(diffuseColor.rgb,vec3(.24,.64,.12));
+vec3 aqSand = vec3(.43,.365,.25)*aqTint*aqGrain*clamp(.83+aqOld*.46,.90,1.14);
+diffuseColor.rgb = mix(diffuseColor.rgb,aqSand,aqSediment*.74);
+tNW = normalize(mix(tNW,normalize(vTNrm),aqSediment*.57));
 `;
   const TER_FRAG_NORMAL = /* glsl */`
 #include <normal_fragment_maps>
@@ -553,7 +565,7 @@ if (vRockW > .01) {
           .replace('#include <color_fragment>', '#include <color_fragment>\n' + TER_FRAG_COLOR.replace('TERRAIN_TONE', vec3(tone)).replace('GROUND_TONE', vec3(gTone)))
           .replace('#include <normal_fragment_maps>', TER_FRAG_NORMAL);
       };
-      m.customProgramCacheKey = () => 'abzu-a1-terrain' + (ground ? '-ground' : '');
+      m.customProgramCacheKey = () => 'abzu-a1-terrain-aquatic' + (ground ? '-ground' : '');
       m.uniforms = uni;
       m.userData.ground = ground;                           // abzu-world.js gives the sectors their `gnd` classes then
       return m;

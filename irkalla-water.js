@@ -99,6 +99,11 @@
     uniform vec4 uRing[${RING_N}];        // x, z, time, strength
     #include <common>
     #include <fog_pars_fragment>
+    #ifdef WATER_ABZU_REFRACTION
+      uniform sampler2D uAbzuOpaque;
+      uniform vec2 uAbzuPixel;
+      uniform float uAbzuOpaqueOn;
+    #endif
 
     // two-phase flow mapping: each phase slides its tile along the flow for half a cycle and fades out
     // before it jumps back; the blend keeps its contrast
@@ -261,7 +266,8 @@
       #ifdef WATER_ABZU
         // Roll off only bright reflection energy, preserving hue and shadow detail.
         float peak = max(max(refl.r, refl.g), refl.b);
-        refl /= 1.0 + max(0.0, peak - 0.65) * 1.05;
+        float shallowReflection = (1.0 - smoothstep(22.0, 54.0, dist)) * (1.0 - smoothstep(4.3, 8.2, depth));
+        refl /= 1.0 + max(0.0, peak - mix(.65,.49,shallowReflection)) * mix(1.05,1.68,shallowReflection);
       #endif
       // the canyon's warm light in the reflection (copper sky, sunlit rock)
       refl *= mix(vec3(1.0), uGold * (1.0 / max(max(uGold.r, uGold.g), 1e-3)), 0.12);
@@ -281,8 +287,17 @@
         bodyRad *= mix(vec3(0.86, 1.05, 1.10), vec3(1.04), transmittance);
         vec3 cove = mix(uShallow, uMid, smoothstep(.08,1.05,depth));
         bodyRad = mix(bodyRad, cove * lit, (1.0 - smoothstep(1.05,3.3,depth)) * .64);
-        op = 1.0 - exp(-1.14 * path);
-        F *= mix(.62, .91, smoothstep(.18,2.4,depth));
+        // The field stores the bed, not the depth of a fish near the surface.
+        // Near shore, tame the overly deep bed-path in oblique views while still
+        // preserving surface colour and reflections. Distant/deep water keeps
+        // the unshortened optical path.
+        float nearbyCove = (1.0 - smoothstep(34.0, 91.0, dist)) * (1.0 - smoothstep(4.85, 8.9, depth));
+        float deepWater = smoothstep(4.65, 8.65, depth);
+        float covePath = min(path, 3.05 + 0.23 * depth);
+        float visiblePath = mix(path, covePath, nearbyCove * 0.98);
+        op = 1.0 - exp(-mix(.20, .84, deepWater) * visiblePath);
+        op = max(op, .17 * smoothstep(.22, 1.4, depth));
+        F *= mix(.96, .51, nearbyCove);
       #endif
       vec3 H = normalize(uSunDir + V);
       float NdH = clamp(dot(N, H), 0.0, 1.0);
@@ -292,8 +307,8 @@
         * step(0.0, uSunDir.y) * uGlint * (1.0 - 0.6 * foam);
       #ifdef WATER_ABZU
         // Subpixel sun highlights cause white flashing during camera movement.
-        spec = (pow(NdH, 220.0) * 0.32 + pow(NdH, 70.0) * 0.13 + pow(NdH, 32.0) * 0.08 * sparkle)
-          * step(0.0, uSunDir.y) * uGlint * (1.0 - 0.6 * foam);
+        spec = (pow(NdH, 220.0) * 0.26 + pow(NdH, 70.0) * 0.11 + pow(NdH, 32.0) * 0.07 * sparkle)
+          * step(0.0, uSunDir.y) * uGlint * (1.0 - 0.6 * foam) * mix(1.0, .52, nearbyCove);
       #endif
       vec3 glint = uSunColor * mix(vec3(1.0), uGold * 1.9, 0.5) * spec;
 
@@ -309,6 +324,21 @@
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       #include <fog_fragment>
+      #ifdef WATER_ABZU_REFRACTION
+        if (uAbzuOpaqueOn > 0.5 && shore > 0.02 && a < 0.96) {
+          // The framebuffer is already tonemapped and sRGB: never tonemap it again.
+          // Keep the shift within two output pixels: no foreground colour fringes.
+          vec2 screenUV = gl_FragCoord.xy * uAbzuPixel;
+          vec2 normalView = (mat3(viewMatrix) * vec3(N.x, 0.0, N.z)).xy;
+          float refractWeight = shore * smoothstep(0.25, 0.95, depth) *
+             (1.0 - smoothstep(3.2, 5.5, depth)) * smoothstep(0.10, 0.38, NdV);
+          vec2 shift = clamp(normalView * 10.0, vec2(-1.65), vec2(1.65)) * uAbzuPixel * refractWeight;
+          vec3 source = texture2D(uAbzuOpaque, clamp(screenUV + shift, uAbzuPixel, 1.0 - uAbzuPixel)).rgb;
+          float transmit = (1.0 - a) * refractWeight * 0.82;
+          gl_FragColor.rgb = (gl_FragColor.rgb * a + source * transmit) / max(a + transmit, 1e-4);
+          gl_FragColor.a = a + transmit;
+        }
+      #endif
       #include <premultiplied_alpha_fragment>
     }
   `;
@@ -398,10 +428,12 @@
   // ------------------------------------------------------------------ water controller
   function create(T, opts) {
     const { renderer, rootNode, palette } = opts;
+    const abzu = palette === 'abzu';
     const gfx = root.SinGfx?.status?.() || {};
     const mobile = root.SinDevice?.isMobile ? root.SinDevice.isMobile(navigator) : /iPhone|iPad|Android/i.test(navigator.userAgent || '');
     const tier = gfx.tier || (mobile ? 'medium' : 'high');
     const low = tier === 'low';
+    const mayCopyOpaque = abzu && !low && opts.refraction !== false && !!(T.FramebufferTexture && renderer?.copyFramebufferToTexture);
     const startRung = tier === 'high' && !mobile ? 0 : tier === 'medium' ? (mobile ? 2 : 1) : 3;
     // the palette is sRGB; the game runs with colour management off (r147 look), so it is linearised here
     // and pre-compensated for the renderer's ACES curve (which crushes the dark river tones): on screen, the
@@ -432,7 +464,11 @@
     const material = new T.ShaderMaterial({
       name: 'IRK_HuburWater', uniforms: T.UniformsUtils.merge([T.UniformsLib.fog, {}]),
       vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, fog: true, premultipliedAlpha: true,
-      defines: { ...(low ? { WATER_LOW: '' } : {}), ...(palette === 'abzu' ? { WATER_ABZU: '' } : {}) }
+      defines: { ...(low ? { WATER_LOW: '' } : {}), ...(abzu ? { WATER_ABZU: '' } : {}),
+        ...(mayCopyOpaque ? { WATER_ABZU_REFRACTION: '' } : {}) }
+    });
+    if (mayCopyOpaque) Object.assign(uniforms, {
+      uAbzuOpaque: { value: blank }, uAbzuPixel: { value: new T.Vector2(1, 1) }, uAbzuOpaqueOn: { value: 0 }
     });
     Object.assign(material.uniforms, uniforms);         // shared objects: the controller writes them directly
     const mesh = new T.Mesh(polarGrid(T, low ? 96 : 128, low ? 1.075 : 1.058, 4200), material);
@@ -440,6 +476,86 @@
     mesh.renderOrder = 2;
     mesh.frustumCulled = false;
     mesh.userData.noReflect = true;
+
+    // At the transparent water draw the real opaque scene is already in the
+    // framebuffer. This copy adds no scene/geometry render and uses at most 5 MiB.
+    let abzuCapture = null, failedCopy = false;
+    const maxCapturePixels = 1280 * 1024;
+    const drawingSize = mayCopyOpaque ? new T.Vector2() : null;
+    function releaseAbzuCapture() {
+      if (!abzuCapture) return;
+      abzuCapture.dispose(); abzuCapture = null; uniforms.uAbzuOpaque.value = blank;
+      stats.refractionBytes = 0;
+    }
+    if (mayCopyOpaque) mesh.onBeforeRender = (r, _scene, camera) => {
+      uniforms.uAbzuOpaqueOn.value = 0;
+      if (failedCopy || r !== renderer || r.getRenderTarget() !== null || camera.isArrayCamera) return;
+      const profile = root.SinGfx?.status?.();
+      if (profile?.tier === 'low' || mobile && profile?.avgMs > 26) { releaseAbzuCapture(); return; }
+      r.getDrawingBufferSize(drawingSize);
+      const { x: w, y: h } = drawingSize;
+      if (w < 2 || h < 2 || w * h > maxCapturePixels) { releaseAbzuCapture(); return; }
+      if (abzuCapture && (abzuCapture.image?.width !== w || abzuCapture.image?.height !== h)) releaseAbzuCapture();
+      try {
+        if (!abzuCapture) {
+          abzuCapture = new T.FramebufferTexture(w, h);
+          abzuCapture.name = 'ABZU_OpaqueRefraction';
+          abzuCapture.minFilter = abzuCapture.magFilter = T.LinearFilter;
+          // This texture has no CPU pixel array, only its width/height
+          // descriptor; the game's CPU pool must leave that descriptor intact.
+          abzuCapture.userData.sinKeepCpu = true;
+          abzuCapture.userData.sinGpuBytes = w * h * 4;
+          uniforms.uAbzuOpaque.value = abzuCapture; uniforms.uAbzuPixel.value.set(1 / w, 1 / h);
+          stats.refractionBytes = w * h * 4;
+        }
+        r.copyFramebufferToTexture(abzuCapture);
+        uniforms.uAbzuOpaqueOn.value = 1;
+        stats.refractionCopies++;
+      } catch (_) { failedCopy = true; releaseAbzuCapture(); }
+    };
+    const causticMats = abzu ? new WeakSet() : null;
+    const abzuSea = abzu ? { value: 0 } : null;
+    function addSubmergedCaustics(m) {
+      if (!abzu || !m || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial) || causticMats.has(m)) return m;
+      causticMats.add(m);
+      const oldCompile = m.onBeforeCompile, oldKey = m.customProgramCacheKey();
+      m.customProgramCacheKey = () => oldKey + '|abzu-submerged-light-v1';
+      m.onBeforeCompile = function(sh, r) {
+        oldCompile?.call(this, sh, r);
+        Object.assign(sh.uniforms, { uAbzuCausticTime: uniforms.uTime, uAbzuSea: abzuSea });
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAbzuCausticWorld;')
+          .replace('#include <project_vertex>', `
+            vec4 abzuP = vec4(transformed, 1.0);
+            #ifdef USE_INSTANCING
+              abzuP = instanceMatrix * abzuP;
+            #endif
+            vAbzuCausticWorld = (modelMatrix * abzuP).xyz;
+            #include <project_vertex>`);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `
+          #include <common>
+          varying vec3 vAbzuCausticWorld;
+          uniform float uAbzuCausticTime, uAbzuSea;`)
+          .replace('#include <normal_fragment_begin>', `
+            float abzuD = uAbzuSea - vAbzuCausticWorld.y;
+            if (abzuD > 0.03 && abzuD < 5.5) {
+              vec2 p = vAbzuCausticWorld.xz * 2.2;
+              float t = uAbzuCausticTime * 0.75;
+              vec2 b = mat2(0.84, -0.54, 0.54, 0.84) * p;
+              float w = sin(b.x + 0.69 * sin(b.y * 1.08 - t) + 0.70 * t);
+              float k = sin(b.y + 0.62 * sin(b.x * 0.91 + t) - 0.62 * t);
+              float q = sin((p.x - p.y) * 0.79 + 0.8 * w - 0.57 * t);
+              float fleck = smoothstep(0.78, 0.985, 1.0 - min(abs(w + k), abs(k - q)) * 0.49);
+              float fade = smoothstep(0.03, 0.28, abzuD) * (1.0 - smoothstep(1.0, 5.5, abzuD));
+              float nearEye = 1.0 - smoothstep(18.0, 82.0, distance(vAbzuCausticWorld, cameraPosition));
+              float submergedTint = smoothstep(0.04, 1.30, abzuD) * (1.0 - smoothstep(4.0, 5.5, abzuD));
+              diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.92, 1.19), submergedTint * 0.71);
+              diffuseColor.rgb *= 1.0 + fleck * fade * nearEye * vec3(0.22, 0.43, 0.49);
+            }
+            #include <normal_fragment_begin>`);
+      };
+      m.needsUpdate = true;
+      return m;
+    }
 
     // ---- textures
     async function loadTextures() {
@@ -612,7 +728,7 @@
 
     // ---- per frame (before the scene is drawn)
     const camLocal = new T.Vector3();
-    const stats = { rung: startRung, tier, mobile, rings: 0, fieldBytes: 0 };
+    const stats = { rung: startRung, tier, mobile, rings: 0, fieldBytes: 0, ...(abzu ? { refractionBytes: 0, refractionCopies: 0 } : {}) };
     let time = 0;
     function frame(dt, camera, hero) {
       time += dt;
@@ -623,6 +739,7 @@
         rootNode.worldToLocal(camLocal.setFromMatrixPosition(camera.matrixWorld));
         centre.set(Math.round(camLocal.x), 0, Math.round(camLocal.z));
       }
+      if (abzuSea) { rootNode.updateWorldMatrix(true, false); abzuSea.value = rootNode.matrixWorld.elements[13]; }
       updateLight();
       if (--tagCountdown <= 0) { tagLayers(hero); tagCountdown = 45; }
       adapt(performance.now());
@@ -634,6 +751,7 @@
       mesh, material, uniforms, colours: COLOURS, waves: WAVES, stats, layer: LAYER,
       ready: () => loadTextures(),
       setField, setEnvironment, frame, render: renderReflection, setBoat, addRing, heightAt,
+      ...(abzu ? { addSubmergedCaustics } : {}),
       reflectionCamera: () => refl?.camera,
       reflection: () => refl && { ...refl.stats, rung, scale: LADDER[rung].scale, every: LADDER[rung].every, on: uniforms.uReflOn.value },
       // another palette (sRGB, the on-screen look as COLOURS): { shallow, mid, deep, gold }, any of them
@@ -645,6 +763,7 @@
         disposed = true;
         mesh.removeFromParent(); mesh.geometry.dispose(); material.dispose();
         for (const k of ['uSwell', 'uRipple', 'uField']) if (uniforms[k].value !== blank) uniforms[k].value.dispose();
+        releaseAbzuCapture();
         blank.dispose(); refl?.dispose(); refl = null;
         for (const l of [sun, hemi]) l?.layers.disable(LAYER);
         rootNode.traverse(o => o.layers?.disable(LAYER));
