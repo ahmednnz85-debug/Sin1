@@ -48,6 +48,7 @@
   const IVY = root.SinAbzuM1Ivy;
   const AQUATIC = root.SinAbzuAquatic;
   const MT = root.SinAbzuMountainArt || (typeof module === 'object' && module.exports ? require('./abzu-mountain-art.js') : null);
+  const F3_SCULPT = root.SinAbzuF3Sculpt || (typeof module === 'object' && module.exports ? require('./abzu-f3-sculpt.js') : null);
   const AQUATIC_LAYOUT = root.SinAbzuAquaticLayout || (typeof module === 'object' && module.exports ? require('./abzu-aquatic-layout.js') : null);
   const DRESS = DRESSING ? DRESSING.plan(ARRIVAL) : { items: [], colliders: [] };
   const SAVE = 'sin:abzu-world:v1';
@@ -115,6 +116,12 @@
       interior: r.interior || null
     })];
   })));
+  const F3_SITE = REGIONS.A6.falls.find(f => f.id === 'F3');
+  const nearF3 = (x,z) => {
+    const [ax,az] = F3_SITE.top, [bx,bz] = F3_SITE.bottom, dx=bx-ax, dz=bz-az;
+    const t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1);
+    return 1-sstep(9,35,Math.hypot(x-ax-dx*t,z-az-dz*t));
+  };
   const TRAIL = Object.freeze({ id: LAYOUT.ridge_trail.id, path: LAYOUT.ridge_trail.path_xyz.map(loc3), polygon: ring(LAYOUT.ridge_trail.polygon), width: LAYOUT.ridge_trail.width_m });
   const WATER = Object.freeze({ outer: ring(LAYOUT.water.outer), holes: LAYOUT.water.holes.map(ring) });
   const DOCKS = Object.freeze(LAYOUT.docks.map(d => Object.freeze(d.id === 'M1' ? Object.assign({}, ARRIVAL.PLAN.dock) : { id: d.id, area: d.area, anchor: loc(d.land_anchor), shore: loc(d.shore),
@@ -144,6 +151,7 @@
     const steps = [], walks = [], blocks = [], deferred = [], tanks = [], flights = [];
     const box = (cx, cz, w, d, y0, y1, mat, opt = {}) => {
       const b = { cx, cz, w, d, y0, y1, yaw: opt.yaw || 0, mat };
+      if (opt.cascade) b.cascade = opt.cascade;
       boxes.push(b);
       if (opt.solid !== false) {
         const c = obb(cx, cz, w / 2, d / 2, b.yaw, y0, y1, opt.tag || mat);
@@ -273,17 +281,17 @@
       for (let k = 0; k < n; k++) {
         const ax = lerp(x0, x1, k / n), az = lerp(z0, z1, k / n), bx = lerp(x0, x1, (k + 1) / n), bz = lerp(z0, z1, (k + 1) / n);
         const next = k === n - 1 ? y1 : clamp(Math.min(lerp(y0, y1, (k + 1) / n), relief(bx, bz) - .4), y1 + (n - k - 1) * .8, y - .8);
-        pools.push({ x: (ax + bx) / 2, z: (az + bz) / 2, w: f.width, d: seg + .2, y: y + .05, yaw });
+        pools.push({ x: (ax + bx) / 2, z: (az + bz) / 2, w: f.width, d: seg + .2, y: y + .05, yaw, cascade: f.id, tread: k });
         zone({ seg: [ax, az, bx, bz, f.width / 2 + .4], target: y - .5, mode: 'min', blend: 1.2, stage: 5, paint: PAINT.mud });
-        falls.push({ x: bx, z: bz, yaw, width: f.width, top: y + .05, bottom: next });
+        falls.push({ x: bx, z: bz, yaw, width: f.width, top: y + .05, bottom: next, cascade: f.id });
         for (const s of [-1, 1]) {
           const [ox, oz] = rot(yaw, s * (f.width / 2 + .7), 0);
-          box((ax + bx) / 2 + ox, (az + bz) / 2 + oz, 1.4, seg, y - 1.2, y + .7, 'rock', { yaw, solid: false });
+          box((ax + bx) / 2 + ox, (az + bz) / 2 + oz, 1.4, seg, y - 1.2, y + .7, 'rock', { yaw, solid: false, cascade: f.id });
         }
         y = next;
       }
       const [px, pz] = [x1 + Math.sin(yaw) * 2.5, z1 + Math.cos(yaw) * 2.5];
-      pools.push({ x: px, z: pz, w: f.width * 1.6, d: 6, y: y1 + .05, yaw });
+      pools.push({ x: px, z: pz, w: f.width * 1.6, d: 6, y: y1 + .05, yaw, cascade: f.id, impact: true });
       zone({ b: obb(px, pz, f.width * .8 + .5, 3.5, yaw), target: y1 - .5, mode: 'min', blend: 1.5, stage: 5, paint: PAINT.mud });
       blockRect(px, pz, f.width * .8 + .6, 3.6, yaw);
     }
@@ -888,7 +896,7 @@
     };
     let grid = null, water = null, readyState = 'idle', renderer = null, envScene = null, gate = null, sun = null, hemi = null;
     let envTarget = null, waterSkyTarget = null, skyTexture = null, disposed = false, lastFocus = [0, 0], gateGlow = null, glowT = 0, clad = null, cladMats = null;
-    let dress = null, ivy = null, aquatic = null, mountain = null, forest = null, visualRelief = null, mountainPlan = null, dressT = 0;
+    let dress = null, ivy = null, aquatic = null, mountain = null, forest = null, visualRelief = null, mountainPlan = null, f3RenderField = null, dressT = 0;
     const dressCam = new T.Vector3(), aquaticCam = new T.Vector3();
     const stats = { built: 0, dropped: 0, resident: { 0: 0, 1: 0 }, gridMs: 0, archMs: 0, boxes: PLAN.boxes.length, colliders: PLAN.colliders.length, geometryBytes: 0 };
     const toStage = (x, y, z) => [x, y, z], toLocal = (x, z) => [x, z];
@@ -958,7 +966,7 @@
       const material = insideM1 ? MAT.terrainRock : MAT.rangeRock;
       const rocky = material ? new Float32Array(count) : null;
       const gnd = material?.userData.ground ? new Float32Array(count * 4) : null;
-      const vh = visualRelief?.height || grid.h;
+      const vh = f3RenderField || visualRelief?.height || grid.h;
       const put = (v, i, j, drop) => {
         const k = j * NX + i, x = WORLD.minX + i * WORLD.cell, z = WORLD.minZ + j * WORLD.cell;
         pos[v * 3] = x; pos[v * 3 + 1] = vh[k] - drop; pos[v * 3 + 2] = z;
@@ -970,7 +978,9 @@
           const fade = 1 - sstep(ROCK_FADE[0], ROCK_FADE[1], Math.hypot(x - A1C[0], z - A1C[1]));
           const barrier = grid.zone[k] === ZONE.barrier && vh[k] > 4;
           const rock = barrier ? Math.max(tmp[3], .88*sstep(5,27,vh[k]), sstep(.27,.95,Math.hypot(gx,gz))) : tmp[3];
-          rocky[v] = Math.max(tmp[3] * fade, barrier ? rock : 0);
+          const f3Exposed = F3_SCULPT && cladMats?.sculpt && grid.zone[k] !== ZONE.water
+            ? nearF3(x,z) * (.40+.60*sstep(.20,.64,Math.hypot(gx,gz))) * sstep(.8,4,vh[k]) : 0;
+          rocky[v] = Math.max(tmp[3] * fade, barrier ? rock : 0, f3Exposed);
           if (gnd) for (let c = 0; c < 4; c++) gnd[v * 4 + c] = tmp[4 + c] * fade;
         }
       };
@@ -1051,11 +1061,39 @@
     }
 
     // ------------------------------------------------------------------ architecture, nature, falls
-    function buildArchitecture() {
+    function buildF3Sculpt() {
+      if (!F3_SCULPT || !cladMats?.sculpt) return false;
+      const data = F3_SCULPT.shape(F3_SITE,(x,z)=>sampleGrid(grid,x,z),
+        (x,z)=>!!grid.walk[nodeOf(x,z)],visualRelief?.sample,(x,z)=>grid.zone[nodeOf(x,z)]===ZONE.water);
+      const meshes = F3_SCULPT.build(T,data,keepM(cladMats.sculpt));
+      for (const m of meshes) {
+        keepG(m.geometry); groups.terrain.add(m);
+        stats.geometryBytes += m.geometry.index.array.byteLength +
+          Object.values(m.geometry.attributes).reduce((n,a)=>n+a.array.byteLength,0);
+      }
+      if(meshes.length===3) {
+        const h=Float32Array.from(visualRelief?.height || grid.h);
+        const px=F3_SITE.top[0], pz=F3_SITE.top[1];
+        for(let j=Math.max(1,Math.floor((pz-15-WORLD.minZ)/WORLD.cell));j<NZ-1;j++){
+          const z=WORLD.minZ+j*WORLD.cell;
+          if(z>F3_SITE.bottom[1]+12) break;
+          for(let i=Math.max(1,Math.floor((px-15-WORLD.minX)/WORLD.cell));i<NX-1;i++){
+            const x=WORLD.minX+i*WORLD.cell,k=j*NX+i;
+            if(x>F3_SITE.bottom[0]+15) break;
+            if(!grid.walk[k]&&grid.zone[k]!==ZONE.water)h[k]-=F3_SCULPT.recess(F3_SITE,x,z);
+          }
+        }
+        f3RenderField=h;
+      }
+      stats.f3Sculpt={meshes:meshes.length,triangles:meshes.reduce((n,m)=>n+m.geometry.index.count/3,0)};
+      return meshes.length===3;
+    }
+    function buildArchitecture(f3Sculpt = false) {
       const t0 = performance.now();
       const unit = new T.BoxGeometry(1, 1, 1), pieces = new Map(), mtx = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0);
       const add = (mat, geo) => { let l = pieces.get(mat); if (!l) pieces.set(mat, l = []); l.push(geo); };
       for (const b of [...PLAN.boxes, ...PLAN.steps]) {
+        if (f3Sculpt && b.cascade === 'F3') continue;
         const g = unit.clone();
         mtx.compose(new T.Vector3(b.cx, (b.y0 + b.y1) / 2, b.cz), q.setFromAxisAngle(up, b.yaw || 0), new T.Vector3(b.w, b.y1 - b.y0, b.d));
         g.applyMatrix4(mtx);
@@ -1243,6 +1281,20 @@
       const fallMat = new Map();
       // Sweep a fluted cross-section along each source's rock/tray-to-impact trajectory; batch all M1 falls.
       const ribbons = PLAN.falls.filter(f => f.path && f.path.length > 1);
+      const sculptFalls = F3_SCULPT && stats.f3Sculpt?.meshes===3;
+      if (sculptFalls) {
+        // Dress the existing F3 route without moving its pools or blockers.
+        // A small, irregular lip and curved free-fall replace each flat sheet.
+        const f3 = PLAN.falls.filter(f=>f.cascade==='F3');
+        for (const [i,f] of f3.entries()) {
+          const dx=Math.sin(f.yaw),dz=Math.cos(f.yaw),drop=f.top-f.bottom;
+          const w=f.width*[.76,.69,.81,.74,.79,.71][i%6];
+          const path=[[-1.7,.02,.83],[-.62,.035,.79],[.02,-.06,.89],[.3,-.25,.81],
+            [.57,-.60,.86],[.74,-.97,1.04],[1.13,-1.01,1.16]].map(([run,y,s])=>[
+            f.x+dx*run,f.top+y*drop,f.z+dz*run,w*s]);
+          ribbons.push({...f,id:'F3 ribbon '+i,path});
+        }
+      }
       if (ribbons.length) {
         const pos = [], uv = [], idx = [], flow = [], fpos = [], fuv = [], fidx = [], spans = 8;
         for (const [fi, f] of ribbons.entries()) {
@@ -1335,7 +1387,7 @@
         splash.name = 'ABZU_FallSplash'; splash.renderOrder = 4; groups.water.add(splash);
       }
       for (const f of PLAN.falls) {
-        if (f.path && f.path.length > 1) continue;
+        if ((f.path && f.path.length > 1) || (sculptFalls && f.cascade==='F3')) continue;
         const len = Math.max(.4, f.top - f.bottom), key = Math.round(len * 2) / 2;
         let mat = fallMat.get(key);
         if (!mat) fallMat.set(key, mat = keepM(new T.ShaderMaterial({ name: 'ABZU_Waterfall', vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, side: T.DoubleSide,
@@ -1345,7 +1397,21 @@
         const foam = new T.Mesh(keepG(new T.PlaneGeometry(f.width * 1.3, 2)), mat); foam.rotation.set(-Math.PI / 2, 0, f.yaw);
         const [fx, fz] = rot(f.yaw, 0, 1); foam.position.set(f.x + fx, f.bottom + .1, f.z + fz); foam.renderOrder = 3; groups.water.add(foam);
       }
+      const f3Pool=new T.MeshLambertMaterial({color:0x3e7974, transparent:true, opacity:.82, depthWrite:false, name:'ABZU_F3_LedgeWater'});
+      if(sculptFalls)keepM(f3Pool); else f3Pool.dispose();
       for (const p of PLAN.pools) {
+        if(sculptFalls && p.cascade==='F3'){
+          // The old water plane had four exposed corners seen from uphill.
+          // Pin an asymmetric perimeter to each tread and screen the shoreline.
+          const w=p.w*(p.impact?.38:.39), d=p.d*.50, a=(p.tread||0)%3;
+          const edge=[[-.46,-1],[-.79,-.74],[-.92,-.27],[-.87,.35],[-.77,.84],[-.44,1.03],
+            [.48,1.03],[.82,.79],[.95,.23],[.86,-.31],[.71,-.79],[.37,-1]];
+          const shape=new T.Shape(edge.map(([u,v],i)=>new T.Vector2(
+            (u+(i%3-1)*.035*a)*w,v*d)));
+          const m=new T.Mesh(keepG(new T.ShapeGeometry(shape)),f3Pool);
+          m.rotation.set(-Math.PI/2,0,p.yaw);m.position.set(p.x,p.y,p.z);
+          m.name='ABZU_F3_CarvedBasin';m.renderOrder=2;groups.water.add(m);continue;
+        }
         const m = new T.Mesh(keepG(new T.PlaneGeometry(p.w, p.d)), MAT.pool); m.rotation.set(-Math.PI / 2, 0, p.yaw || 0); m.position.set(p.x, p.y, p.z); m.name = 'ABZU_Pool'; m.renderOrder = 2; groups.water.add(m);
       }
       for (const t of PLAN.tanks) {                      // the sunken tanks: still water at +3, apart from the lake
@@ -1626,7 +1692,7 @@
           clad = kit;
           const C = ARRIVAL.CLAD, falls = ARRIVAL.PLAN.falls;
           cladMats = CLADDING.materials(T, kit, {
-            rangeOrigin:A1C,
+            rangeOrigin:A1C, sculptFocus:F3_SCULPT ? F3_SITE : null,
             tile: Object.keys(C.STONE).sort((a, b) => C.STONE[a] - C.STONE[b]).map(k => C.TILE[k]),
             archFalls: falls.filter(f => f.id !== 'A1 cliff fall'), rockFalls: falls.filter(f => f.id === 'A1 cliff fall')
           });
@@ -1654,7 +1720,7 @@
           blocked: (x,y,z,r)=>aquaticBlocked(grid,x,y,z,r), surfaceY: 0,
           mobile: /iPhone|iPad|Android/i.test(root.navigator?.userAgent || '')
         }).catch(error=>{ console.warn('[Abzu aquatic]',error); stats.aquaticError=String(error); return null; }) : null;
-        buildArchitecture(); await pause();
+        buildArchitecture(buildF3Sculpt()); await pause();
         if (ivyLib) {
           const face = groups.arch.children.find(m => m.userData.surface === 'cliff');
           try {
@@ -1730,7 +1796,7 @@
         dress?.dispose(); dress = null;
         ivy?.dispose(); ivy = null;
         aquatic?.dispose(); aquatic = null;
-        mountain?.dispose(); mountain=null; forest?.dispose(); forest=null; visualRelief=null; mountainPlan=null;
+        mountain?.dispose(); mountain=null; forest?.dispose(); forest=null; visualRelief=null; mountainPlan=null; f3RenderField=null;
         for (const s of sectors) { dropSector(s, 0); dropSector(s, 1); }
         if (gate) { release(gate); gate = null; }
         for (const g of owned.geometries) g.dispose();

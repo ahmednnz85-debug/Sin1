@@ -375,7 +375,12 @@ float rWet = clamp(1. - smoothstep(.4, 3.6, rP.y), 0., 1.);
 rWet = max(rWet, cFallWet(rP));
 #endif
 vec4 rA; vec3 rNW;
+#ifdef SCULPTED_BANK
+rWet = clamp(vRClad.z,0.,.72);
+rockAt(rP, dFdx(rP), dFdy(rP), rN0, rWet * .60, clamp(vRClad.w,0.,.28), rA, rNW);
+#else
 rockAt(rP, dFdx(rP), dFdy(rP), rN0, rWet, 1., rA, rNW);
+#endif
 vec3 rNV = normalize(mat3(viewMatrix) * rNW);
 // the relief panels: the carved relief over the panel, feathered into the rock at its frame
 float rRel = 0.;
@@ -426,6 +431,9 @@ varying vec3 vTPos, vTNrm;
 #ifdef NATURAL_RANGE_COVER
 uniform sampler2DArray tRangeGreen;
 uniform vec2 tRangeArrival;
+#ifdef SCULPT_FOCUS
+uniform vec4 tSculptAxis;
+#endif
 vec3 mountainGreenPhoto(vec3 p, vec3 n, vec3 dx, vec3 dy) {
   vec3 bw=rockWeights(n);
   vec3 a=vec3(0.);
@@ -510,6 +518,13 @@ if (vRockW > .01) {
   float scar = smoothstep(.49,.74,scarP)*(.38+.62*(1.-tNW.y));
   float greenMask = smoothstep(98.,131.,distance(vTPos.xz,tRangeArrival)) * smoothstep(3.,16.,vTPos.y)
       * coverMask * mix(.43,.96,crown) * (.86+.14*smoothstep(.29,.67,crevice))*(1.-scar*.80);
+  #ifdef SCULPT_FOCUS
+  vec2 sAxis = tSculptAxis.zw - tSculptAxis.xy;
+  vec2 sRel = vTPos.xz - tSculptAxis.xy;
+  float sD = length(sRel - sAxis * clamp(dot(sRel,sAxis)/dot(sAxis,sAxis),0.,1.));
+  greenMask *= mix(mix(.14,.58,smoothstep(.54,.88,tNW.y)),1.,smoothstep(13.,36.,sD));
+  #endif
+  greenMask=clamp(greenMask,0.,1.);
   if (greenMask>.015) {
     vec3 coverPhoto=mountainGreenPhoto(vTPos,tNW,tDx,tDy);
     tA.rgb=mix(tA.rgb,coverPhoto*vec3(.93,1.10,.83),greenMask);
@@ -591,14 +606,24 @@ if (aqSediment > 0.0) {
     };
     rock.customProgramCacheKey = () => 'abzu-a1-rock-' + rockFalls.length / 2;
 
+    const sculpt = rock.clone();
+    sculpt.name = 'ABZU_F3_PhotographicRock';
+    sculpt.defines = { ...rock.defines, ROCK_TILE: glslFloat(5.5), SCULPTED_BANK: '' };
+    sculpt.envMapIntensity = .72;
+    sculpt.onBeforeCompile = rock.onBeforeCompile;
+    sculpt.customProgramCacheKey = () => 'abzu-f3-sculpted-bank';
+    sculpt.uniforms = shared;
+
     // the terrain: a copy of the stage's Lambert terrain material, patched
     function terrain(base, withGround = true) {
       const m = base.clone(); m.name = (base.name || 'Terrain') + '_A1Rock';
       const tone = opts.terrainTone || [1, 1, 1], gTone = opts.groundTone || [1, 1, 1], ground = withGround && !!kit.ground;
       const vec3 = v => 'vec3(' + v.map(glslFloat).join(', ') + ')';
       const naturalRange = !!(kit.ground && opts.rangeOrigin);
-      m.defines = Object.assign({}, m.defines, { ROCK_TILE: glslFloat(rockTile) }, ground ? { GROUND: '' } : {}, withGround ? {} : { RANGE_ROCK: '' }, naturalRange ? { NATURAL_RANGE_COVER: '' } : {});
+      const sculptFocus = naturalRange && opts.sculptFocus;
+      m.defines = Object.assign({}, m.defines, { ROCK_TILE: glslFloat(rockTile) }, ground ? { GROUND: '' } : {}, withGround ? {} : { RANGE_ROCK: '' }, naturalRange ? { NATURAL_RANGE_COVER: '' } : {}, sculptFocus ? { SCULPT_FOCUS: '' } : {});
       const uni = Object.assign({ tRockA: shared.tRockA, tRockN: shared.tRockN }, ground ? { tGroundA: { value: kit.ground.alb }, tGroundN: { value: kit.ground.nrm } } : {}, naturalRange ? { tRangeGreen: {value:kit.ground.alb}, tRangeArrival:{value:new T.Vector2(...opts.rangeOrigin)} } : {});
+      if(sculptFocus) uni.tSculptAxis = {value:new T.Vector4(...sculptFocus.top.slice(0,2),...sculptFocus.bottom.slice(0,2))};
       m.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, uni);
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + TER_VERT_PARS)
@@ -608,7 +633,7 @@ if (aqSediment > 0.0) {
           .replace('#include <color_fragment>', '#include <color_fragment>\n' + TER_FRAG_COLOR.replace('TERRAIN_TONE', vec3(tone)).replace('GROUND_TONE', vec3(gTone)))
           .replace('#include <normal_fragment_maps>', TER_FRAG_NORMAL);
       };
-      m.customProgramCacheKey = () => 'abzu-a1-terrain-aquatic' + (ground ? '-ground' : '') + (withGround ? '' : '-ranges') + (naturalRange ? '-forest-cover' : '');
+      m.customProgramCacheKey = () => 'abzu-a1-terrain-aquatic' + (ground ? '-ground' : '') + (withGround ? '' : '-ranges') + (naturalRange ? '-forest-cover' : '') + (sculptFocus ? '-f3' : '');
       m.uniforms = uni;
       m.userData.ground = ground;                           // abzu-world.js gives the sectors their `gnd` classes then
       return m;
@@ -616,7 +641,7 @@ if (aqSediment > 0.0) {
     // three reads `uniforms` only on shader materials; here it lets process-memory.js see the arrays as live (its
     // estimate, its null-upload guard, and the orphan purge, which would otherwise dispose them on a chapter change)
     arch.uniforms = rock.uniforms = shared;
-    return { arch, rock, terrain, uniforms: shared };
+    return { arch, rock, sculpt, terrain, uniforms: shared };
   }
 
   const api = { load, materials, MANIFEST, DIR, ORDER };
