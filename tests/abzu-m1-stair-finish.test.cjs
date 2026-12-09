@@ -127,7 +127,7 @@ test('FrontSide rendering sees every straight riser when climbing and no wall cr
 
 test('visible stone covers the walkable shoulder joins without changing collision', () => {
   const decks = renderParts(['paving', 'inlay', 'tread', 'trim']);
-  const joins = A.PLAN.colliders.filter(c => ['ring landing', 'bridge', 'rear landing', 'quay', 'stair landing'].includes(c.tag));
+  const joins = A.PLAN.colliders.filter(c => ['ring landing', 'bridge', 'rear landing', 'corner bastion', 'quay', 'stair landing'].includes(c.tag));
   for (const c of joins) {
     for (const side of [-1, 1]) for (const edge of [-1, 1]) {
       const lat = side * (c.hx - .09), along = edge * (c.hz - .09);
@@ -136,4 +136,85 @@ test('visible stone covers the walkable shoulder joins without changing collisio
       assert.ok(ray.intersectObjects(decks).length, [c.tag, x, z].join(' '));
     }
   }
+});
+
+
+test('straight and curved stair risers use the adjacent ashlar at true metre scale', () => {
+  const g = part.get('riser'), uv = g.getAttribute('uv'), pos = g.getAttribute('position'), clad = g.getAttribute('clad');
+  let flatEdges = 0, glazed = 0;
+  const i = g.index.array;
+  for (let j = 0; j < i.length; j += 3) {
+    for (let k = 0; k < 3; k++) {
+      const a = i[j + k], b = i[j + (k + 1) % 3];
+      assert.equal(clad.getW(a), A.CLAD.STONE.ashlar, 'same approved ashlar as neighboring walls');
+      assert.ok(Math.abs(uv.getY(a) - pos.getY(a)) < 1e-5, 'vertical metres, not a stretched 25px crop');
+      if (clad.getY(a) >= 0 && clad.getZ(a) === A.CLAD.BAND.palmette) glazed++;
+      const w = Math.hypot(pos.getX(a) - pos.getX(b), pos.getZ(a) - pos.getZ(b));
+      if (w < 1e-4 || Math.abs(pos.getY(a) - pos.getY(b)) > 1e-5) continue;
+      assert.ok(Math.abs(w - Math.abs(uv.getX(a) - uv.getX(b))) < .002, 'horizontal mapping follows metres');
+      flatEdges++;
+    }
+  }
+  assert.ok(flatEdges > 300 && glazed > 30, 'straight and curved risers covered; blue/gold runner retained');
+});
+
+test('every stone route across the whole M1 structure has a FrontSide floor over its support', () => {
+  // Bin the actual upward-facing triangles by XZ cell so this dense sweep
+  // checks every authored deck and ramp cheaply without constructing a GPU scene.
+  const bins = new Map(), key = (x, z) => Math.floor(x) + ':' + Math.floor(z);
+  for (const [mat, g] of part) {
+    if (['cliff', 'cliffTop', 'relief'].includes(mat)) continue;
+    const pos = g.getAttribute('position'), idx = g.index.array;
+    for (let i = 0; i < idx.length; i += 3) {
+      const [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]].map(k => [pos.getX(k), pos.getY(k), pos.getZ(k)]);
+      const ux = b[0] - a[0], uz = b[2] - a[2], vx = c[0] - a[0], vz = c[2] - a[2];
+      const ny = uz * vx - ux * vz;
+      if (ny < 1e-6) continue;
+      for (let x = Math.floor(Math.min(a[0], b[0], c[0])); x <= Math.max(a[0], b[0], c[0]); x++)
+        for (let z = Math.floor(Math.min(a[2], b[2], c[2])); z <= Math.max(a[2], b[2], c[2]); z++) {
+          const k = key(x, z);
+          if (!bins.has(k)) bins.set(k, []);
+          bins.get(k).push({ a, ux, uz, vx, vz, by: b[1] - a[1], cy: c[1] - a[1], ny });
+        }
+    }
+  }
+  let probed = 0;
+  const check = (x, z, h, c) => {
+    probed++;
+    // Flights use a smooth collision ramp; the drawing resolves that slope into discrete steps.
+    const e = c.ramp ? .36 : .04;
+    for (const t of bins.get(key(x, z)) || []) {
+      const dx = x - t.a[0], dz = z - t.a[2];
+      const s = (dz * t.vx - dx * t.vz) / t.ny, r = (t.uz * dx - t.ux * dz) / t.ny;
+      if (s < -1e-5 || r < -1e-5 || s + r > 1 + 1e-5) continue;
+      if (Math.abs(t.a[1] + t.by * s + t.cy * r - h) < e) return;
+    }
+    assert.fail(c.tag + ' missing floor at ' + JSON.stringify([...A.UV(x, z), h]));
+  };
+  // Only structure caps embodied by this module: decor, terrain, gate pedestal,
+  // piers and parapets aren't walking surfaces (the pedestal is rendered by abzu-world).
+  const decks = new Set(['gate plaza', 'causeway', 'stairs', 'ring landing', 'ring terrace', 'circle', 'promenade',
+    'promenade end', 'tier', 'side walkway', 'bridge', 'rear landing', 'harbour terrace', 'corner bastion', 'quay',
+    'stair head', 'stair landing', 'stair cheek', 'tier cheek']);
+  const margin = .055, spacing = .14;
+  for (const c of A.PLAN.colliders) {
+    if (!decks.has(c.tag)) continue;
+    if (c.arc) {
+      for (let r = c.r0 + margin; r <= c.r1 - margin; r += spacing)
+        for (let a = c.p0 + margin / r; a <= c.p1 - margin / r; a += spacing / r)
+          check(c.cx + r * (Math.cos(a) * c.bx + Math.sin(a) * c.dx),
+            c.cz + r * (Math.cos(a) * c.bz + Math.sin(a) * c.dz), c.y1, c);
+    } else if (c.disc) {
+      for (let x = -c.r + margin; x < c.r - margin; x += spacing)
+        for (let z = -c.r + margin; z < c.r - margin; z += spacing)
+          if (Math.hypot(x, z) < c.r - margin) check(c.cx + x, c.cz + z, c.y1, c);
+    } else {
+      for (let u = -c.hx + margin; u <= c.hx - margin; u += spacing)
+        for (let v = -c.hz + margin; v <= c.hz - margin; v += spacing) {
+          const h = c.ramp ? c.ramp[0] + (c.ramp[1] - c.ramp[0]) * (v + c.hz) / (2 * c.hz) : c.y1;
+          check(c.cx + c.c * u + c.s * v, c.cz - c.s * u + c.c * v, h, c);
+        }
+    }
+  }
+  assert.ok(probed > 450000, 'sampled the entire M1 built circuit (' + probed + ' probes)');
 });

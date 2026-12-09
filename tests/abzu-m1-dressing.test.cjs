@@ -301,3 +301,64 @@ test('full planted vessels flank the stairs and market without taking the ceremo
   assert.equal(market.length, 4);
   assert.ok(market.every(it => it.piece === 'M1_Banner' && it.s > 1.7));
 });
+
+test('near and far pack contain closed original pot, crate and cargo shells (Meshopt decode)', async () => {
+  const decoder = require('../vendor/meshopt_decoder.js');
+  await decoder.ready;
+  const bin = fs.readFileSync(path.join(ROOT, M.DIR, 'm1-props.glb'));
+  const len = bin.readUInt32LE(12);
+  const gltf = JSON.parse(bin.subarray(20, 20 + len));
+  const data = bin.subarray(28 + len);
+  const cache = new Map();
+  function accessor(id) {
+    const a = gltf.accessors[id], v = gltf.bufferViews[a.bufferView];
+    const ext = v.extensions?.EXT_meshopt_compression;
+    assert.ok(ext, 'vertex/index buffer remains Meshopt-compressed');
+    let decoded = cache.get(a.bufferView);
+    if (!decoded) {
+      const bytes = new Uint8Array(v.byteLength);
+      const offset = ext.byteOffset || 0;
+      decoder.decodeGltfBuffer(bytes, ext.count, ext.byteStride, data.subarray(offset, offset + ext.byteLength), ext.mode, ext.filter);
+      decoded = new DataView(bytes.buffer);
+      cache.set(a.bufferView, decoded);
+    }
+    return [a, decoded, ext.byteStride];
+  }
+  const categories = ['PotTall', 'PotLow', 'PotSmall', 'PotWide', 'Crates', 'Cargo'];
+  for (const label of categories) for (const suffix of ['', '_LOD1']) {
+    const name = 'M1_' + label + suffix, node = gltf.nodes.find(n => n.name === name);
+    assert.ok(node, name);
+    const [prim] = gltf.meshes[node.mesh].primitives;
+    const [p, pd, ps] = accessor(prim.attributes.POSITION);
+    const [i, id, is] = accessor(prim.indices);
+    assert.equal(p.componentType, 5126, name + ' positions');
+    const welded = new Map();
+    const vertex = Array.from({ length: p.count }, (_, k) => {
+      const off = (p.byteOffset || 0) + k * ps;
+      const key = [0, 4, 8].map(b => Math.round(pd.getFloat32(off + b, true) * 1e5)).join(',');
+      if (!welded.has(key)) welded.set(key, welded.size);
+      return welded.get(key);
+    });
+    const index = k => {
+      const at = k * is + (i.byteOffset || 0);
+      return vertex[i.componentType === 5125 ? id.getUint32(at,true) : id.getUint16(at,true)];
+    };
+    const edges = new Map();
+    for (let t = 0; t < i.count; t += 3) {
+      const tri = [index(t), index(t + 1), index(t + 2)];
+      if (new Set(tri).size !== 3) continue;
+      for (let k = 0; k < 3; k++) {
+        const a = tri[k], b = tri[(k + 1) % 3], key = a < b ? a + ',' + b : b + ',' + a;
+        const next = edges.get(key) || [0, 0];
+        next[0]++;
+        next[1] += a < b ? 1 : -1;
+        edges.set(key, next);
+      }
+    }
+    const holes = [...edges.values()].filter(e => e[0] === 1);
+    assert.ok(edges.size > 100, name + ' contains the scan, not a dummy or planar cap');
+    assert.equal(holes.length, 0, name + ' has an open asset boundary');
+    assert.ok(i.count / 3 < (suffix ? 900 : 4500), name + ' remains within intended mobile LOD budget');
+  }
+  assert.ok(!gltf.nodes.some(n => /boat|ship/i.test(n.name)), 'the original game boat remains the only boat');
+});

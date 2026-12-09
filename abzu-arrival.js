@@ -72,10 +72,10 @@
   const COURSES = 8, BAND_ASPECT = 4, PILASTER_ASPECT = 2.17;    // steps per course layer; band 1024 × 256; the panel h / w
   // The photographed atlas has a dark nosing baked into each 64 px course.
   // Use the lit stone portion rather than drawing a second black lip over the real geometry.
-  const courseUv = (i, t, tread) => (i + (tread ? .16 + .68 * t : .05 + .39 * t)) / COURSES;
+  const treadCourseUv = (i, t) => (i + .16 + .68 * t) / COURSES;
   // the stone of each surface slot (a primitive may name another)
   const SLOT_STONE = Object.freeze({ paving: 'paving', inlay: 'paving', medallion: 'paving', wall: 'ashlar', trim: 'coping', parapet: 'ashlar',
-    tread: 'tread', riser: 'riser', arch: 'masonry', pylon: 'ashlar', cliff: 'paving', cliffTop: 'paving', relief: 'paving' });
+    tread: 'tread', riser: 'ashlar', arch: 'masonry', pylon: 'ashlar', cliff: 'paving', cliffTop: 'paving', relief: 'paving' });
   // a band's period along a run of length L: whole repeats when that stretches it little (always on a closed loop)
   function bandPeriod(L, natural, closed) {
     const n = Math.max(1, Math.round(L / natural)), p = L / n;
@@ -537,8 +537,11 @@
       for (const a of [-40, -20, 0, 20]) { const [pu, pv] = pol(sg, CIR.moat + (a ? 1.6 : 3.8), a * DEG); planter('A1-side-planter-' + (sg < 0 ? 'L' : 'R') + a, 'planter', pu, pv, LV.circle, 1.7, radial(pu, pv), .55); }
       // the side flight (+13.5 → +16.5) to the harbour terrace's corner, its outer flank closed to the cliff
       flight('A1 side flight ' + (sg < 0 ? 'L' : 'R'), sg * 43.5, HB.v0 - 15 * TREAD, 0, 4, LV.tier, LV.harbour, { base: LV.base, cheekBase: LV.base });
-      col(obbL(sg * 47.9, HB.v0 - 4.2, 1.8, 4.2, 0, LV.base, LV.harbour, 'corner bastion', { cam: true }));
-      op(M => M.slab(sg * 46.2, HB.v0 - 8.4, sg * 49.6, HB.v0, LV.base, LV.harbour, 'wall', 'paving'));
+      // Use the exact same envelope for the roof and collider; the old roof
+      // stopped 10 cm short on both edges beside the upper side-stair landings.
+      const bu = 47.9, hw = 1.8, hd = 4.2;
+      col(obbL(sg * bu, HB.v0 - hd, hw, hd, 0, LV.base, LV.harbour, 'corner bastion', { cam: true }));
+      op(M => M.slab(sg * (bu - hw), HB.v0 - hd * 2, sg * (bu + hw), HB.v0, LV.base, LV.harbour, 'wall', 'paving'));
       // the crescent's back: below the walkway end, a retaining wall to the moat lobe
       const b0 = pol(sg, CIR.moat, S.back), b1 = [sg * 41.5, HB.v0 - 15 * TREAD];
       op(M => M.wall({ path: lineL(b0[0], b0[1], b1[0], b1[1]), y0: LV.base, y1: LV.circle, t: 2, mat: 'wall', faces: { front: 1, ends: 0 }, flip: sg > 0, band: { layer: 'frieze', h: 1.1, off: .35 } }));
@@ -1090,12 +1093,14 @@
       const cl = (q, a, y, stone) => runnerClad(rn, q, f.v + a, y, stone);
       for (let i = 0; i < f.n; i++) {
         const a = depth(i), b = depth(i + 1), y = height(i + 1), yl = height(i);
-        const r0 = courseUv(i, 0, false), r1 = courseUv(i, 1, false), t0 = courseUv(i, 0, true), t1 = courseUv(i, 1, true);
-        const ru = q => q / (COURSES * riser), tu = q => q / (COURSES * TREAD);
+        const t0 = treadCourseUv(i, 0), t1 = treadCourseUv(i, 1), tu = q => q / (COURSES * TREAD);
+        // Use the wall's approved cut stone at its real metre scale. The old
+        // row pulled a few biased photo pixels up each face (a yellow wood-grain effect).
+        const ru = q => hw - q + a * .23; // slight stagger from step to step
         for (const [l0, l1, band] of lanes) {
           // The axis frame is reflected in XZ. Face the riser down the stairs, not uphill.
-          flatQuad('riser', [pt(a, l0, yl), pt(a, l1, yl), pt(a, l1, y), pt(a, l0, y)], [[ru(hw - l0), r0], [ru(hw - l1), r0], [ru(hw - l1), r1], [ru(hw - l0), r1]],
-            band && [cl(l0, a, yl, STONE.riser), cl(l1, a, yl, STONE.riser), cl(l1, a, y, STONE.riser), cl(l0, a, y, STONE.riser)]);
+          flatQuad('riser', [pt(a, l0, yl), pt(a, l1, yl), pt(a, l1, y), pt(a, l0, y)], [[ru(l0), yl], [ru(l1), yl], [ru(l1), y], [ru(l0), y]],
+            band && [cl(l0, a, yl, STONE.ashlar), cl(l1, a, yl, STONE.ashlar), cl(l1, a, y, STONE.ashlar), cl(l0, a, y, STONE.ashlar)]);
           flatQuad('tread', [pt(a, l0, y), pt(a, l1, y), pt(b, l1, y), pt(b, l0, y)], [[tu(l0), t0], [tu(l1), t0], [tu(l1), t1], [tu(l0), t1]],
             band && [cl(l0, a, y, STONE.tread), cl(l1, a, y, STONE.tread), cl(l1, b, y, STONE.tread), cl(l0, b, y, STONE.tread)]);
         }
@@ -1152,8 +1157,8 @@
       sealed.set(SRC, 'A1 curved tiers ' + sg);
       for (let k = 0; k < n; k++) {
         const r = radius(k), rr = radius(k + 1), lo = height(k), hi = height(k + 1);
-        face('riser', r, lo, r, hi, phi => outward(phi, -1), (phi, v) => [phi * r / (COURSES * th), courseUv(k, v, false)]);
-        face('tread', r, hi, rr, hi, () => [0, 1, 0], (phi, v) => [phi * (r + rr) / 2 / (COURSES * td), courseUv(k, v, true)]);
+        face('riser', r, lo, r, hi, phi => outward(phi, -1), (phi, v) => [phi * r + k * td * .23, lerp(lo, hi, v)]);
+        face('tread', r, hi, rr, hi, () => [0, 1, 0], (phi, v) => [phi * (r + rr) / 2 / (COURSES * td), treadCourseUv(k, v)]);
         face('wall', r, base, rr, base, () => [0, -1, 0], (phi, v) => [phi * (v ? rr : r), v ? rr : r]);
         for (const [phi, side] of [[p0, -1], [p1, 1]]) {
           const [nx, nz] = NW(-sg * Math.sin(phi) * side, Math.cos(phi) * side);
