@@ -81,3 +81,75 @@ test('backward and sideways intent never rotate the travel basis and manual inpu
   assert.equal(modeFor({lock:true,boss:true}),'Lock-On');
   assert.equal(modeFor({stairs:true,running:true}),'Stair Traversal');
 });
+
+test('an enclosed pocket falls back to a protected eye and resumes third person when it opens', async () => {
+  const T=await three,cam=new T.PerspectiveCamera(42,2.2,.25,1200),d=create(T,cam);
+  const root=new T.Vector3(), walls=[
+    AABB(-2,-.52,-2,2),AABB(.52,2,-2,2),AABB(-2,2,-2,-.52),AABB(-2,2,.52,2)
+  ];
+  let ceiling=2.2;
+  const world=provider(walls,()=>ceiling), opts={root,yaw:0,pitch:.21,distance:3.45,world,dt:1/120};
+  d.follow({...opts,snap:true});
+  assert.equal(d.diagnostics().solver,'adaptive');
+  assert.equal(d.diagnostics().rig,'eye');
+  for(let i=0;i<60;i++){
+    d.follow({...opts,yaw:i*.04});
+    const {radius, fallback}=d.diagnostics();
+    assert.equal(fallback,true);
+    assert.ok(cam.position.y+radius<=2.2);
+    walls.forEach(w=>assert.ok(clearance(...cam.position.toArray(),w,radius)>0));
+  }
+  walls.length=0;ceiling=Infinity;
+  for(let i=0;i<150;i++)d.follow(opts);
+  assert.equal(d.diagnostics().rig,'open');
+  assert.ok(bodyDistance(cam.position,root)>2);
+});
+
+test('validated wall-to-wall reposition does not drift across a narrow corner', async () => {
+  const T=await three;
+  for(const hz of [30,60,120]){
+    const cam=new T.PerspectiveCamera(42,2.16,.25,1200),d=create(T,cam);
+    const root=new T.Vector3(0,0,1.4);
+    const walls=[AABB(-.99,-.72,-9,5),AABB(.72,.99,-9,.73),AABB(.72,6,.53,.78)];
+    const world=provider(walls,(x,z)=>z>0&&z<.9?2.48:4.8);
+    let anyConstrained=false;
+    for(let j=0;j<hz*3;j++){
+      const t=j/hz;
+      root.z=1.4-1.12*t;
+      const yaw=Math.max(0,Math.sin(t*1.35))*2.1+.2;
+      d.follow({root,yaw,pitch:.26,distance:3.45,dt:1/hz,world,velocity:{x:0,z:-1.12},snap:j===0});
+      const info=d.diagnostics();
+      anyConstrained||=info.rig==='constrained';
+      for(const w of walls)assert.ok(clearance(...cam.position.toArray(),w,info.radius)>-.003,JSON.stringify({hz,t,info}));
+      if(!info.fallback)assert.ok(bodyDistance(cam.position,root)>=1.05);
+    }
+    assert.ok(anyConstrained);
+  }
+});
+
+test('moving-door provider is consulted on the final lens move and authored/boat ownership is unchanged', async () => {
+  const T=await three,cam=new T.PerspectiveCamera(42,16/9,.25,1200);
+  const d=create(T,cam),root=new T.Vector3();
+  let panel=AABB(-3,3,-2,-1.93);
+  const world=provider([]);
+  world.doorFraction=(a,b,r)=>{
+    const l=a.distanceTo(b);
+    return panel&&l>.001?sweepBox(a,b,l,panel,r)/l:1;
+  };
+  const base={root,yaw:0,pitch:.17,world,dt:1/60,distance:3.6};
+  for(let i=0;i<90;i++){
+    if(i===45)panel=AABB(-3,.45,-1.49,-1.42);
+    d.follow({...base,yaw:.85*i/90,snap:i===0});
+    assert.ok(clearance(...cam.position.toArray(),panel,d.diagnostics().radius)>-.009);
+  }
+  d.follow({...base,mode:'Boat',snap:true,focus:new T.Vector3(.3,.15,.5)});
+  assert.equal(d.diagnostics().solver,'boat');
+  const draft=d.capture();draft.position.set(10,8,6);draft.lookAt(0,2,0);
+  d.adopt(draft);
+  assert.equal(d.diagnostics().solver,'authored');
+  assert.deepEqual(cam.position.toArray(),[10,8,6]);
+  panel=null;
+  d.follow({...base,snap:true});
+  assert.equal(d.diagnostics().solver,'adaptive');
+  assert.ok(cam.position.z < -3.4);
+});
