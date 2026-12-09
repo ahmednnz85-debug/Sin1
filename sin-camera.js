@@ -345,6 +345,8 @@
     const goal=new T.Vector3(), free=new T.Vector3(), chosen=new T.Vector3(), step=new T.Vector3();
     const eye=new T.Vector3(), leg=new T.Vector3(), lensVel=new T.Vector3();
     const head=new T.Vector3(), torso=new T.Vector3(), previousRoot=new T.Vector3();
+    const localGoal=new T.Vector3(), safeStep=new T.Vector3(), visibleStep=new T.Vector3();
+    const priorView=new T.Quaternion();
     let activeSolver='authored', landRig='open', landCandidates=0, committed=0;
     let openTime=0, holdTime=0, replanAfter=0, hadRoot=false, eyeMode=false;
     function resetLand(){
@@ -409,7 +411,27 @@
       boxes.length=0;
       world?.collect?.(root.x,root.y,root.z,Math.max(dist+2,Math.min(14,actual.distanceTo(root)+.45)),boxes);
       landCandidates=0;
-      const wasValid=!snap&&(initialized||joining)&&!eyeMode&&roomAt(actual,rad,world,root.y)&&bodyDistance(actual,root)>=BODY;
+      const keep=!snap&&(initialized||joining)&&!eyeMode&&roomAt(actual,rad,world,root.y);
+      if(keep&&bodyDistance(actual,root)<BODY){
+        // Sîn can walk into the last valid camera position near a corner.
+        // Eject locally from the body capsule instead of switching sides.
+        const baseY=clamp(actual.y,root.y+.20,root.y+2.25);
+        const dx=actual.x-root.x, dy=actual.y-baseY, dz=actual.z-root.z;
+        const d=Math.hypot(dx,dy,dz);
+        const yaw0=d>.001?Math.atan2(dx,dz):yaw+Math.PI;
+        const rise=d>.001?dy*(BODY+.028)/d:0;
+        const r=Math.sqrt((BODY+.028)**2-rise*rise);
+        let nearest=.38**2;
+        for(const side of [0,.15,-.15,.30,-.30]){
+          localGoal.set(root.x+Math.sin(yaw0+side)*r,baseY+rise,root.z+Math.cos(yaw0+side)*r);
+          const move=localGoal.distanceToSquared(actual);
+          if(move<nearest&&sweepRoute(actual,localGoal,root,rad,world)){
+            nearest=move;safeStep.copy(localGoal);
+          }
+        }
+        if(nearest<.38**2){actual.copy(safeStep);lensVel.set(0,0,0);}
+      }
+      const wasValid=keep&&bodyDistance(actual,root)>=BODY;
       let best=-Infinity,winner=-1,winnerLength=0,hit=null;
       function candidate(i, direct=false) {
         landCandidates++;
@@ -422,7 +444,7 @@
         const sourceHit=result.obstacle;
         free.copy(result.end);
         const len=pivot.distanceTo(free);
-        if(!roomAt(free,rad,world,root.y)||bodyDistance(free,root)<BODY+.018)return false;
+        if(!roomAt(free,rad,world,root.y)||bodyDistance(free,root)<BODY+.018)return 0;
         const clear=!sourceHit && len>dist-.04;
         if(!direct||!clear||target){
           // Two differently placed visibility probes prevent choosing a shot
@@ -431,7 +453,7 @@
           const headClear=!result.obstacle;
           sweep(free,torso,.03,world,root.y,result);
           const torsoClear=!result.obstacle;
-          if(!headClear&&!torsoClear)return false;
+          if(!headClear&&!torsoClear)return 0;
           let vis=(headClear?.47:0)+(torsoClear?.31:0);
           if(target){sweep(free,target,.035,world,root.y,result);if(!result.obstacle)vis+=.55;}
           score(vis);
@@ -443,9 +465,9 @@
             (rail<0?.32:rail===0?.08:0)-continuity+hold;
           if(desirability>best){best=desirability;winner=i;winnerLength=len;hit=sourceHit;chosen.copy(free);}
         }
-        return clear;
+        return clear?2:1;
       }
-      const clearPreferred=candidate(0,true);
+      const clearPreferred=candidate(0,true)===2;
       openTime=clearPreferred?openTime+dt:0;
       holdTime=Math.max(0,holdTime-dt);
       replanAfter=Math.max(0,replanAfter-dt);
@@ -463,7 +485,19 @@
       const priorEye=eyeMode;
       eyeMode=false;
       if(winner>=0){
-        if(wasValid){
+        if(priorEye&&!snap&&roomAt(actual,rad,world,root.y)){
+          // Keep Sîn hidden until a swept exit has moved the lens fully
+          // outside the body. Opening a pocket must not cut across the room.
+          const escape=step.copy(chosen).sub(actual).clampLength(0,dt*11).add(actual);
+          if(sweepRoute(actual,escape,root,rad,world))actual.copy(escape);
+          else{
+            escape.copy(pivot).sub(actual).clampLength(0,dt*9).add(actual);
+            if(sweepRoute(actual,escape,root,rad,world))actual.copy(escape);
+          }
+          eyeMode=bodyDistance(actual,root)<BODY;
+          lastFallback=eyeMode;
+          lensVel.set(0,0,0);
+        }else if(wasValid){
           // Root-relative velocity feed-forward is bounded. A gently
           // velocity-damped free-space move eases out of a corner, never through it.
           const opening=winnerLength>pivot.distanceTo(actual)+.12;
@@ -476,23 +510,40 @@
           lensVel.lerp(step,factor(opening?12:23,dt));
           const maxDelta=Math.min(chosen.distanceTo(actual),dt*(opening?13:22));
           step.copy(lensVel).clampLength(0,maxDelta).add(actual);
-          const oldValid=sweepRoute(actual,head,root,Math.min(rad,.05),world)||
-            sweepRoute(actual,torso,root,Math.min(rad,.05),world);
-          if(connected(actual,step,root,rad,world)&&
-            (sweepRoute(step,head,root,.04,world)||sweepRoute(step,torso,root,.035,world)))actual.copy(step);
-          else if(!oldValid){
-            // The door/geometry cut off the old camera this frame. Reacquire a
-            // validated shot instead of displaying an intermediate wall frame.
-            actual.copy(chosen);lensVel.set(0,0,0);
-          }else{
-            // A chord between two valid orbit positions can cross Sîn. Try
-            // an angular intermediate on the same radial shell.
-            const a=Math.atan2(actual.x-pivot.x,actual.z-pivot.z), b=Math.atan2(chosen.x-pivot.x,chosen.z-pivot.z);
-            const theta=a+clamp(angle(b-a),-4*dt,4*dt);
+          const seesHero=p=>sweepRoute(p,head,root,.04,world)||sweepRoute(p,torso,root,.035,world);
+          if(connected(actual,step,root,rad,world)&&seesHero(step))actual.copy(step);
+          else{
+            // A safe destination is not a safe one-frame move. When a pillar
+            // occludes the hero or a chord hits geometry, orbit locally around
+            // the body rather than teleporting to a distant visible endpoint.
+            // A transient loss of line of sight is safer than jumping the view.
             const shell=Math.hypot(actual.x-pivot.x,actual.z-pivot.z);
-            step.set(pivot.x+Math.sin(theta)*shell,actual.y+(chosen.y-actual.y)*factor(11,dt),pivot.z+Math.cos(theta)*shell);
-            if(connected(actual,step,root,rad,world)&&
-               (sweepRoute(step,head,root,.04,world)||sweepRoute(step,torso,root,.035,world)))actual.copy(step);
+            const a=Math.atan2(actual.x-pivot.x,actual.z-pivot.z);
+            const b=Math.atan2(chosen.x-pivot.x,chosen.z-pivot.z);
+            const turn=angle(b-a), turnStep=clamp(turn,-6*dt,6*dt);
+            const moveLimit=dt*14, y=actual.y+(chosen.y-actual.y)*factor(11,dt);
+            const rAim=Math.hypot(chosen.x-pivot.x,chosen.z-pivot.z);
+            const radiusStep=clamp(rAim-shell,-8*dt,8*dt);
+            let safeScore=-Infinity, visibleScore=-Infinity;
+            function route(az,r,height,preference=0){
+              localGoal.set(pivot.x+Math.sin(a+az)*Math.max(.10,r),height,pivot.z+Math.cos(a+az)*Math.max(.10,r));
+              localGoal.sub(actual).clampLength(0,moveLimit).add(actual);
+              if(localGoal.distanceToSquared(actual)<1e-9||!connected(actual,localGoal,root,rad,world))return;
+              const score=-localGoal.distanceTo(chosen)+preference;
+              if(score>safeScore){safeScore=score;safeStep.copy(localGoal);}
+              if(score>visibleScore&&seesHero(localGoal)){visibleScore=score;visibleStep.copy(localGoal);}
+            }
+            route(turnStep,shell+radiusStep,y,.04);
+            route(turnStep,shell,y);
+            route(turnStep*.65,shell-8*dt,y,.02);
+            route(turnStep*.65,shell+8*dt,y);
+            route(0,shell-8*dt,y);
+            route(0,shell,y+6*dt);
+            route(-turnStep*.75,shell,y,-.12);
+            // An already obscured position must be allowed to move through
+            // temporary occlusion, but keep a clear route whenever one fits.
+            if(visibleScore>-Infinity)actual.copy(visibleStep);
+            else if(safeScore>-Infinity)actual.copy(safeStep);
             lensVel.set(0,0,0);
           }
         }else{actual.copy(chosen);lensVel.set(0,0,0);}
@@ -537,7 +588,16 @@
       if(eyeMode)aim.set(actual.x+Math.sin(yaw)*4,actual.y-Math.tan(pt)*2,actual.z+Math.cos(yaw)*4);
       if(actual.distanceToSquared(aim)<.002)aim.z+=.2;
       if(Math.abs(lensFov-camera.fov)>.01){camera.fov=lensFov;camera.updateProjectionMatrix();}
+      priorView.copy(camera.quaternion);
       camera.position.copy(actual);camera.lookAt(aim);
+      // Moving geometry can invalidate every reachable point in one frame.
+      // If safety forces a relocation or a switch from the eye pocket, bound
+      // the view turn as well; never feed this presentation angle to controls.
+      if(!snap) {
+        const delta=priorView.angleTo(camera.quaternion);
+        const maxTurn=dt*(wasValid&&!priorEye?13:9);
+        if(delta>maxTurn) camera.quaternion.slerp(priorView,1-maxTurn/delta);
+      }
       initialized=true;
       return true;
     }

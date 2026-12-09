@@ -100,7 +100,11 @@ test('an enclosed pocket falls back to a protected eye and resumes third person 
     walls.forEach(w=>assert.ok(clearance(...cam.position.toArray(),w,radius)>0));
   }
   walls.length=0;ceiling=Infinity;
-  for(let i=0;i<150;i++)d.follow(opts);
+  for(let i=0;i<150;i++){
+    const from=cam.position.clone();
+    d.follow(opts);
+    assert.ok(from.distanceTo(cam.position)<.24, 'opening an eye pocket does not teleport the lens');
+  }
   assert.equal(d.diagnostics().rig,'open');
   assert.ok(bodyDistance(cam.position,root)>2);
 });
@@ -152,4 +156,34 @@ test('moving-door provider is consulted on the final lens move and authored/boat
   d.follow({...base,snap:true});
   assert.equal(d.diagnostics().solver,'adaptive');
   assert.ok(cam.position.z < -3.4);
+});
+
+
+test('sharp look input keeps a continuous, safe path past a pillar and a one-sided tight bend', async () => {
+  const T=await three;
+  const layouts=[
+    [AABB(.30,.68,-2,-1.4)],
+    [AABB(-.99,-.72,-9,5),AABB(.72,.99,-9,.73),AABB(.72,6,.53,.78)]
+  ];
+  for(const boxes of layouts)for(const hz of [30,60,120]){
+    const cam=new T.PerspectiveCamera(42,2.2,.25,1200);
+    const d=create(T,cam), root=new T.Vector3();
+    const world=provider(boxes), dt=1/hz;
+    for(let i=0;i<hz*4;i++){
+      const t=i/hz, speed=t>1.5?-1:0;
+      root.z+=speed*dt;
+      const last=cam.position.clone(), view=cam.quaternion.clone();
+      d.follow({root,yaw:7*t,pitch:.22,distance:3.45,dt,world,velocity:{x:0,z:speed},snap:i===0});
+      const info=d.diagnostics(), detail=JSON.stringify({hz,t,info});
+      assert.ok(!info.fallback,detail);
+      assert.ok(bodyDistance(cam.position,root)>=1.05,detail);
+      for(const box of boxes)assert.ok(clearance(...cam.position.toArray(),box,info.radius)>=0,detail);
+      if(i===0)continue;
+      const travel=last.distanceTo(cam.position);
+      assert.ok(travel<26*dt+.04, 'world position jumped: '+detail);
+      assert.ok(view.angleTo(cam.quaternion)<13.001*dt,'view orientation jumped: '+detail);
+      if(travel>.00001)
+        for(const box of boxes)assert.ok(sweepBox(last,cam.position,travel,box,info.radius)>=travel-1e-8,detail);
+    }
+  }
 });
