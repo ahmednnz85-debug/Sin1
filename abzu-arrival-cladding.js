@@ -423,6 +423,20 @@ vGnd = gnd;
   const TER_FRAG_PARS = /* glsl */`
 varying float vRockW;
 varying vec3 vTPos, vTNrm;
+#ifdef NATURAL_RANGE_COVER
+uniform sampler2DArray tRangeGreen;
+uniform vec2 tRangeArrival;
+vec3 mountainGreenPhoto(vec3 p, vec3 n, vec3 dx, vec3 dy) {
+  vec3 bw=rockWeights(n);
+  vec3 a=vec3(0.);
+  float w=0.;
+  const float tile=.122;
+  if (bw.x>.035) { a+=textureGrad(tRangeGreen,vec3(p.zy*tile,5.),dx.zy*tile,dy.zy*tile).rgb*bw.x;w+=bw.x; }
+  if (bw.y>.035) { a+=textureGrad(tRangeGreen,vec3(p.xz*tile,5.),dx.xz*tile,dy.xz*tile).rgb*bw.y;w+=bw.y; }
+  if (bw.z>.035) { a+=textureGrad(tRangeGreen,vec3(p.xy*tile,5.),dx.xy*tile,dy.xy*tile).rgb*bw.z;w+=bw.z; }
+  return a/max(.0001,w);
+}
+#endif
 #ifdef GROUND
 uniform sampler2DArray tGroundA, tGroundN;
 varying vec4 vGnd;
@@ -474,8 +488,34 @@ float tW = 0., gW = 0.;
 ` + GROUND_FRAG + /* glsl */`
 if (vRockW > .01) {
   vec4 tA; vec3 tN;
+  // Mask only the existing photographed layers: the wider ranges get
+  // patchy moss on their shoulders, not a uniform green material.
+  #ifdef RANGE_ROCK
+  float shelf = smoothstep(.41, .79, tNW.y);
+  float cover = smoothstep(.34, .72, cFbm(vTPos.xz / 62. + vTPos.y / 35.));
+  float damp = smoothstep(12., 28., vTPos.y) * (1. - smoothstep(72., 128., vTPos.y)) * shelf * cover;
+  rockAt(vTPos, tDx, tDy, tNW, max(damp * .57, 1. - smoothstep(.4, 3.6, vTPos.y)), .65, tA, tN);
+  #else
   rockAt(vTPos, tDx, tDy, tNW, clamp(1. - smoothstep(.4, 3.6, vTPos.y), 0., 1.), 0., tA, tN);
+  #endif
   float h = dot(tA.rgb, vec3(.3, .55, .15));
+  #ifdef NATURAL_RANGE_COVER
+  // The green majority is the approved vegetation photograph, covering
+  // benches and stable slopes. Bare stone survives in adverse steep faces,
+  // recently exposed fault cuts and irregular erosion channels.
+  float crown = smoothstep(.22,.64,tNW.y);
+  float crevice = cFbm(vTPos.xz/40. + vec2(vTPos.y/28.,-vTPos.y/22.));
+  float coverMask = smoothstep(.24,.58,crown*.75+crevice*.48);
+  float scarP = cFbm(vec2(vTPos.x+vTPos.y*.38,vTPos.z-vTPos.y*.27)/34.+4.3);
+  float scar = smoothstep(.49,.74,scarP)*(.38+.62*(1.-tNW.y));
+  float greenMask = smoothstep(98.,131.,distance(vTPos.xz,tRangeArrival)) * smoothstep(3.,16.,vTPos.y)
+      * coverMask * mix(.43,.96,crown) * (.86+.14*smoothstep(.29,.67,crevice))*(1.-scar*.80);
+  if (greenMask>.015) {
+    vec3 coverPhoto=mountainGreenPhoto(vTPos,tNW,tDx,tDy);
+    tA.rgb=mix(tA.rgb,coverPhoto*vec3(.93,1.10,.83),greenMask);
+    tN=normalize(mix(tN,tNW,greenMask*.62));
+  }
+  #endif
   tW = clamp(vRockW * 1.25 - .1 + (h - .3) * .8, 0., 1.);
   diffuseColor.rgb = mix(diffuseColor.rgb, tA.rgb * TERRAIN_TONE, tW);
   tNW = normalize(mix(tNW, tN, tW));
@@ -552,12 +592,13 @@ if (aqSediment > 0.0) {
     rock.customProgramCacheKey = () => 'abzu-a1-rock-' + rockFalls.length / 2;
 
     // the terrain: a copy of the stage's Lambert terrain material, patched
-    function terrain(base) {
+    function terrain(base, withGround = true) {
       const m = base.clone(); m.name = (base.name || 'Terrain') + '_A1Rock';
-      const tone = opts.terrainTone || [1, 1, 1], gTone = opts.groundTone || [1, 1, 1], ground = !!kit.ground;
+      const tone = opts.terrainTone || [1, 1, 1], gTone = opts.groundTone || [1, 1, 1], ground = withGround && !!kit.ground;
       const vec3 = v => 'vec3(' + v.map(glslFloat).join(', ') + ')';
-      m.defines = Object.assign({}, m.defines, { ROCK_TILE: glslFloat(rockTile) }, ground ? { GROUND: '' } : {});
-      const uni = Object.assign({ tRockA: shared.tRockA, tRockN: shared.tRockN }, ground ? { tGroundA: { value: kit.ground.alb }, tGroundN: { value: kit.ground.nrm } } : {});
+      const naturalRange = !!(kit.ground && opts.rangeOrigin);
+      m.defines = Object.assign({}, m.defines, { ROCK_TILE: glslFloat(rockTile) }, ground ? { GROUND: '' } : {}, withGround ? {} : { RANGE_ROCK: '' }, naturalRange ? { NATURAL_RANGE_COVER: '' } : {});
+      const uni = Object.assign({ tRockA: shared.tRockA, tRockN: shared.tRockN }, ground ? { tGroundA: { value: kit.ground.alb }, tGroundN: { value: kit.ground.nrm } } : {}, naturalRange ? { tRangeGreen: {value:kit.ground.alb}, tRangeArrival:{value:new T.Vector2(...opts.rangeOrigin)} } : {});
       m.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, uni);
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + TER_VERT_PARS)
@@ -567,7 +608,7 @@ if (aqSediment > 0.0) {
           .replace('#include <color_fragment>', '#include <color_fragment>\n' + TER_FRAG_COLOR.replace('TERRAIN_TONE', vec3(tone)).replace('GROUND_TONE', vec3(gTone)))
           .replace('#include <normal_fragment_maps>', TER_FRAG_NORMAL);
       };
-      m.customProgramCacheKey = () => 'abzu-a1-terrain-aquatic' + (ground ? '-ground' : '');
+      m.customProgramCacheKey = () => 'abzu-a1-terrain-aquatic' + (ground ? '-ground' : '') + (withGround ? '' : '-ranges') + (naturalRange ? '-forest-cover' : '');
       m.uniforms = uni;
       m.userData.ground = ground;                           // abzu-world.js gives the sectors their `gnd` classes then
       return m;
