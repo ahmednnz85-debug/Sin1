@@ -1,0 +1,57 @@
+name: Abzu isolated visual QA
+on:
+  push:
+    branches: [abzu-m1-screenshot-qa]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install temporary visual test dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/abzu-qa" playwright three@0.187.0
+          "$RUNNER_TEMP/abzu-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Capture actual game
+        env:
+          NODE_PATH: ${{ runner.temp }}/abzu-qa/node_modules
+          THREE_DIR: ${{ runner.temp }}/abzu-qa/node_modules/three
+        run: |
+          python3 .github/pages/stage.py "$RUNNER_TEMP/site"
+          python3 .github/pages/verify-bundle.py "$RUNNER_TEMP/site"
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory "$RUNNER_TEMP/site" > "$RUNNER_TEMP/abzu-server.log" 2>&1 &
+          mkdir -p abzu-visual-capture
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('tools/abzu-check.cjs')
+          s = p.read_text()
+          start = s.index('const VIEWS = [')
+          end = s.index('\n];', start) + 3
+          s = s[:start] + """const R = require('../abzu-arrival.js');
+          const p3 = (u,v,y) => { const [x,z] = R.W(u,v); return [x,y,z]; };
+          const view = (name, at, look, fov=55) => ({name, at:p3(...at), look:p3(...look), focus:p3(0,R.VC,R.LV.circle), fov});
+          const VIEWS = [
+            view('M1-overview',[0,18,39],[0,86,9],65),
+            view('M1-central-stairs',[0,29,9],[0,65,11],62),
+            view('M1-left-cliff',[-15,52,19],[-50,35,22],62),
+            view('M1-right-cliff',[15,70,22],[50,55,22],62),
+            view('M1-water',[15,38,5],[24,70,3],60),
+            view('M1-harbour',[0,106,23],[0,137,3],60)
+          ];""" + s[end:]
+          s = s.replace('for (const id of A.NAMES.map(n => n[0])) {', 'for (const id of []) {')
+          p.write_text(s)
+          PY
+          node tools/abzu-check.cjs --mode views --out abzu-visual-capture
+      - name: Upload actual game captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: abzu-m1-actual-game-captures
+          path: abzu-visual-capture/
+          if-no-files-found: warn
+          retention-days: 7
