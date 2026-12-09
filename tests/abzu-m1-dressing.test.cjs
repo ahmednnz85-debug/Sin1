@@ -38,7 +38,7 @@ test('the plan: unique ids, known pieces, a collider for every boxed piece, size
 test('every item on free floor: its footprint level, walkable, clear of the architecture', async () => {
   const g = await grid(), bad = [];
   for (const it of items) {
-    if (it.ground || it.relief || bedOf(it) || /pergola-flower/.test(it.id)) continue;
+    if (it.ground || it.cliff || it.relief || bedOf(it) || /pergola-flower/.test(it.id)) continue;
     const sock = sockets.find(s => s.id === it.id);
     if (it.piece === 'M1_Brazier' && sock && !sock.plinth) continue;            // on a pylon's top
     const p = M.PIECES[it.piece], [hx, hz] = p.box ? [p.box[0] * it.s * .85, p.box[1] * it.s * .85] : [.25, .25];
@@ -127,4 +127,18 @@ test('the packs hold every piece with its far level; the uploads stay out of the
   assert.ok(at('abzu-arrival.js') >= 0 && at('abzu-arrival.js') < at('abzu-m1-dressing.js') && at('abzu-m1-dressing.js') < at('abzu-world.js'));
   const src = read('abzu-m1-dressing.js');
   assert.ok(!/SinDevHub/.test(src) && !/['"`]\/(Sin1\/|assets)/.test(src));
+});
+
+
+test('cliff crest flowers are anchored to the same lip as the falling water', () => {
+  const flowers = items.filter(i => i.cliff);
+  assert.ok(flowers.length > 0 && flowers.length <= 80);
+  for (const it of flowers) {
+    const back = it.piece === 'M1_FlowerTall' ? .7 : 1.45;
+    assert.ok(R.LINE.some(q => { const p = R.cliffCrestPoint(q, back); return Math.hypot(it.x - p[0], it.y - (p[1] - .08), it.z - p[2]) < .004; }), it.id);
+  }
+  for (const f of R.PLAN.falls.filter(f => f.id === 'A1 cliff fall')) {
+    assert.ok(f.path.length > 3 && f.path[0][1] > f.path[2][1]);
+    assert.ok(R.LINE.some(q => { const p = R.cliffCrestPoint(q); return Math.hypot(f.path[2][0] - p[0], f.path[2][1] - p[1] - .055, f.path[2][2] - p[2]) < .004; }));
+  }
 });
