@@ -21,13 +21,18 @@
               ledges on the faces that look up; the relief panels carry the carved relief, feathered into the rock.
      terrain  MeshLambertMaterial (the stage's terrain, vertex colours) patched with the same triplanar rock where the
               per-vertex weight `rockw` (the carved mountains round A1) asks for it; lit as the rest of the terrain,
-              so sectors with and without it meet without a seam.
+              so sectors with and without it meet without a seam. With the M1 ground (assets/abzu/m1, m1-textures.json:
+              the six ground photographs, GROUND_ORDER) the terrain's soil is a splat of them: the per-vertex class
+              weights `gnd` (abzu-world.js colourAt) moved by slope and noise, the two strongest layers kept, each
+              sampled at two scales and blended by height (no visible tiling). kit.ground is null without it.
 
    Classic script: window.SinAbzuArrivalCladding = { load(T, renderer, asset, { maxTextureSize }), materials(T, kit, opts), MANIFEST }.
    load() rejects if anything is missing (abzu-world.js keeps the placeholder colours then). */
 (function (root) {
   'use strict';
   const DIR = 'assets/abzu/a1/', MANIFEST = DIR + 'a1-cladding.json';
+  const GROUND_DIR = 'assets/abzu/m1/', GROUND_MANIFEST = GROUND_DIR + 'm1-textures.json';
+  const GROUND_ORDER = Object.freeze(['leaves', 'dirt', 'gravel', 'worn', 'mud', 'grass']);   // tools/abzu-m1-textures.py
   // the layer orders the shaders (and abzu-arrival.js CLAD) rely on; load() checks them against the manifest
   const ORDER = Object.freeze({
     stone: ['paving', 'ashlar', 'cobble', 'wet', 'masonry', 'carved', 'tread', 'riser', 'coping', 'pilaster'],
@@ -97,15 +102,13 @@
     const aniso = Math.max(1, Math.min(4, renderer && renderer.capabilities && renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1));
     // the device's texture cap (device-profile.js: 1024 on phones) bounds each layer, never the packed sheet
     const cap = (opts && opts.maxTextureSize) || (root.SinDevice && typeof root.SinDevice.detect === 'function' && root.SinDevice.detect().maxTextureSize) || 0;
-    for (const name of Object.keys(ORDER)) {
-      const set = man.sets && man.sets[name];
-      if (!set || ORDER[name].join() !== set.layers.join()) throw new Error('[A1 cladding] layer order of ' + name);
+    const decode = async (name, set, dir) => {
       const depth = set.layers.length, [cols, rows] = set.grid || [1, depth];
       if (cols * rows < depth) throw new Error('[A1 cladding] grid of ' + name);
       const k = cap ? Math.min(1, cap / Math.max(set.width, set.height)) : 1;
       const w = Math.max(4, Math.floor(set.width * k)), h = Math.max(4, Math.floor(set.height * k)), n = w * h * depth;
       const sw = cols * w, sh = rows * h;
-      const [A, P] = await Promise.all([pixels(url(DIR + set.albedo), sw, sh), pixels(url(DIR + set.pbr), sw, sh)]);
+      const [A, P] = await Promise.all([pixels(url(dir + set.albedo), sw, sh), pixels(url(dir + set.pbr), sw, sh)]);
       const [a, m] = pack(A, P, w, h, cols, depth);
       kit[name] = {
         alb: arrayTexture(T, a, w, h, depth, T.RGBAFormat, T.SRGBColorSpace, aniso, 'A1_' + name + '_albedo'),
@@ -113,7 +116,20 @@
       };
       kit.textures.push(kit[name].alb, kit[name].nrm);
       kit.gpuBytes += Math.round(n * 6 * 4 / 3);            // RGBA8 + RG8 with their mip chains
+    };
+    for (const name of Object.keys(ORDER)) {
+      const set = man.sets && man.sets[name];
+      if (!set || ORDER[name].join() !== set.layers.join()) throw new Error('[A1 cladding] layer order of ' + name);
+      await decode(name, set, DIR);
     }
+    // the M1 ground (six layers for the terrain round the mooring): optional, the terrain keeps its colours without it
+    kit.ground = null;
+    try {
+      const r = await root.fetch(url(GROUND_MANIFEST));
+      const g = r.ok ? (await r.json()).sets?.ground : null;
+      if (!g || GROUND_ORDER.join() !== g.layers.join()) throw new Error('layer order of ground');
+      await decode('ground', g, GROUND_DIR);
+    } catch (error) { kit.ground = null; console.warn('[A1 cladding] ground', error); }
     if (renderer && renderer.initTexture) for (const t of kit.textures) renderer.initTexture(t);
     return kit;
   }
@@ -138,12 +154,14 @@ mat3 cFrame(vec3 N, vec3 p, vec2 uv) {
 `;
   // spouts and falls: a wet streak below each (stage x, z, half width, top)
   const FALLS = /* glsl */`
-uniform vec4 uFalls[FALL_COUNT];
+uniform vec4 uFalls[FALL_COUNT * 2];
+// each fall: (top x, z, half width, top y), (foot x, z, foot y, 0): the wet streak follows the water's lean down
 float cFallWet(vec3 p) {
   float w = 0.;
   for (int i = 0; i < FALL_COUNT; i++) {
-    vec4 f = uFalls[i];
-    float d = length(p.xz - f.xy);
+    vec4 f = uFalls[i * 2], g = uFalls[i * 2 + 1];
+    vec2 c = mix(f.xy, g.xy, clamp((f.w - p.y) / max(.5, f.w - g.z), 0., 1.));
+    float d = length(p.xz - c);
     w = max(w, (1. - smoothstep(f.z * .7, f.z * 2.6, d)) * (1. - smoothstep(f.w - .4, f.w + 1.6, p.y)));
   }
   return w;
@@ -213,15 +231,22 @@ cAlb = mix(cAlb, cAlb * vec3(.5, .62, .38), clamp(cAlg, 0., 1.) * .85);
 cAlb *= mix(1., .56, cWet);
 cRough = mix(cRough, .14, cWet * .85);
 cMetal *= 1. - cWet;
+// far away the relief is below a pixel: ease it off (with the filter below: no sparkle on distant joints and glaze)
+cNs *= 1. - .45 * smoothstep(45., 190., length(vViewPosition));
 vec3 cTn = cUnpack(cN, cNs);
 cTn.xy *= 1. - .55 * cWet;
 float cAO = mix(1., cTn.z * cTn.z * cTn.z * cTn.z, .55);
 diffuseColor.rgb *= cAlb;
 `;
+  // specular anti-aliasing (Kaplanyan & Hoffman 2016): the mapped normal's variance over the pixel widens the lobe
+  const SPEC_AA = /* glsl */`
+{ vec3 du = dFdx(normal), dv = dFdy(normal); float k = min(2. * .25 * (dot(du, du) + dot(dv, dv)), .18);
+  roughnessFactor = sqrt(clamp(roughnessFactor * roughnessFactor + k, 0., 1.)); }
+`;
   const ARCH_FRAG_NORMAL = /* glsl */`
 mat3 cTs = cFrame(normal, -vViewPosition, cSuv), cTb = cFrame(normal, -vViewPosition, cBuv);
 normal = normalize((cBand ? cTb : cTs) * normalize(cTn));
-`;
+` + SPEC_AA;
   const AO = /* glsl */`
 reflectedLight.indirectDiffuse *= cAO;
 reflectedLight.indirectSpecular *= mix(1., cAO, .6);
@@ -345,7 +370,7 @@ diffuseColor.rgb *= rAlb;
 `;
   const ROCK_FRAG_NORMAL = /* glsl */`
 normal = rNV;
-`;
+` + SPEC_AA;
   const ROCK_AO = /* glsl */`
 reflectedLight.indirectDiffuse *= rAO;
 reflectedLight.indirectSpecular *= mix(1., rAO, .6);
@@ -355,17 +380,69 @@ reflectedLight.indirectSpecular *= mix(1., rAO, .6);
 attribute float rockw;
 varying float vRockW;
 varying vec3 vTPos, vTNrm;
+#ifdef GROUND
+attribute vec4 gnd;
+varying vec4 vGnd;
+#endif
 `;
   const TER_VERT = /* glsl */`
 vRockW = rockw; vTPos = position; vTNrm = normal;
+#ifdef GROUND
+vGnd = gnd;
+#endif
 `;
   const TER_FRAG_PARS = /* glsl */`
 varying float vRockW;
 varying vec3 vTPos, vTNrm;
+#ifdef GROUND
+uniform sampler2DArray tGroundA, tGroundN;
+varying vec4 vGnd;
+const float G_TILE[6] = float[6](2.4, 3., 2.2, 3.2, 3., 2.3);   // leaves, dirt, gravel, worn turf, mud, grass (metres a tile)
+#endif
+`;
+  // the ground (M1): the vertex carries four classes (wet, path, green, dry; their sum is the fade out of the A1
+  // reach); the shader turns them into the six layers by the slope and large slow noise (grass on the flats, worn
+  // turf on the banks and in patches, leaf litter in drifts, gravel where a path or dry ground steepens, mud where it
+  // is wet), keeps the two strongest, samples
+  // each at two scales (the second turned and 2.9× larger, mixed by a third noise: no tile repeats in view) and
+  // blends the pair by their height (the brighter grain wins at the border). Then the rock, as before, over it.
+  const GROUND_FRAG = /* glsl */`
+#ifdef GROUND
+if (vGnd.x + vGnd.y + vGnd.z + vGnd.w > .02) {
+  vec4 g = vGnd;
+  vec2 P = vTPos.xz, Pr = mat2(.8, -.6, .6, .8) * P, dx = tDx.xz, dy = tDy.xz, dxr = mat2(.8, -.6, .6, .8) * dx, dyr = mat2(.8, -.6, .6, .8) * dy;
+  float slope = 1. - tNW.y, mA = cFbm(P / 23.), mB = cNoise(P / 6.1 + 3.7), mC = cFbm(P / 9.3 - 11.);
+  float steep = smoothstep(.22, .5, slope + (mB - .5) * .25), dirtK = smoothstep(.4, .66, mA);
+  float worn = clamp(smoothstep(.16, .42, slope) * .85 + smoothstep(.62, .8, mA) * .5, 0., 1.), leaf = smoothstep(.6, .76, mC) * (1. - worn);
+  float w[6];
+  w[4] = g.x;
+  w[1] = g.y * (1. - steep) + g.w * dirtK * .6;
+  w[2] = g.y * steep + g.w * (1. - dirtK * .6);
+  w[3] = g.z * worn;
+  w[0] = g.z * leaf * .8;
+  w[5] = max(g.z - w[3] - w[0], 0.);
+  int a = 0, b = 1;
+  if (w[1] > w[0]) { a = 1; b = 0; }
+  for (int i = 2; i < 6; i++) { if (w[i] > w[a]) { b = a; a = i; } else if (w[i] > w[b]) b = i; }
+  float t = w[b] / max(w[a] + w[b], 1e-4), k = .25 + .5 * smoothstep(.3, .7, cNoise(P / 11. + 5.));
+  float sa = 1. / G_TILE[a], sb = 1. / G_TILE[b], ra = sa / 2.9, rb = sb / 2.9, la = float(a), lb = float(b);
+  vec4 A0 = mix(textureGrad(tGroundA, vec3(P * sa, la), dx * sa, dy * sa), textureGrad(tGroundA, vec3(Pr * ra, la), dxr * ra, dyr * ra), k);
+  vec4 A1 = mix(textureGrad(tGroundA, vec3(P * sb, lb), dx * sb, dy * sb), textureGrad(tGroundA, vec3(Pr * rb, lb), dxr * rb, dyr * rb), k);
+  vec2 N0 = textureGrad(tGroundN, vec3(P * sa, la), dx * sa, dy * sa).xy, N1 = textureGrad(tGroundN, vec3(P * sb, lb), dx * sb, dy * sb).xy;
+  float ha = dot(A0.rgb, vec3(.3, .55, .15)), hb = dot(A1.rgb, vec3(.3, .55, .15));
+  float top = max(ha + 1. - t, hb + t) - .22, ba = max(ha + 1. - t - top, 0.), bb = max(hb + t - top, 0.), tb = bb / max(ba + bb, 1e-4);
+  vec3 gA = mix(A0.rgb, A1.rgb, tb) * mix(.86, 1.1, mA) * mix(vec3(1.03, 1., .95), vec3(.96, 1., 1.03), cFbm(P / 41. + 2.)) * GROUND_TONE;
+  vec2 gN = (mix(N0, N1, tb) * 2. - 1.) * 1.1;
+  gW = clamp(g.x + g.y + g.z + g.w, 0., 1.);
+  diffuseColor.rgb = mix(diffuseColor.rgb, gA, gW);
+  tNW = normalize(vec3(tNW.x + gN.x * gW, tNW.y, tNW.z + gN.y * gW));
+}
+#endif
 `;
   const TER_FRAG_COLOR = /* glsl */`
 vec3 tNW = normalize(vTNrm), tDx = dFdx(vTPos), tDy = dFdy(vTPos);
-float tW = 0.;
+float tW = 0., gW = 0.;
+` + GROUND_FRAG + /* glsl */`
 if (vRockW > .01) {
   vec4 tA; vec3 tN;
   rockAt(vTPos, tDx, tDy, tNW, clamp(1. - smoothstep(.4, 3.6, vTPos.y), 0., 1.), 0., tA, tN);
@@ -377,13 +454,14 @@ if (vRockW > .01) {
 `;
   const TER_FRAG_NORMAL = /* glsl */`
 #include <normal_fragment_maps>
-if (tW > 0.) normal = normalize(mix(normal, normalize(mat3(viewMatrix) * tNW), tW));
+{ float tT = max(tW, gW); if (tT > 0.) normal = normalize(mix(normal, normalize(mat3(viewMatrix) * tNW), tT)); }
 `;
 
   // ============================================================================ materials
   const glslFloat = v => (Number.isInteger(v) ? v.toFixed(1) : String(v));
   function fallUniform(T, falls) {
-    return (falls || []).slice(0, 16).map(f => new T.Vector4(f.x, f.z, Math.max(.3, f.width / 2), f.top));
+    return (falls || []).slice(0, 16).flatMap(f => { const e = f.path ? f.path[f.path.length - 1] : [f.x, f.bottom, f.z];
+      return [new T.Vector4(f.x, f.z, Math.max(.3, f.width / 2), f.top), new T.Vector4(e[0], e[2], f.bottom, 0)]; });
   }
   function materials(T, kit, opts = {}) {
     const tile = (opts.tile && opts.tile.length === 10) ? opts.tile : [4, 2.6, 2.8, 3.6, 3, 2.4, 1, 1, 1.2, 1];
@@ -394,7 +472,7 @@ if (tW > 0.) normal = normalize(mix(normal, normalize(mat3(viewMatrix) * tNW), t
       tMedA: { value: kit.medallion.alb }, tMedN: { value: kit.medallion.nrm }, tRockA: { value: kit.rock.alb }, tRockN: { value: kit.rock.nrm },
       uNormalScale: { value: new T.Vector3(1, 1.15, .9) }
     };
-    const defines = (m, falls, extra) => Object.assign({}, m.defines, falls.length ? { FALL_COUNT: falls.length } : {}, extra || {});
+    const defines = (m, falls, extra) => Object.assign({}, m.defines, falls.length ? { FALL_COUNT: falls.length / 2 } : {}, extra || {});
 
     const arch = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, name: 'ABZU_A1_Cladding' });
     arch.envMapIntensity = opts.archEnv ?? 1;
@@ -411,7 +489,7 @@ if (tW > 0.) normal = normalize(mix(normal, normalize(mat3(viewMatrix) * tNW), t
         .replace('#include <normal_fragment_maps>', ARCH_FRAG_NORMAL)
         .replace('#include <aomap_fragment>', AO);
     };
-    arch.customProgramCacheKey = () => 'abzu-a1-arch-' + archFalls.length;
+    arch.customProgramCacheKey = () => 'abzu-a1-arch-' + archFalls.length / 2;
 
     const rock = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, name: 'ABZU_A1_Rock' });
     rock.envMapIntensity = opts.rockEnv ?? .9;
@@ -428,24 +506,27 @@ if (tW > 0.) normal = normalize(mix(normal, normalize(mat3(viewMatrix) * tNW), t
         .replace('#include <normal_fragment_maps>', ROCK_FRAG_NORMAL)
         .replace('#include <aomap_fragment>', ROCK_AO);
     };
-    rock.customProgramCacheKey = () => 'abzu-a1-rock-' + rockFalls.length;
+    rock.customProgramCacheKey = () => 'abzu-a1-rock-' + rockFalls.length / 2;
 
     // the terrain: a copy of the stage's Lambert terrain material, patched
     function terrain(base) {
       const m = base.clone(); m.name = (base.name || 'Terrain') + '_A1Rock';
-      const tone = opts.terrainTone || [1, 1, 1];
-      m.defines = Object.assign({}, m.defines, { ROCK_TILE: glslFloat(rockTile) });
+      const tone = opts.terrainTone || [1, 1, 1], gTone = opts.groundTone || [1, 1, 1], ground = !!kit.ground;
+      const vec3 = v => 'vec3(' + v.map(glslFloat).join(', ') + ')';
+      m.defines = Object.assign({}, m.defines, { ROCK_TILE: glslFloat(rockTile) }, ground ? { GROUND: '' } : {});
+      const uni = Object.assign({ tRockA: shared.tRockA, tRockN: shared.tRockN }, ground ? { tGroundA: { value: kit.ground.alb }, tGroundN: { value: kit.ground.nrm } } : {});
       m.onBeforeCompile = sh => {
-        Object.assign(sh.uniforms, { tRockA: shared.tRockA, tRockN: shared.tRockN });
+        Object.assign(sh.uniforms, uni);
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + TER_VERT_PARS)
           .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + TER_VERT);
         sh.fragmentShader = sh.fragmentShader
           .replace('#include <common>', '#include <common>\n' + NOISE + ROCK_FN + TER_FRAG_PARS)
-          .replace('#include <color_fragment>', '#include <color_fragment>\n' + TER_FRAG_COLOR.replace('TERRAIN_TONE', 'vec3(' + tone.map(glslFloat).join(', ') + ')'))
+          .replace('#include <color_fragment>', '#include <color_fragment>\n' + TER_FRAG_COLOR.replace('TERRAIN_TONE', vec3(tone)).replace('GROUND_TONE', vec3(gTone)))
           .replace('#include <normal_fragment_maps>', TER_FRAG_NORMAL);
       };
-      m.customProgramCacheKey = () => 'abzu-a1-terrain';
-      m.uniforms = { tRockA: shared.tRockA, tRockN: shared.tRockN };
+      m.customProgramCacheKey = () => 'abzu-a1-terrain' + (ground ? '-ground' : '');
+      m.uniforms = uni;
+      m.userData.ground = ground;                           // abzu-world.js gives the sectors their `gnd` classes then
       return m;
     }
     // three reads `uniforms` only on shader materials; here it lets process-memory.js see the arrays as live (its

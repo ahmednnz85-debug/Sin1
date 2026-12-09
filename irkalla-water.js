@@ -618,6 +618,10 @@
       setField, setEnvironment, frame, render: renderReflection, setBoat, addRing, heightAt,
       reflectionCamera: () => refl?.camera,
       reflection: () => refl && { ...refl.stats, rung, scale: LADDER[rung].scale, every: LADDER[rung].every, on: uniforms.uReflOn.value },
+      // another palette (sRGB, the on-screen look as COLOURS): { shallow, mid, deep, gold }, any of them
+      setColours(map) {
+        for (const [k, u] of [['shallow', 'uShallow'], ['mid', 'uMid'], ['deep', 'uDeep'], ['gold', 'uGold']]) if (map && map[k]) uniforms[u].value.copy(colour(map[k]));
+      },
       setQuality(r, lock = true) { rung = clamp(r | 0, 0, LADDER.length - 1); lockRung = lock; if (!LADDER[rung].every) uniforms.uReflOn.value = 0; },
       dispose() {
         disposed = true;

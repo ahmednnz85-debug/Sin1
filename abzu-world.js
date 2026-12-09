@@ -42,6 +42,10 @@
   if (!ARRIVAL) throw new Error('[Abzu] abzu-arrival.js must load before abzu-world.js');
   // A1's cladding (abzu-arrival-cladding.js): optional; without it the arrival keeps its placeholder colours
   const CLADDING = root.SinAbzuArrivalCladding || null;
+  // M1's dressing (abzu-m1-dressing.js): the furniture, flowers and trees of the dock. Its plan (and its colliders)
+  // is data; its meshes load with the stage and are optional (the dock stays bare without them)
+  const DRESSING = root.SinAbzuM1Dressing || (typeof module === 'object' && module.exports ? require('./abzu-m1-dressing.js') : null);
+  const DRESS = DRESSING ? DRESSING.plan(ARRIVAL) : { items: [], colliders: [] };
   const SAVE = 'sin:abzu-world:v1';
   const RELIEF = LAYOUT.runtime_relief, [BX0, BZ0, BX1, BZ1] = LAYOUT.coordinate_frame.bounds;
   const OX = (BX0 + BX1) / 2, OZ = (BZ0 + BZ1) / 2;                       // "X = x − 350; Z = z − 475; Y = y"
@@ -307,7 +311,7 @@
     // terrace (+16.5), the imperial water stair to the quay (+2) and the pier M1. Its colliders (boxes, discs, flights,
     // annular sectors `arc`), walks, flights and falls join the stage's; its meshes are built in mount().
     const AP = ARRIVAL.PLAN;
-    colliders.push(...AP.colliders);
+    colliders.push(...AP.colliders, ...DRESS.colliders);
     walks.push(...AP.walks.map(w => obb(w.cx, w.cz, w.hx, w.hz, w.yaw)));
     flights.push(...AP.flights);
     falls.push(...AP.falls);
@@ -823,7 +827,7 @@
     const stageOrigin = opts.origin || { x: 0, y: 0, z: 0 };
     const saved = opts.resume ? readSave() : null;
     const home = saved && PLAN.moorings.some(m => m.id === saved.mooring) ? saved.mooring : 'M1';
-    const groups = { terrain: new T.Group(), arch: new T.Group(), water: new T.Group(), nature: new T.Group(), gate: new T.Group() };
+    const groups = { terrain: new T.Group(), arch: new T.Group(), water: new T.Group(), nature: new T.Group(), gate: new T.Group(), dressing: new T.Group() };
     for (const [k, g] of Object.entries(groups)) { g.name = 'ABZU_' + k; rootNode.add(g); }
     const owned = { geometries: new Set(), materials: new Set(), textures: new Set() };
     const keepG = g => { owned.geometries.add(g); return g; }, keepM = m => { owned.materials.add(m); return m; };
@@ -840,6 +844,8 @@
     };
     let grid = null, water = null, readyState = 'idle', renderer = null, envScene = null, gate = null, sun = null, hemi = null;
     let envTarget = null, skyTexture = null, disposed = false, lastFocus = [0, 0], gateGlow = null, glowT = 0, clad = null, cladMats = null;
+    let dress = null, dressT = 0;
+    const dressCam = new T.Vector3();
     const stats = { built: 0, dropped: 0, resident: { 0: 0, 1: 0 }, gridMs: 0, archMs: 0, boxes: PLAN.boxes.length, colliders: PLAN.colliders.length, geometryBytes: 0 };
     const toStage = (x, y, z) => [x, y, z], toLocal = (x, z) => [x, z];
 
@@ -880,6 +886,18 @@
       for (let a = 0; a < 3; a++) out[a] = Math.pow(lerp(c[a], COL.rock[a], clamp(rocky, 0, 1)) * (.92 + .16 * n), 2.2);
       // the cladding's rock weight (near A1): the carved crags and the high ground are bare rock, the rest by its slope
       out[3] = h < -.2 ? 0 : clamp(Math.max(rocky, p === PAINT.rock ? .9 : 0, outside ? sstep(18, 46, h) * .85 : 0), 0, 1);
+      // the M1 ground's classes (wet, path, green, dry: abzu-arrival-cladding.js turns them into its six layers);
+      // paving keeps its colour
+      let g;
+      if (h < -.2) g = [.55, 0, 0, .45];                                              // the lake bed: silt and shingle
+      else if (p === PAINT.paving) g = [0, 0, 0, 0];
+      else if (p === PAINT.dirt) g = [0, 1, 0, 0]; else if (p === PAINT.clearing) g = [0, .6, 0, .4];
+      else if (p === PAINT.mud) g = [1, 0, 0, 0]; else if (p === PAINT.sand || p === PAINT.rock) g = [0, 0, 0, 1];
+      else if (p === PAINT.lush) g = [0, 0, 1, 0];
+      else if (h < 2.8 && grid.wet[k] < 10) g = [.35, 0, 0, .65];                     // the shore: wet silt and shingle
+      else if (outside) g = h > 46 ? [0, 0, 0, 1] : n > .55 ? [0, 0, .4, .6] : [0, 0, 1, 0];
+      else if (c === COL.trail) g = [0, 1, 0, 0]; else if (c === COL.dry) g = [0, 0, .3, .7]; else g = [0, 0, 1, 0];
+      out[4] = g[0]; out[5] = g[1]; out[6] = g[2]; out[7] = g[3];
       return out;
     }
     // the mountains round A1 take the cladding's rock (triplanar) by a per-vertex weight: the terrain's own rockiness,
@@ -891,8 +909,9 @@
       const ring = [];
       for (let a = 0; a < na; a++) ring.push([a, 0]); for (let b = 1; b < nb; b++) ring.push([na - 1, b]);
       for (let a = na - 2; a >= 0; a--) ring.push([a, nb - 1]); for (let b = nb - 2; b > 0; b--) ring.push([0, b]);
-      const count = na * nb + ring.length, pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3), tmp = [0, 0, 0, 0];
+      const count = na * nb + ring.length, pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3), tmp = [0, 0, 0, 0, 0, 0, 0, 0];
       const rocky = MAT.terrainRock && sectorDistance(s, A1C[0], A1C[1]) < ROCK_NEAR ? new Float32Array(count) : null;
+      const gnd = rocky && MAT.terrainRock.userData.ground ? new Float32Array(count * 4) : null;
       const put = (v, i, j, drop) => {
         const k = j * NX + i, x = WORLD.minX + i * WORLD.cell, z = WORLD.minZ + j * WORLD.cell;
         pos[v * 3] = x; pos[v * 3 + 1] = grid.h[k] - drop; pos[v * 3 + 2] = z;
@@ -900,7 +919,11 @@
         const gx = (grid.h[j * NX + ir] - grid.h[j * NX + il]) / ((ir - il) * WORLD.cell), gz = (grid.h[jr * NX + i] - grid.h[jl * NX + i]) / ((jr - jl) * WORLD.cell);
         const l = Math.hypot(gx, 1, gz); nor[v * 3] = -gx / l; nor[v * 3 + 1] = 1 / l; nor[v * 3 + 2] = -gz / l;
         colourAt(i, j, tmp); col[v * 3] = tmp[0]; col[v * 3 + 1] = tmp[1]; col[v * 3 + 2] = tmp[2];
-        if (rocky) rocky[v] = tmp[3] * (1 - sstep(ROCK_FADE[0], ROCK_FADE[1], Math.hypot(x - A1C[0], z - A1C[1])));
+        if (rocky) {
+          const fade = 1 - sstep(ROCK_FADE[0], ROCK_FADE[1], Math.hypot(x - A1C[0], z - A1C[1]));
+          rocky[v] = tmp[3] * fade;
+          if (gnd) for (let c = 0; c < 4; c++) gnd[v * 4 + c] = tmp[4 + c] * fade;
+        }
       };
       for (let b = 0; b < nb; b++) for (let a = 0; a < na; a++) put(b * na + a, i0 + a * step, j0 + b * step, 0);
       // skirts: one dropped ring along the border hides the seams between levels of detail
@@ -916,13 +939,14 @@
       g.setAttribute('normal', new T.BufferAttribute(nor, 3));
       g.setAttribute('color', new T.BufferAttribute(col, 3));
       if (rocky) g.setAttribute('rockw', new T.BufferAttribute(rocky, 1));
+      if (gnd) g.setAttribute('gnd', new T.BufferAttribute(gnd, 4));
       g.setIndex(idx);
       g.computeBoundingBox(); g.computeBoundingSphere();
       const m = new T.Mesh(g, rocky ? MAT.terrainRock : MAT.terrain); m.name = 'ABZU_Terrain_' + s.si + '_' + s.sj + '_L' + lod;
       m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = false;
       groups.terrain.add(m);
       s.mesh[lod] = m; stats.built++; stats.resident[lod]++;
-      stats.geometryBytes += pos.byteLength + nor.byteLength + col.byteLength + idx.length * 4 + (rocky ? rocky.byteLength : 0);
+      stats.geometryBytes += pos.byteLength + nor.byteLength + col.byteLength + idx.length * 4 + (rocky ? rocky.byteLength : 0) + (gnd ? gnd.byteLength : 0);
     }
     function dropSector(s, lod) {
       const m = s.mesh[lod]; if (!m) return;
@@ -1113,7 +1137,80 @@
           #include <colorspace_fragment>
         }`;
       const fallMat = new Map();
+      // falls with a path (A1): one ribbon swept along it (its lateral across the flow, horizontal), uv.y 1 at the
+      // source → 0 at the foot; a foam ring and two crossed mist veils where it meets the water
+      const ribbons = PLAN.falls.filter(f => f.path && f.path.length > 1);
+      if (ribbons.length) {
+        const pos = [], uv = [], idx = [], fpos = [], fuv = [], fidx = [];
+        for (const f of ribbons) {
+          const P = f.path, L = [];
+          let total = 0; for (let i = 1; i < P.length; i++) total += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]);
+          let run = 0, base = pos.length / 3;
+          for (let i = 0; i < P.length; i++) {
+            const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], tx = b[0] - a[0], tz = b[2] - a[2], tl = Math.hypot(tx, tz);
+            const lx = tl > 1e-4 ? tz / tl : Math.cos(f.yaw), lz = tl > 1e-4 ? -tx / tl : -Math.sin(f.yaw);
+            if (i) run += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]);
+            const hw = P[i][3] / 2, v = total - run;             // metres above the foot, along the water
+            pos.push(P[i][0] - lx * hw, P[i][1], P[i][2] - lz * hw, P[i][0] + lx * hw, P[i][1], P[i][2] + lz * hw); uv.push(0, v, 1, v);
+            L.push([lx, lz]);
+            if (i) idx.push(base + (i - 1) * 2, base + i * 2, base + (i - 1) * 2 + 1, base + (i - 1) * 2 + 1, base + i * 2, base + i * 2 + 1);
+          }
+          // the foot: a foam disc on the water, two crossed veils of mist over it
+          const e = P[P.length - 1], r = Math.max(1.2, e[3] * .9), fb = fpos.length / 3;
+          fpos.push(e[0], f.bottom + .06, e[2]); fuv.push(.5, .5);
+          for (let k = 0; k <= 24; k++) { const an = k / 24 * Math.PI * 2; fpos.push(e[0] + Math.cos(an) * r, f.bottom + .06, e[2] + Math.sin(an) * r); fuv.push(.5 + Math.cos(an) * .5, .5 + Math.sin(an) * .5); }
+          for (let k = 0; k < 24; k++) fidx.push(fb, fb + k + 2, fb + k + 1);
+          const [lx, lz] = L[L.length - 1], h = Math.min(4, 1.2 + (f.top - f.bottom) * .08);
+          for (const [ax, az] of [[lx, lz], [-lz, lx]]) {
+            const m0 = fpos.length / 3;
+            fpos.push(e[0] - ax * r, f.bottom, e[2] - az * r, e[0] + ax * r, f.bottom, e[2] + az * r, e[0] + ax * r, f.bottom + h, e[2] + az * r, e[0] - ax * r, f.bottom + h, e[2] - az * r);
+            fuv.push(0, -1, 1, -1, 1, -2, 0, -2);
+            fidx.push(m0, m0 + 1, m0 + 2, m0, m0 + 2, m0 + 3);
+          }
+        }
+        const g = keepG(new T.BufferGeometry());
+        g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeBoundingSphere();
+        const rib = new T.Mesh(g, keepM(new T.ShaderMaterial({ name: 'ABZU_FallRibbon', vertexShader: vert, transparent: true, depthWrite: false, side: T.DoubleSide,
+          uniforms: { uTime: fallTime },
+          // vUv.x across the ribbon, vUv.y metres above the foot: streaks run down at a constant speed on every fall;
+          // the sheet is clear and glassy where it leaves the lip, whiter as it falls and breaks up, foam at the foot
+          fragmentShader: `uniform float uTime; varying vec2 vUv;
+            float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.55);}
+            float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+            void main(){
+              float y = vUv.y, s = n(vec2(vUv.x * 24., y * .32 + uTime * 2.6)) * .6 + n(vec2(vUv.x * 57., y * .85 + uTime * 4.1)) * .4;
+              float tear = n(vec2(vUv.x * 9., y * .22 + uTime * 1.9));
+              float edge = smoothstep(0., .14 + .1 * tear, vUv.x) * smoothstep(1., .86 - .1 * tear, vUv.x);
+              float foam = smoothstep(1.6, 0., y), white = clamp(s * 1.05 + foam + .25 * tear, 0., 1.);
+              vec3 c = mix(vec3(.46, .63, .70), vec3(.94, .97, 1.), white);
+              gl_FragColor = vec4(c, (.5 + .42 * s + .3 * foam) * edge);
+              #include <tonemapping_fragment>
+              #include <colorspace_fragment>
+            }` })));
+        rib.name = 'ABZU_FallRibbons'; rib.renderOrder = 3; groups.water.add(rib);
+        const fg = keepG(new T.BufferGeometry());
+        fg.setAttribute('position', new T.Float32BufferAttribute(fpos, 3)); fg.setAttribute('uv', new T.Float32BufferAttribute(fuv, 2)); fg.setIndex(fidx); fg.computeBoundingSphere();
+        // uv.y ≥ 0: the foam disc (radial); uv.y < 0: a mist veil (−1 at the water → −2 at its top)
+        const splash = new T.Mesh(fg, keepM(new T.ShaderMaterial({ name: 'ABZU_FallSplash', transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { uTime: fallTime },
+          vertexShader: vert,
+          fragmentShader: `uniform float uTime; varying vec2 vUv;
+            float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.55);}
+            float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+            void main(){
+              vec3 c = vec3(.9,.95,.97); float a;
+              if (vUv.y >= 0.) { vec2 q = vUv - .5; float r = length(q) * 2., an = atan(q.y, q.x);
+                float rings = n(vec2(an * 5., r * 6. - uTime * 1.6)) * .6 + n(vec2(an * 11., r * 13. - uTime * 2.3)) * .4;
+                a = (1. - smoothstep(.35, 1., r)) * (.35 + .65 * rings) * .85; }
+              else { float t = -vUv.y - 1.; float m = n(vec2(vUv.x * 4., t * 3. - uTime * .7)) * .6 + n(vec2(vUv.x * 9., t * 6. - uTime * 1.2)) * .4;
+                a = smoothstep(0., .2, vUv.x) * smoothstep(1., .8, vUv.x) * (1. - smoothstep(.05, 1., t)) * m * .42; }
+              gl_FragColor = vec4(c, a);
+              #include <tonemapping_fragment>
+              #include <colorspace_fragment>
+            }` })));
+        splash.name = 'ABZU_FallSplash'; splash.renderOrder = 4; groups.water.add(splash);
+      }
       for (const f of PLAN.falls) {
+        if (f.path && f.path.length > 1) continue;
         const len = Math.max(.4, f.top - f.bottom), key = Math.round(len * 2) / 2;
         let mat = fallMat.get(key);
         if (!mat) fallMat.set(key, mat = keepM(new T.ShaderMaterial({ name: 'ABZU_Waterfall', vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, side: T.DoubleSide,
@@ -1192,6 +1289,35 @@
         if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
       }
     }
+    // the Abzu sky (assets/abzu/m1, from the uploaded panorama: tools/abzu-m1-textures.py levels its horizon on the
+    // equator and turns it so its low sun stands over the sea beyond the harbour). It is the background and the
+    // image-lit environment; the sun's light takes its azimuth (raised to SUN_ELEVATION: a play height, the shadows
+    // stay short enough to read), its colour from the glow round the disc; the sky light from the zenith; the fog
+    // from the far haze at the horizon. Without it the gradient and the old light stay.
+    const SKY_META = 'assets/abzu/m1/m1-textures.json', SUN_ELEVATION = 34 * Math.PI / 180;
+    const ABZU_WATER = { shallow: '#64A098', mid: '#336F7A', deep: '#1B4757', gold: '#D9A35E' };
+    async function loadSky(asset) {
+      const r = await root.fetch(asset(SKY_META));
+      if (!r.ok) throw new Error('sky ' + r.status);
+      const meta = (await r.json()).sky;
+      if (!meta || !meta.file || !Array.isArray(meta.sun)) throw new Error('sky metadata');
+      const texture = await new T.TextureLoader().loadAsync(asset('assets/abzu/m1/' + meta.file));
+      texture.mapping = T.EquirectangularReflectionMapping; texture.colorSpace = T.SRGBColorSpace; texture.name = 'ABZU_Sky_Panorama';
+      owned.textures.add(texture);
+      return { meta, texture };
+    }
+    function applySky({ meta, texture }) {
+      skyTexture = texture;
+      if (envScene) {
+        envScene.background = texture;
+        if (envScene.fog && meta.haze) envScene.fog.color.setRGB(...meta.haze, T.SRGBColorSpace);
+      }
+      const phi = (meta.sun[0] - .5) * 2 * Math.PI, r = 142, c = Math.cos(SUN_ELEVATION);   // three's equirectangular u → azimuth
+      SUN.set(Math.cos(phi) * c * r, Math.sin(SUN_ELEVATION) * r, Math.sin(phi) * c * r);
+      const mixW = (a, k) => a.map(v => v + (1 - v) * k);
+      if (sun && meta.glow) { sun.color.setRGB(...mixW(meta.glow, .45), T.SRGBColorSpace); sun.intensity = 1.62; }
+      if (hemi && meta.zenith) { hemi.color.setRGB(...mixW(meta.zenith, .42), T.SRGBColorSpace); hemi.groundColor.setRGB(.55, .47, .36, T.SRGBColorSpace); hemi.intensity = .58; }
+    }
     const SUN = new T.Vector3(60, 110, 70);
     function followSun(x, y, z) { if (!sun) return; sun.position.set(x + SUN.x, y + SUN.y, z + SUN.z); sun.target.position.set(x, y, z); sun.target.updateMatrixWorld(); }
 
@@ -1264,6 +1390,11 @@
         const lx = p.x - stageOrigin.x, lz = p.z - stageOrigin.z;
         if (ctx.hero && !boatRt.motionRequested() && boat.docked && Math.hypot(lx - boat.x, lz - boat.z) < 18) boatRt.preload();
         water?.frame(dt, ctx.camera, ctx.hero);
+        if (dress && ctx.camera && (dressT += dt) > .25) {           // the dressing's levels follow the camera, 4 × a second
+          dressT = 0;
+          const c = ctx.camera.getWorldPosition(dressCam);
+          dress.update(c.x - stageOrigin.x, c.y - stageOrigin.y, c.z - stageOrigin.z);
+        }
         boatRt.tick(dt, ctx);
         water?.setBoat(boat.x, boat.z, boat.yaw, boat.speed, dt, driveBoat.active);
         if (boat.docked && boat.docked !== lastDocked) { lastDocked = boat.docked; if (!opts.developer) writeSave({ mooring: boat.docked }); }
@@ -1291,12 +1422,17 @@
       async ready(r) {
         renderer = r || null; readyState = 'loading';
         const pause = () => new Promise(res => setTimeout(res, 0));
+        const asset = name => root.__sinAsset ? root.__sinAsset(name) : encodeURI(name);
+        const skyLoad = renderer && envScene ? loadSky(asset).catch(error => { console.warn('[Abzu sky]', error); return null; }) : null;
         const t0 = performance.now();
         grid = await buildGrid(pause);
         stats.gridMs = Math.round(performance.now() - t0);
         stats.boxes = PLAN.boxes.length; stats.colliders = PLAN.colliders.length;
         if (disposed) return stats;
         lights();
+        const sky = skyLoad ? await skyLoad : null;
+        if (disposed) return stats;
+        if (sky) applySky(sky);
         if (renderer && envScene) {
           try { const pm = new T.PMREMGenerator(renderer); envTarget = pm.fromEquirectangular(skyTexture); pm.dispose(); envScene.environment = envTarget.texture; envScene.environmentIntensity = .8; }
           catch (error) { console.warn('[Abzu sky]', error); }
@@ -1304,15 +1440,17 @@
         let waterMaps = null;
         if (root.SinIrkallaWater && renderer) {
           water = root.SinIrkallaWater.create(T, { renderer, rootNode });
+          // the sweet waters: the panorama's lake, turquoise over the shallows, blue-green in the deep, the sunset's gold
+          water.setColours?.(ABZU_WATER);
           stage.water = water;
           waterMaps = water.ready();
           waterField();
           water.setEnvironment(envScene, envTarget ? { env: { texture: envTarget.texture } } : null);
           groups.water.add(water.mesh);
         }
-        const asset = name => root.__sinAsset ? root.__sinAsset(name) : encodeURI(name);
         const cladding = CLADDING && renderer ? CLADDING.load(T, renderer, asset).catch(error => { console.warn('[Abzu A1 cladding]', error); return null; }) : null;
-        const [boatModel, , , kit] = await Promise.all([new T.GLTFLoader().loadAsync(asset('assets/irkalla/boat.glb')), waterMaps, loadGate(), cladding]);
+        const dressing = DRESSING && renderer ? DRESSING.load(T, asset, root.SinIrkallaAssets?.decoder).catch(error => { console.warn('[Abzu M1 dressing]', error); return null; }) : null;
+        const [boatModel, , , kit, dressLib] = await Promise.all([new T.GLTFLoader().loadAsync(asset('assets/irkalla/boat.glb')), waterMaps, loadGate(), cladding, dressing]);
         if (kit) for (const t of kit.textures) owned.textures.add(t);
         if (disposed) { release(boatModel.scene); return stats; }
         if (kit) {
@@ -1328,6 +1466,13 @@
         buildArchitecture(); await pause();
         buildNature(); await pause();
         buildFalls(); buildHorizon();
+        if (dressLib) {
+          dress = DRESSING.build(T, dressLib, DRESS.items, { sockets: ARRIVAL.PLAN.sockets, ground: clad?.ground || null, time: fallTime,
+            surface: (x, z) => surfaceAt(grid, x, z, 200).y, mobile: /iPhone|iPad|Android/i.test(root.navigator?.userAgent || '') });
+          groups.dressing.add(dress.group);
+          stats.dressing = dress.stats;
+          if (dress.stats.skipped.length) console.info('[Abzu M1 dressing] left out:', dress.stats.skipped.join('; '));
+        }
         boatRt.build(boatModel.scene);
         boatModel.scene.traverse(o => { if (o.isMesh) { owned.geometries.add(o.geometry); for (const m of [].concat(o.material)) { owned.materials.add(m); for (const v of Object.values(m)) if (v?.isTexture) owned.textures.add(v); } } });
         for (const s of sectors) buildSector(s, 1);
@@ -1338,6 +1483,7 @@
         stage.spawnFacing = sp[3];
         stream(sp[0], sp[2], true);
         followSun(sp[0], floor, sp[2]);
+        dress?.update(sp[0], floor + 1.6, sp[2]);
         readyState = 'ready';
         glowT = opts.spawn || saved ? 9 : 0;
         rootNode.updateMatrixWorld(true);
@@ -1359,11 +1505,14 @@
       surface: (x, z, y = 200) => grid ? surfaceAt(grid, x, z, y).y : null,
       blockedAt: (x, z, y, px = x, pz = z) => grid ? blocked(grid, x, z, px, pz, y) : 'loading',
       boatClear: (x, z, yaw) => grid ? boatClear(grid, x, z, yaw) : false,
+      // tooling: a free camera (stage metres) sets the dressing's levels the way the game camera does in tickGate
+      dressAt: (x, y, z) => { dress?.update(x, y, z); return dress ? dress.stats : null; },
       dispose() {
         if (disposed) return;
         disposed = true; readyState = 'disposed';
         boatRt.release();
         water?.dispose(); water = null; stage.water = null;
+        dress?.dispose(); dress = null;
         for (const s of sectors) { dropSector(s, 0); dropSector(s, 1); }
         if (gate) { release(gate); gate = null; }
         for (const g of owned.geometries) g.dispose();

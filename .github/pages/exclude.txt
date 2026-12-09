@@ -65,3 +65,17 @@
 # Ganzir throne room source sheets. The build ships the selected Meshopt/KTX2 hall kit.
 /assets/assyria_ancient_set_compressed.glb
 /assets/خامات القصر 2.JPG
+
+# M1 arrival dock source uploads (tools/abzu-m1-assets.cjs, tools/abzu-m1-textures.py read them; the game loads
+# the split, Meshopt-compressed pack and the processed ground and sky in assets/abzu/m1/).
+/assets/اثاث مرسى الوصول z.glb
+/assets/flowers_under4mb.glb
+/assets/سندانه بنفسجية.glb
+/assets/‎⁨شجرة_معمرة_معدلة_v2⁩.glb
+/assets/سماء مملكة الابزو.png
+/assets/خامه1.PNG
+/assets/خامه2.PNG
+/assets/خامه3.PNG
+/assets/خامه4.PNG
+/assets/خامه5.PNG
+/assets/خامه6.PNG
