@@ -21,7 +21,7 @@
 (function (root) {
   'use strict';
   const DIR = 'assets/abzu/m1/';
-  const FILES = Object.freeze(['m1-props.glb', 'm1-flowers.glb', 'm1-pot.glb', 'm1-ancient-trees.glb', 'm1-trees.glb']);
+  const FILES = Object.freeze(['m1-props.glb', 'm1-flowers.glb', 'm1-pot.glb', 'm1-ancient-trees.glb', 'm1-trees.glb', 'm1-pachira.glb']);
   // per piece: its pack, the distances (m) of its near level and of its culling (both grow with the item's scale),
   // its shadow, its collider (half extents across x and z of the piece, its height; none for plants and small
   // pots), whether it blocks the camera, its size in the scene (a factor on the kit's: the small props and the stalls
@@ -43,7 +43,8 @@
     M1_FlowerBed: P(1, 18, 125, { size: 1.3 }), M1_FlowerMid: P(1, 18, 125, { size: 1.3 }), M1_FlowerTall: P(1, 18, 125, { size: 1.3 }),
     M1_VioletPot: P(2, 16, 120, { shadow: true, box: [.27, .28, .78] }),
     M1_AncientTree1: P(3, 55, 800, { shadow: true, sink: .55 }), M1_AncientTree2: P(3, 55, 800, { shadow: true, sink: .55 }),
-    M1_Tree1: P(4, 42, 700, { shadow: true, sink: .3 }), M1_Tree2: P(4, 42, 700, { shadow: true, sink: .3 }), M1_Tree3: P(4, 42, 700, { shadow: true, sink: .62 })
+    M1_Tree1: P(4, 42, 700, { shadow: true, sink: .3 }), M1_Tree2: P(4, 42, 700, { shadow: true, sink: .3 }), M1_Tree3: P(4, 42, 700, { shadow: true, sink: .62 }),
+    M1_Pachira_A: P(5, 24, 175), M1_Pachira_B: P(5, 20, 140), M1_Pachira_C: P(5, 23, 165), M1_Pachira_D: P(5, 25, 175)
   });
   // the soil of a bed rises into a mound round its tree (height over `soil`, at a point of the bed's own frame):
   // 0 at the walls, `peak` at the middle; a planter's soil stays flat
@@ -91,6 +92,14 @@
           const c = Math.cos(turn), sn = Math.sin(turn), ff = (f * c - l * sn) * r, ll = (f * sn + l * c) * r, [x, z] = inFrame(s, ff, ll);
           put(s.id + '-flower-' + j, piece, x, s.soil, z, s.yaw + turn + j * 2.1, { s: sc * (1.21 + hash(x, z) * .23) });
         });
+        // The compact Pachira belongs at the wet side and ring terraces, not on the axial stairs.
+        const wetBed = /^A1-(side|ring)-planter-[LR]-20$/.test(s.id);
+        const rearSideBed = /^A1-side-planter-[LR]20$/.test(s.id);
+        if (wetBed || rearSideBed) {
+          const piece = rearSideBed ? 'M1_Pachira_C' : 'M1_Pachira_B';
+          const [x,z] = inFrame(s, -.06, 0);
+          put(s.id + '-pachira', piece, x, s.soil - .045, z, s.yaw + hash(s.x,s.z) * 5.5, { s: rearSideBed ? .74 : .86 });
+        }
         // Trail out of selected water-facing planters. Anchor within the planter's soil and
         // stay low enough that the pot, not a hovering flower mesh, hides the root.
         if (/^A1-(side|ring)-planter/.test(s.id) && hash(s.z, s.x) > .22) {
@@ -101,6 +110,13 @@
       } else if (s.kind === 'treebed') {
         // the tree's foot in the mound (its sink below the mound's top), flowers on the mound's flanks
         put(s.id + '-tree', s.tree, s.x, s.soil + moundAt(s, 0, 0) - PIECES[s.tree].sink, s.z, hash(s.z, s.x) * Math.PI * 2);
+        // Taller silhouettes frame the upper harbour inside its broad soil beds,
+        // away from the market route and in front of, not on top of, the mature trunks.
+        if (s.round && s.id.startsWith('A1-harbour-ancient-')) {
+          const [x,z] = inFrame(s, -2.10, 2.0 * Math.sign(s.u));
+          put(s.id + '-pachira', s.u < 0 ? 'M1_Pachira_A' : 'M1_Pachira_D', x, s.soil + moundAt(s,-2.10,2.0) - .052,
+            z, s.yaw + (s.u < 0 ? .8 : 2.2), { s: .99 });
+        }
         const big = !!s.round, spots = big ? [0, 1, 2, 3, 4, 5].map(k => [Math.cos(k * 1.047 + .4) * s.inner * .8, Math.sin(k * 1.047 + .4) * s.inner * .8])
           : [[1, 1], [-1, -1]].map(([f, l]) => [f * s.inner * .7, l * s.inner * .7]);
         spots.forEach(([f, l], j) => {

@@ -1,6 +1,6 @@
 /* Abzu M1 (the arrival dock) dressing pack, from the uploaded sources (left untouched).
 
-     NODE_PATH=/path/to/node_modules node tools/abzu-m1-assets.cjs [--only props,flowers,pot,ancient,trees] [--report]
+     NODE_PATH=/path/to/node_modules node tools/abzu-m1-assets.cjs [--only props,flowers,pot,ancient,trees,pachira] [--report]
 
    Needs @gltf-transform/core|extensions|functions, meshoptimizer, draco3dgltf and sharp (as tools/u7-transit-assets.cjs); mikktspace for flowers.
    Every source is baked to world space (node transforms, quantization undone), split into pieces, welded, simplified
@@ -14,11 +14,14 @@
      m1-flowers.glb        flowers_under4mb.glb: three pink flower clumps
      m1-pot.glb            سندانه بنفسجية.glb: the violet flower pot
      m1-ancient-trees.glb  شجرة_معمرة_معدلة_v2.glb: the two ancient trees (bark + masked foliage)
-     m1-trees.glb          شجرة محملة.zip: the medium trees (bark + foliage, blended foliage made masked) */
+     m1-trees.glb          شجرة محملة.zip: the medium trees (bark + foliage, blended foliage made masked)
+     m1-pachira.glb        pachira_aquatica_01_1k.gltf.zip: the four pachira pieces */
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
+const os = require('node:os');
+const { execFileSync } = require('node:child_process');
 const { NodeIO, Document } = require('@gltf-transform/core');
 const { ALL_EXTENSIONS, EXTMeshoptCompression, KHRMeshQuantization } = require('@gltf-transform/extensions');
 const { reorder, prune, unweld, weld: reweld, tangents } = require('@gltf-transform/functions');
@@ -39,7 +42,8 @@ const SRC = {
   flowers: () => source('assets', n => n === 'flowers_under4mb.glb'),
   pot: () => source('assets', n => n === 'سندانه بنفسجية.glb'),
   ancient: () => source('assets', n => n === 'شجرة_معمرة_معدلة_v2.glb'),
-  trees: () => source('assets', n => n === 'شجرة محملة.zip')
+  trees: () => source('assets', n => n === 'شجرة محملة.zip'),
+  pachira: () => source('assets', n => n === 'pachira_aquatica_01_1k.gltf.zip')
 };
 
 // ---------------------------------------------------------------- a .zip's first .glb (stored or deflated)
@@ -327,6 +331,42 @@ const FAMILIES = {
       if (REPORT) console.log('  M1_Tree' + (k + 1), 'bark', tris(bj), '→', bm.I.length / 3, 'leaf', tris(fj), '→', fm.I.length / 3, 'size m', bounds([bj, fj]).map(v => +v.toFixed(2)).join(' '));
     });
     await write(io, doc, 'm1-trees.glb', encoder);
+  },
+  async pachira(io, encoder) {
+    // The source is a text glTF with a sidecar and six JPEGs. Materialize only the
+    // explicitly expected members into a temporary directory, never unzip into assets/.
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'm1-pachira-'));
+    let src;
+    try {
+      const archive = SRC.pachira(), stem = 'pachira_aquatica_01';
+      const members = [stem + '_1k.gltf', stem + '.bin'];
+      for (const part of ['bark','leaves']) for (const map of ['diff','nor_gl','arm']) members.push('textures/' + stem + '_' + part + '_' + map + '_1k.jpg');
+      for (const entry of members) {
+        const out = path.join(tmp, entry);
+        fs.mkdirSync(path.dirname(out), {recursive:true});
+        fs.writeFileSync(out, execFileSync('unzip', ['-p', archive, entry], {maxBuffer:5*1024*1024}));
+      }
+      const gltf = JSON.parse(fs.readFileSync(path.join(tmp,members[0]),'utf8'));
+      for (const r of [...gltf.buffers, ...gltf.images]) if (!members.includes(r.uri)) throw Error('Unexpected Pachira dependency: ' + r.uri);
+      src = await io.read(path.join(tmp,members[0]));
+    } finally { fs.rmSync(tmp, { recursive:true, force:true }); }
+    const list = soups(src), [doc, buf] = newDoc();
+    const bark = await material(doc, list.find(s => /_bark_a$/.test(s.node)).mat, 'M1_PachiraBark', { size:512, nsize:256 });
+    const leaf = await material(doc, list.find(s => /_leaves_a$/.test(s.node)).mat, 'M1_PachiraLeaf', { size:1024, nsize:256, rough:.93, doubleSided:true });
+    for (const [k, suffix] of [...'abcd'].entries()) {
+      const b = list.find(s => s.node.endsWith('_bark_' + suffix)), f = list.find(s => s.node.endsWith('_leaves_' + suffix));
+      if (!b || !f) throw Error('Missing Pachira variant ' + suffix);
+      const bb = bounds([b,f]), name = 'M1_Pachira_' + suffix.toUpperCase();
+      place([b,f],[2.38,1.24,1.92,2.42][k] / (bb[4] - bb[1]));
+      const bm = simplify(weld(b), [1250,360,800,1000][k], .025);
+      const fm = simplify(weld(f), [2000,1300,2300,2800][k], .026, ['Permissive','Prune']);
+      const bf = lod1(bm, [260,140,220,260][k], .07), ff = simplify(fm,[550,380,660,730][k],.09,['Permissive','Prune']);
+      const scene = doc.getRoot().listScenes()[0];
+      scene.addChild(addMesh(doc,buf,name,[{m:bm,material:bark},{m:fm,material:leaf}]));
+      scene.addChild(addMesh(doc,buf,name+'_LOD1',[{m:bf,material:bark},{m:ff,material:leaf}]));
+    }
+    await doc.transform(unweld(), tangents({generateTangents: require('mikktspace').generateTangents}), reweld());
+    await write(io,doc,'m1-pachira.glb',encoder);
   }
 };
 

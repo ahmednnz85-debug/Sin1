@@ -200,7 +200,7 @@ test('one failed or missing flower pack does not remove the rest of M1 dressing'
     }
   };
   const lib = await M.load({ GLTFLoader: FakeLoader }, p => './' + p, async () => dec);
-  assert.equal(loaded.length, 5);
+  assert.equal(loaded.length, M.FILES.length);
   assert.equal(lib.get('M1_Kiosk').length, 2);
   assert.equal(lib.has('M1_FlowerBed'), false);
   assert.ok(lib.warnings.some(w => w.includes('test flower load failure')));
@@ -235,4 +235,23 @@ test('the flank trees find terrain-rooted seats on the actual Abzu grid', async 
     assert.ok(seat.y < surface(seat.x, seat.z) - .2, it.id + ' trunk planted below soil');
   }
   assert.equal(M.seatTerrainTree(terrainTrees[0], () => NaN), null);
+});
+
+
+test('Pachira uses all four authored variants inside wet-edge and harbour beds', () => {
+  const plants = items.filter(it => it.piece.startsWith('M1_Pachira_'));
+  assert.equal(plants.length, 8);
+  assert.equal(new Set(plants.map(it => it.piece)).size, 4);
+  for (const it of plants) {
+    const bed = bedOf(it);
+    assert.ok(bed && /A1-(side-planter|ring-planter|harbour-ancient)/.test(bed.id), it.id);
+    assert.ok(Math.hypot(it.x-bed.x,it.z-bed.z) < bed.inner, it.id+' roots in bed');
+    assert.ok(it.y >= bed.soil-.08 && it.y < bed.soil+.52, it.id+' soil level');
+    assert.equal(M.PIECES[it.piece].box, null, it.id+' does not narrow the route');
+  }
+  const file = fs.readFileSync(path.join(ROOT, M.DIR, 'm1-pachira.glb'));
+  const gltf = JSON.parse(file.toString('utf8',20,20+file.readUInt32LE(12)));
+  assert.equal(gltf.nodes.length,8);
+  assert.ok(gltf.meshes.every(m=>m.primitives.every(p=>'TANGENT' in p.attributes)));
+  assert.ok(file.length < 1200*1024);
 });
