@@ -45,6 +45,7 @@
   // M1's dressing (abzu-m1-dressing.js): the furniture, flowers and trees of the dock. Its plan (and its colliders)
   // is data; its meshes load with the stage and are optional (the dock stays bare without them)
   const DRESSING = root.SinAbzuM1Dressing || (typeof module === 'object' && module.exports ? require('./abzu-m1-dressing.js') : null);
+  const IVY = root.SinAbzuM1Ivy;
   const DRESS = DRESSING ? DRESSING.plan(ARRIVAL) : { items: [], colliders: [] };
   const SAVE = 'sin:abzu-world:v1';
   const RELIEF = LAYOUT.runtime_relief, [BX0, BZ0, BX1, BZ1] = LAYOUT.coordinate_frame.bounds;
@@ -844,7 +845,7 @@
     };
     let grid = null, water = null, readyState = 'idle', renderer = null, envScene = null, gate = null, sun = null, hemi = null;
     let envTarget = null, waterSkyTarget = null, skyTexture = null, disposed = false, lastFocus = [0, 0], gateGlow = null, glowT = 0, clad = null, cladMats = null;
-    let dress = null, dressT = 0;
+    let dress = null, ivy = null, dressT = 0;
     const dressCam = new T.Vector3();
     const stats = { built: 0, dropped: 0, resident: { 0: 0, 1: 0 }, gridMs: 0, archMs: 0, boxes: PLAN.boxes.length, colliders: PLAN.colliders.length, geometryBytes: 0 };
     const toStage = (x, y, z) => [x, y, z], toLocal = (x, z) => [x, z];
@@ -1517,23 +1518,31 @@
         }
         const cladding = CLADDING && renderer ? CLADDING.load(T, renderer, asset).catch(error => { console.warn('[Abzu A1 cladding]', error); return null; }) : null;
         const dressing = DRESSING && renderer ? DRESSING.load(T, asset, root.SinIrkallaAssets?.decoder).catch(error => { console.warn('[Abzu M1 dressing]', error); return null; }) : null;
-        const [boatModel, , , kit, dressLib] = await Promise.all([new T.GLTFLoader().loadAsync(asset('assets/irkalla/boat.glb')), waterMaps, loadGate(), cladding, dressing]);
+        const ivyLoad = IVY && renderer ? IVY.load(T, asset).catch(error => { console.warn('[Abzu M1 ivy]', error); return null; }) : null;
+        const [boatModel, , , kit, dressLib, ivyLib] = await Promise.all([new T.GLTFLoader().loadAsync(asset('assets/irkalla/boat.glb')), waterMaps, loadGate(), cladding, dressing, ivyLoad]);
         if (kit) for (const t of kit.textures) owned.textures.add(t);
-        if (disposed) { release(boatModel.scene); return stats; }
+        if (disposed) { release(boatModel.scene); if (ivyLib) IVY.release(ivyLib); return stats; }
         if (kit) {
           clad = kit;
           const C = ARRIVAL.CLAD, falls = ARRIVAL.PLAN.falls;
           cladMats = CLADDING.materials(T, kit, {
             tile: Object.keys(C.STONE).sort((a, b) => C.STONE[a] - C.STONE[b]).map(k => C.TILE[k]),
-            // Only these M1 shoulders get the approved sixth ground texture. Keep the wet cuts,
-            // platform, archways, reliefs and the cliff skyline separately readable.
-            mountainGrass: [[-55,25,18,26],[-61,72,19,34],[-49,103,16,23],[55,18,14,24],[57,56,21,30],[49,111,16,24]].map(([u,v,r,h]) => [...ARRIVAL.W(u,v), r, h]),
             archFalls: falls.filter(f => f.id !== 'A1 cliff fall'), rockFalls: falls.filter(f => f.id === 'A1 cliff fall')
           });
           keepM(cladMats.arch); keepM(cladMats.rock);
           MAT.terrainRock = keepM(cladMats.terrain(MAT.terrain));
         }
         buildArchitecture(); await pause();
+        if (ivyLib) {
+          const face = groups.arch.children.find(m => m.userData.surface === 'cliff');
+          try {
+            if (disposed || !face) IVY.release(ivyLib);
+            else {
+              ivy = IVY.build(T, ARRIVAL, face.geometry, ivyLib);
+              groups.dressing.add(ivy.group); stats.ivy = ivy.stats;
+            }
+          } catch (error) { IVY.release(ivyLib); console.warn('[Abzu M1 ivy mount]', error); }
+        }
         buildNature(); await pause();
         buildFalls(); buildHorizon();
         if (dressLib) {
@@ -1583,6 +1592,7 @@
         boatRt.release();
         water?.dispose(); water = null; stage.water = null;
         dress?.dispose(); dress = null;
+        ivy?.dispose(); ivy = null;
         for (const s of sectors) { dropSector(s, 0); dropSector(s, 1); }
         if (gate) { release(gate); gate = null; }
         for (const g of owned.geometries) g.dispose();

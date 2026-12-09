@@ -267,37 +267,6 @@ reflectedLight.indirectSpecular *= mix(1., cAO, .6);
 `;
 
   // ---------------------------------------------------------------- rock: triplanar, blended by region
-  const GRASS_ON_ROCK = /* glsl */`
-#ifdef M1_GRASS_PATCHES
-uniform vec4 uGrassPatches[M1_GRASS_PATCHES];
-#ifndef GROUND
-uniform sampler2DArray tGroundA;
-#endif
-void m1CliffGrass(vec3 p, vec3 dx, vec3 dy, vec3 n, float wet, inout vec4 stone) {
-  float footprint = 0.;
-  float slow = cNoise(vec2(p.x*.096+p.z*.08,p.y*.097));
-  for (int i = 0; i < M1_GRASS_PATCHES; i++) {
-    vec4 b = uGrassPatches[i];
-    float d = length(vec3(p.xz - b.xy, (p.y - b.w) * .70)) / b.z;
-    footprint = max(footprint, 1. - smoothstep(.38, 1.05, d + (slow-.5)*.28));
-  }
-  float strata = cNoise(vec2(p.x*.108+p.z*.09,p.y*.135));
-  float green = smoothstep(.16,.83,footprint + (strata-.5)*.32)
-              * smoothstep(11.,19.,p.y) * (1.-smoothstep(51.,66.,p.y)) * (1.-.8*wet);
-  if (green > .01) {
-    const float tile = 4.1;
-    bool xFacing = abs(n.x) >= abs(n.z);
-    vec2 uv = xFacing ? vec2(p.z,p.y) : p.xy;
-    vec2 gx = xFacing ? dx.zy : dx.xy, gy = xFacing ? dy.zy : dy.xy;
-    // Stage terrain atlas layer 5 is خامه6.PNG; use the existing GPU texture, never a second copy.
-    vec4 grass = textureGrad(tGroundA, vec3(uv/tile, 5.), gx/tile, gy/tile);
-    float grit = clamp(dot(stone.rgb,vec3(.28,.58,.14))/.24, .60, 1.26);
-    stone.rgb = mix(stone.rgb, grass.rgb * grit * 1.1, green*.83);
-    stone.a = mix(stone.a, max(grass.a,.82), green*.80);
-  }
-}
-#endif
-`;
   const ROCK_FN = /* glsl */`
 uniform sampler2DArray tRockA, tRockN;
 // one layer by three projections (x: zy, y: xz, z: xy; each right-handed about its outward axis, so the rock never
@@ -326,13 +295,22 @@ void rockTri(vec3 p, vec3 dpx, vec3 dpy, vec3 n, vec3 bw, float L, out vec4 A, o
 vec3 rockWeights(vec3 n) { vec3 w = pow(abs(n), vec3(4.)); return w / (w.x + w.y + w.z); }
 // a layer's mean colour and roughness (its last mip)
 vec4 rockMean(float L) { return textureLod(tRockA, vec3(.5, .5, L), 12.); }
-// the stage's rock at p (metres) with geometric normal n, by the pixel's footprint: near, the layer at its own scale
-// mixed with itself 2.6 × larger; farther, the larger scale alone; far, the layers' mean colours (no tile can show).
-// dpx, dpy: the screen derivatives of p, taken by the caller outside any branch
+// Match the bounded anisotropy of the array sampler. A narrow grazing pixel can have a
+// huge major axis without losing all detail across its short axis. Using just max(dx,dy)
+// caused long solid-brown polygons on the phone tier even when the wall was nearby.
+float rockDetailFootprint(vec3 dx, vec3 dy) {
+  float a = dot(dx, dx), b = dot(dy, dy), c = dot(dx, dy);
+  float disc = sqrt((a - b) * (a - b) + 4. * c * c);
+  float major = sqrt(max(0., .5 * (a + b + disc)));
+  float minor = sqrt(max(0., .5 * (a + b - disc)));
+  return max(minor, major * .25);
+}
+// Gradient sampling handles the moire; retain the coarse world-space rock until the
+// bounded footprint makes even its larger scale genuinely sub-pixel.
 void rockAt(vec3 p, vec3 dpx, vec3 dpy, vec3 n, float wet, float decorate, out vec4 A, out vec3 N) {
   vec3 q = p + (vec3(cNoise(p.zy / 19.), cNoise(p.xz / 23. + 4.), cNoise(p.xy / 21. + 9.)) - .5) * 7.;   // warped: no grid
   vec3 bw = rockWeights(n);
-  float fp = max(length(dpx), length(dpy)), fFine = smoothstep(.05, .2, fp), fMacro = smoothstep(.22, .75, fp);
+  float fp = rockDetailFootprint(dpx, dpy), fFine = smoothstep(.075, .40, fp), fMacro = smoothstep(.52, 2.15, fp);
   vec3 uvp = q / ROCK_TILE, uvm = uvp * .385 + vec3(11.3, 5.7, 3.1);
   dpx /= ROCK_TILE; dpy /= ROCK_TILE;
   float dark = smoothstep(.5, .66, cFbm(p.xz / 27. + p.y / 19. + 3.)), Lb = dark > .5 ? 1. : 0.;
@@ -363,18 +341,19 @@ void rockAt(vec3 p, vec3 dpx, vec3 dpy, vec3 n, float wet, float decorate, out v
   if (ivy > w2) { w2 = ivy; L2 = 3.; }
   if (w2 > .02) {
     vec4 A2 = rockMean(L2); vec3 N2 = n;
-    if (fFine < .98) {
-      vec4 Af; vec3 Nf; rockTri(uvp, dpx, dpy, n, bw, L2, Af, Nf);
-      A2 = mix(Af, A2, fFine); N2 = normalize(mix(Nf, n, fFine));
+    if (fMacro < .98) {
+      vec4 Ad; vec3 Nd;
+      if (fFine < .8) rockTri(uvp, dpx, dpy, n, bw, L2, Ad, Nd);
+      else rockTri(uvm, dpx * .385, dpy * .385, n, bw, L2, Ad, Nd);
+      A2 = mix(Ad, A2, fMacro); N2 = normalize(mix(Nd, n, fMacro));
     }
     float h0 = dot(A.rgb, vec3(.3, .55, .15)), h2 = dot(A2.rgb, vec3(.3, .55, .15));
-    float t = clamp((w2 * 1.3 - .15) + (h2 - h0) * mix(.8, 0., fFine), 0., 1.);
+    float t = clamp((w2 * 1.3 - .15) + (h2 - h0) * mix(.8, 0., fFine), 0., L2 == 3. ? .42 : .76);
+    // Keep stone fissures and strata beneath the approved native moss/ivy.
+
     A = mix(A, A2, t); N = normalize(mix(N, N2, t));
   }
   A.rgb *= mix(.84, 1.12, cFbm(p.xz / 41. + p.y / 33.)) * mix(.93, 1.06, cNoise(p.xz / 9. - p.y / 7.));
-#ifdef M1_GRASS_PATCHES
-  m1CliffGrass(p, dpx * ROCK_TILE, dpy * ROCK_TILE, n, wet, A);
-#endif
 }
 `;
   const ROCK_VERT_PARS = /* glsl */`
@@ -517,10 +496,6 @@ if (vRockW > .01) {
     const tile = (opts.tile && opts.tile.length === 10) ? opts.tile : [4, 2.6, 2.8, 3.6, 3, 2.4, 1, 1, 1.2, 1];
     const archFalls = fallUniform(T, opts.archFalls), rockFalls = fallUniform(T, opts.rockFalls);
     const rockTile = opts.rockTile || 6;
-    const grassPatches = kit.ground && Array.isArray(opts.mountainGrass)
-      ? opts.mountainGrass.slice(0, 8).map(([x, z, r, h]) => new T.Vector4(x, z, Math.max(r,.1), h)) : [];
-    const grassDefine = grassPatches.length ? { M1_GRASS_PATCHES: grassPatches.length } : {};
-    const grassUniforms = grassPatches.length ? { tGroundA: {value:kit.ground.alb}, uGrassPatches: {value:grassPatches} } : {};
     const shared = {
       tStoneA: { value: kit.stone.alb }, tStoneN: { value: kit.stone.nrm }, tBandA: { value: kit.band.alb }, tBandN: { value: kit.band.nrm },
       tMedA: { value: kit.medallion.alb }, tMedN: { value: kit.medallion.nrm }, tRockA: { value: kit.rock.alb }, tRockN: { value: kit.rock.nrm },
@@ -547,45 +522,45 @@ if (vRockW > .01) {
 
     const rock = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, name: 'ABZU_A1_Rock' });
     rock.envMapIntensity = opts.rockEnv ?? .9;
-    rock.defines = defines(rock, rockFalls, { ROCK_TILE: glslFloat(rockTile), ...grassDefine });
+    rock.defines = defines(rock, rockFalls, { ROCK_TILE: glslFloat(rockTile) });
     rock.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, shared, grassUniforms, rockFalls.length ? { uFalls: { value: rockFalls } } : {});
+      Object.assign(sh.uniforms, shared, rockFalls.length ? { uFalls: { value: rockFalls } } : {});
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + ROCK_VERT_PARS)
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + ROCK_VERT);
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + NOISE + (rockFalls.length ? FALLS : '') + GRASS_ON_ROCK + ROCK_FN + ROCK_FRAG_PARS)
+        .replace('#include <common>', '#include <common>\n' + NOISE + (rockFalls.length ? FALLS : '') + ROCK_FN + ROCK_FRAG_PARS)
         .replace('#include <map_fragment>', ROCK_FRAG_MAP)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rRough, .08, 1.);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.;')
         .replace('#include <normal_fragment_maps>', ROCK_FRAG_NORMAL)
         .replace('#include <aomap_fragment>', ROCK_AO);
     };
-    rock.customProgramCacheKey = () => 'abzu-a1-rock-' + rockFalls.length / 2 + '-g' + grassPatches.length;
+    rock.customProgramCacheKey = () => 'abzu-a1-rock-' + rockFalls.length / 2;
 
     // the terrain: a copy of the stage's Lambert terrain material, patched
     function terrain(base) {
       const m = base.clone(); m.name = (base.name || 'Terrain') + '_A1Rock';
       const tone = opts.terrainTone || [1, 1, 1], gTone = opts.groundTone || [1, 1, 1], ground = !!kit.ground;
       const vec3 = v => 'vec3(' + v.map(glslFloat).join(', ') + ')';
-      m.defines = Object.assign({}, m.defines, { ROCK_TILE: glslFloat(rockTile) }, ground ? { GROUND: '' } : {}, grassDefine);
-      const uni = Object.assign({ tRockA: shared.tRockA, tRockN: shared.tRockN }, grassUniforms, ground ? { tGroundA: { value: kit.ground.alb }, tGroundN: { value: kit.ground.nrm } } : {});
+      m.defines = Object.assign({}, m.defines, { ROCK_TILE: glslFloat(rockTile) }, ground ? { GROUND: '' } : {});
+      const uni = Object.assign({ tRockA: shared.tRockA, tRockN: shared.tRockN }, ground ? { tGroundA: { value: kit.ground.alb }, tGroundN: { value: kit.ground.nrm } } : {});
       m.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, uni);
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + TER_VERT_PARS)
           .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + TER_VERT);
         sh.fragmentShader = sh.fragmentShader
-          .replace('#include <common>', '#include <common>\n' + NOISE + TER_FRAG_PARS + GRASS_ON_ROCK + ROCK_FN)
+          .replace('#include <common>', '#include <common>\n' + NOISE + ROCK_FN + TER_FRAG_PARS)
           .replace('#include <color_fragment>', '#include <color_fragment>\n' + TER_FRAG_COLOR.replace('TERRAIN_TONE', vec3(tone)).replace('GROUND_TONE', vec3(gTone)))
           .replace('#include <normal_fragment_maps>', TER_FRAG_NORMAL);
       };
-      m.customProgramCacheKey = () => 'abzu-a1-terrain' + (ground ? '-ground' : '') + '-g' + grassPatches.length;
+      m.customProgramCacheKey = () => 'abzu-a1-terrain' + (ground ? '-ground' : '');
       m.uniforms = uni;
       m.userData.ground = ground;                           // abzu-world.js gives the sectors their `gnd` classes then
       return m;
     }
     // three reads `uniforms` only on shader materials; here it lets process-memory.js see the arrays as live (its
     // estimate, its null-upload guard, and the orphan purge, which would otherwise dispose them on a chapter change)
-    arch.uniforms = shared; rock.uniforms = { ...shared, ...grassUniforms };
+    arch.uniforms = rock.uniforms = shared;
     return { arch, rock, terrain, uniforms: shared };
   }
 

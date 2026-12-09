@@ -26,7 +26,7 @@ test('the plan: unique ids, known pieces, a collider for every boxed piece, size
     const p = M.PIECES[it.piece];
     assert.ok(p, it.id + ' piece');
     assert.ok([it.x, it.y, it.z, it.yaw, it.s].every(Number.isFinite), it.id + ' finite');
-    if (!it.relief) assert.ok(it.s >= p.size * .4 && it.s <= p.size * (it.rowLevel ? 2.12 : it.cliff ? 1.74 : 1.60), it.id + ' scale ' + it.s);
+    if (!it.relief) assert.ok(it.s >= p.size * .4 && it.s <= p.size * (it.rowLevel ? 2.86 : it.cliff ? 2.0 : /^M1_(Flower|VioletPot|PotWide)/.test(it.piece) ? 1.94 : 1.60), it.id + ' scale ' + it.s);
   }
   const boxed = items.filter(it => M.PIECES[it.piece].box && !it.ground);
   assert.equal(colliders.length, boxed.length);
@@ -38,7 +38,7 @@ test('the plan: unique ids, known pieces, a collider for every boxed piece, size
 test('every item on free floor: its footprint level, walkable, clear of the architecture', async () => {
   const g = await grid(), bad = [];
   for (const it of items) {
-    if (it.ground || it.cliff || it.relief || bedOf(it) || /pergola-flower/.test(it.id)) continue;
+    if (it.ground || it.cliff || it.relief || it.vessel || bedOf(it)) continue;
     const sock = sockets.find(s => s.id === it.id);
     if (it.piece === 'M1_Brazier' && sock && !sock.plinth) continue;            // on a pylon's top
     const p = M.PIECES[it.piece], [hx, hz] = p.box ? [p.box[0] * it.s * .85, p.box[1] * it.s * .85] : [.25, .25];
@@ -99,7 +99,7 @@ test('the Lamassu reliefs: in the cliff faces, scaled to them, their plinth on t
 });
 
 test('the banners: every banner socket dressed, all facing the arrival (the gate), as in the reference', () => {
-  const banners = items.filter(it => it.piece === 'M1_Banner');
+  const banners = items.filter(it => it.piece === 'M1_Banner' && !it.id.startsWith('A1-side-market-'));
   const socks = sockets.filter(s => s.kind === 'banner');
   assert.ok(socks.length >= 10);
   assert.deepEqual(banners.map(b => b.id).sort(), socks.map(s => s.id).sort());
@@ -173,16 +173,19 @@ test('M1 terrace dressing keeps the promenade open and only uses approved pieces
   }
 });
 
-test('authored two-level flower ribbons hug the actual cliff faces', () => {
+test('authored multi-level flower ribbons hug the actual cliff faces', () => {
   if (!R.cliffFacePoint) return;
   const flowers = items.filter(it => it.id.startsWith('A1-cascade-'));
   const groups = Object.groupBy(flowers, it => it.row);
   assert.equal(Object.keys(groups).length, 10);
   for (const row of Object.values(groups)) {
-    assert.equal(row.filter(p => p.rowLevel === 'upper').length, 5);
-    assert.equal(row.filter(p => p.rowLevel === 'trailing').length, 3);
-    assert.ok(row.filter(p => p.rowLevel === 'trailing').every(p => p.stretch > 1.2 && p.s > 2.3 && p.pitch > 2.2));
-    assert.ok(Math.max(...row.map(p => p.y)) - Math.min(...row.map(p => p.y)) < 1.5);
+    assert.equal(row.filter(p => p.rowLevel === 'upper').length, 7);
+    assert.equal(row.filter(p => p.rowLevel === 'trailing').length, 5);
+    assert.ok(row.filter(p => p.rowLevel === 'trailing').every(p => p.stretch > 1.2 && p.s > 2.3 && p.pitch >= 2.22));
+    const tops = row.filter(p => p.rowLevel === 'upper');
+    assert.ok(Math.max(...tops.map(p => p.y)) - Math.min(...tops.map(p => p.y)) < 1.9);
+    if (tops[0].row !== 'gate-right') assert.equal(row.filter(p => p.rowLevel === 'tail').length, 3);
+    assert.ok(row.filter(p => p.rowLevel === 'tail').every(p => tops.some(top => top.id.split('-').at(-1) === p.id.split('-').at(-1) && p.y < top.y - 1.55)));
   }
   for (const it of flowers) {
     assert.ok(it.cliff && it.pitch >= 1);
@@ -274,4 +277,27 @@ test('both harbour tree models sink visible root tips inside the untouched curb 
     assert.deepEqual(M.harbourRootVertex(bed.tree, 1.31, 2.81, 4.55), [1.31, 2.81, 4.55]);
     assert.equal(M.moundAt(bed, bed.inner, 0), 0, 'no mound rises over the curb');
   }
+});
+
+test('full planted vessels flank the stairs and market without taking the ceremonial route', () => {
+  const blooms = items.filter(it => it.vessel);
+  assert.ok(blooms.length >= 112);
+  assert.equal(items.filter(it => /-island-.*(?:-pot|-1)$/.test(it.id) && !it.vessel).length, 24);
+  for (const pot of items.filter(it => it.id.includes('-circle-island-') && !it.vessel)) {
+    const [u,v] = R.UV(pot.x, pot.z);
+    assert.ok(Math.hypot(u,v-R.VC) > 20.65, 'keep the central mosaic unobstructed');
+  }
+  for (const it of blooms) {
+    const pot = items.find(v => v.id === it.vessel);
+    assert.ok(pot && pot.piece === 'M1_PotWide');
+    assert.ok(Math.hypot(pot.x-it.x, pot.z-it.z) < .20 * pot.s, it.id);
+    assert.ok(it.y > pot.y + .40 * pot.s && it.y < pot.y + .49 * pot.s, it.id + ' roots inside vessel');
+    if (/^A1-stair-garden-.*circle-/.test(it.id)) {
+      const [u, v] = R.UV(pot.x, pot.z);
+      assert.ok(Math.abs(u) > 8.1 && Math.abs(v - R.VC) > 15, pot.id + ' outside the centre route');
+    }
+  }
+  const market = items.filter(it => /^A1-side-market-.*-banner$/.test(it.id));
+  assert.equal(market.length, 4);
+  assert.ok(market.every(it => it.piece === 'M1_Banner' && it.s > 1.7));
 });
