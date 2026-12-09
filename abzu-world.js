@@ -48,6 +48,7 @@
   const IVY = root.SinAbzuM1Ivy;
   const AQUATIC = root.SinAbzuAquatic;
   const MT = root.SinAbzuMountainArt || (typeof module === 'object' && module.exports ? require('./abzu-mountain-art.js') : null);
+  const RS = root.SinAbzuRangeSculpt || (typeof module === 'object' && module.exports ? require('./abzu-range-sculpt.js') : null);
   const F3_SCULPT = root.SinAbzuF3Sculpt || (typeof module === 'object' && module.exports ? require('./abzu-f3-sculpt.js') : null);
   const AQUATIC_LAYOUT = root.SinAbzuAquaticLayout || (typeof module === 'object' && module.exports ? require('./abzu-aquatic-layout.js') : null);
   const DRESS = DRESSING ? DRESSING.plan(ARRIVAL) : { items: [], colliders: [] };
@@ -868,6 +869,24 @@
     return {relief,plan};
   }
 
+  function rangeLandscape(field, relief) {
+    if(!RS||!relief)return null;
+    const noGo=chamfer(k=>field.walk[k]||field.zone[k]===ZONE.water);
+    const buffer=chamfer(k=>field.walk[k]||field.reserved[k]||field.zone[k]===ZONE.water);
+    const protectedFalls=PLAN.falls.map(f=>[f.x,f.z,f.width*.65+8]);
+    const protectedF3=(x,z)=>x>-150&&x<-72&&z>-216&&z<-130;
+    const safe=(x,z)=>{
+      if(!inWorld(x,z)||protectedF3(x,z)||protectedFalls.some(([u,v,r])=>Math.hypot(x-u,z-v)<r))return 0;
+      const k=nodeOf(x,z);
+      if(field.zone[k]!==ZONE.barrier||field.walk[k]||field.h[k]<4)return 0;
+      return Math.hypot(x-A1C[0],z-A1C[1])>126 && z>270
+        ? noGo[k] : buffer[k];
+    };
+    // Never carve protected nodes, including the arrival's reserved backing.
+    const cut=RS.earthwork(field,WORLD,relief,(x,z)=>field.reserved[nodeOf(x,z)]?0:safe(x,z));
+    return {...RS.layout(relief.sample,safe),...cut};
+  }
+
   // ============================================================================ the stage
   function readSave() { try { return JSON.parse(root.localStorage.getItem(SAVE)) || null; } catch (_) { return null; } }
   function writeSave(patch) {
@@ -896,7 +915,7 @@
     };
     let grid = null, water = null, readyState = 'idle', renderer = null, envScene = null, gate = null, sun = null, hemi = null;
     let envTarget = null, waterSkyTarget = null, skyTexture = null, disposed = false, lastFocus = [0, 0], gateGlow = null, glowT = 0, clad = null, cladMats = null;
-    let dress = null, ivy = null, aquatic = null, mountain = null, forest = null, visualRelief = null, mountainPlan = null, f3RenderField = null, dressT = 0;
+    let dress = null, ivy = null, aquatic = null, mountain = null, forest = null, visualRelief = null, mountainPlan = null, f3RenderField = null, rangeLand = null, dressT = 0;
     const dressCam = new T.Vector3(), aquaticCam = new T.Vector3();
     const stats = { built: 0, dropped: 0, resident: { 0: 0, 1: 0 }, gridMs: 0, archMs: 0, boxes: PLAN.boxes.length, colliders: PLAN.colliders.length, geometryBytes: 0 };
     const toStage = (x, y, z) => [x, y, z], toLocal = (x, z) => [x, z];
@@ -965,6 +984,7 @@
       const insideM1 = sectorDistance(s,A1C[0],A1C[1]) < ROCK_NEAR;
       const material = insideM1 ? MAT.terrainRock : MAT.rangeRock;
       const rocky = material ? new Float32Array(count) : null;
+      const exposure = rocky && rangeLand ? new Float32Array(count) : null;
       const gnd = material?.userData.ground ? new Float32Array(count * 4) : null;
       const vh = f3RenderField || visualRelief?.height || grid.h;
       const put = (v, i, j, drop) => {
@@ -980,7 +1000,9 @@
           const rock = barrier ? Math.max(tmp[3], .88*sstep(5,27,vh[k]), sstep(.27,.95,Math.hypot(gx,gz))) : tmp[3];
           const f3Exposed = F3_SCULPT && cladMats?.sculpt && grid.zone[k] !== ZONE.water
             ? nearF3(x,z) * (.40+.60*sstep(.20,.64,Math.hypot(gx,gz))) * sstep(.8,4,vh[k]) : 0;
-          rocky[v] = Math.max(tmp[3] * fade, barrier ? rock : 0, f3Exposed);
+          const bare=rangeLand?.strata[k] || 0;
+          if(exposure)exposure[v]=bare;
+          rocky[v] = Math.max(tmp[3] * fade, barrier ? rock : 0, f3Exposed, bare);
           if (gnd) for (let c = 0; c < 4; c++) gnd[v * 4 + c] = tmp[4 + c] * fade;
         }
       };
@@ -998,6 +1020,7 @@
       g.setAttribute('normal', new T.BufferAttribute(nor, 3));
       g.setAttribute('color', new T.BufferAttribute(col, 3));
       if (rocky) g.setAttribute('rockw', new T.BufferAttribute(rocky, 1));
+      if (exposure) g.setAttribute('rangeExposure',new T.BufferAttribute(exposure,1));
       if (gnd) g.setAttribute('gnd', new T.BufferAttribute(gnd, 4));
       g.setIndex(idx);
       g.computeBoundingBox(); g.computeBoundingSphere();
@@ -1005,7 +1028,7 @@
       m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = false;
       groups.terrain.add(m);
       s.mesh[lod] = m; stats.built++; stats.resident[lod]++;
-      stats.geometryBytes += pos.byteLength + nor.byteLength + col.byteLength + idx.length * 4 + (rocky ? rocky.byteLength : 0) + (gnd ? gnd.byteLength : 0);
+      stats.geometryBytes += pos.byteLength + nor.byteLength + col.byteLength + idx.length * 4 + (rocky ? rocky.byteLength : 0) + (gnd ? gnd.byteLength : 0) + (exposure ? exposure.byteLength : 0);
     }
     function dropSector(s, lod) {
       const m = s.mesh[lod]; if (!m) return;
@@ -1055,7 +1078,7 @@
         for(let k=0;k<count;k++){
           w[k]=.82*sstep(0,68,pos[k*3+1]);c.set([.147,.202,.176],k*3);
         }
-        g.setAttribute('rockw',new T.BufferAttribute(w,1));g.setAttribute('color',new T.BufferAttribute(c,3));
+        g.setAttribute('rockw',new T.BufferAttribute(w,1));if(rangeLand)g.setAttribute('rangeExposure',new T.BufferAttribute(new Float32Array(count),1));g.setAttribute('color',new T.BufferAttribute(c,3));
       }
       const m = new T.Mesh(g, MAT.rangeRock || MAT.far); m.name = 'ABZU_Horizon'; m.matrixAutoUpdate = false; groups.terrain.add(m);
     }
@@ -1247,6 +1270,7 @@
           const rootY=closed&&visualRelief ? visualRelief.sample(x,z) : sampleGrid(grid,x,z);
           e.push([x,rootY-.42,z,(closed?5.8:4.6)+a*3.7,b*6.28,b<.53?1:2]);
         }
+        if(pachi.every(p=>p?.length)&&rangeLand) e.push(...rangeLand.shrubs);
         forest=MT.forest(T,e,{palms:palmParts,trees:pachi},/iPhone|iPad|Android/i.test(root.navigator?.userAgent||''));
         groups.nature.add(forest.group);stats.forest=forest.stats;
       }
@@ -1696,13 +1720,36 @@
           clad = kit;
           const C = ARRIVAL.CLAD, falls = ARRIVAL.PLAN.falls;
           cladMats = CLADDING.materials(T, kit, {
-            rangeOrigin:A1C, sculptFocus:F3_SCULPT ? F3_SITE : null,
+            rangeOrigin:A1C, rangeProfiles:!!RS, sculptFocus:F3_SCULPT ? F3_SITE : null,
             tile: Object.keys(C.STONE).sort((a, b) => C.STONE[a] - C.STONE[b]).map(k => C.TILE[k]),
             archFalls: falls.filter(f => f.id !== 'A1 cliff fall'), rockFalls: falls.filter(f => f.id === 'A1 cliff fall')
           });
           keepM(cladMats.arch); keepM(cladMats.rock);
           MAT.terrainRock = keepM(cladMats.terrain(MAT.terrain));
           MAT.rangeRock = keepM(cladMats.terrain(MAT.terrain, false));
+        }
+        if (cladMats?.sculpt && visualRelief && RS) {
+          rangeLand=rangeLandscape(grid,visualRelief);
+          const masses=RS.build(T,rangeLand.data,keepM(cladMats.sculpt));
+          for(const mesh of masses){
+            keepG(mesh.geometry);groups.terrain.add(mesh);
+            stats.geometryBytes+=mesh.geometry.index.array.byteLength+
+              Object.values(mesh.geometry.attributes).reduce((b,a)=>b+a.array.byteLength,0);
+          }
+          stats.rangeSculpt={...rangeLand.stats,masses:rangeLand.data.length,batches:masses.length,
+            triangles:masses.reduce((n,m)=>n+m.geometry.index.count/3,0),shrubs:rangeLand.shrubs.length,
+            trees:rangeLand.trees.length,omitted:rangeLand.omitted};
+          // Preserve the old scan set everywhere else. Inside a sculpted
+          // footprint use its new form instead of the previous repeated liners.
+          const inside=(x,z)=>rangeLand.data.some(b=>Math.hypot(b.origin[0]-x,b.origin[1]-z)<b.bound*.66);
+          const stockRocks=mountainPlan.rocks.filter(p=>!inside(p.x,p.z));
+          function seat(tree) {
+            const [x,z]=[tree.x,tree.z];
+            if(rangeLand.data.some(b=>Math.hypot(b.origin[0]-x,b.origin[1]-z)<b.bound&&RS.cast(b,x,z)>visualRelief.sample(x,z)+.65))return null;
+            const y=visualRelief.sample(x,z)-.55*tree.s;
+            return {...tree,y};
+          }
+          mountainPlan={rocks:stockRocks,trees:[...mountainPlan.trees.map(seat).filter(Boolean),...rangeLand.trees]};
         }
         water?.addSubmergedCaustics?.(MAT.terrain);
         if (MAT.terrainRock) water?.addSubmergedCaustics?.(MAT.terrainRock);
@@ -1800,7 +1847,7 @@
         dress?.dispose(); dress = null;
         ivy?.dispose(); ivy = null;
         aquatic?.dispose(); aquatic = null;
-        mountain?.dispose(); mountain=null; forest?.dispose(); forest=null; visualRelief=null; mountainPlan=null; f3RenderField=null;
+        mountain?.dispose(); mountain=null; forest?.dispose(); forest=null; visualRelief=null; mountainPlan=null; f3RenderField=null; rangeLand=null;
         for (const s of sectors) { dropSector(s, 0); dropSector(s, 1); }
         if (gate) { release(gate); gate = null; }
         for (const g of owned.geometries) g.dispose();
@@ -1852,7 +1899,7 @@
 
   const api = { SAVE, WORLD, AREA, PLAN, LAYOUT, REGIONS, DOCKS, TRAIL, WATER, GATE, GATE_FRAME, BAND, ZONE, PAINT, BOAT, MAX_SLOPE, MAX_STEP, WADE, LEDGE, DECK, HEAD,
     NAMES, LOCKS, loadRelief, buildGrid, sampleGrid, slopeGrid, surfaceAt, ceilingAt, blocked, boatClear, berthPosition, inPoly, nodeOf, walkable, aquaticBlocked, aquaticLayout,
-    readSave, writeSave, mountainLayout, mount, active: null };
+    readSave, writeSave, mountainLayout, rangeLandscape, mount, active: null };
   root.SinAbzu = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

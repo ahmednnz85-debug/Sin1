@@ -257,12 +257,12 @@
     const o=new T.Object3D(), matrix=new T.Matrix4(), last={x:Infinity,z:Infinity};
     const rows=[],buckets=new Map(),stats={count:entries.length,visible:0,triangles:0};
     const factors=[1,1/1.67,1/2.07];
-    for(const [x,y,z,h,turn,kind] of entries) {
+    for(const [x,y,z,h,turn,kind,landform] of entries) {
       const key=kind+':'+Math.floor(x/94)+':'+Math.floor(z/94);
       if(!buckets.has(key))buckets.set(key,{kind,list:[]});
       const k=h*factors[kind];
       o.position.set(x,y,z);o.rotation.set(0,turn,0);o.scale.setScalar(k);o.updateMatrix();
-      buckets.get(key).list.push({x,z,m:o.matrix.clone()});
+      buckets.get(key).list.push({x,z,landform,m:o.matrix.clone()});
     }
     for(const {kind,list} of buckets.values()) {
       const parts=kind===0?palms:trees[kind-1];
@@ -283,17 +283,17 @@
         for(const p of b)p.m.count=0;
         for(const row of list) {
           const d=(row.x-x)**2+(row.z-z)**2;
-          if(d<(mobile?350:425)**2)candidates.push({row,b,d});
+          if(d<(mobile?350:425)**2)candidates.push({row,b,d:row.landform?d*.38:d});
         }
       }
       candidates.sort((a,b)=>a.d-b.d);
-      stats.visible=stats.triangles=0;
+      stats.visible=stats.triangles=stats.mountainShrubs=0;
       const budget=mobile?220000:320000;
       for(const {row,b} of candidates) {
         const tris=b.reduce((n,p)=>n+p.tri,0);
         if(stats.triangles+tris>budget)continue;
         for(const p of b)p.m.setMatrixAt(p.m.count++,p.base?matrix.multiplyMatrices(row.m,p.base):row.m);
-        stats.visible++;stats.triangles+=tris;
+        stats.visible++;stats.triangles+=tris;if(row.landform)stats.mountainShrubs++;
       }
       for(const {b} of rows)for(const p of b){
         const m=p.m;m.visible=m.count>0;

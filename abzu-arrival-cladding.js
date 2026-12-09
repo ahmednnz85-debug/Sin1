@@ -413,6 +413,10 @@ reflectedLight.indirectSpecular *= mix(1., rAO, .6);
   const TER_VERT_PARS = /* glsl */`
 attribute float rockw;
 varying float vRockW;
+#ifdef RANGE_PROFILES
+attribute float rangeExposure;
+varying float vRangeExposure;
+#endif
 varying vec3 vTPos, vTNrm;
 #ifdef GROUND
 attribute vec4 gnd;
@@ -421,12 +425,18 @@ varying vec4 vGnd;
 `;
   const TER_VERT = /* glsl */`
 vRockW = rockw; vTPos = position; vTNrm = normal;
+#ifdef RANGE_PROFILES
+vRangeExposure = rangeExposure;
+#endif
 #ifdef GROUND
 vGnd = gnd;
 #endif
 `;
   const TER_FRAG_PARS = /* glsl */`
 varying float vRockW;
+#ifdef RANGE_PROFILES
+varying float vRangeExposure;
+#endif
 varying vec3 vTPos, vTNrm;
 #ifdef NATURAL_RANGE_COVER
 uniform sampler2DArray tRangeGreen;
@@ -523,6 +533,9 @@ if (vRockW > .01) {
   vec2 sRel = vTPos.xz - tSculptAxis.xy;
   float sD = length(sRel - sAxis * clamp(dot(sRel,sAxis)/dot(sAxis,sAxis),0.,1.));
   greenMask *= mix(mix(.14,.58,smoothstep(.54,.88,tNW.y)),1.,smoothstep(13.,36.,sD));
+  #endif
+  #ifdef RANGE_PROFILES
+  greenMask*=1.-smoothstep(.06,.67,vRangeExposure)*.88;
   #endif
   greenMask=clamp(greenMask,0.,1.);
   if (greenMask>.015) {
@@ -621,7 +634,7 @@ if (aqSediment > 0.0) {
       const vec3 = v => 'vec3(' + v.map(glslFloat).join(', ') + ')';
       const naturalRange = !!(kit.ground && opts.rangeOrigin);
       const sculptFocus = naturalRange && opts.sculptFocus;
-      m.defines = Object.assign({}, m.defines, { ROCK_TILE: glslFloat(rockTile) }, ground ? { GROUND: '' } : {}, withGround ? {} : { RANGE_ROCK: '' }, naturalRange ? { NATURAL_RANGE_COVER: '' } : {}, sculptFocus ? { SCULPT_FOCUS: '' } : {});
+      m.defines = Object.assign({}, m.defines, { ROCK_TILE: glslFloat(rockTile) }, ground ? { GROUND: '' } : {}, withGround ? {} : { RANGE_ROCK: '' }, naturalRange ? { NATURAL_RANGE_COVER: '' } : {}, sculptFocus ? { SCULPT_FOCUS: '' } : {}, opts.rangeProfiles ? { RANGE_PROFILES: '' } : {});
       const uni = Object.assign({ tRockA: shared.tRockA, tRockN: shared.tRockN }, ground ? { tGroundA: { value: kit.ground.alb }, tGroundN: { value: kit.ground.nrm } } : {}, naturalRange ? { tRangeGreen: {value:kit.ground.alb}, tRangeArrival:{value:new T.Vector2(...opts.rangeOrigin)} } : {});
       if(sculptFocus) uni.tSculptAxis = {value:new T.Vector4(...sculptFocus.top.slice(0,2),...sculptFocus.bottom.slice(0,2))};
       m.onBeforeCompile = sh => {
@@ -633,7 +646,7 @@ if (aqSediment > 0.0) {
           .replace('#include <color_fragment>', '#include <color_fragment>\n' + TER_FRAG_COLOR.replace('TERRAIN_TONE', vec3(tone)).replace('GROUND_TONE', vec3(gTone)))
           .replace('#include <normal_fragment_maps>', TER_FRAG_NORMAL);
       };
-      m.customProgramCacheKey = () => 'abzu-a1-terrain-aquatic' + (ground ? '-ground' : '') + (withGround ? '' : '-ranges') + (naturalRange ? '-forest-cover' : '') + (sculptFocus ? '-f3' : '');
+      m.customProgramCacheKey = () => 'abzu-a1-terrain-aquatic' + (ground ? '-ground' : '') + (withGround ? '' : '-ranges') + (naturalRange ? '-forest-cover' : '') + (sculptFocus ? '-f3' : '') + (opts.rangeProfiles ? '-body' : '');
       m.uniforms = uni;
       m.userData.ground = ground;                           // abzu-world.js gives the sectors their `gnd` classes then
       return m;
