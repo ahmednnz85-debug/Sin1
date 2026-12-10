@@ -11,10 +11,9 @@ test('Abzu lake bedrock is distinct, rooted beneath the render cut, and outside 
   const allowed=(x,z)=>dry(x,z)&&A.PLAN.moorings.every(m=>Math.hypot(x-m.root[0],z-m.root[1])>16);
   const rock=S.plan({outer:A.WATER.outer,sample,isWater:(x,z)=>zone(x,z)===A.ZONE.water,isDry:dry,shoreAllowed:allowed});
   assert.ok(rock.strips.length>=25&&rock.strips.length<=34);
-  assert.ok(rock.patches.length>55);
   assert.ok(new Set(rock.strips.map(s=>s.id)).size>=5);
   assert.equal(new Set(rock.strips.map(s=>s.pos.map(x=>x.toFixed(2)).join(','))).size,rock.strips.length);
-  let toes=0, joints=0;
+  let toes=0;
   for(const s of rock.strips){
     const cols=s.profile.length;
     assert.ok(s.idx.every(i=>i>=0&&i<s.pos.length/3));
@@ -30,12 +29,8 @@ test('Abzu lake bedrock is distinct, rooted beneath the render cut, and outside 
           assert.ok(p[1]<=sample(p[0],p[2])+.08);
       }
     }
-    for(const q of rock.patches.filter(p=>p.kind==='ivy')){
-      const hit=q.project(q.x,q.y-.8,q.z);
-      if(hit&&Math.hypot(hit[0]-q.x,hit[2]-q.z)<3)joints++;
-    }
   }
-  assert.ok(toes>600&&joints>70);
+  assert.ok(toes>600);
   assert.deepEqual(grid.h,h0,'visual bedrock cannot move lakebed collision');
   const scout=A.rangeLandscape(grid,A.mountainLayout(grid).relief);
   assert.equal(scout.data.length,27);

@@ -356,6 +356,38 @@ void rockAt(vec3 p, vec3 dpx, vec3 dpy, vec3 n, float wet, float decorate, out v
   A.rgb *= mix(.84, 1.12, cFbm(p.xz / 41. + p.y / 33.)) * mix(.93, 1.06, cNoise(p.xz / 9. - p.y / 7.));
 }
 `;
+  // Existing ground atlas layer 5: no new photographs or meshes.
+  // Real hill slopes vary by drainage, aspect and exposed rock. A broken
+  // network of hollows joins wider footslope patches; divides stay rocky.
+  const MOUNTAIN_COVER = /* glsl */`
+#ifdef MOUNTAIN_COVER
+uniform sampler2DArray tMountainGreen;
+float mountainMask(vec3 p, vec3 plane, float exposed) {
+  float slope = smoothstep(.52, .86, plane.y);
+  float elev = smoothstep(1.2, 9., p.y) * (1. - smoothstep(88., 196., p.y));
+  if (slope * elev < .01) return 0.;
+  vec2 warp = (vec2(cFbm(p.xz / 67. + 9.), cFbm(p.zx / 73. + 29.)) - .5) * 57.;
+  vec2 q = p.xz + warp;
+  float valley = cFbm(q / vec2(43., 61.) + vec2(.12,-.18) * p.y / 15.);
+  float compartments = cFbm(q / vec2(101., 82.) - 5.);
+  float pockets = cFbm(q / 16. + vec2(.35,-.21) * p.y / 17.);
+  float aspect = .5 + dot(plane.xz, vec2(-.28,.31));
+  float lower = 1. - smoothstep(24., 89., p.y);
+  float fertile = valley*.59 + compartments*.19 + pockets*.22 + .12*lower + .10*(aspect-.5);
+  float cut = smoothstep(.59, .75, cFbm(q / vec2(13., 34.) + vec2(p.y / 42.,7.)));
+  float mask = smoothstep(.48, .66, fertile) * (1. - .55*cut);
+  return min(.84, mask*slope*elev*(1. - clamp(exposed,0.,1.)*.75));
+}
+vec3 mountainPhoto(vec3 p, vec3 dx, vec3 dy) {
+  const mat2 turn = mat2(.80,-.60,.60,.80);
+  vec2 uv = p.xz + vec2(cNoise(p.xz / 11.), cNoise(p.zx / 13. + 8.)) * 1.3;
+  vec3 a = textureGrad(tMountainGreen, vec3(uv*.18,5.), dx.xz*.18, dy.xz*.18).rgb;
+  vec3 b = textureGrad(tMountainGreen, vec3(turn*uv*.067+vec2(.69,1.83),5.), turn*dx.xz*.067, turn*dy.xz*.067).rgb;
+  float s = smoothstep(.25,.73,cFbm(p.xz/20.+22.));
+  return mix(a,b,s) * mix(vec3(.94,1.10,.84),vec3(1.15,1.10,.86),cNoise(p.xz/42.+3.));
+}
+#endif
+`;
   const ROCK_VERT_PARS = /* glsl */`
 attribute vec4 clad;
 varying vec3 vRPos, vRNrm;
@@ -378,6 +410,16 @@ vec4 rA; vec3 rNW;
 #ifdef SCULPTED_BANK
 rWet = clamp(vRClad.z,0.,.72);
 rockAt(rP, dFdx(rP), dFdy(rP), rN0, rWet * .60, clamp(vRClad.w,0.,.28), rA, rNW);
+#ifdef MOUNTAIN_COVER
+vec3 rDx=dFdx(rP), rDy=dFdy(rP), rPlane=cross(rDx,rDy);
+rPlane *= inversesqrt(max(dot(rPlane,rPlane),1e-10));
+if (dot(rPlane,rN0)<0.) rPlane=-rPlane;
+float rCover=mountainMask(rP,rPlane,clamp(vRClad.w*.85,0.,1.));
+if (rCover>.015) {
+  rA.rgb=mix(rA.rgb, mountainPhoto(rP,rDx,rDy), rCover);
+  rNW=normalize(mix(rNW,rN0,rCover*.52));
+}
+#endif
 #else
 rockAt(rP, dFdx(rP), dFdy(rP), rN0, rWet, 1., rA, rNW);
 #endif
@@ -509,10 +551,17 @@ if (tRockIntent > .01) {
   rockAt(vTPos, tDx, tDy, tNW, clamp(1. - smoothstep(.4, 3.6, vTPos.y), 0., 1.), 0., tA, tN);
   #endif
   float h = dot(tA.rgb, vec3(.3, .55, .15));
+  float exposure = 0.;
   #ifdef RANGE_PROFILES
-  // Bedrock strata are coarse color differences, not a vegetation sheet.
-  // Actual foliage at the lake is a separately rooted 3D asset.
-  tA.rgb *= mix(vec3(1.0), vec3(.91,.91,.88), smoothstep(.04,.74,vRangeExposure)*.40);
+  exposure = smoothstep(.04,.74,vRangeExposure);
+  tA.rgb *= mix(vec3(1.0), vec3(.91,.91,.88), exposure*.40);
+  #endif
+  #ifdef MOUNTAIN_COVER
+  float grass = mountainMask(vTPos,tPlane,exposure) * (1. - gW);
+  if (grass>.015) {
+    tA.rgb=mix(tA.rgb,mountainPhoto(vTPos,tDx,tDy),grass);
+    tN=normalize(mix(tN,tNW,grass*.52));
+  }
   #endif
   tW = max(tCliff*.96,clamp(tRockIntent * 1.25 - .1 + (h - .3) * .8, 0., 1.));
   diffuseColor.rgb = mix(diffuseColor.rgb, tA.rgb * TERRAIN_TONE, tW);
@@ -553,6 +602,7 @@ if (aqSediment > 0.0) {
       tMedA: { value: kit.medallion.alb }, tMedN: { value: kit.medallion.nrm }, tRockA: { value: kit.rock.alb }, tRockN: { value: kit.rock.nrm },
       uNormalScale: { value: new T.Vector3(1, 1.15, .9) }
     };
+    if (kit.ground) shared.tMountainGreen = { value: kit.ground.alb };
     const defines = (m, falls, extra) => Object.assign({}, m.defines, falls.length ? { FALL_COUNT: falls.length / 2 } : {}, extra || {});
 
     const arch = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, name: 'ABZU_A1_Cladding' });
@@ -580,7 +630,7 @@ if (aqSediment > 0.0) {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + ROCK_VERT_PARS)
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + ROCK_VERT);
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + NOISE + (rockFalls.length ? FALLS : '') + ROCK_FN + ROCK_FRAG_PARS)
+        .replace('#include <common>', '#include <common>\n' + NOISE + (rockFalls.length ? FALLS : '') + ROCK_FN + MOUNTAIN_COVER + ROCK_FRAG_PARS)
         .replace('#include <map_fragment>', ROCK_FRAG_MAP)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rRough, .08, 1.);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.;')
@@ -597,23 +647,30 @@ if (aqSediment > 0.0) {
     sculpt.customProgramCacheKey = () => 'abzu-f3-sculpted-bank';
     sculpt.uniforms = shared;
 
+    const greenSculpt = sculpt.clone();
+    greenSculpt.name = 'ABZU_RegionalBedrockAndCover';
+    greenSculpt.defines = { ...sculpt.defines, ...(kit.ground ? { MOUNTAIN_COVER: '' } : {}) };
+    greenSculpt.onBeforeCompile = rock.onBeforeCompile;
+    greenSculpt.customProgramCacheKey = () => 'abzu-regional-bedrock-patchy-cover-' + !!kit.ground;
+    greenSculpt.uniforms = shared;
+
     // the terrain: a copy of the stage's Lambert terrain material, patched
     function terrain(base, withGround = true) {
       const m = base.clone(); m.name = (base.name || 'Terrain') + '_A1Rock';
       const tone = opts.terrainTone || [1, 1, 1], gTone = opts.groundTone || [1, 1, 1], ground = withGround && !!kit.ground;
       const vec3 = v => 'vec3(' + v.map(glslFloat).join(', ') + ')';
-      m.defines = Object.assign({}, m.defines, { ROCK_TILE: glslFloat(rockTile) }, ground ? { GROUND: '' } : {}, withGround ? {} : { RANGE_ROCK: '' }, opts.rangeProfiles ? { RANGE_PROFILES: '' } : {});
-      const uni = Object.assign({ tRockA: shared.tRockA, tRockN: shared.tRockN }, ground ? { tGroundA: { value: kit.ground.alb }, tGroundN: { value: kit.ground.nrm } } : {});
+      m.defines = Object.assign({}, m.defines, { ROCK_TILE: glslFloat(rockTile) }, kit.ground ? { MOUNTAIN_COVER: '' } : {}, ground ? { GROUND: '' } : {}, withGround ? {} : { RANGE_ROCK: '' }, opts.rangeProfiles ? { RANGE_PROFILES: '' } : {});
+      const uni = Object.assign({ tRockA: shared.tRockA, tRockN: shared.tRockN }, kit.ground ? { tMountainGreen: shared.tMountainGreen } : {}, ground ? { tGroundA: { value: kit.ground.alb }, tGroundN: { value: kit.ground.nrm } } : {});
       m.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, uni);
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + TER_VERT_PARS)
           .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + TER_VERT);
         sh.fragmentShader = sh.fragmentShader
-          .replace('#include <common>', '#include <common>\n' + NOISE + ROCK_FN + TER_FRAG_PARS)
+          .replace('#include <common>', '#include <common>\n' + NOISE + ROCK_FN + MOUNTAIN_COVER + TER_FRAG_PARS)
           .replace('#include <color_fragment>', '#include <color_fragment>\n' + TER_FRAG_COLOR.replace('TERRAIN_TONE', vec3(tone)).replace('GROUND_TONE', vec3(gTone)))
           .replace('#include <normal_fragment_maps>', TER_FRAG_NORMAL);
       };
-      m.customProgramCacheKey = () => 'abzu-a1-terrain-aquatic' + (ground ? '-ground' : '') + (withGround ? '' : '-ranges') + '-projected-bedrock' + (opts.rangeProfiles ? '-body' : '');
+      m.customProgramCacheKey = () => 'abzu-a1-terrain-aquatic' + (ground ? '-ground' : '') + (withGround ? '' : '-ranges') + '-projected-bedrock-cover-' + !!kit.ground + (opts.rangeProfiles ? '-body' : '');
       m.uniforms = uni;
       m.userData.ground = ground;                           // abzu-world.js gives the sectors their `gnd` classes then
       return m;
@@ -621,7 +678,7 @@ if (aqSediment > 0.0) {
     // three reads `uniforms` only on shader materials; here it lets process-memory.js see the arrays as live (its
     // estimate, its null-upload guard, and the orphan purge, which would otherwise dispose them on a chapter change)
     arch.uniforms = rock.uniforms = shared;
-    return { arch, rock, sculpt, terrain, uniforms: shared };
+    return { arch, rock, sculpt, greenSculpt, terrain, uniforms: shared };
   }
 
   const api = { load, materials, MANIFEST, DIR, ORDER };

@@ -1,10 +1,9 @@
-# Abzu lake bedrock and rooted shoreline dressing
+# Abzu bedrock and natural green cover
 
-- The quay's longest vertical streaks came from steep faces of the inherited terrain using horizontal ground projection. The local visual shoreline recess reveals new jointed bedrock sections; steep faces retain stone mapping. Terrain collision, water levels, docking and traversal routes use the existing data.
-- Each lake sector uses a different profile and ledge rhythm. The regional ground-cover image is no longer applied to the mountains; rocky ridges remain exposed. Selective recesses, feet and ledges use low-poly shrubs and hanging foliage from the approved Bush + Ivy pack, without the white display panel. Existing Pachira and farther mountain signatures are retained. See `assets/abzu/shore-credits.txt` for asset provenance.
-- Reeds and cattails use the original GLBs in broken beds rooted to the visible shore, with render distance and instance budgets. Docks and navigable routes are excluded.
-- Local validation: 31 focused tests passed, including bedrock geometry, placement contacts, protected channels, asset delivery, regional and existing M1 regressions. Compared the same views in the actual Developer Hub quay scene before and after, including ground-level, shoreline and aerial views. Browser capture used Chromium software rendering and does not establish Safari or iPhone performance.
+The accepted geometry is unchanged. The lake's terrain retains the sculpted six shoreline sectors and the corrected projection on nearly vertical bedrock. The original range shapes, lake and boat collision, and dock stay in place.
 
-## Second composition pass
+The existing ground atlas supplies green albedo again, without the rejected reeds, cattail, shrub or ivy additions from this draft. Coverage is discontinuous: broader footslope patches, green on selected shelves and sheltered faces, exposed vertical cuts, with less green toward high ridges. Two rotated scales share the original photographic layer to avoid obvious repeats. This pass adds no new art files, texture loads or vegetation draw calls. It leaves previously released trees and M1 dressing alone.
 
-The first cut grouped too little visible vegetation at normal play distance. The six bedrock sectors now name individual planting pockets with deliberately different spans, elevations, and breaks rather than repeating a continuous band. Larger original ivy strands and branches fit the rendered triangles, not a flat mask. Larger shrubs are accepted only at a sampled, seatable rootball. Foreground reed and cattail beds use taller silhouettes and greater local density; submerged land covered by the new visible bedrock is excluded. Changes are to visual geometry and placement, not gameplay terrain or the boat.
+Natural references: [Rampart Range field study](https://doi.org/10.1073/pnas.2519374123) on patchy soil cover and slope aspect; [Colorado Natural Heritage Program](https://cnhp.colostate.edu/projects/ecological-systems-of-colorado/details/?elementID=365195) on exposed cliffs and vegetation pockets.
+
+Review: open `index.html?dev=1&level=A1_Quay` and check both banks at dock level, then sweep overhead with the Developer Hub's free camera.
